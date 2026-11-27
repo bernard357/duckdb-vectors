@@ -85,11 +85,11 @@ def test_frontmatter_does_not_clobber_section_path():
         assert chunk.metadata["section_path"] != "injected"
 
 
-def test_no_frontmatter_yields_only_section_path():
+def test_no_frontmatter_yields_only_the_reserved_keys():
     chunks = MarkdownChunker().chunk(SAMPLE, "doc.md")
     assert chunks
     for chunk in chunks:
-        assert set(chunk.metadata) == {"section_path"}
+        assert set(chunk.metadata) == {"section_path", "document", "section"}
 
 
 def test_malformed_frontmatter_does_not_raise():
@@ -97,7 +97,7 @@ def test_malformed_frontmatter_does_not_raise():
     chunks = MarkdownChunker().chunk(text, "doc.md")
     assert chunks
     for chunk in chunks:
-        assert set(chunk.metadata) == {"section_path"}
+        assert set(chunk.metadata) == {"section_path", "document", "section"}
 
 
 def test_registry_round_trip():

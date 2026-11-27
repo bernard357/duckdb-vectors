@@ -69,6 +69,10 @@ export default withMermaid(
               link: '/inspect-knowledge-base-procedure',
             },
             {
+              text: 'Evaluate metainformation tags',
+              link: '/metainformation-evaluation-procedure',
+            },
+            {
               text: 'Reproduce the tagged benchmark',
               link: '/reproduce-tagged-retrieval-procedure',
             },

@@ -202,6 +202,16 @@ Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` 
 
 The markdown chunker copies a page's front matter into each chunk's metadata, except the reserved `sections` key: a mapping from a `section_path` to metadata for that section's chunks only, merged into them key by key. An entry that matches no section is logged as a warning. The [tagged retrieval guide](tagged-retrieval-workbook#how-to-give-each-section-its-own-context) shows how to index it as a tag.
 
+The chunkers also add reserved keys that cost nothing to produce, so that a tag can name where a chunk comes from. They are stored in the metadata of every chunk, and a tag field or a SQL filter reads them like any other key:
+
+| Key | Value | Chunkers |
+| --- | --- | --- |
+| `document.title` | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. | Markdown, PDF |
+| `document.path` | The path of the file relative to the indexed folder, without extension, with its separators. | all |
+| `section.headings` | The text of the headings of the section, from H1 down, joined with ` > `. It is the readable form of `section_path`. | Markdown |
+
+For example, `--tag-field "title: $.document.title" --tag-field "where: $.section.headings"` puts the title and the position of each section in front of its text. The names `document` and `section` are reserved: they win over a front matter key of the same name, and a mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. The [performance workbook](performance-workbook#how-much-do-tags-improve-retrieval) reports which of these tags improve retrieval.
+
 ### Indexing a mixed folder in one pass
 
 A real folder often mixes formats — some `.md`, some `.pdf`. The composite chunker is the default indexing path, so `index_folder` handles a mixed folder in a single pass with no selector: it dispatches each file to the first registered chunker that claims its MIME type, so markdown files go to the markdown chunker and PDFs go to the PDF chunker, with ids byte-identical to what each chunker would produce on its own.

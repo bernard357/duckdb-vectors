@@ -28,7 +28,12 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.filesystem import (
+    DOCUMENT_KEY,
+    SECTION_KEY,
+    FilesystemChunker,
+    reserve,
+)
 from duckdb_vectors.chunkers.sidematter import merge_native, read_sidematter
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
@@ -101,6 +106,32 @@ def _split_sections(frontmatter: dict, source: str) -> tuple[dict, dict[str, dic
     return page, kept
 
 
+def _headings(section_path: str, titles: dict[str, tuple[int, str]]) -> str:
+    """The heading texts of a section, from the top heading down, joined by `` > ``.
+
+    ``section_path`` is a slug chain; each prefix of it names an ancestor
+    heading whose text is looked up in ``titles``. A prefix with no heading
+    (never expected) falls back to its slug.
+    """
+    parts = section_path.split("/") if section_path else []
+    texts = []
+    for end in range(1, len(parts) + 1):
+        prefix = "/".join(parts[:end])
+        texts.append(titles.get(prefix, (0, parts[end - 1]))[1] or parts[end - 1])
+    return " > ".join(texts)
+
+
+def _document_title(page: dict, titles: dict[str, tuple[int, str]], source: str) -> str:
+    """The page title: front matter ``title``, else the first H1, else file name."""
+    declared = page.get("title")
+    if declared is not None and str(declared).strip():
+        return str(declared).strip()
+    for level, title in titles.values():
+        if level == 1 and title.strip():
+            return title.strip()
+    return Path(source).stem
+
+
 class MarkdownChunker(FilesystemChunker):
     """Split markdown into heading-scoped chunks via the DuckDB extension.
 
@@ -149,7 +180,14 @@ class MarkdownChunker(FilesystemChunker):
         super().end_indexing()
 
     def _sections(self, text: str) -> list[tuple[str, str, str]]:
-        """Parse into (section_path, title, body_text), in document order.
+        """Parse into (section_path, title, body_text), in document order."""
+        return self._parse(text)[0]
+
+    def _parse(
+        self, text: str
+    ) -> tuple[list[tuple[str, str, str]], dict[str, tuple[int, str]]]:
+        """Parse into the sections and the ``{section_path: (level, title)}`` of
+        every heading, including those whose own body is empty.
 
         The parser reads from a path, so the text is staged to a temp file for
         the duration of the parse. The parse runs on the pooled connection.
@@ -173,13 +211,25 @@ class MarkdownChunker(FilesystemChunker):
                 """,
                 [path, self._max_depth, MIN_CHARS],
             ).fetchall()
+            headings = con.execute(
+                """
+                SELECT COALESCE(section_path, ''), level, COALESCE(title, '')
+                FROM read_markdown_sections(?)
+                WHERE level >= 1
+                ORDER BY start_line
+                """,
+                [path],
+            ).fetchall()
         finally:
             try:
                 os.remove(path)
                 os.rmdir(directory)
             except OSError:
                 pass
-        return [(row[0], row[1], row[2].strip()) for row in rows]
+        titles: dict[str, tuple[int, str]] = {}
+        for section_path, level, title in headings:
+            titles.setdefault(section_path, (level, title))
+        return [(row[0], row[1], row[2].strip()) for row in rows], titles
 
     def sections(self, text: str) -> list[tuple[str, str, str]]:
         """Return ``(section_path, title, body)`` of a page, frontmatter removed.
@@ -213,16 +263,24 @@ class MarkdownChunker(FilesystemChunker):
         if sidematter:
             frontmatter = merge_native(frontmatter, sidematter, source)
         page, per_section = _split_sections(frontmatter, source)
+        parsed, titles = self._parse(body_text)
+        document_title = _document_title(page, titles, source)
         chunks: list[Chunk] = []
         position = 0
         seen: set[str] = set()
-        for section_path, title, body in self._sections(body_text):
+        for section_path, title, body in parsed:
             if not body:
                 continue
             seen.add(section_path)
             base = _deep_merge(page, per_section.get(section_path, {}))
             for window in self._windows(body):
                 metadata = {**base, "section_path": section_path}
+                reserve(metadata, DOCUMENT_KEY, {"title": document_title})
+                reserve(
+                    metadata,
+                    SECTION_KEY,
+                    {"headings": _headings(section_path, titles)},
+                )
                 chunks.append(
                     Chunk(
                         chunk_id=f"{source}:{position}",

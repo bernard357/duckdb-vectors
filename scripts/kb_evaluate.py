@@ -11,7 +11,13 @@ chunks:
 * ``<set>:both``: the tag set in the embedding and the keyword index.
 
 A tag set is ``NAME=label: $.path;label: $.path``, for example
-``context=context: $.retrieval.context``. Each condition is searched vector-only and
+``context=context: $.retrieval.context``. ``--free-tags`` adds the tag sets that
+cost nothing to produce, from the reserved metadata keys: ``T`` (title), ``H``
+(section headings), ``P`` (file path) and ``TH``; and for each tag set you name,
+``TH<NAME>``, the title and headings with that set. Name your sets ``F`` for
+existing front matter and ``C`` for section tags written by a model to get the
+conditions ``THF`` and ``THC``. ``--placements both`` keeps one condition per
+set, as pre-registered. Each condition is searched vector-only and
 hybrid; one search at the largest ``k`` gives every smaller ``k``. Scores per
 query: Pass@k (share of golden chunks found, as in the Anthropic cookbook),
 failure@k, all-found, MRR and graded nDCG@k. Every condition is compared with
@@ -38,13 +44,24 @@ from development.curation import (
     write_json,
 )
 from development.paths import REPO_ROOT
+from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
+from duckdb_vectors.store import VectorStore
+from duckdb_vectors.tagging import parse_tag_fields, project_many, tagged_text
 from scripts.kb_validation import Item, ValidationSet
 
 DEFAULT_BACKEND = "fastembed:minishlab/potion-multilingual-128M"
 DEFAULT_KS = (5, 10, 20)
 PLACEMENTS = ("embedding", "bm25", "both")
+TIMING_REPEATS = 3
+FREE_TAGS = {
+    "T": ["title: $.document.title"],
+    "H": ["headings: $.section.headings"],
+    "P": ["path: $.document.path"],
+    "TH": ["title: $.document.title", "headings: $.section.headings"],
+}
 
 
 def parse_tag_set(spec: str) -> tuple[str, list[str]]:
@@ -56,11 +73,21 @@ def parse_tag_set(spec: str) -> tuple[str, list[str]]:
     return name.strip(), items
 
 
-def conditions_for(tag_sets: dict[str, list[str]]) -> dict[str, tuple[list[str], str]]:
+def with_free_tags(tag_sets: dict[str, list[str]]) -> dict[str, list[str]]:
+    """The free tag sets, the given ones, and ``TH`` plus each given one."""
+    combined = {**FREE_TAGS, **tag_sets}
+    for name, fields in tag_sets.items():
+        combined[f"TH{name}"] = [*FREE_TAGS["TH"], *fields]
+    return combined
+
+
+def conditions_for(
+    tag_sets: dict[str, list[str]], placements: tuple[str, ...] = PLACEMENTS
+) -> dict[str, tuple[list[str], str]]:
     """Condition name to ``(tag_fields, placement)``, baseline first."""
     conditions: dict[str, tuple[list[str], str]] = {"baseline": ([], "none")}
     for name, fields in tag_sets.items():
-        for placement in PLACEMENTS:
+        for placement in placements:
             conditions[f"{name}:{placement}"] = (fields, placement)
     return conditions
 
@@ -200,38 +227,124 @@ def git_state() -> dict:
     }
 
 
+def index_path(index_dir: Path, model_name: str, condition: str) -> Path:
+    """The kept index of one condition: ``<model>-<condition>.duckdb``."""
+    safe = condition.replace(":", "-").replace("+", "_")
+    return index_dir / f"{model_name}-{safe}.duckdb"
+
+
+def embed_seconds(
+    embedder, chunks: list[Chunk], fields: list[str], placement: str
+) -> float:
+    """Seconds the embedder takes for the texts of one condition, uncached.
+
+    The evaluation shares one caching embedder between conditions, so its own
+    index time hides the cost of the longer texts. The texts are rebuilt here the
+    way the store builds them and embedded once by the wrapped model.
+    """
+    parsed = parse_tag_fields(fields)
+    if parsed and placement in ("embedding", "both"):
+        tags = project_many([chunk.metadata for chunk in chunks], parsed)
+        texts = [tagged_text(c.text, t) for c, t in zip(chunks, tags, strict=True)]
+    else:
+        texts = [chunk.text for chunk in chunks]
+    best = float("inf")
+    for _ in range(TIMING_REPEATS):
+        started = time.perf_counter()
+        embedder.embed(texts)
+        best = min(best, time.perf_counter() - started)
+    return best
+
+
+def open_index(
+    folder: Path,
+    db_path: Path,
+    backend: str,
+    fields: list[str],
+    tag_bm25: bool,
+    embedder,
+):
+    """Index ``folder`` as ``duckdb-vectors index`` does, and return the store.
+
+    This is the indexer itself, so a ``db_path`` kept between runs reuses every
+    vector whose etag it already holds.
+    """
+    settings = Settings(
+        db_path=str(db_path), backend=backend, tag_fields=fields, tag_bm25=tag_bm25
+    )
+    store = VectorStore(settings=settings, embedder=embedder)
+    index_folder(store, folder, recursive=True)
+    return store
+
+
 def run_evaluation(
-    chunks: list[Chunk],
+    folder: Path,
     items: list[Item],
     backend: str,
     tag_sets: dict[str, list[str]],
     ks: tuple[int, ...] = DEFAULT_KS,
     embedder=None,
+    placements: tuple[str, ...] = PLACEMENTS,
+    time_embedding: bool = False,
+    index_dir: Path | None = None,
 ) -> dict:
-    """Index and search every condition; returns the report without metadata."""
-    embedder = embedder or CachedEmbedder(resolve_embedder(backend))
+    """Index and search every condition; returns the report without metadata.
+
+    Each condition is one index of ``folder`` built by the indexer. With
+    ``index_dir``, the index is kept there, one file per model and condition, and
+    a later run, on another split for instance, embeds only the chunks whose etag
+    is not in it. Without it, indexes are temporary. A tag set placed in the
+    keyword index only (``bm25``) is the one case the indexer does not cover, and
+    uses ``build_index`` on a temporary file.
+    """
+    chunks = chunk_folder(folder)
+    plain = embedder or resolve_embedder(backend)
+    embedder = embedder or CachedEmbedder(plain)
+    if time_embedding:
+        plain.embed([chunk.text for chunk in chunks[:8]])  # load and warm up
     results: dict = {}
+    model_name = backend.replace(":", "_").replace("/", "_")
+    if index_dir:
+        index_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
         for index, (condition, (fields, placement)) in enumerate(
-            conditions_for(tag_sets).items()
+            conditions_for(tag_sets, placements).items()
         ):
             started = time.perf_counter()
-            store = build_index(
-                chunks,
-                Path(directory) / f"{index}.duckdb",
-                backend,
-                tag_fields=fields,
-                tag_bm25=placement in ("bm25", "both"),
-                embedder=embedder,
-                embed_tags=placement in ("embedding", "both"),
-            )
+            temporary = Path(directory) / f"{index}.duckdb"
+            if placement == "bm25" or not index_dir:
+                path = temporary
+            else:
+                path = index_path(index_dir, model_name, condition)
+            if placement == "bm25":
+                store = build_index(
+                    chunks,
+                    path,
+                    backend,
+                    tag_fields=fields,
+                    tag_bm25=True,
+                    embedder=embedder,
+                    embed_tags=False,
+                )
+            else:
+                store = open_index(
+                    folder, path, backend, fields, placement == "both", embedder
+                )
             results[condition] = {
                 "index_seconds": time.perf_counter() - started,
                 "vector": evaluate(store, items, ks, hybrid=False),
                 "hybrid": evaluate(store, items, ks, hybrid=True),
             }
+            if time_embedding:
+                results[condition]["embed_seconds"] = embed_seconds(
+                    plain, chunks, fields, placement
+                )
             store.close()
-    return {"conditions": results, "versus_baseline": comparisons(results, items)}
+    return {
+        "chunks": len(chunks),
+        "conditions": results,
+        "versus_baseline": comparisons(results, items),
+    }
 
 
 def summary(report: dict, k: str = "20") -> str:
@@ -254,6 +367,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--validation", type=Path, default=None)
     parser.add_argument("--backend", default=DEFAULT_BACKEND)
     parser.add_argument("--tags", action="append", default=[], help="NAME=spec;spec")
+    parser.add_argument(
+        "--free-tags",
+        action="store_true",
+        help="add the tag sets T, H, P, TH and TH<NAME> from the reserved keys",
+    )
+    parser.add_argument(
+        "--placements", nargs="+", choices=PLACEMENTS, default=list(PLACEMENTS)
+    )
+    parser.add_argument(
+        "--index-dir",
+        type=Path,
+        default=None,
+        help="keep one index per model and condition here, and reuse it by etag",
+    )
+    parser.add_argument(
+        "--time-embedding",
+        action="store_true",
+        help="record the uncached time to embed the texts of each condition",
+    )
     parser.add_argument("--split", choices=["dev", "test", "all"], default="test")
     parser.add_argument("--strata", nargs="+", default=None)
     parser.add_argument("--top-k", nargs="+", type=int, default=list(DEFAULT_KS))
@@ -266,8 +398,18 @@ def main(argv: list[str] | None = None) -> int:
     if not items:
         parser.error("no valid items with golden chunks in that split")
     tag_sets = dict(parse_tag_set(spec) for spec in args.tags)
-    chunks = chunk_folder(args.folder)
-    report = run_evaluation(chunks, items, args.backend, tag_sets, tuple(args.top_k))
+    if args.free_tags:
+        tag_sets = with_free_tags(tag_sets)
+    report = run_evaluation(
+        args.folder,
+        items,
+        args.backend,
+        tag_sets,
+        tuple(args.top_k),
+        placements=tuple(args.placements),
+        time_embedding=args.time_embedding,
+        index_dir=args.index_dir,
+    )
     report = {
         "git": git_state(),
         "corpus": validation.corpus,
@@ -276,7 +418,6 @@ def main(argv: list[str] | None = None) -> int:
         "split_digest": validation.split.get("digest"),
         "strata": sorted({item.stratum for item in items}),
         "queries": len(items),
-        "chunks": len(chunks),
         "tag_sets": tag_sets,
         "items": [item.id for item in items],
         "item_strata": [item.stratum for item in items],

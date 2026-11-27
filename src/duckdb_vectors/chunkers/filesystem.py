@@ -36,6 +36,24 @@ logger = logging.getLogger(__name__)
 mimetypes.add_type("text/markdown", ".md")
 mimetypes.add_type("text/markdown", ".markdown")
 
+DOCUMENT_KEY = "document"
+SECTION_KEY = "section"
+
+
+def reserve(metadata: dict, group: str, values: dict[str, str]) -> None:
+    """Write ``values`` under the reserved ``group`` key of ``metadata``.
+
+    The reserved namespaces (``document``, ``section``) always win over page
+    metadata of the same name, as ``section_path`` does. A mapping the page
+    already carries under the group keeps its other keys; anything else is
+    replaced with a warning.
+    """
+    current = metadata.get(group)
+    if current is not None and not isinstance(current, dict):
+        logger.warning("metadata %r is reserved and is replaced", group)
+        current = None
+    metadata[group] = {**(current or {}), **values}
+
 
 class FilesystemChunker:
     """Walk a folder, claim files via ``handles``, and chunk them.
@@ -138,6 +156,11 @@ class FilesystemChunker:
                 source = str(path.relative_to(folder))
                 for chunk in self.chunk_file(path):
                     chunk.source = source
+                    reserve(
+                        chunk.metadata,
+                        DOCUMENT_KEY,
+                        {"path": str(Path(source).with_suffix(""))},
+                    )
                     chunk.chunk_id = self._chunk_id(source, chunk)
                     yield chunk
                 self.end_file(path)

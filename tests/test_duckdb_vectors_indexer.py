@@ -463,9 +463,7 @@ def test_an_index_without_sidematter_files_stores_the_same_metadata(tmp_path):
     (docs / "guide.md").write_text(text)
     store = _tagged_store(tmp_path)
     index_folder(store, docs)
-    expected = {
-        c.chunk_id: c.metadata for c in MarkdownChunker().chunk(text, "guide.md")
-    }
+    expected = {c.chunk_id: c.metadata for c in MarkdownChunker().chunk_folder(docs)}
     stored = {row[0]: json.loads(row[3]) for row in _chunk_rows(store)}
     assert stored == expected
     store.close()

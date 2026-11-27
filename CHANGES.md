@@ -13,6 +13,16 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
   `crc` of the file bytes. The PDF is never modified. `--from-pack` and
   `--check` cover PDF files. `PdfChunker.page_texts()` gives the text of each
   page, as the indexer reads it.
+- __Reserved metadata keys.__ The chunkers add `document.title`, `document.path`
+  and `section.headings` (Markdown only) to the metadata of every chunk, so that
+  `--tag-field "title: $.document.title"` projects them. Etags and vectors of an
+  index with no declared tag are unchanged; only the stored metadata gains keys.
+- __Free tags in `kb-evaluate`.__ `--free-tags` adds the conditions T, H, P, TH
+  and `TH<NAME>`; `--placements` and `--time-embedding` narrow and time them.
+  `benchmark_kb_analyze --conditions` applies the rule for a default.
+- __Kept indexes in `kb-evaluate`.__ `--index-dir` keeps one index per model and
+  condition and reuses it by etag, so a second run on another split, or after a
+  failure, embeds only the chunks it has not seen.
 ### Changed
 - Package metadata: SPDX `license = "MIT"` with `license-files` (PEP 639),
   development status Beta, and refreshed trove classifiers.

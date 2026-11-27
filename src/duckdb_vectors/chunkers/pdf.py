@@ -32,7 +32,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.filesystem import (
+    DOCUMENT_KEY,
+    FilesystemChunker,
+    reserve,
+)
 from duckdb_vectors.chunkers.sidematter import (
     deep_merge,
     merge_native,
@@ -197,6 +201,7 @@ class PdfChunker(FilesystemChunker):
                     source,
                     ", ".join(str(n) for n in unknown),
                 )
+        document_title = native.get("title") or path.stem
         position = 0
         for page, text in self._lazy_pages(path, reader):
             for local_pos, window in enumerate(
@@ -204,18 +209,20 @@ class PdfChunker(FilesystemChunker):
             ):
                 if not window.strip():
                     continue
+                metadata = {
+                    **merge_native(
+                        native, deep_merge(side, entries.get(page, {})), source
+                    ),
+                    "page": page,
+                    "local_pos": local_pos,
+                }
+                reserve(metadata, DOCUMENT_KEY, {"title": document_title})
                 yield Chunk(
                     chunk_id=f"{source}#p{page}:{local_pos}",
                     text=window,
                     source=source,
                     position=position,
                     title=f"Page {page}",
-                    metadata={
-                        **merge_native(
-                            native, deep_merge(side, entries.get(page, {})), source
-                        ),
-                        "page": page,
-                        "local_pos": local_pos,
-                    },
+                    metadata=metadata,
                 )
                 position += 1

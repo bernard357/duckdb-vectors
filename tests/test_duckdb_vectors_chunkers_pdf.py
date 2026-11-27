@@ -210,7 +210,7 @@ def test_document_information_is_exposed_in_chunk_metadata(tmp_path):
 def test_pdf_without_document_information_keeps_the_page_metadata(tmp_path):
     _write_born_digital(tmp_path / "plain.pdf", ["Alpha content for the first page"])
     chunks = list(PdfChunker().chunk_folder(tmp_path, recursive=False))
-    assert set(chunks[0].metadata) == {"page", "local_pos"}
+    assert set(chunks[0].metadata) == {"page", "local_pos", "document"}
 
 
 def test_pdf_title_is_projected_as_a_tag(tmp_path):
@@ -292,4 +292,8 @@ def test_pdf_without_a_sidematter_file_has_the_same_metadata(tmp_path):
     chunker = PdfChunker()
     chunker._engine = _StubEngine()
     chunk = next(chunker.chunk_file(pdf))
-    assert chunk.metadata == {"page": 1, "local_pos": 0}
+    assert chunk.metadata == {
+        "page": 1,
+        "local_pos": 0,
+        "document": {"title": "report"},
+    }
