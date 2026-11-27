@@ -13,6 +13,10 @@ The frontmatter may carry a reserved ``sections`` mapping from a section's
 ``section_path`` to metadata for that section only. It is merged into the
 chunks of that section, so a curator can attach a tag, such as an offline
 context string, to one part of a page instead of the whole page.
+
+A sidematter file next to the page (``page.md.sidematter.yaml``) is merged into
+the frontmatter before the sections are split, ``sections`` included. The
+frontmatter wins on a collision, with a warning.
 """
 
 import logging
@@ -25,6 +29,7 @@ import duckdb
 import yaml
 
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.sidematter import merge_native, read_sidematter
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
 
@@ -190,7 +195,9 @@ class MarkdownChunker(FilesystemChunker):
         """Split a long body into overlapping word windows."""
         return split_windows(body, self._target_words, self._overlap_words)
 
-    def chunk(self, text: str, source: str) -> list[Chunk]:
+    def chunk(
+        self, text: str, source: str, sidematter: dict | None = None
+    ) -> list[Chunk]:
         """Return heading-scoped, size-bounded chunks for one document.
 
         A leading YAML frontmatter block is parsed and merged into every
@@ -199,9 +206,12 @@ class MarkdownChunker(FilesystemChunker):
         ``sections`` mapping whose key is a chunk's ``section_path`` is merged
         on top, for that section's chunks only; the mapping itself is not
         copied into chunk metadata, and a key that matches no section is
-        reported as a warning.
+        reported as a warning. ``sidematter`` is merged into the frontmatter first,
+        which wins on a collision.
         """
         frontmatter, body_text = _split_frontmatter(text)
+        if sidematter:
+            frontmatter = merge_native(frontmatter, sidematter, source)
         page, per_section = _split_sections(frontmatter, source)
         chunks: list[Chunk] = []
         position = 0
@@ -240,4 +250,4 @@ class MarkdownChunker(FilesystemChunker):
         :meth:`FilesystemChunker.chunk_folder` with the folder-relative path.
         """
         text = path.read_text(encoding="utf-8", errors="replace")
-        yield from self.chunk(text, source=str(path))
+        yield from self.chunk(text, source=str(path), sidematter=read_sidematter(path))

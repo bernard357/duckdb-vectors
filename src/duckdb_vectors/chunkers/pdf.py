@@ -17,18 +17,32 @@ in place even as pages shift. The OCR engine is expensive to build, so it is
 constructed once per indexing run in :meth:`PdfChunker.begin_indexing` and
 released in :meth:`PdfChunker.end_indexing`.
 
+A sidematter file next to the PDF (``report.pdf.sidematter.yaml``) adds metadata
+to the whole document through its top-level keys, and to one page through the
+entry of a reserved ``pages`` mapping keyed by the 1-based page number. The
+document information wins on a collision, with a warning.
+
 PDF support ships in the base install (``pypdf``, ``pypdfium2``,
 ``rapidocr-onnxruntime``), but the imports stay lazy so a core import never
 drags the OCR stack in until a PDF is actually indexed.
 """
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.sidematter import (
+    deep_merge,
+    merge_native,
+    page_entries,
+    read_sidematter,
+)
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TARGET_WORDS = 300
 DEFAULT_OVERLAP_WORDS = 40
@@ -150,7 +164,17 @@ class PdfChunker(FilesystemChunker):
 
         source = str(path)
         reader = pypdf.PdfReader(str(path))
-        info = _document_info(reader)
+        side = read_sidematter(path)
+        entries = page_entries(side.pop("pages", None), source)
+        native = _document_info(reader)
+        if entries:
+            unknown = sorted(set(entries) - set(range(1, len(reader.pages) + 1)))
+            if unknown:
+                logger.warning(
+                    "%s: pages entries match no page: %s",
+                    source,
+                    ", ".join(str(n) for n in unknown),
+                )
         position = 0
         for index, reader_page in enumerate(reader.pages):
             page = index + 1
@@ -168,6 +192,12 @@ class PdfChunker(FilesystemChunker):
                     source=source,
                     position=position,
                     title=f"Page {page}",
-                    metadata={**info, "page": page, "local_pos": local_pos},
+                    metadata={
+                        **merge_native(
+                            native, deep_merge(side, entries.get(page, {})), source
+                        ),
+                        "page": page,
+                        "local_pos": local_pos,
+                    },
                 )
                 position += 1

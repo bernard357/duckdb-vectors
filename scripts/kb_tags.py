@@ -12,9 +12,10 @@ Steps, each reading and writing files in ``WORK``:
   reverse order, and the agreement of the two passes is reported per field. A
   field below ``--min-agreement`` is dropped. A ``review.yaml`` sheet lists 30
   pages per field for a person to check.
-* ``apply``: the kept fields are written under the page's ``retrieval`` front
-  matter key, so derived tags stay apart from native ones. Only that key is touched;
-  the script never commits.
+* ``apply``: the kept fields are written under the ``retrieval`` key of the
+  page's sidematter file (``--write-to frontmatter`` for its front matter), so
+  derived tags stay apart from native ones. Only that key and ``crc`` are
+  touched; the script never commits.
 
     $ make kb-tags KB=path/to/pages WORK=tmp/kb/work
     $ .venv/bin/python -m scripts.kb_tags discover FOLDER --work DIR
@@ -36,19 +37,23 @@ from development.curation import (
     DEFAULT_REGION,
     LEGACY_NAMESPACE,
     NAMESPACE,
+    TARGETS,
     AnswerCache,
     Model,
     is_current,
     load_prompt,
+    page_crc,
     pages,
     parse_json_answer,
     read_front_matter,
     read_json,
+    read_target,
     set_crc,
     set_front_matter_key,
     split_front_matter,
     write_json,
     write_sheet,
+    write_sidematter,
 )
 
 SAMPLE_PAGES = 40
@@ -235,10 +240,19 @@ def tag_page(
     return answer
 
 
-def has_tags(text: str) -> bool:
-    """Whether the page already holds derived tags under ``retrieval``."""
-    block = read_front_matter(text).get(NAMESPACE)
+def has_tags(meta: dict) -> bool:
+    """Whether the mapping already holds derived tags under ``retrieval``."""
+    block = meta.get(NAMESPACE)
     return isinstance(block, dict) and bool(block)
+
+
+def page_is_current(path: Path, target: str) -> bool:
+    """Whether the page's ``crc`` in ``target`` matches and it holds tags."""
+    text = path.read_text(encoding="utf-8")
+    meta = read_target(path, target)
+    if target == "sidematter":
+        return is_current(text, has_tags(meta), str(meta.get(CRC_KEY, "")))
+    return is_current(text, has_tags(meta))
 
 
 def tag_folder(
@@ -248,24 +262,20 @@ def tag_folder(
     cache: AnswerCache,
     workers: int = 8,
     force: bool = False,
+    target: str = "sidematter",
 ) -> tuple[dict, dict]:
     """Tag every page twice; returns ``(tags, agreement)``.
 
     A page whose ``crc`` matches its body and that already holds derived tags is
-    left out, unless ``force``: it was tagged for this text already.
+    left out, unless ``force``: it was tagged for this text already. Both are
+    read from ``target``, the file the tags are written to.
 
     ``tags`` maps each page to the first pass's clean values, with ``None``
     where the two passes disagree. ``agreement`` is, per field, the share of
     pages where both passes gave the same clean value (both empty counts).
     """
     files = [
-        path
-        for path in pages(folder)
-        if force
-        or not is_current(
-            path.read_text(encoding="utf-8"),
-            has_tags(path.read_text(encoding="utf-8")),
-        )
+        path for path in pages(folder) if force or not page_is_current(path, target)
     ]
 
     def both(path: Path) -> tuple[dict, dict]:
@@ -332,22 +342,31 @@ def review_rows(tags: dict, fields: list[str], seed: int = 0) -> list[dict]:
     return rows
 
 
-def apply_tags(folder: Path, tags: dict, keep: list[str]) -> int:
-    """Write the kept fields under ``retrieval`` in each page.
+def apply_tags(
+    folder: Path, tags: dict, keep: list[str], target: str = "sidematter"
+) -> int:
+    """Write the kept fields under ``retrieval``, and the ``crc``, in ``target``.
 
-    The same fields are removed from a legacy ``llm`` block, and the block once
-    it is empty. Returns the number of pages changed.
+    ``target`` is ``sidematter``, the file next to each page, or ``frontmatter``,
+    the page itself. In front matter, the same fields are also removed from a
+    legacy ``llm`` block, and the block once it is empty. Returns the number of
+    files changed.
     """
     changed = 0
     for name, values in tags.items():
         path = folder / name
         text = path.read_text(encoding="utf-8")
-        current = read_front_matter(text).get(NAMESPACE)
+        current = read_target(path, target).get(NAMESPACE)
         block = dict(current) if isinstance(current, dict) else {}
         for field in keep:
             block.pop(field, None)
             if values.get(field):
                 block[field] = values[field]
+        if target == "sidematter":
+            changed += write_sidematter(
+                path, {NAMESPACE: block or None, CRC_KEY: page_crc(text)}
+            )
+            continue
         updated = set_front_matter_key(text, NAMESPACE, block or None)
         legacy = read_front_matter(updated).get(LEGACY_NAMESPACE)
         if isinstance(legacy, dict):
@@ -380,6 +399,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--min-agreement", type=float, default=MIN_AGREEMENT)
     parser.add_argument(
+        "--write-to",
+        choices=TARGETS,
+        default="sidematter",
+        help="where the tags and the crc go: the sidematter file next to each page "
+        "(default) or the page's own front matter",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="ignore the page 'crc' and tag every page again (step tag)",
@@ -411,7 +437,12 @@ def main(argv: list[str] | None = None) -> int:
         model = Model(schema.model, args.region)
         cache = AnswerCache(args.work / "cache" / "tags", model.usage)
         tags, agreement = tag_folder(
-            args.folder, schema, model, cache, force=args.force
+            args.folder,
+            schema,
+            model,
+            cache,
+            force=args.force,
+            target=args.write_to,
         )
         kept = [f for f, share in agreement.items() if share >= args.min_agreement]
         write_json(
@@ -437,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
     unknown = set(keep) - {field.name for field in schema.fields}
     if unknown:
         parser.error(f"not in the schema: {sorted(unknown)}")
-    changed = apply_tags(args.folder, stored_tags["tags"], keep)
+    changed = apply_tags(args.folder, stored_tags["tags"], keep, args.write_to)
     print(f"{changed} pages changed", file=sys.stderr)
     return 0
 

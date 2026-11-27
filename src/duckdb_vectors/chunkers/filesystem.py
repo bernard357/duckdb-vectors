@@ -23,11 +23,15 @@ mapping. A subclass may still override ``handles`` to refine matching when MIME
 detection is ambiguous.
 """
 
+import logging
 import mimetypes
 from collections.abc import Iterator
 from pathlib import Path
 
+from duckdb_vectors.chunkers.sidematter import orphans
 from duckdb_vectors.models import Chunk
+
+logger = logging.getLogger(__name__)
 
 mimetypes.add_type("text/markdown", ".md")
 mimetypes.add_type("text/markdown", ".markdown")
@@ -138,3 +142,7 @@ class FilesystemChunker:
                     yield chunk
                 self.end_file(path)
             self.end_folder(parent)
+        for orphan in orphans(folder, recursive):
+            logger.warning(
+                "%s: sidematter has no document; was the document moved?", orphan
+            )

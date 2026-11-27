@@ -11,6 +11,7 @@ help:
 	@echo "$$ make bench-tagged - Run the tagged retrieval benchmark (downloads data)"
 	@echo "$$ make kb-context KB=dir    - Write offline section contexts into a knowledge base"
 	@echo "$$ make kb-tags KB=dir       - Derive page-level tags (STEP=discover|tag|apply)"
+	@echo "$$ make kb-sidematter KB=dir - Move tags from front matter to sidematter files (KB_ARGS=--reverse)"
 	@echo "$$ make kb-validation KB=dir - Build a validation set (STEP=local|contextual|...)"
 	@echo "$$ make kb-evaluate KB=dir   - Measure tags and contexts on a knowledge base"
 	@echo "$$ make kb-batch KB=dir      - Run queued requests as Bedrock batch jobs (STEP=submit|status|fetch)"
@@ -155,6 +156,10 @@ kb-context: kb-check
 kb-tags: kb-check
 	@echo "Deriving page-level tags for $(KB) ($(or $(STEP),discover))..."
 	.venv/bin/python -m scripts.kb_tags $(or $(STEP),discover) "$(KB)" --work "$(WORK)" $(value KB_ARGS)
+
+kb-sidematter: kb-check
+	@echo "Moving tags of $(KB) between front matter and sidematter files..."
+	.venv/bin/python -m scripts.kb_sidematter "$(KB)" $(value KB_ARGS)
 
 kb-validation: kb-check
 	@echo "Building the validation set of $(KB) ($(or $(STEP),local))..."

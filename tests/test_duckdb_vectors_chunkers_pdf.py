@@ -224,3 +224,72 @@ def test_pdf_title_is_projected_as_a_tag(tmp_path):
     chunk = next(PdfChunker().chunk_folder(tmp_path, recursive=False))
     tags = project_tags(chunk.metadata, parse_tag_fields(["title: $.title"]))
     assert tags == [("title", "Crossing the chasm")]
+
+
+def _chunks_with_sidematter(tmp_path, sidematter: str, pages=("alpha", "beta")):
+    pdf = _write_born_digital(tmp_path / "report.pdf", list(pages))
+    (tmp_path / "report.pdf.sidematter.yaml").write_text(sidematter)
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    return list(chunker.chunk_file(pdf))
+
+
+def test_sidematter_top_level_keys_apply_to_every_page(tmp_path):
+    chunks = _chunks_with_sidematter(
+        tmp_path, "retrieval:\n  company: Cedar Holdings\n  period: FY2025\n"
+    )
+    assert [c.metadata["page"] for c in chunks] == [1, 2]
+    for chunk in chunks:
+        assert chunk.metadata["retrieval"] == {
+            "company": "Cedar Holdings",
+            "period": "FY2025",
+        }
+        assert "pages" not in chunk.metadata
+
+
+def test_sidematter_pages_entries_apply_to_their_page_by_integer_or_text_key(
+    tmp_path,
+):
+    chunks = _chunks_with_sidematter(
+        tmp_path,
+        "retrieval:\n  company: Cedar\npages:\n"
+        "  1:\n    retrieval:\n      context: First page.\n"
+        "  '2':\n    retrieval:\n      context: Second page.\n",
+    )
+    first, second = chunks
+    assert first.metadata["retrieval"] == {"company": "Cedar", "context": "First page."}
+    assert second.metadata["retrieval"]["context"] == "Second page."
+
+
+def test_sidematter_page_entry_beyond_the_last_page_is_reported(tmp_path, caplog):
+    _chunks_with_sidematter(
+        tmp_path, "pages:\n  9:\n    retrieval:\n      context: Nowhere.\n"
+    )
+    assert "match no page: 9" in caplog.text
+
+
+def test_document_information_wins_over_the_sidematter(tmp_path, caplog):
+    pdf = _write_born_digital(tmp_path / "report.pdf", ["alpha"])
+    from pypdf import PdfReader
+
+    writer = PdfWriter(clone_from=PdfReader(pdf))
+    writer.add_metadata({"/Title": "Native title"})
+    with open(pdf, "wb") as handle:
+        writer.write(handle)
+    (tmp_path / "report.pdf.sidematter.yaml").write_text(
+        "title: Sidematter title\nsubject: From the sidematter\n"
+    )
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    chunk = next(chunker.chunk_file(pdf))
+    assert chunk.metadata["title"] == "Native title"
+    assert chunk.metadata["subject"] == "From the sidematter"
+    assert "title differs in the sidematter" in caplog.text
+
+
+def test_pdf_without_a_sidematter_file_has_the_same_metadata(tmp_path):
+    pdf = _write_born_digital(tmp_path / "report.pdf", ["alpha"])
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    chunk = next(chunker.chunk_file(pdf))
+    assert chunk.metadata == {"page": 1, "local_pos": 0}

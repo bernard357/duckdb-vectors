@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from development.paths import PROMPTS
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 from duckdb_vectors.models import Chunk
 
 # Front matter key of the values the curation scripts derive: page tags at
@@ -347,14 +348,51 @@ def page_crc(text: str) -> str:
     return f"{zlib.crc32(normalized.encode('utf-8')):08x}"
 
 
-def is_current(text: str, complete: bool) -> bool:
+def is_current(text: str, complete: bool, stored: Any = None) -> bool:
     """Whether the stored ``crc`` matches the body and the page is ``complete``.
 
     ``complete`` says the page already holds what the caller would write, so a
-    match alone never hides work that another command has not done yet.
+    match alone never hides work that another command has not done yet. The
+    ``crc`` is the front matter's unless ``stored`` gives the one read from the
+    sidematter.
     """
-    stored = read_front_matter(text).get(CRC_KEY)
+    if stored is None:
+        stored = read_front_matter(text).get(CRC_KEY)
     return complete and isinstance(stored, str) and stored == page_crc(text)
+
+
+TARGETS = ("sidematter", "frontmatter")
+
+
+def read_target(path: Path, target: str) -> dict:
+    """The metadata mapping of a page in the file the scripts write to."""
+    if target == "sidematter":
+        return read_sidematter(path)
+    return read_front_matter(path.read_text(encoding="utf-8"))
+
+
+def write_sidematter(path: Path, values: dict[str, Any]) -> bool:
+    """Set top-level keys in the sidematter file of ``path``; ``None`` removes one.
+
+    Other keys are kept. The file is created when needed and deleted when it
+    ends up empty. Returns whether the file changed.
+    """
+    side = sidematter_path(path)
+    current = read_sidematter(path)
+    updated = dict(current)
+    for key, value in values.items():
+        if value is None:
+            updated.pop(key, None)
+        else:
+            updated[key] = value
+    if updated == current:
+        return False
+    if updated:
+        dumped = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True, width=88)
+        side.write_text(dumped, encoding="utf-8")
+    else:
+        side.unlink(missing_ok=True)
+    return True
 
 
 def set_crc(text: str) -> str:

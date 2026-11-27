@@ -39,6 +39,8 @@ $ make kb-context KB=tmp/kb/anthropic/pages WORK=tmp/kb/anthropic \
     KB_ARGS="--from-pack fixtures/benchmarks/anthropic-contexts.json.gz"
 ```
 
+The pack is applied to a sidematter file next to each page, as `kb-context` does by default. Add `--write-to frontmatter` to `KB_ARGS` to write into the pages instead. The scores are the same, since the indexer merges both.
+
 Then score the baseline and the section tags with each embedding model, and print the table:
 
 ```shell

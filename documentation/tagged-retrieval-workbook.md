@@ -121,6 +121,22 @@ $ duckdb-vectors index ./docs --recursive \
 
 An entry whose path matches no section is logged as a warning, so a renamed heading does not fail silently. Writing a context like this for every section, with a language model that reads each page once, is Anthropic's Contextual Retrieval moved upstream of indexing. The [tagging procedure](tag-knowledge-base-procedure) does it, and measures the result on your own questions.
 
+## Where can tags live besides the front matter?
+
+In a sidematter file: a YAML file next to the document, named after it with `.sidematter.yaml` added, such as `deployment-runbook.md.sidematter.yaml`. The indexer merges it into the metadata of the document, so tags written by a model stay out of the file that people edit, and a document that has no front matter, such as a PDF file, can still carry them.
+
+```yaml
+# deployment-runbook.md.sidematter.yaml
+retrieval:
+  product: Cedar
+sections:
+  deployment-runbook/rollback:
+    retrieval:
+      context: How to roll back a failed Cedar release, after the canary step.
+```
+
+The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every `--tag-field` expression and every SQL filter then works the same, whichever file the value came from. The [tagging procedure](tag-knowledge-base-procedure) writes its tags to sidematter files by default.
+
 ## Who should write the tags?
 
 People write the best tags, because they know the words that searchers use. Use the front matter that already exists, and fill it in where it is sparse.

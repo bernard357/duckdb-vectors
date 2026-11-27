@@ -1,5 +1,6 @@
 """Folder indexer: all-embed, zero-reembed, single-change, prune."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -445,3 +446,56 @@ def test_empty_sections_map_indexes_like_a_page_without_it(tmp_path):
         rows.append(_rows(store))
         store.close()
     assert rows[0] == rows[1]
+
+
+def _chunk_rows(store):
+    return store._con.execute(
+        "SELECT chunk_id, etag, text, metadata FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+
+
+def test_an_index_without_sidematter_files_stores_the_same_metadata(tmp_path):
+    from duckdb_vectors.chunkers.markdown import MarkdownChunker
+
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    text = SECTIONED_PAGE.format(setup="How to install Cedar.")
+    (docs / "guide.md").write_text(text)
+    store = _tagged_store(tmp_path)
+    index_folder(store, docs)
+    expected = {
+        c.chunk_id: c.metadata for c in MarkdownChunker().chunk(text, "guide.md")
+    }
+    stored = {row[0]: json.loads(row[3]) for row in _chunk_rows(store)}
+    assert stored == expected
+    store.close()
+
+
+def test_editing_a_sidematter_reembeds_only_the_chunks_whose_tags_changed(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "guide.md").write_text(PLAIN_PAGE)
+    side = docs / "guide.md.sidematter.yaml"
+    side.write_text(
+        "sections:\n  guide/setup:\n    retrieval:\n      context: Install Cedar.\n"
+    )
+    (docs / "other.md").write_text(DOC_B)
+    store = _tagged_store(tmp_path)
+    first = index_folder(store, docs)
+    assert first.embedded == first.chunks
+    side.write_text(
+        "sections:\n  guide/setup:\n    retrieval:\n"
+        "      context: Install Cedar on Linux.\n"
+    )
+    second = index_folder(store, docs)
+    assert second.embedded == 1 and second.written == 1
+    assert second.reused == second.chunks - 1
+    third = index_folder(store, docs)
+    assert third.embedded == 0 and third.written == 0
+    side.unlink()
+    removed = index_folder(store, docs)
+    assert removed.embedded == 1
+    store.close()
+
+
+PLAIN_PAGE = "# Guide\n\n## Setup\n\nInstall the package.\n\n## Usage\n\nCall it.\n"

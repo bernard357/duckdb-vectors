@@ -74,3 +74,29 @@ def test_page_crc_ignores_front_matter_line_endings_and_trailing_space():
     stamped = set_crc(plain)
     assert read_front_matter(stamped) == {"title": "A", "crc": value}
     assert page_crc(stamped) == value
+
+
+def test_write_sidematter_creates_updates_and_deletes_the_file(tmp_path):
+    from development.curation import read_target, write_sidematter
+
+    page = tmp_path / "a.md"
+    page.write_text("# A\n\nBody.\n")
+    side = tmp_path / "a.md.sidematter.yaml"
+    assert write_sidematter(page, {"crc": "0123abcd", "owner": "me"}) is True
+    assert write_sidematter(page, {"crc": "0123abcd"}) is False  # nothing changes
+    assert read_target(page, "sidematter") == {"crc": "0123abcd", "owner": "me"}
+    write_sidematter(page, {"crc": None})
+    assert read_target(page, "sidematter") == {"owner": "me"}
+    write_sidematter(page, {"owner": None})
+    assert not side.exists()
+    assert page.read_text() == "# A\n\nBody.\n"
+
+
+def test_is_current_reads_the_stored_crc_it_is_given():
+    from development.curation import is_current, page_crc
+
+    text = "---\ncrc: 00000000\n---\nBody.\n"
+    assert is_current(text, True) is False  # the front matter crc is stale
+    assert is_current(text, True, page_crc(text)) is True  # the sidematter's
+    assert is_current(text, True, "") is False  # no crc in the sidematter
+    assert is_current(text, False, page_crc(text)) is False  # tags missing

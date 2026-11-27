@@ -48,6 +48,7 @@ duckdb-vectors/
 │   ├── etag.py           # compute_etag content fingerprint
 │   ├── py.typed          # ships type information
 │   ├── chunkers/         # pluggable chunkers (markdown, pdf, composite default)
+│   │                     # and the sidematter reader they share
 │   └── embedders/        # pluggable embedders (fastembed, hf, bedrock, hashing)
 ├── src/development/      # helpers shared by tests, benchmarks and scripts (not shipped)
 ├── src/<example>/        # runnable example agents: docker-rag-agent, lambda-rag-agent, ...

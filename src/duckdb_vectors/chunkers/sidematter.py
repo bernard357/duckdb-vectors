@@ -1,0 +1,116 @@
+"""Sidematter: a YAML file next to a document, with metadata about it.
+
+``report.md`` pairs with ``report.md.sidematter.yaml``, and ``report.pdf`` with
+``report.pdf.sidematter.yaml``. The full document name is kept, so two
+documents that differ only by extension never share a file. The chunkers read
+the file and merge it into the metadata of the document, so tags written by
+models or scripts need not touch the document, and a format with no front
+matter, such as PDF, can still carry them.
+
+The native metadata of a document wins: when a key path holds a different value
+in both places, the native value is kept and a warning names the document and
+the key path.
+"""
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+SIDEMATTER_SUFFIX = ".sidematter.yaml"
+
+logger = logging.getLogger(__name__)
+
+
+def sidematter_path(document: Path) -> Path:
+    """The path of the sidematter file that pairs with ``document``."""
+    return document.with_name(document.name + SIDEMATTER_SUFFIX)
+
+
+def read_sidematter(document: Path) -> dict:
+    """The sidematter mapping of ``document``, or ``{}`` when there is none.
+
+    A file that does not parse, or does not hold a mapping, is ignored with a
+    warning, so one malformed file never breaks indexing.
+    """
+    path = sidematter_path(document)
+    if not path.is_file():
+        return {}
+    try:
+        parsed = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError):
+        logger.warning("%s: sidematter does not parse and is ignored", path)
+        return {}
+    if parsed is None:
+        return {}
+    if not isinstance(parsed, dict):
+        logger.warning("%s: sidematter is not a mapping and is ignored", path)
+        return {}
+    return parsed
+
+
+def deep_merge(base: dict, extra: dict) -> dict:
+    """Merge ``extra`` into a copy of ``base``; ``extra`` wins, mappings merge."""
+    merged = dict(base)
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def merge_native(native: dict, sidematter: dict, source: str, _path: str = "") -> dict:
+    """Merge ``sidematter`` into a copy of ``native``; native values win.
+
+    Nested mappings merge key by key. Where both hold a different value for the
+    same key path, the native value is kept and a warning is logged.
+    """
+    merged = dict(native)
+    for key, value in sidematter.items():
+        where = f"{_path}.{key}" if _path else str(key)
+        if key not in merged:
+            merged[key] = value
+        elif isinstance(merged[key], dict) and isinstance(value, dict):
+            merged[key] = merge_native(merged[key], value, source, where)
+        elif merged[key] != value:
+            logger.warning(
+                "%s: %s differs in the sidematter; the native value is kept",
+                source,
+                where,
+            )
+    return merged
+
+
+def orphans(folder: Path, recursive: bool = True) -> list[Path]:
+    """Sidematter files under ``folder`` whose document does not exist."""
+    pattern = f"**/*{SIDEMATTER_SUFFIX}" if recursive else f"*{SIDEMATTER_SUFFIX}"
+    return [
+        path
+        for path in sorted(Path(folder).glob(pattern))
+        if path.is_file()
+        and not path.with_name(path.name[: -len(SIDEMATTER_SUFFIX)]).exists()
+    ]
+
+
+def page_entries(mapping: Any, source: str) -> dict[int, dict]:
+    """The ``pages`` mapping of a PDF sidematter as ``{page_number: entry}``.
+
+    A key may be an integer or text that reads as one. An entry that is not a
+    mapping, or a key that is not a page number, is ignored with a warning.
+    """
+    if not isinstance(mapping, dict):
+        return {}
+    entries: dict[int, dict] = {}
+    for key, entry in mapping.items():
+        try:
+            number = int(str(key))
+        except ValueError:
+            logger.warning("%s: pages key %r is not a page number", source, key)
+            continue
+        if isinstance(entry, dict):
+            entries[number] = entry
+        else:
+            logger.warning("%s: pages entry %r is not a mapping", source, key)
+    return entries

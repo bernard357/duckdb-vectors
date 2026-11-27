@@ -395,3 +395,92 @@ def test_page_without_sections_is_unchanged():
 def test_sections_lists_the_keys_a_curator_must_use():
     paths = [path for path, _, _ in MarkdownChunker().sections(SECTIONED)]
     assert paths == ["title", "title/section-a", "title/section-b"]
+
+
+SIDEMATTER_FIXTURES = FIXTURES / "sidematter"
+
+
+def _sidematter_chunks(caplog=None):
+    chunker = MarkdownChunker()
+    try:
+        chunks = list(chunker.chunk_file(SIDEMATTER_FIXTURES / "cedar-runbook.md"))
+    finally:
+        chunker.end_indexing()
+    return {c.metadata["section_path"]: c.metadata for c in chunks}
+
+
+def test_sidematter_is_merged_into_the_metadata_of_the_page(caplog):
+    metadata = _sidematter_chunks()
+    rollback = metadata["cedar-runbook/rollback"]
+    assert rollback["owner"] == "platform"
+    assert rollback["retrieval"] == {
+        "kind": "guide",
+        "product": "Cedar",
+        "context": "How to roll back a failed Cedar release, after the canary step.",
+    }
+    assert metadata["cedar-runbook/release"]["retrieval"]["product"] == "Cedar"
+    assert "context" not in metadata["cedar-runbook/release"]["retrieval"]
+    for entry in metadata.values():
+        assert "sections" not in entry
+
+
+def test_front_matter_wins_over_the_sidematter_with_a_warning(caplog):
+    metadata = _sidematter_chunks()
+    assert metadata["cedar-runbook/rollback"]["product"] == "Cedar"
+    assert metadata["cedar-runbook/rollback"]["retrieval"]["kind"] == "guide"
+    assert "product differs in the sidematter" in caplog.text
+    assert "retrieval.kind differs in the sidematter" in caplog.text
+    assert "cedar-runbook.md" in caplog.text
+
+
+def test_sidematter_sections_that_match_no_section_are_reported(caplog):
+    _sidematter_chunks()
+    assert "cedar-runbook/missing" in caplog.text
+
+
+def test_sidematter_sections_merge_key_by_key_with_front_matter_sections():
+    text = (
+        "---\nsections:\n  doc/a:\n    retrieval:\n      kind: guide\n---\n"
+        "# Doc\n\n## A\n\nBody.\n"
+    )
+    side = {"sections": {"doc/a": {"retrieval": {"context": "From the sidematter."}}}}
+    chunk = MarkdownChunker().chunk(text, "doc.md", sidematter=side)[0]
+    assert chunk.metadata["retrieval"] == {
+        "kind": "guide",
+        "context": "From the sidematter.",
+    }
+
+
+def test_a_page_without_a_sidematter_file_is_unchanged(tmp_path):
+    page = tmp_path / "a.md"
+    page.write_text(SAMPLE)
+    chunker = MarkdownChunker()
+    try:
+        from_file = [c.metadata for c in chunker.chunk_file(page)]
+    finally:
+        chunker.end_indexing()
+    assert from_file == [c.metadata for c in MarkdownChunker().chunk(SAMPLE, str(page))]
+
+
+def test_a_malformed_sidematter_is_ignored_with_a_warning(tmp_path, caplog):
+    page = tmp_path / "a.md"
+    page.write_text(SAMPLE)
+    (tmp_path / "a.md.sidematter.yaml").write_text("- just\n- a list\n")
+    chunker = MarkdownChunker()
+    try:
+        chunks = list(chunker.chunk_file(page))
+    finally:
+        chunker.end_indexing()
+    assert chunks and "not a mapping" in caplog.text
+
+
+def test_a_sidematter_without_a_document_is_reported_and_never_indexed(
+    tmp_path, caplog
+):
+    (tmp_path / "a.md").write_text(SAMPLE)
+    (tmp_path / "gone.md.sidematter.yaml").write_text("owner: x\n")
+    chunker = resolve_chunker("composite")
+    chunks = list(chunker.chunk_folder(tmp_path))
+    assert {c.source for c in chunks} == {"a.md"}
+    assert "gone.md.sidematter.yaml: sidematter has no document" in caplog.text
+    assert not chunker.handles(tmp_path / "gone.md.sidematter.yaml")

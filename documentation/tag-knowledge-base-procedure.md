@@ -15,12 +15,16 @@ The scripts live in `scripts/kb_*.py` and run through `make` targets from a clon
 
 ## What does it change in the pages?
 
-A page keeps its own front matter. The scripts add three reserved keys and touch nothing else:
+A page keeps its own front matter and its body. The scripts write what a model produced to a sidematter file next to the page, named after it with `.sidematter.yaml` added:
+
+```text
+pages/
+  retry-policy.md
+  retry-policy.md.sidematter.yaml
+```
 
 ```yaml
----
-title: Retry policy
-owner: platform
+# retry-policy.md.sidematter.yaml
 crc: 3f9a1c02             # fingerprint of the page text, written by the scripts
 retrieval:                 # page tags derived by kb-tags
   framework_or_tool: CDK
@@ -29,18 +33,30 @@ sections:                  # per-section metadata, keyed by section path
   retry-policy/backoff:
     retrieval:
       context: The backoff settings of the Cedar deployment runbook, which ...
----
 ```
+
+The indexer merges the sidematter file into the metadata of the page, so every `--tag-field` expression and every SQL filter works as if the keys were in the front matter. Where the same key holds a different value in both places, the front matter wins and a warning names the page and the key, so what people wrote is never overridden. A sidematter file with no page next to it is reported as a warning too. When you move or rename a page, move its sidematter file with it, for example with `git mv` on both. With `--write-to frontmatter`, `kb-context` and `kb-tags` write the same keys into the front matter of the page instead.
 
 `sections` maps a section path to metadata for the chunks of that section only. The Markdown chunker merges each entry into the chunks whose `section_path` matches, and never copies the `sections` key itself into chunk metadata. A section path is the chain of heading slugs, as the chunker reports it in each chunk's `section_path`. An entry that matches no section is logged as a warning, so a renamed heading does not fail silently. The key works for any per-section metadata, not only contexts.
 
-Derived values go under `retrieval`, which says what they are for: they serve retrieval, in the embedding and the keyword index alike, and they never mix with tags people wrote. Pages curated before the key was renamed keep their values under `llm`; running `apply` again moves the fields it wrote there, from its cache, with no model call. The scripts never commit: review the diff before you do.
+Derived values go under `retrieval`, which says what they are for: they serve retrieval, in the embedding and the keyword index alike, and they never mix with tags people wrote. Pages curated before the key was renamed keep their values under `llm`; running `apply` with `--write-to frontmatter` again moves the fields it wrote there, from its cache, with no model call. The scripts never commit: review the diff before you do.
+
+### How to move tags written to the front matter?
+
+A knowledge base tagged before sidematter files existed holds `retrieval`, `sections` and `crc` in the front matter of its pages. While they stay there, they win over any new value in a sidematter file. Move them once:
+
+```shell
+$ make kb-sidematter KB=pages KB_ARGS="--dry-run"
+$ make kb-sidematter KB=pages
+```
+
+For each page, the three keys go into its sidematter file and leave the front matter. Every other key and the body stay as written, and a page that holds no such key is not touched. If a sidematter file already exists, the keys are merged into it. A key path that holds a different value in both files is a collision: the script reports it, leaves that page unchanged, and exits with a non-zero status. `KB_ARGS="--reverse"` moves the keys back into the front matter. The script never commits.
 
 ## What do you need?
 
 - A clone of this repository with `make setup` done.
 - AWS credentials allowed to call Claude Haiku 4.5 on Amazon Bedrock. The scripts use the `eu.anthropic.claude-haiku-4-5-20251001-v1:0` inference profile from `eu-central-1` by default; `--model` and `--region` change it.
-- A copy of the pages to work on. The scripts rewrite front matter in place, so run them on a working copy or a branch.
+- A copy of the pages to work on. The scripts write a sidematter file next to each page, or with `--write-to frontmatter` rewrite the front matter in place, so run them on a working copy or a branch.
 
 To try the whole path first, without AWS and at no cost, add `--model fake` to `KB_ARGS` of every step that calls the model. A deterministic stand-in then answers each prompt in the expected shape, from the text it is given. Its answers are only meant to exercise the scripts, so do not read anything into the numbers they produce. With `--backends hashing` for `pool` and `contextual`, and `--backend hashing` for `kb-evaluate`, nothing is downloaded either. On the eight pages of `fixtures/tagged/`, every step below completes in seconds.
 
@@ -86,7 +102,7 @@ $ make kb-validation KB=pages STEP=kappa
 
 Each script that writes tags also writes a top-level `crc`: the CRC32 of the page body, as 8 hex digits. The front matter is left out, so writing tags or the `crc` never changes it. Line endings and trailing spaces are normalized first, so formatting noise is not an edit.
 
-On the next run, a script skips a page when the stored `crc` matches the current body and the page already holds what the script writes: a context for every section for `kb-context`, a `retrieval` block for `kb-tags`. A page with no `crc`, as pages tagged before this key existed, is tagged as before and gains one. `--force` ignores the `crc`. If you change `--max-document-chars` or the tag schema, use `--force`: the `crc` covers the text, not the settings.
+The `crc` is written to the same file as the tags and read from it. On the next run, a script skips a page when the stored `crc` matches the current body and the page already holds what the script writes: a context for every section for `kb-context`, a `retrieval` block for `kb-tags`. A page with no `crc`, as pages tagged before this key existed, is tagged as before and gains one. `--force` ignores the `crc`. If you change `--max-document-chars` or the tag schema, use `--force`: the `crc` covers the text, not the settings.
 
 The `crc` covers the whole body, so a typo fix retags the whole page, and an edit to front matter values does not. There is a single `crc`: if you edit a page and run only one command, it updates the `crc` and the other command then skips the page with stale tags. After editing pages, run both commands, or add `--force` to the second one.
 
@@ -99,7 +115,7 @@ $ make kb-context KB=pages KB_ARGS="--dry-run"
 $ make kb-context KB=pages
 ```
 
-For each section, the model reads the whole page and writes the short context that situates the section in it, with Anthropic's prompt word for word. The page is sent once as a cached prompt prefix and read from the cache for its other sections. Pages whose `crc` is current are skipped. `--dry-run` writes the contexts to `WORK/contexts.json` only; without it they go into each page's `sections` key. A page much longer than the model needs, such as a 300-page filing, can be bounded with `KB_ARGS="--max-document-chars 12000"`: the model then sees the opening of the page and the neighbourhood of the section instead of the whole page. For a large folder, add `--batch`.
+For each section, the model reads the whole page and writes the short context that situates the section in it, with Anthropic's prompt word for word. The page is sent once as a cached prompt prefix and read from the cache for its other sections. Pages whose `crc` is current are skipped. `--dry-run` writes the contexts to `WORK/contexts.json` only; without it they go into the `sections` key of each page's sidematter file. A page much longer than the model needs, such as a 300-page filing, can be bounded with `KB_ARGS="--max-document-chars 12000"`: the model then sees the opening of the page and the neighbourhood of the section instead of the whole page. For a large folder, add `--batch`.
 
 ## Step 3: derive page tags
 
@@ -111,7 +127,7 @@ $ make kb-tags KB=pages STEP=tag
 $ make kb-tags KB=pages STEP=apply KB_ARGS="--keep framework_or_tool language_or_runtime"
 ```
 
-`discover` shows the model a sample of pages, stratified by folder and length, and the dev questions, and writes the proposed fields to `WORK/schema.json`. `tag` tags every page twice, the second time with the fields in reverse order, drops fields whose two passes agree on under 80% of pages, and writes `WORK/review.yaml`: 30 pages per field for you to mark `correct` yes or no. `tag` skips pages whose `crc` is current and that already have a `retrieval` block. `apply` writes the fields you keep under `retrieval`, and the `crc`. Choose which to keep on the dev split (next step), not on how plausible they look.
+`discover` shows the model a sample of pages, stratified by folder and length, and the dev questions, and writes the proposed fields to `WORK/schema.json`. `tag` tags every page twice, the second time with the fields in reverse order, drops fields whose two passes agree on under 80% of pages, and writes `WORK/review.yaml`: 30 pages per field for you to mark `correct` yes or no. `tag` skips pages whose `crc` is current and that already have a `retrieval` block. `apply` writes the fields you keep under `retrieval` of the sidematter file, and the `crc`. Choose which to keep on the dev split (next step), not on how plausible they look.
 
 ## Step 4: measure the tags
 

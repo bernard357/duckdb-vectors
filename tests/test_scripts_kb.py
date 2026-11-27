@@ -3,7 +3,7 @@
 import json
 
 from development.curation import (
-    read_front_matter,
+    read_target,
 )
 from development.kb_testing import HASHING
 from scripts import (
@@ -45,7 +45,7 @@ def test_curation_chain_runs_offline_with_the_fake_model(kb, tmp_path):
     assert strata == {"local", "contextual"}
     assert all(item["golden"] for item in validation["items"] if item["valid"])
     assert (tmp_path / "work" / "audit.yaml").exists()
-    front = read_front_matter((kb / "refund-policy.md").read_text())
+    front = read_target(kb / "refund-policy.md", "sidematter")
     assert front["retrieval"]["subject"] and front["sections"]
     output = tmp_path / "work" / "results" / "all.json"
     argv = [*common, "--split", "all", "--backend", HASHING, "--output", str(output)]

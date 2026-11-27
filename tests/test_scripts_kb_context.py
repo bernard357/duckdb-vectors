@@ -3,16 +3,21 @@
 import gzip
 import json
 
+import pytest
+
 from development.curation import (
     AnswerCache,
     chunk_folder,
     page_crc,
     read_front_matter,
+    read_target,
     set_front_matter_key,
+    write_sidematter,
 )
 from development.kb_testing import TAGGED as FIXTURES
 from development.kb_testing import fake_model
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
+from duckdb_vectors.chunkers.sidematter import read_sidematter
 from duckdb_vectors.tagging import parse_tag_fields, project_many
 from scripts import (
     kb_context,
@@ -25,11 +30,13 @@ def test_kb_context_writes_section_contexts_that_the_projection_reads(kb, tmp_pa
     contexts = kb_context.contextualize_folder(kb, model, cache, workers=2)
     calls = model.usage.calls
     assert calls == sum(len(page) for page in contexts.values())
-    assert kb_context.apply_contexts(kb, contexts) == len(contexts)
+    assert kb_context.apply_contexts(kb, contexts, target="frontmatter") == len(
+        contexts
+    )
     # A second run is served from the cache and changes nothing.
     again = kb_context.contextualize_folder(kb, model, cache, workers=2, force=True)
     assert again == contexts and model.usage.calls == calls
-    assert kb_context.apply_contexts(kb, again) == 0
+    assert kb_context.apply_contexts(kb, again, target="frontmatter") == 0
     chunks = chunk_folder(kb)
     tags = project_many(
         [c.metadata for c in chunks], parse_tag_fields(["context: $.retrieval.context"])
@@ -102,72 +109,128 @@ def test_kb_context_applies_a_pack_without_a_model(kb, tmp_path):
     assert kb_context.main(args) == 1
 
 
-def _run(kb, tmp_path, name, **options):
+TARGETS = ["sidematter", "frontmatter"]
+
+
+def _run(kb, tmp_path, name, target="sidematter", **options):
     model = fake_model()
     cache = AnswerCache(tmp_path / name, model.usage)
-    contexts = kb_context.contextualize_folder(kb, model, cache, workers=2, **options)
-    kb_context.apply_contexts(kb, contexts)
+    contexts = kb_context.contextualize_folder(
+        kb, model, cache, workers=2, target=target, **options
+    )
+    kb_context.apply_contexts(kb, contexts, target=target)
     return contexts, model.usage.calls
 
 
-def test_kb_context_writes_the_crc_and_skips_unchanged_pages(kb, tmp_path):
-    contexts, calls = _run(kb, tmp_path, "one")
+def _snapshot(kb):
+    return {p.name: p.read_text("utf-8") for p in sorted(kb.iterdir())}
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_writes_the_crc_and_skips_unchanged_pages(kb, tmp_path, target):
+    contexts, calls = _run(kb, tmp_path, "one", target)
     assert contexts and calls
     for name in contexts:
         text = (kb / name).read_text(encoding="utf-8")
-        assert read_front_matter(text)["crc"] == page_crc(text)
-    before = {p.name: p.read_text("utf-8") for p in kb.glob("*.md")}
-    again, calls = _run(kb, tmp_path, "two")
+        assert read_target(kb / name, target)["crc"] == page_crc(text)
+    before = _snapshot(kb)
+    again, calls = _run(kb, tmp_path, "two", target)
     assert again == {} and calls == 0
-    assert {p.name: p.read_text("utf-8") for p in kb.glob("*.md")} == before
-    forced, calls = _run(kb, tmp_path, "three", force=True)
+    assert _snapshot(kb) == before
+    forced, calls = _run(kb, tmp_path, "three", target, force=True)
     assert set(forced) == set(contexts) and calls
 
 
-def test_kb_context_regenerates_an_edited_page_and_updates_its_crc(kb, tmp_path):
-    _run(kb, tmp_path, "one")
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_regenerates_an_edited_page_and_updates_its_crc(
+    kb, tmp_path, target
+):
+    _run(kb, tmp_path, "one", target)
     page = kb / "deploy-runbook.md"
-    old = read_front_matter(page.read_text("utf-8"))["crc"]
+    old = read_target(page, target)["crc"]
     page.write_text(page.read_text("utf-8") + "\nA new paragraph.\n", "utf-8")
-    again, _ = _run(kb, tmp_path, "two")
+    again, _ = _run(kb, tmp_path, "two", target)
     assert list(again) == ["deploy-runbook.md"]
-    assert read_front_matter(page.read_text("utf-8"))["crc"] != old
+    assert read_target(page, target)["crc"] != old
 
 
-def test_kb_context_a_page_without_crc_is_tagged_and_gains_one(kb, tmp_path):
-    _run(kb, tmp_path, "one")
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_a_page_without_crc_is_tagged_and_gains_one(kb, tmp_path, target):
+    _run(kb, tmp_path, "one", target)
     page = kb / "deploy-runbook.md"
-    page.write_text(set_front_matter_key(page.read_text("utf-8"), "crc", None))
-    again, _ = _run(kb, tmp_path, "two")
+    _drop_key(page, target, "crc")
+    again, _ = _run(kb, tmp_path, "two", target)
     assert list(again) == ["deploy-runbook.md"]
-    assert "crc" in read_front_matter(page.read_text("utf-8"))
+    assert "crc" in read_target(page, target)
 
 
-def test_kb_context_a_matching_crc_with_a_missing_context_is_not_skipped(kb, tmp_path):
-    _run(kb, tmp_path, "one")
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_a_matching_crc_with_a_missing_context_is_not_skipped(
+    kb, tmp_path, target
+):
+    _run(kb, tmp_path, "one", target)
     page = kb / "deploy-runbook.md"
-    page.write_text(set_front_matter_key(page.read_text("utf-8"), "sections", None))
-    again, _ = _run(kb, tmp_path, "two")
+    _drop_key(page, target, "sections")
+    again, _ = _run(kb, tmp_path, "two", target)
     assert list(again) == ["deploy-runbook.md"]
 
 
-def test_kb_context_pack_does_not_write_the_crc(kb, tmp_path):
+def _drop_key(page, target, key):
+    if target == "sidematter":
+        write_sidematter(page, {key: None})
+    else:
+        page.write_text(set_front_matter_key(page.read_text("utf-8"), key, None))
+
+
+def test_kb_context_writes_the_sidematter_by_default_and_leaves_the_page(kb, tmp_path):
+    page = kb / "deploy-runbook.md"
+    before = page.read_bytes()
+    _run(kb, tmp_path, "one")
+    assert page.read_bytes() == before
+    side = read_sidematter(page)
+    assert set(side) == {"sections", "crc"}
+    assert (kb / "deploy-runbook.md.sidematter.yaml").is_file()
+    assert (
+        read_front_matter(before.decode()).keys()
+        == read_front_matter(page.read_text("utf-8")).keys()
+    )
+
+
+def test_kb_context_to_front_matter_creates_no_sidematter(kb, tmp_path):
+    _run(kb, tmp_path, "one", "frontmatter")
+    assert not list(kb.glob("*.sidematter.yaml"))
+
+
+def test_kb_context_touches_only_its_own_keys_in_the_sidematter(kb, tmp_path):
+    page = kb / "deploy-runbook.md"
+    write_sidematter(page, {"owner": "platform"})
+    _run(kb, tmp_path, "one")
+    side = read_sidematter(page)
+    assert side["owner"] == "platform" and "sections" in side
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_pack_does_not_write_the_crc(kb, tmp_path, target):
     work = tmp_path / "work"
-    argv = [str(kb), "--work", str(work), "--model", "x"]
+    argv = [str(kb), "--work", str(work), "--model", "x", "--write-to", target]
     pack = tmp_path / "pack.json"
     contexts = kb_context.contextualize_folder(
         kb, fake_model(), AnswerCache(tmp_path / "c", fake_model().usage)
     )
     pack.write_text(json.dumps({"contexts": contexts}))
     assert kb_context.main([*argv, "--from-pack", str(pack)]) == 0
-    assert "crc" not in read_front_matter((kb / "deploy-runbook.md").read_text("utf-8"))
+    meta = read_target(kb / "deploy-runbook.md", target)
+    assert "crc" not in meta and "sections" in meta
 
 
-def test_kb_context_check_lists_pages_without_a_current_crc(kb, tmp_path, capsys):
-    argv = [str(kb), "--work", str(tmp_path / "w"), "--check"]
+@pytest.mark.parametrize("target", TARGETS)
+def test_kb_context_check_lists_pages_without_a_current_crc(
+    kb, tmp_path, capsys, target
+):
+    argv = [str(kb), "--work", str(tmp_path / "w"), "--check", "--write-to", target]
     assert kb_context.main(argv) == 1
     assert "deploy-runbook.md" in capsys.readouterr().out
-    _run(kb, tmp_path, "one")
+    _run(kb, tmp_path, "one", target)
     assert kb_context.main(argv) == 0
     page = kb / "deploy-runbook.md"
     page.write_text(page.read_text("utf-8") + "\nEdited.\n", "utf-8")

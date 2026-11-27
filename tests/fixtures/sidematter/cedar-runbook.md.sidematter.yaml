@@ -1,0 +1,12 @@
+owner: platform
+product: Beacon
+retrieval:
+  kind: runbook
+  product: Cedar
+sections:
+  cedar-runbook/rollback:
+    retrieval:
+      context: How to roll back a failed Cedar release, after the canary step.
+  cedar-runbook/missing:
+    retrieval:
+      context: Matches no section.

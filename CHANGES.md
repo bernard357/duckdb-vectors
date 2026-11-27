@@ -5,6 +5,14 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
 
+Sidematter: a YAML file named `<document>.sidematter.yaml` next to a document,
+merged into the metadata of its chunks by the Markdown and PDF chunkers, with
+the native metadata winning on a collision. A PDF sidematter keys per-page
+entries under `pages`. `kb-context` and `kb-tags` now write their tags and
+`crc` there by default (`--write-to frontmatter` keeps the old behavior), and
+`make kb-sidematter` moves `retrieval`, `sections` and `crc` out of existing
+front matter (`--reverse` moves them back).
+
 `kb-context` and `kb-tags` write a top-level `crc` in each page's front matter,
 the CRC32 of the page body, and skip pages whose `crc` still matches and that
 are already tagged. `--force` ignores it, and `kb-context --check` lists the

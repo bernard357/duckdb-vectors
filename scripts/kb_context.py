@@ -3,8 +3,10 @@
 This is Anthropic's Contextual Retrieval moved upstream: a language model reads
 each page once and writes, for each of its sections, the short context that
 situates the section within the page. The prompt is Anthropic's, word for word.
-The contexts are stored in the page's own front matter, under the reserved
-``sections`` mapping keyed by ``section_path``::
+The contexts are stored in the sidematter file next to the page
+(``page.md.sidematter.yaml``), or with ``--write-to frontmatter`` in the page's
+own front matter, under the reserved ``sections`` mapping keyed by
+``section_path``::
 
     sections:
       setup/retries:
@@ -22,8 +24,8 @@ content, so a re-run costs nothing and an edited page costs one page.
     $ .venv/bin/python -m scripts.kb_context FOLDER --work DIR [--dry-run]
     $ make kb-context KB=path/to/pages KB_ARGS="--from-pack PACK"  # no model
 
-The script rewrites the ``sections`` key of the pages it is given and nothing
-else; it never commits. Review the change before committing it.
+The script rewrites the ``sections`` and ``crc`` keys of the file it writes to
+and nothing else; it never commits. Review the change before committing it.
 """
 
 import argparse
@@ -34,22 +36,27 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from development.curation import (
+    CRC_KEY,
     DEFAULT_MODEL,
     DEFAULT_REGION,
     LEGACY_NAMESPACE,
     NAMESPACE,
+    TARGETS,
     AnswerCache,
     BatchQueue,
     Deferred,
     Model,
     is_current,
     load_prompt,
+    page_crc,
     pages,
     read_front_matter,
+    read_target,
     set_crc,
     set_front_matter_key,
     split_front_matter,
     write_json,
+    write_sidematter,
 )
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 
@@ -166,11 +173,14 @@ def contextualize_folder(
     workers: int = 8,
     max_document_chars: int | None = None,
     force: bool = False,
+    target: str = "sidematter",
 ) -> dict[str, dict[str, str]]:
     """``{page: {section_path: context}}`` for every page of the folder.
 
     A page whose ``crc`` matches its body and whose sections all have a context
-    is left out, unless ``force``: it was tagged for this text already.
+    is left out, unless ``force``: it was tagged for this text already. The
+    ``crc`` and the contexts are read from ``target``, the file the contexts
+    are written to.
     """
     files = pages(folder)
 
@@ -178,7 +188,7 @@ def contextualize_folder(
         text = path.read_text(encoding="utf-8")
         chunker = MarkdownChunker()
         try:
-            if not force and is_current(text, has_all_contexts(chunker, text)):
+            if not force and page_is_current(path, text, chunker, target):
                 return None
             return contexts_for_page(text, chunker, model, cache, max_document_chars)
         finally:
@@ -193,9 +203,28 @@ def contextualize_folder(
     }
 
 
-def has_all_contexts(chunker: MarkdownChunker, text: str) -> bool:
-    """Whether every section of the page has a context in its front matter."""
-    sections = read_front_matter(text).get("sections")
+def page_is_current(
+    path: Path, text: str, chunker: MarkdownChunker, target: str
+) -> bool:
+    """Whether the crc in ``target`` matches and every section has a context."""
+    meta = read_target(path, target)
+    complete = has_all_contexts(chunker, text, meta)
+    if target == "sidematter":
+        return is_current(text, complete, str(meta.get(CRC_KEY, "")))
+    return is_current(text, complete)
+
+
+def has_all_contexts(
+    chunker: MarkdownChunker, text: str, meta: dict | None = None
+) -> bool:
+    """Whether every section of the page has a context in ``meta``.
+
+    ``meta`` is the mapping read from the file the contexts live in; it
+    defaults to the page's front matter.
+    """
+    if meta is None:
+        meta = read_front_matter(text)
+    sections = meta.get("sections")
     if not isinstance(sections, dict):
         return False
     for path in page_sections(chunker, text):
@@ -206,27 +235,41 @@ def has_all_contexts(chunker: MarkdownChunker, text: str) -> bool:
     return True
 
 
-def stale_pages(folder: Path) -> list[str]:
-    """Pages whose ``crc`` is missing or differs from the CRC of their body."""
-    return [
-        str(path.relative_to(folder))
-        for path in pages(folder)
-        if not is_current(path.read_text(encoding="utf-8"), True)
-    ]
+def stale_pages(folder: Path, target: str = "sidematter") -> list[str]:
+    """Pages whose ``crc`` in ``target`` is missing or differs from their body."""
+    stale = []
+    for path in pages(folder):
+        text = path.read_text(encoding="utf-8")
+        stored = read_target(path, target).get(CRC_KEY)
+        if not is_current(text, True, "" if stored is None else str(stored)):
+            stale.append(str(path.relative_to(folder)))
+    return stale
 
 
 def apply_contexts(
-    folder: Path, contexts: dict[str, dict[str, str]], stamp: bool = True
+    folder: Path,
+    contexts: dict[str, dict[str, str]],
+    stamp: bool = True,
+    target: str = "sidematter",
 ) -> int:
-    """Write the contexts into the pages' front matter; returns pages changed.
+    """Write the contexts into ``target``; returns the files changed.
 
-    With ``stamp``, each page also gets the ``crc`` of its body. A pack is not
-    stamped: its contexts were not written for the text in this folder.
+    ``target`` is ``sidematter``, the file next to each page, or ``frontmatter``,
+    the page itself. With ``stamp``, the ``crc`` of the page body is written
+    with them. A pack is not stamped: its contexts were not written for the
+    text in this folder.
     """
     changed = 0
     for name, page_contexts in contexts.items():
         path = folder / name
         text = path.read_text(encoding="utf-8")
+        if target == "sidematter":
+            merged = merge_sections(read_target(path, target), page_contexts)
+            values = {"sections": merged or None}
+            if stamp:
+                values[CRC_KEY] = page_crc(text)
+            changed += write_sidematter(path, values)
+            continue
         merged = merge_sections(read_front_matter(text), page_contexts)
         updated = set_front_matter_key(text, "sections", merged or None)
         if stamp:
@@ -245,7 +288,13 @@ def load_pack(path: Path) -> dict:
     return json.loads(raw)
 
 
-def apply_pack(folder: Path, work: Path, pack_path: Path, dry_run: bool) -> int:
+def apply_pack(
+    folder: Path,
+    work: Path,
+    pack_path: Path,
+    dry_run: bool,
+    target: str = "sidematter",
+) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
     Every page and section of the pack has to exist in ``folder``, else nothing
@@ -273,7 +322,9 @@ def apply_pack(folder: Path, work: Path, pack_path: Path, dry_run: bool) -> int:
     report["pack"] = str(pack_path)
     write_json(work / "contexts.json", pack)
     if not dry_run:
-        report["pages_changed"] = apply_contexts(folder, contexts, stamp=False)
+        report["pages_changed"] = apply_contexts(
+            folder, contexts, stamp=False, target=target
+        )
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -305,6 +356,13 @@ def main(argv: list[str] | None = None) -> int:
         help="write the contexts to WORK/contexts.json only, not into the pages",
     )
     parser.add_argument(
+        "--write-to",
+        choices=TARGETS,
+        default="sidematter",
+        help="where the contexts and the crc go: the sidematter file next to each "
+        "page (default) or the page's own front matter",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="ignore the page 'crc' and write the contexts of every page again",
@@ -325,9 +383,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.from_pack is not None:
-        return apply_pack(args.folder, args.work, args.from_pack, args.dry_run)
+        return apply_pack(
+            args.folder, args.work, args.from_pack, args.dry_run, args.write_to
+        )
     if args.check:
-        stale = stale_pages(args.folder)
+        stale = stale_pages(args.folder, args.write_to)
         for name in stale:
             print(name)
         print(f"{len(stale)} pages without a current crc", file=sys.stderr)
@@ -336,7 +396,13 @@ def main(argv: list[str] | None = None) -> int:
     model = Model(args.model, args.region, batch=queue)
     cache = AnswerCache(args.work / "cache" / "context", model.usage)
     contexts = contextualize_folder(
-        args.folder, model, cache, args.workers, args.max_document_chars, args.force
+        args.folder,
+        model,
+        cache,
+        args.workers,
+        args.max_document_chars,
+        args.force,
+        args.write_to,
     )
     sizes = sorted(
         len(text.split()) for page in contexts.values() for text in page.values()
@@ -361,7 +427,9 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     write_json(args.work / "contexts.json", {**report, "contexts": contexts})
     if not args.dry_run:
-        report["pages_changed"] = apply_contexts(args.folder, contexts)
+        report["pages_changed"] = apply_contexts(
+            args.folder, contexts, target=args.write_to
+        )
     write_json(args.work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0

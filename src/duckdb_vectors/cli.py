@@ -41,7 +41,7 @@ _TAG_FIELDS_OPTION = typer.Option(
     "--tag-field",
     help=(
         "Tag to embed with each chunk, as 'label: $.path' read from the "
-        "frontmatter. Repeat for several tags."
+        "frontmatter or sidematter file. Repeat for several tags."
     ),
 )
 

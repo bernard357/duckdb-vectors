@@ -82,6 +82,21 @@ $ make kb-context KB=pages
 $ make kb-tags KB=pages
 ```
 
+The scripts write the tags to a sidematter file next to each page, such as `retry-policy.md.sidematter.yaml`, so the pages stay as people wrote them. A PDF file has no front matter, but it can carry a sidematter file as well. Its top-level keys apply to the whole document, and its `pages` mapping, keyed by 1-based page number, applies to the chunks of one page:
+
+```yaml
+# annual-report-2025.pdf.sidematter.yaml
+retrieval:
+  company: Cedar Holdings
+  period: FY2025
+pages:
+  12:
+    retrieval:
+      context: The segment revenue table of the 2025 annual report of Cedar Holdings.
+```
+
+The document information of the PDF file wins over the sidematter file when the same key is in both. `kb-context` and `kb-tags` write for Markdown pages only; a PDF sidematter file is written by hand or by another tool.
+
 The [tagging procedure](tag-knowledge-base-procedure) is the sub-procedure for this step: it builds a validation set, writes the contexts and tags, and measures whether they help. The [tagged retrieval workbook](tagged-retrieval-workbook) answers the questions that come up when you choose and control tags.
 
 ## Step 4: prefix chunks with tags before embedding
