@@ -6,6 +6,9 @@ import json
 from development.curation import (
     AnswerCache,
     chunk_folder,
+    page_crc,
+    read_front_matter,
+    set_front_matter_key,
 )
 from development.kb_testing import TAGGED as FIXTURES
 from development.kb_testing import fake_model
@@ -24,7 +27,7 @@ def test_kb_context_writes_section_contexts_that_the_projection_reads(kb, tmp_pa
     assert calls == sum(len(page) for page in contexts.values())
     assert kb_context.apply_contexts(kb, contexts) == len(contexts)
     # A second run is served from the cache and changes nothing.
-    again = kb_context.contextualize_folder(kb, model, cache, workers=2)
+    again = kb_context.contextualize_folder(kb, model, cache, workers=2, force=True)
     assert again == contexts and model.usage.calls == calls
     assert kb_context.apply_contexts(kb, again) == 0
     chunks = chunk_folder(kb)
@@ -97,3 +100,76 @@ def test_kb_context_applies_a_pack_without_a_model(kb, tmp_path):
     contexts[page]["no-such-section"] = "stale"
     pack.write_bytes(gzip.compress(json.dumps({"contexts": contexts}).encode()))
     assert kb_context.main(args) == 1
+
+
+def _run(kb, tmp_path, name, **options):
+    model = fake_model()
+    cache = AnswerCache(tmp_path / name, model.usage)
+    contexts = kb_context.contextualize_folder(kb, model, cache, workers=2, **options)
+    kb_context.apply_contexts(kb, contexts)
+    return contexts, model.usage.calls
+
+
+def test_kb_context_writes_the_crc_and_skips_unchanged_pages(kb, tmp_path):
+    contexts, calls = _run(kb, tmp_path, "one")
+    assert contexts and calls
+    for name in contexts:
+        text = (kb / name).read_text(encoding="utf-8")
+        assert read_front_matter(text)["crc"] == page_crc(text)
+    before = {p.name: p.read_text("utf-8") for p in kb.glob("*.md")}
+    again, calls = _run(kb, tmp_path, "two")
+    assert again == {} and calls == 0
+    assert {p.name: p.read_text("utf-8") for p in kb.glob("*.md")} == before
+    forced, calls = _run(kb, tmp_path, "three", force=True)
+    assert set(forced) == set(contexts) and calls
+
+
+def test_kb_context_regenerates_an_edited_page_and_updates_its_crc(kb, tmp_path):
+    _run(kb, tmp_path, "one")
+    page = kb / "deploy-runbook.md"
+    old = read_front_matter(page.read_text("utf-8"))["crc"]
+    page.write_text(page.read_text("utf-8") + "\nA new paragraph.\n", "utf-8")
+    again, _ = _run(kb, tmp_path, "two")
+    assert list(again) == ["deploy-runbook.md"]
+    assert read_front_matter(page.read_text("utf-8"))["crc"] != old
+
+
+def test_kb_context_a_page_without_crc_is_tagged_and_gains_one(kb, tmp_path):
+    _run(kb, tmp_path, "one")
+    page = kb / "deploy-runbook.md"
+    page.write_text(set_front_matter_key(page.read_text("utf-8"), "crc", None))
+    again, _ = _run(kb, tmp_path, "two")
+    assert list(again) == ["deploy-runbook.md"]
+    assert "crc" in read_front_matter(page.read_text("utf-8"))
+
+
+def test_kb_context_a_matching_crc_with_a_missing_context_is_not_skipped(kb, tmp_path):
+    _run(kb, tmp_path, "one")
+    page = kb / "deploy-runbook.md"
+    page.write_text(set_front_matter_key(page.read_text("utf-8"), "sections", None))
+    again, _ = _run(kb, tmp_path, "two")
+    assert list(again) == ["deploy-runbook.md"]
+
+
+def test_kb_context_pack_does_not_write_the_crc(kb, tmp_path):
+    work = tmp_path / "work"
+    argv = [str(kb), "--work", str(work), "--model", "x"]
+    pack = tmp_path / "pack.json"
+    contexts = kb_context.contextualize_folder(
+        kb, fake_model(), AnswerCache(tmp_path / "c", fake_model().usage)
+    )
+    pack.write_text(json.dumps({"contexts": contexts}))
+    assert kb_context.main([*argv, "--from-pack", str(pack)]) == 0
+    assert "crc" not in read_front_matter((kb / "deploy-runbook.md").read_text("utf-8"))
+
+
+def test_kb_context_check_lists_pages_without_a_current_crc(kb, tmp_path, capsys):
+    argv = [str(kb), "--work", str(tmp_path / "w"), "--check"]
+    assert kb_context.main(argv) == 1
+    assert "deploy-runbook.md" in capsys.readouterr().out
+    _run(kb, tmp_path, "one")
+    assert kb_context.main(argv) == 0
+    page = kb / "deploy-runbook.md"
+    page.write_text(page.read_text("utf-8") + "\nEdited.\n", "utf-8")
+    assert kb_context.main(argv) == 1
+    assert capsys.readouterr().out.strip().endswith("deploy-runbook.md")

@@ -42,9 +42,11 @@ from development.curation import (
     BatchQueue,
     Deferred,
     Model,
+    is_current,
     load_prompt,
     pages,
     read_front_matter,
+    set_crc,
     set_front_matter_key,
     split_front_matter,
     write_json,
@@ -163,20 +165,22 @@ def contextualize_folder(
     cache: AnswerCache,
     workers: int = 8,
     max_document_chars: int | None = None,
+    force: bool = False,
 ) -> dict[str, dict[str, str]]:
-    """``{page: {section_path: context}}`` for every page of the folder."""
+    """``{page: {section_path: context}}`` for every page of the folder.
+
+    A page whose ``crc`` matches its body and whose sections all have a context
+    is left out, unless ``force``: it was tagged for this text already.
+    """
     files = pages(folder)
 
-    def one(path: Path) -> dict[str, str]:
+    def one(path: Path) -> dict[str, str] | None:
+        text = path.read_text(encoding="utf-8")
         chunker = MarkdownChunker()
         try:
-            return contexts_for_page(
-                path.read_text(encoding="utf-8"),
-                chunker,
-                model,
-                cache,
-                max_document_chars,
-            )
+            if not force and is_current(text, has_all_contexts(chunker, text)):
+                return None
+            return contexts_for_page(text, chunker, model, cache, max_document_chars)
         finally:
             chunker.end_indexing()
 
@@ -185,17 +189,48 @@ def contextualize_folder(
     return {
         str(path.relative_to(folder)): contexts
         for path, contexts in zip(files, results, strict=True)
+        if contexts is not None
     }
 
 
-def apply_contexts(folder: Path, contexts: dict[str, dict[str, str]]) -> int:
-    """Write the contexts into the pages' front matter; returns pages changed."""
+def has_all_contexts(chunker: MarkdownChunker, text: str) -> bool:
+    """Whether every section of the page has a context in its front matter."""
+    sections = read_front_matter(text).get("sections")
+    if not isinstance(sections, dict):
+        return False
+    for path in page_sections(chunker, text):
+        entry = sections.get(path)
+        block = entry.get(NAMESPACE) if isinstance(entry, dict) else None
+        if not isinstance(block, dict) or not block.get(FIELD):
+            return False
+    return True
+
+
+def stale_pages(folder: Path) -> list[str]:
+    """Pages whose ``crc`` is missing or differs from the CRC of their body."""
+    return [
+        str(path.relative_to(folder))
+        for path in pages(folder)
+        if not is_current(path.read_text(encoding="utf-8"), True)
+    ]
+
+
+def apply_contexts(
+    folder: Path, contexts: dict[str, dict[str, str]], stamp: bool = True
+) -> int:
+    """Write the contexts into the pages' front matter; returns pages changed.
+
+    With ``stamp``, each page also gets the ``crc`` of its body. A pack is not
+    stamped: its contexts were not written for the text in this folder.
+    """
     changed = 0
     for name, page_contexts in contexts.items():
         path = folder / name
         text = path.read_text(encoding="utf-8")
         merged = merge_sections(read_front_matter(text), page_contexts)
         updated = set_front_matter_key(text, "sections", merged or None)
+        if stamp:
+            updated = set_crc(updated)
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             changed += 1
@@ -238,7 +273,7 @@ def apply_pack(folder: Path, work: Path, pack_path: Path, dry_run: bool) -> int:
     report["pack"] = str(pack_path)
     write_json(work / "contexts.json", pack)
     if not dry_run:
-        report["pages_changed"] = apply_contexts(folder, contexts)
+        report["pages_changed"] = apply_contexts(folder, contexts, stamp=False)
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -270,6 +305,17 @@ def main(argv: list[str] | None = None) -> int:
         help="write the contexts to WORK/contexts.json only, not into the pages",
     )
     parser.add_argument(
+        "--force",
+        action="store_true",
+        help="ignore the page 'crc' and write the contexts of every page again",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="list the pages whose 'crc' is missing or no longer matches the "
+        "text, with no model call; exit 1 if there are any",
+    )
+    parser.add_argument(
         "--from-pack",
         type=Path,
         default=None,
@@ -280,11 +326,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.from_pack is not None:
         return apply_pack(args.folder, args.work, args.from_pack, args.dry_run)
+    if args.check:
+        stale = stale_pages(args.folder)
+        for name in stale:
+            print(name)
+        print(f"{len(stale)} pages without a current crc", file=sys.stderr)
+        return 1 if stale else 0
     queue = BatchQueue(args.work / "batch") if args.batch else None
     model = Model(args.model, args.region, batch=queue)
     cache = AnswerCache(args.work / "cache" / "context", model.usage)
     contexts = contextualize_folder(
-        args.folder, model, cache, args.workers, args.max_document_chars
+        args.folder, model, cache, args.workers, args.max_document_chars, args.force
     )
     sizes = sorted(
         len(text.split()) for page in contexts.values() for text in page.values()

@@ -31,17 +31,20 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from development.curation import (
+    CRC_KEY,
     DEFAULT_MODEL,
     DEFAULT_REGION,
     LEGACY_NAMESPACE,
     NAMESPACE,
     AnswerCache,
     Model,
+    is_current,
     load_prompt,
     pages,
     parse_json_answer,
     read_front_matter,
     read_json,
+    set_crc,
     set_front_matter_key,
     split_front_matter,
     write_json,
@@ -59,7 +62,7 @@ REVIEW_PAGES = 30
 SENTINELS = frozenset(
     {"other", "none", "n/a", "na", "unknown", "null", "general", "not applicable"}
 )
-RESERVED = frozenset({NAMESPACE, LEGACY_NAMESPACE, "sections"})
+RESERVED = frozenset({NAMESPACE, LEGACY_NAMESPACE, "sections", CRC_KEY})
 logger = logging.getLogger(__name__)
 
 
@@ -232,16 +235,38 @@ def tag_page(
     return answer
 
 
+def has_tags(text: str) -> bool:
+    """Whether the page already holds derived tags under ``retrieval``."""
+    block = read_front_matter(text).get(NAMESPACE)
+    return isinstance(block, dict) and bool(block)
+
+
 def tag_folder(
-    folder: Path, schema: Schema, model: Model, cache: AnswerCache, workers: int = 8
+    folder: Path,
+    schema: Schema,
+    model: Model,
+    cache: AnswerCache,
+    workers: int = 8,
+    force: bool = False,
 ) -> tuple[dict, dict]:
     """Tag every page twice; returns ``(tags, agreement)``.
+
+    A page whose ``crc`` matches its body and that already holds derived tags is
+    left out, unless ``force``: it was tagged for this text already.
 
     ``tags`` maps each page to the first pass's clean values, with ``None``
     where the two passes disagree. ``agreement`` is, per field, the share of
     pages where both passes gave the same clean value (both empty counts).
     """
-    files = pages(folder)
+    files = [
+        path
+        for path in pages(folder)
+        if force
+        or not is_current(
+            path.read_text(encoding="utf-8"),
+            has_tags(path.read_text(encoding="utf-8")),
+        )
+    ]
 
     def both(path: Path) -> tuple[dict, dict]:
         return (
@@ -329,6 +354,7 @@ def apply_tags(folder: Path, tags: dict, keep: list[str]) -> int:
             rest = {k: v for k, v in legacy.items() if k not in keep}
             if rest != legacy:
                 updated = set_front_matter_key(updated, LEGACY_NAMESPACE, rest or None)
+        updated = set_crc(updated)
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             changed += 1
@@ -353,6 +379,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--region", default=DEFAULT_REGION)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--min-agreement", type=float, default=MIN_AGREEMENT)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="ignore the page 'crc' and tag every page again (step tag)",
+    )
     parser.add_argument("--keep", nargs="+", default=None, help="fields to apply")
     args = parser.parse_args(argv)
     schema_file = args.work / "schema.json"
@@ -379,7 +410,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.step == "tag":
         model = Model(schema.model, args.region)
         cache = AnswerCache(args.work / "cache" / "tags", model.usage)
-        tags, agreement = tag_folder(args.folder, schema, model, cache)
+        tags, agreement = tag_folder(
+            args.folder, schema, model, cache, force=args.force
+        )
         kept = [f for f, share in agreement.items() if share >= args.min_agreement]
         write_json(
             tags_file,

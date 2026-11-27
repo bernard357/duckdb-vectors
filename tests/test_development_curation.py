@@ -60,3 +60,17 @@ def test_set_front_matter_key_rewrites_only_that_key():
         "owner": "bob",
     }
     assert set_front_matter_key("# A\n", "k", 1).startswith("---\nk: 1\n---\n")
+
+
+def test_page_crc_ignores_front_matter_line_endings_and_trailing_space():
+    from development.curation import page_crc, read_front_matter, set_crc
+
+    plain = "---\ntitle: A\n---\nHello  \nWorld\n"
+    assert page_crc(plain) == page_crc("Hello\r\nWorld")
+    assert page_crc(plain) == page_crc("---\ntitle: B\n---\nHello\nWorld\n")
+    assert page_crc(plain) != page_crc("Hello\nWorld!")
+    value = page_crc(plain)
+    assert len(value) == 8 and int(value, 16) >= 0
+    stamped = set_crc(plain)
+    assert read_front_matter(stamped) == {"title": "A", "crc": value}
+    assert page_crc(stamped) == value

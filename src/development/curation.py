@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import threading
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,8 @@ from duckdb_vectors.models import Chunk
 # #66 the key was ``llm``; the scripts migrate the fields they wrote there.
 NAMESPACE = "retrieval"
 LEGACY_NAMESPACE = "llm"
+# Top-level front matter key holding the CRC of the page body at tagging time.
+CRC_KEY = "crc"
 DEFAULT_MODEL = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 DEFAULT_REGION = "eu-central-1"
 # USD per million tokens for Claude Haiku 4.5 on Bedrock: input, output, cache
@@ -329,6 +332,34 @@ def set_front_matter_key(text: str, key: str, value: Any) -> str:
     if not kept:
         return body
     return "---\n" + "\n".join(kept) + "\n---\n" + body
+
+
+def page_crc(text: str) -> str:
+    """The CRC32 of a page body, as 8 hex digits.
+
+    The front matter is left out, so writing tags or the CRC never changes it.
+    Line endings are normalized and trailing whitespace is stripped, so that
+    formatting noise does not count as an edit.
+    """
+    _, body = split_front_matter(text)
+    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    normalized = "\n".join(line.rstrip() for line in lines).rstrip("\n")
+    return f"{zlib.crc32(normalized.encode('utf-8')):08x}"
+
+
+def is_current(text: str, complete: bool) -> bool:
+    """Whether the stored ``crc`` matches the body and the page is ``complete``.
+
+    ``complete`` says the page already holds what the caller would write, so a
+    match alone never hides work that another command has not done yet.
+    """
+    stored = read_front_matter(text).get(CRC_KEY)
+    return complete and isinstance(stored, str) and stored == page_crc(text)
+
+
+def set_crc(text: str) -> str:
+    """Return the page with its top-level ``crc`` set to the CRC of its body."""
+    return set_front_matter_key(text, CRC_KEY, page_crc(text))
 
 
 class _SheetDumper(yaml.SafeDumper):

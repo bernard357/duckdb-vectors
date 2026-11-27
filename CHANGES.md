@@ -3,6 +3,13 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
+## Unreleased
+
+`kb-context` and `kb-tags` write a top-level `crc` in each page's front matter,
+the CRC32 of the page body, and skip pages whose `crc` still matches and that
+are already tagged. `--force` ignores it, and `kb-context --check` lists the
+pages whose `crc` is missing or stale, with no model call.
+
 ## v261119
 
 Tagged retrieval: chunks embedded with tags and section contexts read from the

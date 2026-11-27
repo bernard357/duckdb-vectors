@@ -15,12 +15,13 @@ The scripts live in `scripts/kb_*.py` and run through `make` targets from a clon
 
 ## What does it change in the pages?
 
-A page keeps its own front matter. The scripts add two reserved keys and touch nothing else:
+A page keeps its own front matter. The scripts add three reserved keys and touch nothing else:
 
 ```yaml
 ---
 title: Retry policy
 owner: platform
+crc: 3f9a1c02             # fingerprint of the page text, written by the scripts
 retrieval:                 # page tags derived by kb-tags
   framework_or_tool: CDK
   language_or_runtime: Python
@@ -81,6 +82,16 @@ $ make kb-validation KB=pages STEP=kappa
 
 `kappa` reports Cohen's κ between you and the judge, on the 0 to 2 grades and on golden or not. Golden or not is what Pass@k uses; if its κ is below 0.6, revise the judge prompt (`fixtures/prompts/relevance-judge.v*.md`) and judge again before trusting any number.
 
+### How do the scripts know a page changed?
+
+Each script that writes tags also writes a top-level `crc`: the CRC32 of the page body, as 8 hex digits. The front matter is left out, so writing tags or the `crc` never changes it. Line endings and trailing spaces are normalized first, so formatting noise is not an edit.
+
+On the next run, a script skips a page when the stored `crc` matches the current body and the page already holds what the script writes: a context for every section for `kb-context`, a `retrieval` block for `kb-tags`. A page with no `crc`, as pages tagged before this key existed, is tagged as before and gains one. `--force` ignores the `crc`. If you change `--max-document-chars` or the tag schema, use `--force`: the `crc` covers the text, not the settings.
+
+The `crc` covers the whole body, so a typo fix retags the whole page, and an edit to front matter values does not. There is a single `crc`: if you edit a page and run only one command, it updates the `crc` and the other command then skips the page with stale tags. After editing pages, run both commands, or add `--force` to the second one.
+
+`make kb-context KB=pages KB_ARGS="--check"` lists the pages whose `crc` is missing or differs from the text, with no model call, and exits 1 if there are any. Use it to gate a pull request.
+
 ## Step 2: write the section contexts
 
 ```shell
@@ -88,7 +99,7 @@ $ make kb-context KB=pages KB_ARGS="--dry-run"
 $ make kb-context KB=pages
 ```
 
-For each section, the model reads the whole page and writes the short context that situates the section in it, with Anthropic's prompt word for word. The page is sent once as a cached prompt prefix and read from the cache for its other sections. `--dry-run` writes the contexts to `WORK/contexts.json` only; without it they go into each page's `sections` key. A page much longer than the model needs, such as a 300-page filing, can be bounded with `KB_ARGS="--max-document-chars 12000"`: the model then sees the opening of the page and the neighbourhood of the section instead of the whole page. For a large folder, add `--batch`.
+For each section, the model reads the whole page and writes the short context that situates the section in it, with Anthropic's prompt word for word. The page is sent once as a cached prompt prefix and read from the cache for its other sections. Pages whose `crc` is current are skipped. `--dry-run` writes the contexts to `WORK/contexts.json` only; without it they go into each page's `sections` key. A page much longer than the model needs, such as a 300-page filing, can be bounded with `KB_ARGS="--max-document-chars 12000"`: the model then sees the opening of the page and the neighbourhood of the section instead of the whole page. For a large folder, add `--batch`.
 
 ## Step 3: derive page tags
 
@@ -100,7 +111,7 @@ $ make kb-tags KB=pages STEP=tag
 $ make kb-tags KB=pages STEP=apply KB_ARGS="--keep framework_or_tool language_or_runtime"
 ```
 
-`discover` shows the model a sample of pages, stratified by folder and length, and the dev questions, and writes the proposed fields to `WORK/schema.json`. `tag` tags every page twice, the second time with the fields in reverse order, drops fields whose two passes agree on under 80% of pages, and writes `WORK/review.yaml`: 30 pages per field for you to mark `correct` yes or no. `apply` writes the fields you keep under `retrieval`. Choose which to keep on the dev split (next step), not on how plausible they look.
+`discover` shows the model a sample of pages, stratified by folder and length, and the dev questions, and writes the proposed fields to `WORK/schema.json`. `tag` tags every page twice, the second time with the fields in reverse order, drops fields whose two passes agree on under 80% of pages, and writes `WORK/review.yaml`: 30 pages per field for you to mark `correct` yes or no. `tag` skips pages whose `crc` is current and that already have a `retrieval` block. `apply` writes the fields you keep under `retrieval`, and the `crc`. Choose which to keep on the dev split (next step), not on how plausible they look.
 
 ## Step 4: measure the tags
 
