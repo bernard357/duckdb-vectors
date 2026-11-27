@@ -3,6 +3,10 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
+## Unreleased
+### Changed
+- Package metadata: SPDX `license = "MIT"` with `license-files` (PEP 639),
+  development status Beta, and refreshed trove classifiers.
 ## v261127
 
 Sidematter files carry tags and metadata next to a document, `kb-context` and
