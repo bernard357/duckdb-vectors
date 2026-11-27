@@ -3,20 +3,26 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
-## Unreleased
+## v261127
 
-Sidematter: a YAML file named `<document>.sidematter.yaml` next to a document,
-merged into the metadata of its chunks by the Markdown and PDF chunkers, with
-the native metadata winning on a collision. A PDF sidematter keys per-page
-entries under `pages`. `kb-context` and `kb-tags` now write their tags and
-`crc` there by default (`--write-to frontmatter` keeps the old behavior), and
-`make kb-sidematter` moves `retrieval`, `sections` and `crc` out of existing
-front matter (`--reverse` moves them back).
+Sidematter files carry tags and metadata next to a document, `kb-context` and
+`kb-tags` skip unchanged pages through a front matter `crc`, and a new procedure
+reproduces the tagged retrieval benchmark.
 
-`kb-context` and `kb-tags` write a top-level `crc` in each page's front matter,
-the CRC32 of the page body, and skip pages whose `crc` still matches and that
-are already tagged. `--force` ignores it, and `kb-context --check` lists the
-pages whose `crc` is missing or stale, with no model call.
+### Added
+
+- __Sidematter.__ `<document>.sidematter.yaml` next to a document, merged into
+  the metadata of its chunks by the Markdown and PDF chunkers; native metadata
+  wins on collision. A PDF sidematter keys per-page entries under `pages`.
+- __Tags and `crc` in sidematter.__ `kb-context` and `kb-tags` write there by
+  default (`--write-to frontmatter` keeps the old behavior). `make kb-sidematter`
+  moves `retrieval`, `sections` and `crc` out of front matter (`--reverse`
+  moves them back).
+- __Skip unchanged pages.__ A top-level `crc` (CRC32 of the page body) lets both
+  scripts skip pages already tagged. `--force` ignores it. `kb-context --check`
+  lists pages whose `crc` is missing or stale, with no model call.
+- __Reproduction procedure.__ `documentation/reproduce-tagged-retrieval-procedure.md`
+  explains how to reproduce the tagged retrieval benchmark.
 
 ## v261119
 
