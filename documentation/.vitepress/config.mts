@@ -68,6 +68,10 @@ export default withMermaid(
               text: 'Inspect a knowledge base',
               link: '/inspect-knowledge-base-procedure',
             },
+            {
+              text: 'Reproduce the tagged benchmark',
+              link: '/reproduce-tagged-retrieval-procedure',
+            },
           ],
         },
         {
