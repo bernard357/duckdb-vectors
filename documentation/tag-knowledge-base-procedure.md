@@ -10,6 +10,7 @@ The scripts live in `scripts/kb_*.py` and run through `make` targets from a clon
 - [Step 2: write the section contexts](#step-2-write-the-section-contexts)
 - [Step 3: derive page tags](#step-3-derive-page-tags)
 - [Step 4: measure the tags](#step-4-measure-the-tags)
+- [How to tag PDF files?](#how-to-tag-pdf-files)
 - [How to use batch inference?](#how-to-use-batch-inference)
 - [What does it cost?](#what-does-it-cost)
 
@@ -141,6 +142,35 @@ $ make kb-evaluate KB=pages KB_ARGS="--split dev \
 ```
 
 A tag set is `NAME=label: $.path;label: $.path`. Results go to `WORK/results/`. Iterate on dev; when the choice is made, run `--split test` once and report that. Then go back to [step 4 of the build procedure](build-knowledge-base-procedure#step-4-prefix-chunks-with-tags-before-embedding) and index with the chosen tags, for example `--tag-field "context: $.retrieval.context" --tag-bm25`. To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
+
+## How to tag PDF files?
+
+`kb-context` and `kb-tags` tag PDF files in the same run as Markdown pages: they list both kinds together, so a mixed folder needs no separate command. A PDF has no front matter and the scripts never modify it, so everything goes to its sidematter file, whatever `--write-to` says:
+
+```text
+reports/
+  annual-report.pdf
+  annual-report.pdf.sidematter.yaml
+```
+
+```yaml
+# annual-report.pdf.sidematter.yaml
+crc: 333db27a              # CRC32 of the bytes of the PDF file
+retrieval:                 # document tags derived by kb-tags
+  product: Cedar
+pages:                     # per-page metadata, keyed by the 1-based page number
+  1:
+    retrieval:
+      context: The opening page of the Beacon annual report 2024, which ...
+```
+
+__Contexts.__ `kb-context` writes one context per page under `pages.<n>.retrieval.context`. The model reads the text of the whole document, cached as a prompt prefix, and the page to situate, so a page cut from a 300-page report still names its company and period. A page with no text gets no context. `--max-document-chars` bounds the document the same way as for Markdown, on the order of the pages. `--from-pack` applies a pack to PDF files with the same page keys, and refuses a page the PDF does not have.
+
+__Tags.__ `kb-tags` tags a PDF from the text of its first pages and a middle sample, up to the same character limit as a Markdown page, and writes the tags under the top-level `retrieval` key. The document information that the PDF declares (`title`, `author`, `subject`, `keywords`) stays native and wins over a sidematter key on a collision, as for front matter.
+
+__Text and OCR.__ The scripts read pages through the same code as the indexer: the embedded text layer, or a local OCR for a scanned page. The OCR therefore runs again at tagging time on scanned pages, on top of the run at indexing time. A cached answer saves the model calls on a second run, not the OCR.
+
+__The `crc`.__ The `crc` of a PDF is the CRC32 of the file bytes, since there is no front matter to leave out. A re-saved PDF with the same text is a different file, and a change that touches only its metadata retriggers the tagging. A PDF is skipped when its `crc` matches and every page has a context (`kb-context`) or it has a `retrieval` block (`kb-tags`). A PDF that has a page without text never has a context on that page, so it is read again on each run, with no model call.
 
 ## How to use batch inference?
 

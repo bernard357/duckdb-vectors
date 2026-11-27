@@ -1,4 +1,4 @@
-"""Write an offline context for every section of a Markdown knowledge base.
+"""Write an offline context for every section or page of a knowledge base.
 
 This is Anthropic's Contextual Retrieval moved upstream: a language model reads
 each page once and writes, for each of its sections, the short context that
@@ -24,8 +24,14 @@ content, so a re-run costs nothing and an edited page costs one page.
     $ .venv/bin/python -m scripts.kb_context FOLDER --work DIR [--dry-run]
     $ make kb-context KB=path/to/pages KB_ARGS="--from-pack PACK"  # no model
 
-The script rewrites the ``sections`` and ``crc`` keys of the file it writes to
-and nothing else; it never commits. Review the change before committing it.
+A PDF file is read through ``PdfChunker``, text layer or local OCR, and gets one
+context per page under ``pages.<n>.retrieval.context`` of its sidematter file,
+keyed by the 1-based page number. A PDF has no front matter, so its contexts go
+to the sidematter even with ``--write-to frontmatter``. Its ``crc`` is the CRC32
+of the file bytes. The PDF itself is never modified.
+
+The script rewrites the ``sections``, ``pages`` and ``crc`` keys of the file it
+writes to and nothing else; it never commits. Review the change before committing it.
 """
 
 import argparse
@@ -46,19 +52,25 @@ from development.curation import (
     BatchQueue,
     Deferred,
     Model,
+    document_crc,
+    documents,
     is_current,
+    is_pdf,
     load_prompt,
     page_crc,
-    pages,
+    pdf_is_current,
+    pdf_page_texts,
     read_front_matter,
     read_target,
     set_crc,
     set_front_matter_key,
     split_front_matter,
+    target_for,
     write_json,
     write_sidematter,
 )
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
+from duckdb_vectors.chunkers.sidematter import page_entries
 
 PROMPT = "contextual-header"
 FIELD = "context"
@@ -100,6 +112,40 @@ def window(document: str, ordered: list[str], index: int, limit: int) -> str:
     return f"{document[:half]}\n\n[...]\n\n{near}"
 
 
+def contexts_for_units(
+    units: dict[str, str],
+    model: Model,
+    cache: AnswerCache,
+    max_document_chars: int | None = None,
+    document: str | None = None,
+) -> dict[str, str]:
+    """The context of every unit (a section, or a PDF page), cached by content.
+
+    ``units`` maps a key to its text, in document order. The whole document is
+    ``document``, or the units joined when it is not given; with
+    ``max_document_chars``, a longer one is replaced, for each
+    unit, by its opening and the unit's neighbourhood (see :func:`window`).
+    """
+    prompt = load_prompt(PROMPT)
+    full = document if document is not None else "\n\n".join(units.values()).strip()
+    ordered = list(units.values())
+    result: dict[str, str] = {}
+    for index, (key_name, unit) in enumerate(units.items()):
+        document = full
+        if max_document_chars and len(full) > max_document_chars:
+            document = window(full, ordered, index, max_document_chars)
+        key = cache.key(prompt.name, prompt.version, model.model_id, document, unit)
+        answer = cache.get(key)
+        if answer is None:
+            try:
+                text = model(prompt.system, blocks_for(document, unit), 300)
+            except Deferred:
+                continue  # queued for a batch job; the page stays incomplete
+            answer = cache.put(key, text)
+        result[key_name] = " ".join(str(answer).split())
+    return result
+
+
 def contexts_for_page(
     text: str,
     chunker: MarkdownChunker,
@@ -112,36 +158,44 @@ def contexts_for_page(
     With ``max_document_chars``, a longer page is replaced, for each section,
     by its opening and the section's neighbourhood (see :func:`window`).
     """
-    prompt = load_prompt(PROMPT)
     _, body = split_front_matter(text)
-    full = body.strip()
     sections = page_sections(chunker, text)
-    ordered = list(sections.values())
-    result: dict[str, str] = {}
-    for index, (path, section) in enumerate(sections.items()):
-        document = full
-        if max_document_chars and len(full) > max_document_chars:
-            document = window(full, ordered, index, max_document_chars)
-        key = cache.key(prompt.name, prompt.version, model.model_id, document, section)
-        answer = cache.get(key)
-        if answer is None:
-            try:
-                text = model(prompt.system, blocks_for(document, section), 300)
-            except Deferred:
-                continue  # queued for a batch job; the page stays incomplete
-            answer = cache.put(key, text)
-        result[path] = " ".join(str(answer).split())
-    return result
+    return contexts_for_units(
+        sections, model, cache, max_document_chars, document=body.strip()
+    )
 
 
-def merge_sections(front: dict, contexts: dict[str, str]) -> dict:
-    """The page's ``sections`` mapping with ``retrieval.context`` per section.
+def contexts_for_pdf(
+    path: Path,
+    model: Model,
+    cache: AnswerCache,
+    max_document_chars: int | None = None,
+) -> dict[str, str]:
+    """The context of every page of a PDF, keyed by its 1-based page number.
+
+    The model reads the text of the whole document, page order kept, and the
+    page to situate. A page with no text gets no context.
+    """
+    texts = {
+        str(number): text.strip()
+        for number, text in pdf_page_texts(path).items()
+        if text.strip()
+    }
+    return contexts_for_units(texts, model, cache, max_document_chars)
+
+
+def merge_sections(
+    front: dict, contexts: dict[str, str], key: str = "sections"
+) -> dict:
+    """The ``sections`` mapping with ``retrieval.context`` per section.
+
+    ``key`` is ``pages`` for a PDF, whose entries are keyed by page number.
 
     Other keys of existing entries are kept; contexts of sections that no
     longer exist are dropped. A context left under the legacy ``llm`` key is
     removed, and so is that key once empty.
     """
-    existing = front.get("sections")
+    existing = front.get(key)
     merged: dict = {}
     if isinstance(existing, dict):
         for path, entry in existing.items():
@@ -166,6 +220,12 @@ def merge_sections(front: dict, contexts: dict[str, str]) -> dict:
     return merged
 
 
+def _page_order(item: tuple[str, dict]) -> tuple[int, str]:
+    """Sort key of a ``pages`` entry: page numbers first, in numeric order."""
+    key = item[0]
+    return (int(key), "") if key.isdigit() else (10**9, key)
+
+
 def contextualize_folder(
     folder: Path,
     model: Model,
@@ -175,16 +235,21 @@ def contextualize_folder(
     force: bool = False,
     target: str = "sidematter",
 ) -> dict[str, dict[str, str]]:
-    """``{page: {section_path: context}}`` for every page of the folder.
+    """``{document: {section_path or page: context}}`` for the folder.
 
-    A page whose ``crc`` matches its body and whose sections all have a context
-    is left out, unless ``force``: it was tagged for this text already. The
-    ``crc`` and the contexts are read from ``target``, the file the contexts
-    are written to.
+    The documents are Markdown pages and PDF files. One whose ``crc`` matches
+    its text (the file bytes for a PDF) and that already has all its contexts is
+    left out, unless ``force``: it was tagged for this text already. The ``crc``
+    and the contexts are read from ``target``, the file the contexts are written
+    to; a PDF always uses its sidematter.
     """
-    files = pages(folder)
+    files = documents(folder)
 
     def one(path: Path) -> dict[str, str] | None:
+        if is_pdf(path):
+            if not force and pdf_is_up_to_date(path):
+                return None
+            return contexts_for_pdf(path, model, cache, max_document_chars)
         text = path.read_text(encoding="utf-8")
         chunker = MarkdownChunker()
         try:
@@ -201,6 +266,28 @@ def contextualize_folder(
         for path, contexts in zip(files, results, strict=True)
         if contexts is not None
     }
+
+
+def pdf_page_count(path: Path) -> int:
+    """The number of pages of a PDF, read without any OCR."""
+    import pypdf
+
+    return len(pypdf.PdfReader(str(path)).pages)
+
+
+def pdf_is_up_to_date(path: Path) -> bool:
+    """Whether the sidematter ``crc`` matches the file and every page has a context.
+
+    A page with no text never gets a context, so a PDF with one is read again on
+    each run; the answer cache keeps that free of model calls.
+    """
+    meta = read_target(path, "sidematter")
+    entries = page_entries(meta.get("pages"), str(path))
+    complete = all(
+        isinstance(entry.get(NAMESPACE), dict) and entry[NAMESPACE].get(FIELD)
+        for entry in (entries.get(n, {}) for n in range(1, pdf_page_count(path) + 1))
+    )
+    return pdf_is_current(path, complete, str(meta.get(CRC_KEY, "")))
 
 
 def page_is_current(
@@ -236,12 +323,16 @@ def has_all_contexts(
 
 
 def stale_pages(folder: Path, target: str = "sidematter") -> list[str]:
-    """Pages whose ``crc`` in ``target`` is missing or differs from their body."""
+    """Documents whose ``crc`` in ``target`` is missing or differs from the text."""
     stale = []
-    for path in pages(folder):
-        text = path.read_text(encoding="utf-8")
-        stored = read_target(path, target).get(CRC_KEY)
-        if not is_current(text, True, "" if stored is None else str(stored)):
+    for path in documents(folder):
+        stored = read_target(path, target_for(path, target)).get(CRC_KEY)
+        stored = "" if stored is None else str(stored)
+        if is_pdf(path):
+            current = pdf_is_current(path, True, stored)
+        else:
+            current = is_current(path.read_text(encoding="utf-8"), True, stored)
+        if not current:
             stale.append(str(path.relative_to(folder)))
     return stale
 
@@ -255,13 +346,24 @@ def apply_contexts(
     """Write the contexts into ``target``; returns the files changed.
 
     ``target`` is ``sidematter``, the file next to each page, or ``frontmatter``,
-    the page itself. With ``stamp``, the ``crc`` of the page body is written
+    the page itself; a PDF always gets its sidematter, under ``pages``. With
+    ``stamp``, the ``crc`` of the page body (the file bytes of a PDF) is written
     with them. A pack is not stamped: its contexts were not written for the
     text in this folder.
     """
     changed = 0
     for name, page_contexts in contexts.items():
         path = folder / name
+        if is_pdf(path):
+            merged = merge_sections(
+                read_target(path, "sidematter"), page_contexts, "pages"
+            )
+            merged = {int(k): v for k, v in sorted(merged.items(), key=_page_order)}
+            values = {"pages": merged or None}
+            if stamp:
+                values[CRC_KEY] = document_crc(path)
+            changed += write_sidematter(path, values)
+            continue
         text = path.read_text(encoding="utf-8")
         if target == "sidematter":
             merged = merge_sections(read_target(path, target), page_contexts)
@@ -297,8 +399,8 @@ def apply_pack(
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
-    Every page and section of the pack has to exist in ``folder``, else nothing
-    is written: a pack applied to other pages would index stale contexts.
+    Every page, section and PDF page of the pack has to exist in ``folder``, else
+    nothing is written: a pack applied to other pages would index stale contexts.
     """
     pack = load_pack(pack_path)
     contexts: dict[str, dict[str, str]] = pack["contexts"]
@@ -309,7 +411,10 @@ def apply_pack(
         if not path.is_file():
             missing.append(name)
             continue
-        known = page_sections(chunker, path.read_text(encoding="utf-8"))
+        if is_pdf(path):
+            known = {str(n) for n in range(1, pdf_page_count(path) + 1)}
+        else:
+            known = set(page_sections(chunker, path.read_text(encoding="utf-8")))
         missing += [f"{name}#{s}" for s in page_contexts if s not in known]
     if missing:
         print(

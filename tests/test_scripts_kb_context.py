@@ -4,10 +4,13 @@ import gzip
 import json
 
 import pytest
+import yaml
 
 from development.curation import (
     AnswerCache,
+    Model,
     chunk_folder,
+    file_crc,
     page_crc,
     read_front_matter,
     read_target,
@@ -123,7 +126,7 @@ def _run(kb, tmp_path, name, target="sidematter", **options):
 
 
 def _snapshot(kb):
-    return {p.name: p.read_text("utf-8") for p in sorted(kb.iterdir())}
+    return {p.name: p.read_bytes() for p in sorted(kb.iterdir())}
 
 
 @pytest.mark.parametrize("target", TARGETS)
@@ -236,3 +239,105 @@ def test_kb_context_check_lists_pages_without_a_current_crc(
     page.write_text(page.read_text("utf-8") + "\nEdited.\n", "utf-8")
     assert kb_context.main(argv) == 1
     assert capsys.readouterr().out.strip().endswith("deploy-runbook.md")
+
+
+PDF = "annual-report.pdf"
+
+
+def test_kb_context_writes_one_context_per_pdf_page_in_the_sidematter(kb_pdf, tmp_path):
+    before = (kb_pdf / PDF).read_bytes()
+    contexts, calls = _run(kb_pdf, tmp_path, "one")
+    assert list(contexts[PDF]) == ["1", "2", "3"] and calls == 3
+    side = read_sidematter(kb_pdf / PDF)
+    assert set(side) == {"pages", "crc"}
+    assert side["crc"] == file_crc(kb_pdf / PDF)
+    assert side["pages"][2]["retrieval"]["context"] == contexts[PDF]["2"]
+    assert (kb_pdf / PDF).read_bytes() == before
+    expected = (kb_pdf / "annual-report.pdf.expected.yaml").read_text("utf-8")
+    expected = yaml.safe_load(expected)
+    assert side["pages"] == expected["pages"] and side["crc"] == expected["crc"]
+
+
+def test_kb_context_pdf_contexts_are_indexed_as_page_tags(kb_pdf, tmp_path):
+    _run(kb_pdf, tmp_path, "one")
+    chunks = chunk_folder(kb_pdf)
+    tags = project_many(
+        [c.metadata for c in chunks], parse_tag_fields(["context: $.retrieval.context"])
+    )
+    assert chunks and all(t and t[0][1].startswith("Context about") for t in tags)
+
+
+def test_kb_context_pdf_goes_to_the_sidematter_even_for_frontmatter(kb_pdf, tmp_path):
+    _run(kb_pdf, tmp_path, "one", "frontmatter")
+    assert set(read_sidematter(kb_pdf / PDF)) == {"pages", "crc"}
+
+
+def test_kb_context_pdf_reuses_the_cache_and_skips_a_matching_crc(kb_pdf, tmp_path):
+    _run(kb_pdf, tmp_path, "one")
+    before = _snapshot(kb_pdf)
+    again, calls = _run(kb_pdf, tmp_path, "two")
+    assert again == {} and calls == 0
+    assert _snapshot(kb_pdf) == before
+    forced, calls = _run(kb_pdf, tmp_path, "one", force=True)  # same cache
+    assert list(forced) == [PDF] and calls == 0
+
+
+def test_kb_context_an_edited_pdf_regenerates_and_updates_its_crc(kb_pdf, tmp_path):
+    _run(kb_pdf, tmp_path, "one")
+    old = read_sidematter(kb_pdf / PDF)["crc"]
+    with (kb_pdf / PDF).open("ab") as handle:
+        handle.write(b"\n% edited\n")
+    again, _ = _run(kb_pdf, tmp_path, "two")
+    assert list(again) == [PDF]
+    assert read_sidematter(kb_pdf / PDF)["crc"] != old
+    assert kb_context.stale_pages(kb_pdf) == []
+
+
+def test_kb_context_a_pdf_with_a_page_missing_a_context_is_not_skipped(
+    kb_pdf, tmp_path
+):
+    _run(kb_pdf, tmp_path, "one")
+    side = read_sidematter(kb_pdf / PDF)
+    del side["pages"][2]
+    write_sidematter(kb_pdf / PDF, {"pages": side["pages"]})
+    again, _ = _run(kb_pdf, tmp_path, "two")
+    assert list(again) == [PDF]
+
+
+def test_kb_context_pdf_window_bounds_the_document_the_model_sees(kb_pdf, tmp_path):
+    seen = []
+
+    def invoke(system, blocks, max_tokens):
+        seen.append(len(blocks[0]["text"]))
+        return "A context"
+
+    model = Model("fake", invoke=invoke)
+    cache = AnswerCache(tmp_path / "cache", model.usage)
+    kb_context.contextualize_folder(kb_pdf, model, cache, workers=1)
+    whole = max(seen)
+    seen.clear()
+    cache = AnswerCache(tmp_path / "cache2", model.usage)
+    kb_context.contextualize_folder(
+        kb_pdf, model, cache, workers=1, max_document_chars=200
+    )
+    assert len(seen) == 3 and max(seen) < whole
+
+
+def test_kb_context_pdf_check_lists_a_pdf_without_crc(kb_pdf, tmp_path):
+    assert kb_context.stale_pages(kb_pdf) == [PDF]
+    _run(kb_pdf, tmp_path, "one")
+    assert kb_context.stale_pages(kb_pdf) == []
+
+
+def test_kb_context_pdf_pack_is_applied_without_crc_and_checks_pages(kb_pdf, tmp_path):
+    contexts, _ = _run(kb_pdf, tmp_path, "one")
+    pack = tmp_path / "contexts.json"
+    pack.write_text(json.dumps({"contexts": contexts}))
+    write_sidematter(kb_pdf / PDF, {"pages": None, "crc": None})
+    args = [str(kb_pdf), "--work", str(tmp_path / "work"), "--from-pack", str(pack)]
+    assert kb_context.main(args) == 0
+    side = read_sidematter(kb_pdf / PDF)
+    assert set(side) == {"pages"} and set(side["pages"]) == {1, 2, 3}
+    contexts[PDF]["9"] = "no such page"
+    pack.write_text(json.dumps({"contexts": contexts}))
+    assert kb_context.main(args) == 1

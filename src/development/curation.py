@@ -20,6 +20,7 @@ import yaml
 from pydantic import BaseModel
 
 from development.paths import PROMPTS
+from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 from duckdb_vectors.models import Chunk
@@ -289,6 +290,47 @@ def pages(folder: Path) -> list[Path]:
     return sorted(folder.rglob("*.md"))
 
 
+def documents(folder: Path) -> list[Path]:
+    """The Markdown pages and PDF files of a folder, recursively, in stable order."""
+    found = [*folder.rglob("*.md"), *folder.rglob("*.pdf")]
+    return sorted(path for path in found if path.is_file())
+
+
+def is_pdf(path: Path) -> bool:
+    """Whether ``path`` is a PDF file, by its extension."""
+    return path.suffix.lower() == ".pdf"
+
+
+def pdf_page_texts(path: Path) -> dict[int, str]:
+    """The text of each page of a PDF, ``{page_number: text}``, 1-based.
+
+    It goes through :class:`~duckdb_vectors.chunkers.pdf.PdfChunker`, so the
+    scripts read a page as the indexer does: the embedded text layer, or a local
+    OCR for a scanned page. The PDF is never modified.
+    """
+    chunker = PdfChunker()
+    try:
+        return chunker.page_texts(path)
+    finally:
+        chunker.end_indexing()
+
+
+def file_crc(path: Path) -> str:
+    """The CRC32 of the bytes of a file, as 8 hex digits.
+
+    It fits a PDF, which has no front matter to leave out: a re-saved PDF with
+    the same text is a different file.
+    """
+    return f"{zlib.crc32(path.read_bytes()):08x}"
+
+
+def document_crc(path: Path) -> str:
+    """The ``crc`` of a document: the file bytes for a PDF, the body of a page."""
+    if is_pdf(path):
+        return file_crc(path)
+    return page_crc(path.read_text(encoding="utf-8"))
+
+
 def split_front_matter(text: str) -> tuple[str, str]:
     """Return ``(front_matter_text, body)``; the front matter is empty if none."""
     match = _FRONT_MATTER.match(text)
@@ -362,6 +404,16 @@ def is_current(text: str, complete: bool, stored: Any = None) -> bool:
 
 
 TARGETS = ("sidematter", "frontmatter")
+
+
+def target_for(path: Path, target: str) -> str:
+    """The file the scripts write to for ``path``: a PDF has no front matter."""
+    return "sidematter" if is_pdf(path) else target
+
+
+def pdf_is_current(path: Path, complete: bool, stored: Any = None) -> bool:
+    """Whether the stored ``crc`` matches the PDF bytes and it is ``complete``."""
+    return complete and isinstance(stored, str) and stored == file_crc(path)
 
 
 def read_target(path: Path, target: str) -> dict:

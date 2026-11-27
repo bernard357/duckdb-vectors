@@ -1,4 +1,4 @@
-"""Derive page-level tags for a Markdown knowledge base, with a language model.
+"""Derive page-level tags for a Markdown and PDF knowledge base, with a model.
 
 Steps, each reading and writing files in ``WORK``:
 
@@ -16,6 +16,13 @@ Steps, each reading and writing files in ``WORK``:
   page's sidematter file (``--write-to frontmatter`` for its front matter), so
   derived tags stay apart from native ones. Only that key and ``crc`` are
   touched; the script never commits.
+
+A PDF file is tagged from the text of its first pages and a middle sample,
+read through ``PdfChunker`` (text layer, or local OCR for a scanned page). Its
+tags and ``crc`` always go to its sidematter file, since a PDF has no front
+matter; its ``crc`` is the CRC32 of the file bytes. The PDF is never modified,
+and the document information it declares (title, author, subject, keywords)
+stays native and wins over a sidematter key.
 
     $ make kb-tags KB=path/to/pages WORK=tmp/kb/work
     $ .venv/bin/python -m scripts.kb_tags discover FOLDER --work DIR
@@ -40,17 +47,21 @@ from development.curation import (
     TARGETS,
     AnswerCache,
     Model,
+    document_crc,
+    documents,
     is_current,
+    is_pdf,
     load_prompt,
-    page_crc,
-    pages,
     parse_json_answer,
+    pdf_is_current,
+    pdf_page_texts,
     read_front_matter,
     read_json,
     read_target,
     set_crc,
     set_front_matter_key,
     split_front_matter,
+    target_for,
     write_json,
     write_sheet,
     write_sidematter,
@@ -109,6 +120,8 @@ def existing_fields(files: list[Path]) -> list[str]:
     """
     found: Counter = Counter()
     for path in files:
+        if is_pdf(path):
+            continue  # a PDF has no front matter
         found.update(read_front_matter(path.read_text(encoding="utf-8")).keys())
     if found[LEGACY_NAMESPACE]:
         logger.warning(
@@ -147,8 +160,26 @@ def stratified_sample(files: list[Path], folder: Path, size: int, seed: int) -> 
     return sorted(picked)
 
 
+def pdf_excerpt(path: Path, limit: int) -> str:
+    """The first pages of a PDF and a middle sample, ``limit`` characters in all.
+
+    A document that fits in ``limit`` is returned whole. Otherwise two thirds of
+    the budget go to the opening and one third to a passage from the middle of
+    the document, so a title page does not hide what the document is about.
+    """
+    text = "\n\n".join(t.strip() for t in pdf_page_texts(path).values() if t.strip())
+    if len(text) <= limit:
+        return text
+    head = limit * 2 // 3
+    start = len(text) // 2
+    return f"{text[:head]}\n[...]\n{text[start : start + limit - head]}"
+
+
 def excerpt(path: Path, folder: Path) -> str:
-    """The opening and a middle passage of a page."""
+    """The opening and a middle passage of a document."""
+    if is_pdf(path):
+        text = pdf_excerpt(path, 2 * EXCERPT_CHARS)
+        return f"### {path.relative_to(folder)}\n{text}"
     _, body = split_front_matter(path.read_text(encoding="utf-8"))
     body = body.strip()
     head = body[:EXCERPT_CHARS]
@@ -191,7 +222,7 @@ def discover(
 ) -> Schema:
     """Stage 1: propose the schema from a stratified sample and dev queries."""
     prompt = load_prompt("schema-discovery", version=2)
-    files = pages(folder)
+    files = documents(folder)
     sample = stratified_sample(files, folder, size, seed)
     rng = random.Random(seed)
     shown = rng.sample(queries, min(MAX_QUERIES, len(queries))) if queries else []
@@ -227,8 +258,12 @@ def tag_page(
 ) -> dict:
     """The raw answer for one page in one pass, cached by content."""
     prompt = load_prompt("tagging", version=2)
-    _, body = split_front_matter(path.read_text(encoding="utf-8"))
-    document = f"{path.name}\n\n{body.strip()[:PAGE_CHARS]}"
+    if is_pdf(path):
+        body = pdf_excerpt(path, PAGE_CHARS)
+    else:
+        _, text = split_front_matter(path.read_text(encoding="utf-8"))
+        body = text.strip()[:PAGE_CHARS]
+    document = f"{path.name}\n\n{body}"
     described = schema.describe(reverse)
     key = cache.key(prompt.name, prompt.version, model.model_id, described, document)
     answer = cache.get(key)
@@ -247,7 +282,10 @@ def has_tags(meta: dict) -> bool:
 
 
 def page_is_current(path: Path, target: str) -> bool:
-    """Whether the page's ``crc`` in ``target`` matches and it holds tags."""
+    """Whether the document's ``crc`` in ``target`` matches and it holds tags."""
+    if is_pdf(path):
+        meta = read_target(path, "sidematter")
+        return pdf_is_current(path, has_tags(meta), str(meta.get(CRC_KEY, "")))
     text = path.read_text(encoding="utf-8")
     meta = read_target(path, target)
     if target == "sidematter":
@@ -275,7 +313,7 @@ def tag_folder(
     pages where both passes gave the same clean value (both empty counts).
     """
     files = [
-        path for path in pages(folder) if force or not page_is_current(path, target)
+        path for path in documents(folder) if force or not page_is_current(path, target)
     ]
 
     def both(path: Path) -> tuple[dict, dict]:
@@ -348,25 +386,26 @@ def apply_tags(
     """Write the kept fields under ``retrieval``, and the ``crc``, in ``target``.
 
     ``target`` is ``sidematter``, the file next to each page, or ``frontmatter``,
-    the page itself. In front matter, the same fields are also removed from a
-    legacy ``llm`` block, and the block once it is empty. Returns the number of
-    files changed.
+    the page itself; a PDF always gets its sidematter. In front matter, the same
+    fields are also removed from a legacy ``llm`` block, and the block once it
+    is empty. Returns the number of files changed.
     """
     changed = 0
     for name, values in tags.items():
         path = folder / name
-        text = path.read_text(encoding="utf-8")
-        current = read_target(path, target).get(NAMESPACE)
+        where = target_for(path, target)
+        current = read_target(path, where).get(NAMESPACE)
         block = dict(current) if isinstance(current, dict) else {}
         for field in keep:
             block.pop(field, None)
             if values.get(field):
                 block[field] = values[field]
-        if target == "sidematter":
+        if where == "sidematter":
             changed += write_sidematter(
-                path, {NAMESPACE: block or None, CRC_KEY: page_crc(text)}
+                path, {NAMESPACE: block or None, CRC_KEY: document_crc(path)}
             )
             continue
+        text = path.read_text(encoding="utf-8")
         updated = set_front_matter_key(text, NAMESPACE, block or None)
         legacy = read_front_matter(updated).get(LEGACY_NAMESPACE)
         if isinstance(legacy, dict):

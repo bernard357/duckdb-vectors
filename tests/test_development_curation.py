@@ -2,6 +2,7 @@
 
 import pytest
 
+from development import curation
 from development.curation import (
     load_prompt,
     read_front_matter,
@@ -100,3 +101,25 @@ def test_is_current_reads_the_stored_crc_it_is_given():
     assert is_current(text, True, page_crc(text)) is True  # the sidematter's
     assert is_current(text, True, "") is False  # no crc in the sidematter
     assert is_current(text, False, page_crc(text)) is False  # tags missing
+
+
+def test_documents_lists_markdown_and_pdf_files(kb_pdf):
+    (kb_pdf / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    names = [p.name for p in curation.documents(kb_pdf)]
+    assert names == ["annual-report.pdf", "notes.md"]
+    assert [p.name for p in curation.pages(kb_pdf)] == ["notes.md"]
+
+
+def test_pdf_page_texts_reads_each_page_through_the_pdf_chunker(kb_pdf):
+    texts = curation.pdf_page_texts(kb_pdf / "annual-report.pdf")
+    assert list(texts) == [1, 2, 3]
+    assert "Beacon Annual Report" in texts[1] and "thirty days" in texts[3]
+
+
+def test_document_crc_hashes_the_bytes_of_a_pdf_and_the_body_of_a_page(kb_pdf):
+    pdf = kb_pdf / "annual-report.pdf"
+    assert curation.document_crc(pdf) == curation.file_crc(pdf)
+    assert len(curation.file_crc(pdf)) == 8
+    page = kb_pdf / "notes.md"
+    page.write_text("---\ntitle: x\n---\nBody\n", encoding="utf-8")
+    assert curation.document_crc(page) == curation.page_crc("Body\n")

@@ -1,9 +1,11 @@
 """Derived page tags (scripts/kb_tags.py), with a scripted model."""
 
 import pytest
+import yaml
 
 from development.curation import (
     AnswerCache,
+    file_crc,
     page_crc,
     read_front_matter,
     read_target,
@@ -36,7 +38,7 @@ def test_kb_tags_discovers_cleans_tags_twice_and_applies(kb, tmp_path):
 
 
 def test_kb_tags_existing_fields_skip_reserved_keys(kb):
-    fields = kb_tags.existing_fields(kb_tags.pages(kb))
+    fields = kb_tags.existing_fields(kb_tags.documents(kb))
     assert "title" in fields and "retrieval" not in fields and "sections" not in fields
 
 
@@ -52,7 +54,7 @@ def test_kb_tags_apply_moves_legacy_fields_and_keeps_the_rest(kb, caplog):
     text = page.read_text(encoding="utf-8")
     text = set_front_matter_key(text, "llm", {"product": "Beacon", "mine": "x"})
     page.write_text(text, encoding="utf-8")
-    assert "llm" not in kb_tags.existing_fields(kb_tags.pages(kb))
+    assert "llm" not in kb_tags.existing_fields(kb_tags.documents(kb))
     assert "legacy 'llm' key" in caplog.text
     kb_tags.apply_tags(
         kb,
@@ -133,7 +135,7 @@ def test_kb_tags_a_matching_crc_without_tags_is_not_skipped(kb, tmp_path, target
 
 def test_kb_tags_crc_is_not_a_native_field(kb, tmp_path):
     _tag_and_apply(kb, tmp_path, "frontmatter")
-    assert "crc" not in kb_tags.existing_fields(kb_tags.pages(kb))
+    assert "crc" not in kb_tags.existing_fields(kb_tags.documents(kb))
 
 
 def test_kb_tags_writes_the_sidematter_by_default_and_leaves_the_page(kb, tmp_path):
@@ -150,3 +152,64 @@ def test_kb_tags_writes_the_sidematter_by_default_and_leaves_the_page(kb, tmp_pa
 def test_kb_tags_to_front_matter_creates_no_sidematter(kb, tmp_path):
     _tag_and_apply(kb, tmp_path, "frontmatter")
     assert not list(kb.glob("*.sidematter.yaml"))
+
+
+PDF = "annual-report.pdf"
+
+
+def _tag_pdf(kb_pdf, tmp_path, name="one", **options):
+    model = fake_model()
+    schema = kb_tags.discover(kb_pdf, model, [], size=4)
+    cache = AnswerCache(tmp_path / name, model.usage)
+    tags, _ = kb_tags.tag_folder(kb_pdf, schema, model, cache, workers=1, **options)
+    kb_tags.apply_tags(kb_pdf, tags, ["product"])
+    return schema, model, cache, tags
+
+
+def test_kb_tags_writes_pdf_document_tags_under_retrieval_of_the_sidematter(
+    kb_pdf, tmp_path
+):
+    before = (kb_pdf / PDF).read_bytes()
+    _tag_pdf(kb_pdf, tmp_path)
+    side = read_sidematter(kb_pdf / PDF)
+    expected = yaml.safe_load((kb_pdf / "annual-report.pdf.expected.yaml").read_text())
+    assert side["retrieval"] == expected["retrieval"] == {"product": "Cedar"}
+    assert side["crc"] == file_crc(kb_pdf / PDF) == expected["crc"]
+    assert (kb_pdf / PDF).read_bytes() == before
+
+
+def test_kb_tags_pdf_goes_to_the_sidematter_even_for_frontmatter(kb_pdf, tmp_path):
+    _tag_pdf(kb_pdf, tmp_path, target="frontmatter")
+    assert set(read_sidematter(kb_pdf / PDF)) == {"retrieval", "crc"}
+
+
+def test_kb_tags_skips_a_pdf_with_a_matching_crc_and_retags_an_edited_one(
+    kb_pdf, tmp_path
+):
+    schema, model, cache, _ = _tag_pdf(kb_pdf, tmp_path)
+    again, _ = kb_tags.tag_folder(kb_pdf, schema, model, cache, workers=1)
+    assert again == {}
+    with (kb_pdf / PDF).open("ab") as handle:
+        handle.write(b"\n% edited\n")
+    again, _ = kb_tags.tag_folder(kb_pdf, schema, model, cache, workers=1)
+    assert list(again) == [PDF]
+
+
+def test_kb_tags_pdf_excerpt_takes_the_opening_and_a_middle_sample(kb_pdf):
+    whole = kb_tags.pdf_excerpt(kb_pdf / PDF, 10_000)
+    assert "Beacon Annual Report" in whole and "thirty days" in whole
+    short = kb_tags.pdf_excerpt(kb_pdf / PDF, 300)
+    assert short.startswith("Beacon Annual Report") and "[...]" in short
+    assert len(short) <= 300 + len("\n[...]\n")
+
+
+def test_kb_tags_does_not_override_the_pdf_document_information(kb_pdf, tmp_path):
+    from duckdb_vectors.chunkers.pdf import PdfChunker
+
+    write_sidematter(kb_pdf / PDF, {"title": "A different title"})
+    _tag_pdf(kb_pdf, tmp_path)
+    chunker = PdfChunker()
+    metadata = next(iter(chunker.chunk_file(kb_pdf / PDF))).metadata
+    assert metadata["title"] == "Beacon Annual Report 2024"
+    assert metadata["author"] == "Beacon Systems"
+    assert metadata["retrieval"] == {"product": "Cedar"}

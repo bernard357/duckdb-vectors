@@ -151,6 +151,28 @@ class PdfChunker(FilesystemChunker):
             return ""
         return "\n".join(line[1] for line in result)
 
+    def page_texts(self, path: Path) -> dict[int, str]:
+        """The text of each page, ``{page_number: text}`` with 1-based numbers.
+
+        The same reading :meth:`chunk_file` indexes: the embedded text layer,
+        or local OCR for a page shorter than ``min_chars``. The OCR engine is
+        built on the first scanned page, so a caller outside an indexing run
+        should bracket the call with :meth:`begin_indexing` and
+        :meth:`end_indexing` to release it.
+        """
+        import pypdf
+
+        reader = pypdf.PdfReader(str(path))
+        return dict(self._lazy_pages(path, reader))
+
+    def _lazy_pages(self, path: Path, reader: Any) -> Iterator[tuple[int, str]]:
+        """Yield ``(page_number, text)`` one page at a time."""
+        for index, reader_page in enumerate(reader.pages):
+            text = reader_page.extract_text() or ""
+            if len(text.strip()) < self._min_chars:
+                text = self._ocr_page(path, index)
+            yield index + 1, text
+
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Read a PDF and yield one chunk per page window, in page order.
 
@@ -176,11 +198,7 @@ class PdfChunker(FilesystemChunker):
                     ", ".join(str(n) for n in unknown),
                 )
         position = 0
-        for index, reader_page in enumerate(reader.pages):
-            page = index + 1
-            text = reader_page.extract_text() or ""
-            if len(text.strip()) < self._min_chars:
-                text = self._ocr_page(path, index)
+        for page, text in self._lazy_pages(path, reader):
             for local_pos, window in enumerate(
                 split_windows(text, self._target_words, self._overlap_words)
             ):

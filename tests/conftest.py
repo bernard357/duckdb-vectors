@@ -10,6 +10,7 @@ from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.store import VectorStore
 
 TAGGED = Path(__file__).parent.parent / "fixtures" / "tagged"
+TAGGED_PDF = Path(__file__).parent.parent / "fixtures" / "tagged-pdf"
 
 PRODUCT_TAGS = ["product: $.product.name"]
 
@@ -41,4 +42,12 @@ def kb(tmp_path) -> Path:
     """A writable copy of the tagged corpus, for the curation scripts to edit."""
     folder = tmp_path / "kb"
     shutil.copytree(TAGGED, folder)
+    return folder
+
+
+@pytest.fixture
+def kb_pdf(tmp_path) -> Path:
+    """A writable copy of the small PDF corpus, for the curation scripts to edit."""
+    folder = tmp_path / "kb-pdf"
+    shutil.copytree(TAGGED_PDF, folder)
     return folder

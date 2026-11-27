@@ -4,6 +4,15 @@ All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
+
+### Added
+
+- __PDF files in `kb-context` and `kb-tags`.__ Both scripts tag PDF files next to
+  Markdown pages and write to the PDF's sidematter file: one context per page
+  under `pages.<n>.retrieval.context`, document tags under `retrieval`, and a
+  `crc` of the file bytes. The PDF is never modified. `--from-pack` and
+  `--check` cover PDF files. `PdfChunker.page_texts()` gives the text of each
+  page, as the indexer reads it.
 ### Changed
 - Package metadata: SPDX `license = "MIT"` with `license-files` (PEP 639),
   development status Beta, and refreshed trove classifiers.
