@@ -199,6 +199,29 @@ Derived page tags are harder to get right. On the engineering pages, schema disc
 
 The `tags` report's query-mention rule, which marks a tag decorative when fewer than 20% of queries name one of its values, was not re-tested here and stays [provisional](inspect-knowledge-base-procedure#step-4-read-the-tags-report). Its threshold will change only on dev-split evidence.
 
+## Do the tags that cost nothing help?
+
+__Never measurably against, often for, and not often enough to become a default.__ Every knowledge base has a title for each page, the headings that lead to each section and a path for each file, with no language model involved. The chunkers expose them as the reserved keys `document.title`, `section.headings` and `document.path`, and a tag field such as `title: $.document.title` projects them in the embedding and the keyword index. The [evaluation procedure](metainformation-evaluation-procedure) lists the preconditions, the run log and every result. Its design was recorded in [issue #75](https://github.com/bernard357/duckdb-vectors/issues/75) before any test split was scored. It compares eight tag sets with the same index without tags, in hybrid search, Pass@20, on the test splits of the four corpora, with the three embedders. The test splits are those of the previous section, and the tag set that writes a context (`C`) reproduces the figures of that section's table to the third decimal. A gain counts when the 95% paired bootstrap interval excludes zero and the sign-flip p-value survives a Holm correction over all 96 tests.
+
+| Corpus (test questions) | Embedder | Baseline Pass@20 | Title | Headings | Path | Title and headings |
+| --- | --- | --- | --- | --- | --- | --- |
+| Engineering pages, private: context-dependent questions (180) | potion-256 | 0.632 | +0.030 [+0.015, +0.046] * | +0.055 [+0.035, +0.074] * | +0.022 [+0.009, +0.036] * | +0.066 [+0.041, +0.090] * |
+|  | MiniLM-384 | 0.655 | +0.061 [+0.034, +0.088] * | +0.071 [+0.041, +0.101] * | +0.052 [+0.026, +0.079] * | +0.064 [+0.034, +0.095] * |
+|  | bge-small-384 | 0.746 | +0.045 [+0.023, +0.069] * | +0.056 [+0.032, +0.080] * | +0.033 [+0.009, +0.059] | +0.048 [+0.019, +0.078] |
+| Contracts and policies, LegalBench-RAG (374) | potion-256 | 0.583 | +0.035 [+0.013, +0.058] | +0.066 [+0.039, +0.095] * | +0.053 [+0.030, +0.078] * | +0.096 [+0.063, +0.130] * |
+|  | MiniLM-384 | 0.616 | +0.100 [+0.066, +0.135] * | +0.116 [+0.079, +0.155] * | +0.109 [+0.075, +0.146] * | +0.151 [+0.112, +0.190] * |
+|  | bge-small-384 | 0.714 | +0.142 [+0.107, +0.178] * | +0.140 [+0.105, +0.175] * | +0.130 [+0.095, +0.166] * | +0.150 [+0.113, +0.187] * |
+| SEC filings, FinanceBench (110) | potion-256 | 0.209 | +0.009 [-0.018, +0.045] | +0.014 [-0.018, +0.045] | +0.009 [-0.018, +0.045] | +0.032 [-0.023, +0.086] |
+|  | MiniLM-384 | 0.262 | +0.041 [-0.005, +0.091] | +0.045 [-0.005, +0.095] | +0.041 [-0.005, +0.091] | +0.064 [+0.005, +0.123] |
+|  | bge-small-384 | 0.380 | +0.132 [+0.064, +0.205] * | +0.155 [+0.091, +0.223] * | +0.136 [+0.073, +0.209] * | +0.150 [+0.082, +0.223] * |
+| Code, Anthropic cookbook (162) | potion-256 | 0.810 | +0.033 [+0.011, +0.060] | +0.040 [+0.014, +0.070] | +0.023 [-0.004, +0.052] | +0.044 [+0.017, +0.077] |
+|  | MiniLM-384 | 0.768 | +0.043 [+0.004, +0.085] | +0.032 [-0.012, +0.077] | +0.068 [+0.023, +0.114] | +0.071 [+0.026, +0.116] |
+|  | bge-small-384 | 0.898 | +0.017 [+0.001, +0.039] | +0.010 [-0.011, +0.034] | -0.003 [-0.037, +0.031] | +0.014 [-0.008, +0.039] |
+
+`*` marks a gain that survives the correction; the tag sets that add the existing front matter or a context are in the procedure. The registered rule makes a tag set a default when its gain counts on at least three corpora with at least two embedders, no test shows a counted loss, and potion-256 embeds it in less than 20% more time. No set passes. The headings come closest: a counted gain on three corpora with bge-small-384 and on two with each of the other embedders, no loss, and 8% more time to embed.
+
+The point estimates of title, headings and both are positive for every embedder on every corpus, and none of the 96 intervals lies below zero. On the code set, with 162 questions, and on FinanceBench, with 110, the intervals are too wide for most gains to survive the correction. Embedding the texts takes at most 12% longer with potion-256 for these four sets, against 17% to 21% for a context written by a model. The default of `tag_fields` stays empty: the first layer of tagged retrieval remains the metadata that people name in their questions, and the title and the headings are a cheap tag to try when a corpus has no other.
+
 ## What does tagging cost?
 
 __Nothing measurable at index time, and a few percent of file size.__ Embedding time per chunk with tags is within the noise of the baseline for every embedder, because a prefix of a few words adds few tokens, and the search time is the same. A 50-word LLM context is not that cheap to embed: it made bge-small 31% slower (69 to 91 ms per chunk), on top of one model call per chunk to write it.
