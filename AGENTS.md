@@ -22,6 +22,11 @@ Requirements: Python 3.12+ and [`uv`](https://docs.astral.sh/uv/); Node.js for t
 
 Prefer implementing single-file or single-module changes inline — edit the files directly against the existing `.venv`, run `make lint` and `make test` to verify, and commit. Reserve a full multi-step workflow (worktree, planner, implement-and-review loop) for multi-file or genuinely high-risk work (new architecture, cross-cutting refactors, schema or embedder/chunker-registry changes). The verification gate is non-negotiable either way: never claim a change works without running the lint/test gate, and for a behavioral change run an end-to-end check (index a folder, then `search`/`report`, or exercise the affected code path). When UI-facing or user-facing text changes, rebuild the docs with `make build-documentation`. Flag when a task looks borderline so a reviewed workflow can be chosen deliberately.
 
+## Git workflow
+
+- Never auto-commit or auto-stage — stage specific files only.
+- Always load the `write-git-commit` skill before committing — it drafts the message, shows it, and waits for approval.
+
 ## House conventions
 
 Conventions that are agent-facing and not already in README:
