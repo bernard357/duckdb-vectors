@@ -2,7 +2,7 @@
 
 Is `duckdb-vectors` adapted to your use case? And how to use it? Let see how you can leverage the package for your agent.
 
-If you are looking for an internal view of `duckdb-vectors`, then jump to the [Technical design](duckdb-vectors-primitive.md) page. And if you want to contribute, go to the [Developer workbook](developer-workbook.md).
+If you are looking for an internal view of `duckdb-vectors`, then jump to the [Architecture](duckdb-vectors-primitive.md) page. And if you want to contribute, go to the [Developer workbook](developer-workbook.md).
 
 ## Is `duckdb-vectors` a good fit for your use case?
 

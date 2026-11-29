@@ -1,4 +1,4 @@
-# Leverage an LLM-managed wiki into an agent
+# Chat with an LLM wiki
 
 Here we turn an LLM-maintained wiki into an answering
 machine with [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/). This positions the component downstream of the

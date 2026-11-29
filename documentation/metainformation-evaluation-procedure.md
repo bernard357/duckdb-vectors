@@ -1,4 +1,4 @@
-# Evaluate the tags that cost nothing
+# Free tags experiment
 
 This procedure measures whether the metainformation that every knowledge base already has improves retrieval: the title of a page, the chain of headings of a section, the path of a file, and the front matter that people wrote. No language model writes these tags and none runs at indexing time. The result decides whether `duckdb-vectors` projects some of them by default, so that a new user gets part of the gain of [tagged retrieval](tagged-retrieval-workbook) with no configuration.
 

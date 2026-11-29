@@ -156,5 +156,5 @@ Embedding the texts takes at most 12% longer with the default static model for t
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the next layer, to keep a tag on evidence.
 - [Generate contextual tags](generate-contextual-tags-procedure): where the metadata is thin.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): tags, prefix, JSONPath, sidematter.
-- [Evaluate the tags that cost nothing](metainformation-evaluation-procedure): the record of the measure of title, headings and path.
+- [Free tags experiment](metainformation-evaluation-procedure): the record of the measure of title, headings and path.
 - [Performance workbook](performance-workbook): the measured results.

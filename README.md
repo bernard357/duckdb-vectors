@@ -42,7 +42,7 @@ Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk ind
 - __Retrieval-Augmented Generation (RAG) powered by thousands of static documents__ — You do not see the need for an external vector store or knowledge base. You prefer a composable toolchain over fat frameworks. You are looking for extremely fast responses. [Turn an existing markdown folder into a RAG agentic capability](https://bernard357.github.io/duckdb-vectors/setup-rag-procedure).
 
 - __Select skills exposed to your agents__ — The toolbox of your agent is growing exponentially. You create a tool for selecting appropriate skills instead of exposing all of them. In addition, each tool comes with attributes that should be considered during the search.
-  [Add a registry of hundreds of skills selected by semantic search](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure).
+  [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure).
 
 - __Bring your Word and PowerPoint files along__ — Your documents are `.docx`, `.odt`, `.pptx` or `.odp` files, not Markdown. The `transcode-to-markdown` skill converts them with markitdown, run on demand with `uvx`, so that they can be indexed and searched. [Transcode office documents to Markdown](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure).
 - __Chat with your LLM-wiki__ — You have setup an agentic knowledge base that is managed and enhanced incrementally. It consists of a growing set of Markdown pages, that deserves careful chunking and embedding for response relevance. You want a simple complementary toolchain for chatting with your Wiki. [Leverage an LLM-managed wiki into an agent](https://bernard357.github.io/duckdb-vectors/setup-llm-wiki-to-rag-procedure).
@@ -104,7 +104,9 @@ Adding an embedding backend or a chunker is a great first contribution — the r
 
 ## Documentation
 
-Check [the on-line documentation](https://bernard357.github.io/duckdb-vectors)
+Check [the on-line documentation](https://bernard357.github.io/duckdb-vectors).
+
+Spreading the word? Copy pitches, facts, badges and catalog fields from the [communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit).
 
 ## Configuration
 

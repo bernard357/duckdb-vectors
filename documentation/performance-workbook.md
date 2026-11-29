@@ -294,5 +294,5 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json 
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
-- [Technical design](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.
+- [Architecture](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.
 - [Knowledge base in Kiro](setup-kiro-knowledge-base-procedure): one index shared by every Kiro workspace over MCP.

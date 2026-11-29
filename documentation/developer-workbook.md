@@ -4,7 +4,7 @@ Questions and answers for contributors to the `duckdb-vectors` project: prerequi
 setup, the Makefile workflow, testing, project principles, and how changes land.
 
 You may also look at the
-[User guide](duckdb-vectors-guide.md) and at the [Technical design](duckdb-vectors-primitive.md) for more information.
+[User guide](duckdb-vectors-guide.md) and at the [Architecture](duckdb-vectors-primitive.md) for more information.
 
 ## What are good first contributions?
 

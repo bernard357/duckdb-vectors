@@ -40,6 +40,35 @@ each of these, how to set up your environment (`make setup`), and how to run the
 checks (`make lint`, `make test`) before you open a pull request. If you are
 unsure where to start, open an issue describing what you want to do.
 
+## Promote a release
+Spreading the word is a maintainer task, and the copy-paste material lives in the [communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit). This section holds the submission mechanics and the registry of venues.
+
+Work a venue in three steps:
+
+1. Pick a venue from the table below. If it is already `complete`, pick another one.
+2. __candidate → on-going.__ Read the venue's current submission rules at its link, because they drift. Prepare the submission from the catalog fields of the kit, then open a pull request that records the venue as `on-going` in this table, with the submission URL.
+3. __on-going → complete.__ Once the venue accepts the entry, verify by loading the public listing, not by trusting the merge: the entry resolves and its links work. Then mark the venue `complete` here.
+
+Mechanics per kind of venue:
+
+- __Official MCP registry.__ The server manifest is authored at the repository root: [`server.json`](server.json), with name `io.github.bernard357/duckdb-vectors` and a PyPI package with the `mcp` stdio runtime. Re-validate it against the current `$schema`, because the schema version drifts. Publish it with the `mcp-publisher` CLI, authenticating the `io.github.bernard357` namespace via GitHub.
+- __Docker MCP Catalog.__ Fork [docker/mcp-registry](https://github.com/docker/mcp-registry), add the server definition, and open a pull request. Every submission gets a Docker-team review before merge. On approval, Docker builds, signs and publishes the image.
+- __Awesome-lists and framework directories.__ Open a pull request that adds one annotated link.
+
+Keep the table honest: mark a venue `complete` only once its public listing is live and verified.
+
+| Venue | Type | Status |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/) | Package metadata | [complete](https://pypi.org/project/duckdb-vectors/) |
+| [Official MCP registry](https://registry.modelcontextprotocol.io/) | MCP server catalog | candidate |
+| [Docker MCP Catalog](https://github.com/docker/mcp-registry) | MCP server catalog | candidate |
+| [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Curated awesome-list | candidate |
+| [awesome-rag](https://github.com/coree/awesome-rag) | Curated awesome-list | candidate |
+| [LangChain integrations](https://python.langchain.com/docs/integrations/providers/) | Agent-framework tool directory | candidate |
+| [LlamaIndex integrations](https://llamahub.ai/) | Agent-framework tool directory | candidate |
+
+Add any other venue you believe is worth the effort.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the

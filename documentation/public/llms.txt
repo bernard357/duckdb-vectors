@@ -5,8 +5,8 @@
 ## Documentation
 
 - [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): the straightforward developer workflow — index, search, integrate.
-- [Technical design](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): the architecture and building blocks of the package.
-- [How DuckDB is used](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): the DuckDB schema, hybrid ranking, and RRF fusion.
+- [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): the architecture and building blocks of the package.
+- [DuckDB inside](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): the DuckDB schema, hybrid ranking, and RRF fusion.
 
 ## Use cases
 
@@ -20,6 +20,7 @@
 - [AGENTS.md](https://github.com/bernard357/duckdb-vectors/blob/main/AGENTS.md): how an agent adopts duckdb-vectors — install, SDK entry point, MCP tool.
 
 ## Resources
+- [Communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit): pitches, facts, badges and catalog fields for anyone who mentions duckdb-vectors.
 
 - [PyPI project](https://pypi.org/project/duckdb-vectors/): install with `pip install duckdb-vectors`.
 - [Source repository](https://github.com/bernard357/duckdb-vectors): code, examples, and issues.

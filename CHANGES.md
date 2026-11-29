@@ -4,6 +4,16 @@ All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
+### Changed
+- __Documentation site navigation.__ The sidebar is regrouped into Get started,
+  Connect, Recipes, Deploy, Build a knowledge base, Improve retrieval
+  (advanced), Under the hood, Research and Community, with plain labels and
+  matching page titles. No URL changes. The home page links to site pages
+  instead of GitHub.
+- __Communication kit.__ The "Foster adoption" page becomes
+  `communication-kit.md`: copy-paste pitches, facts, badges and catalog fields.
+  The old URL redirects. The venue registry and submission mechanics move to
+  the "Promote a release" section of `CONTRIBUTING.md`.
 
 ### Added
 

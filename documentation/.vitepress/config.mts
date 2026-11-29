@@ -41,94 +41,15 @@ export default withMermaid(
       },
       sidebar: [
         {
-          text: 'Start here',
+          text: 'Get started',
           items: [
+            { text: 'Your first agent', link: '/containerized-agent-guide' },
             { text: 'User guide', link: '/duckdb-vectors-guide' },
-            { text: 'Technical design', link: '/duckdb-vectors-primitive' },
-            { text: 'How DuckDB is used', link: '/duckdb-workbook' },
-            { text: 'Developer workbook', link: '/developer-workbook' },
-            {
-              text: 'Foster adoption',
-              link: '/register-package-procedure',
-            },
-            { text: 'Performance workbook', link: '/performance-workbook' },
-            {
-              text: 'Tagged retrieval workbook',
-              link: '/tagged-retrieval-workbook',
-            },
-            {
-              text: 'Build a knowledge base',
-              link: '/build-knowledge-base-procedure',
-            },
           ],
         },
         {
-          text: 'Improve retrieval',
+          text: 'Connect',
           items: [
-            {
-              text: 'Troubleshoot wrong passages',
-              link: '/troubleshoot-retrieval-procedure',
-            },
-            {
-              text: 'Project tags in embeddings',
-              link: '/project-tags-in-embeddings-procedure',
-            },
-            {
-              text: 'Evaluate retrieval',
-              link: '/evaluate-retrieval-procedure',
-            },
-            {
-              text: 'Generate contextual tags',
-              link: '/generate-contextual-tags-procedure',
-            },
-            {
-              text: 'Inspect a knowledge base',
-              link: '/inspect-knowledge-base-procedure',
-            },
-            {
-              text: 'Reproduce the tagged benchmark',
-              link: '/reproduce-tagged-retrieval-procedure',
-            },
-            {
-              text: 'Evaluate metainformation tags',
-              link: '/metainformation-evaluation-procedure',
-            },
-          ],
-        },
-        {
-          text: 'Use cases',
-          items: [
-            { text: 'Set up a RAG agent', link: '/setup-rag-procedure' },
-            {
-              text: 'Turn an LLM wiki into RAG',
-              link: '/setup-llm-wiki-to-rag-procedure',
-            },
-            {
-              text: 'Search over skills',
-              link: '/setup-skills-search-procedure',
-            },
-            {
-              text: 'Transcode office documents',
-              link: '/transcode-to-markdown-procedure',
-            },
-            {
-              text: 'Knowledge base in Kilo Code',
-              link: '/setup-kilo-code-knowledge-base-procedure',
-            },
-            {
-              text: 'Knowledge base in Kiro',
-              link: '/setup-kiro-knowledge-base-procedure',
-            },
-            {
-              text: 'Knowledge base in OpenCode',
-              link: '/setup-opencode-knowledge-base-procedure',
-            },
-          ],
-        },
-        {
-          text: 'Harnessing guides',
-          items: [
-            { text: 'Containerized agent', link: '/containerized-agent-guide' },
             { text: 'Docker Agent', link: '/docker-agent-guide' },
             { text: 'LangChain', link: '/langchain-guide' },
             { text: 'LangGraph', link: '/langgraph-guide' },
@@ -136,20 +57,67 @@ export default withMermaid(
             { text: 'n8n', link: '/n8n-guide' },
             { text: 'Strands Agents', link: '/strands-agent-guide' },
             { text: 'Pydantic AI', link: '/pydantic-ai-guide' },
+            { text: 'Kilo Code', link: '/setup-kilo-code-knowledge-base-procedure' },
+            { text: 'Kiro', link: '/setup-kiro-knowledge-base-procedure' },
+            { text: 'OpenCode', link: '/setup-opencode-knowledge-base-procedure' },
           ],
         },
         {
-          text: 'Deployment guides',
+          text: 'Recipes',
+          items: [
+            { text: 'Answer questions over a Markdown folder', link: '/setup-rag-procedure' },
+            { text: 'Chat with an LLM wiki', link: '/setup-llm-wiki-to-rag-procedure' },
+            { text: 'Let an agent pick its skills', link: '/setup-skills-search-procedure' },
+            { text: 'Index Word and PowerPoint files', link: '/transcode-to-markdown-procedure' },
+          ],
+        },
+        {
+          text: 'Deploy',
           items: [
             { text: 'AWS Lambda', link: '/aws-lambda-guide' },
-            {
-              text: 'AWS Bedrock AgentCore',
-              link: '/aws-bedrock-agentcore-guide',
-            },
-            {
-              text: 'Agent sandbox on Kubernetes',
-              link: '/agent-sandbox-kubernetes-guide',
-            },
+            { text: 'AWS Bedrock AgentCore', link: '/aws-bedrock-agentcore-guide' },
+            { text: 'Agent sandbox on Kubernetes', link: '/agent-sandbox-kubernetes-guide' },
+          ],
+        },
+        {
+          text: 'Build a knowledge base',
+          items: [
+            { text: 'Build a knowledge base', link: '/build-knowledge-base-procedure' },
+            { text: 'Inspect a knowledge base', link: '/inspect-knowledge-base-procedure' },
+          ],
+        },
+        {
+          text: 'Improve retrieval <span class="VPBadge tip">Advanced</span>',
+          items: [
+            { text: 'Troubleshoot wrong passages', link: '/troubleshoot-retrieval-procedure' },
+            { text: 'Project tags in embeddings', link: '/project-tags-in-embeddings-procedure' },
+            { text: 'Evaluate retrieval', link: '/evaluate-retrieval-procedure' },
+            { text: 'Generate contextual tags', link: '/generate-contextual-tags-procedure' },
+          ],
+        },
+        {
+          text: 'Under the hood',
+          items: [
+            { text: 'Architecture', link: '/duckdb-vectors-primitive' },
+            { text: 'DuckDB inside', link: '/duckdb-workbook' },
+            { text: 'Performance workbook', link: '/performance-workbook' },
+            { text: 'Tagged retrieval workbook', link: '/tagged-retrieval-workbook' },
+          ],
+        },
+        {
+          text: 'Research',
+          collapsed: true,
+          items: [
+            { text: 'Reproduce the tagged benchmark', link: '/reproduce-tagged-retrieval-procedure' },
+            { text: 'Free tags experiment', link: '/metainformation-evaluation-procedure' },
+          ],
+        },
+        {
+          text: 'Community',
+          collapsed: true,
+          items: [
+            { text: 'Developer workbook', link: '/developer-workbook' },
+            { text: 'Communication kit', link: '/communication-kit' },
           ],
         },
       ],

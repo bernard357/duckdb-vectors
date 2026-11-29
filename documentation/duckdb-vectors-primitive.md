@@ -1,4 +1,4 @@
-# Technical design
+# Architecture
 
 This page explains how `duckdb-vectors` is built: the architecture, the
 building blocks it exposes, and the three surfaces you drive it through — the

@@ -37,7 +37,7 @@ Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk ind
 - __Retrieval-Augmented Generation (RAG) powered by thousands of static documents__ — You do not see the need for an external vector store or knowledge base. You prefer a composable toolchain over fat frameworks. You are looking for extremely fast responses. [Turn an existing markdown folder into a RAG agentic capability](setup-rag-procedure.md).
 
 - __Select skills exposed to your agents__ — The toolbox of your agent is growing exponentially. You create a tool for selecting appropriate skills instead of exposing all of them. In addition, each tool comes with attributes that should be considered during the search.
-  [Add a registry of hundreds of skills selected by semantic search](setup-skills-search-procedure.md).
+  [Let an agent pick its skills](setup-skills-search-procedure.md).
 
 - __Chat with your LLM-wiki__ — You have setup an agentic knowledge base that is managed and enhanced incrementally. It consists of a growing set of Markdown pages, that deserves careful chunking and embedding for response relevance. You want a simple complementary toolchain for chatting with your Wiki. [Leverage an LLM-managed wiki into an agent](setup-llm-wiki-to-rag-procedure.md).
 
@@ -92,28 +92,29 @@ Adding an embedding backend or a chunker is a great first contribution — the r
 
 Pick the entry point that matches where you are:
 
-- New to `duckdb-vectors`? Read the [primitive](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/duckdb-vectors-primitive.md)
+- New to `duckdb-vectors`? Read the [primitive](duckdb-vectors-primitive)
   for understanding the architecture and building blocks, then the
-  [guide](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/duckdb-vectors-guide.md) for the straightforward developer workflow.
+  [guide](duckdb-vectors-guide) for the straightforward developer workflow.
 
 - Building a specific capability? Follow a step-by-step procedure:
-  [RAG answering machine](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-rag-procedure.md),
-  [LLM wiki to RAG](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-llm-wiki-to-rag-procedure.md),
-  [semantic skills search](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-skills-search-procedure.md),
-  [Kilo Code knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kilo-code-knowledge-base-procedure.md),
-  [Kiro knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kiro-knowledge-base-procedure.md), or
-  [OpenCode knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-opencode-knowledge-base-procedure.md).
+  [RAG answering machine](setup-rag-procedure),
+  [LLM wiki to RAG](setup-llm-wiki-to-rag-procedure),
+  [semantic skills search](setup-skills-search-procedure),
+  [Kilo Code knowledge base](setup-kilo-code-knowledge-base-procedure),
+  [Kiro knowledge base](setup-kiro-knowledge-base-procedure), or
+  [OpenCode knowledge base](setup-opencode-knowledge-base-procedure).
 
-- New to DuckDB? See the [DuckDB workbook](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/duckdb-workbook.md).
+- New to DuckDB? See the [DuckDB inside](duckdb-workbook).
 
-- Packaging an agent? See the [Containerized agent guide](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/containerized-agent-guide.md).
+- Packaging an agent? See the [Containerized agent guide](containerized-agent-guide).
 
 - Deploying on AWS? See the
-  [Bedrock AgentCore guide](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/aws-bedrock-agentcore-guide.md), or the
-  [Lambda guide](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/aws-lambda-guide.md).
+  [Bedrock AgentCore guide](aws-bedrock-agentcore-guide), or the
+  [Lambda guide](aws-lambda-guide).
 
+- Spreading the word? Copy pitches, facts, badges and catalog fields from the [communication kit](communication-kit).
 - Contributing or developing? Start with [CONTRIBUTING.md](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md),
-  then the [developer workbook](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/developer-workbook.md) for
+  then the [developer workbook](developer-workbook) for
   prerequisites, setup, and the full workflow.
 
 ## Configuration

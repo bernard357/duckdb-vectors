@@ -1,4 +1,4 @@
-# Add a registry of hundreds of skills selected by semantic search
+# Let an agent pick its skills
 
 Here we expose a folder of agent skills to an agent through
 semantic search. Instead of listing every skill in the prompt, the agent
