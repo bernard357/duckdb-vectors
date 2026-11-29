@@ -11,15 +11,6 @@ This procedure measures whether the metainformation that every knowledge base al
 
 It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants) and uses its scripts.
 
-- [What are the tags and the conditions?](#what-are-the-tags-and-the-conditions)
-- [What do you need?](#what-do-you-need)
-- [What is registered before the test?](#what-is-registered-before-the-test)
-- [Step 1: explore on the development splits](#step-1-explore-on-the-development-splits)
-- [Step 2: time the embedding](#step-2-time-the-embedding)
-- [Step 3: score the test splits once](#step-3-score-the-test-splits-once)
-- [Step 4: apply the decision rule](#step-4-apply-the-decision-rule)
-- [Results](#results)
-
 ## What are the tags and the conditions?
 
 The chunkers add three reserved keys to the metadata of each chunk, so a tag field can project them. The [user guide](chunkers-reference) gives their fallback order.

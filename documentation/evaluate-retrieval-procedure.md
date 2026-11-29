@@ -7,16 +7,6 @@ You changed something, such as a tag, a context or an embedding model, and the a
 
 The scripts live in `scripts/kb_*.py` and run through `make` targets from a clone of the repository. A few questions show a problem, and they do not measure a gain. Hence the need for a larger set, built before the change.
 
-- [What do you need?](#what-do-you-need)
-- [Which questions to use?](#which-questions-to-use)
-- [Step 1: build the questions](#step-1-build-the-questions)
-- [Step 2: freeze the split](#step-2-freeze-the-split)
-- [Step 3: pool and judge the golden passages](#step-3-pool-and-judge-the-golden-passages)
-- [Step 4: audit the judge](#step-4-audit-the-judge)
-- [Step 5: measure the variants](#step-5-measure-the-variants)
-- [How many questions are needed?](#how-many-questions-are-needed)
-- [Follow-up](#follow-up)
-
 ## What do you need?
 
 - A clone of this repository with `make setup` done.

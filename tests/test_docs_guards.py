@@ -138,6 +138,43 @@ def test_structure_counts_the_words_of_includes(site: Path) -> None:
     assert problems == ["first-tutorial.md: 1309 words, over the budget of 1200"]
 
 
+TOC = "- [One](#one)\n- [Two](#two)\n- [Three](#three)\n"
+
+
+def write_connect(site: Path, body: str) -> None:
+    head = '---\ndescription: "Connect an agent to the mini site."\n---\n# Connect\n'
+    (site / "connect-guide.md").write_text(head + body)
+
+
+def test_structure_reports_a_table_of_contents_in_the_body(site: Path) -> None:
+    write_connect(site, "Intro.\n" + TOC + "## One\n")
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        "connect-guide.md: table of contents in the body, the aside shows it"
+    ]
+
+
+def test_structure_accepts_two_anchor_links(site: Path) -> None:
+    write_connect(site, "- [One](#one)\n- [Two](#two)\n## One\n")
+    assert docs_structure_check.check_structure(site) == []
+
+
+def test_structure_accepts_links_to_other_pages_and_lists_after_the_first_h2(
+    site: Path,
+) -> None:
+    others = "- [A](a)\n- [B](b)\n- [C](c)\n"
+    write_connect(site, others + "## One\n" + TOC)
+    assert docs_structure_check.check_structure(site) == []
+
+
+def test_structure_skips_the_table_of_contents_of_a_redirect_stub(
+    site: Path,
+) -> None:
+    stub = site / "old-procedure.md"
+    stub.write_text(stub.read_text() + TOC)
+    assert docs_structure_check.check_structure(site) == []
+
+
 def test_link_check_passes_on_a_valid_site() -> None:
     assert docs_link_check.check_links(FIXTURES / "dist-valid") == []
 

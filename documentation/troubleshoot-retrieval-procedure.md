@@ -5,14 +5,6 @@ description: "Fix a search that returns the right kind of passage from the wrong
 
 A search returns a passage that looks right and is wrong: the rollback procedure of another product, the revenue of another year, the clause of another contract. The words match, the document does not. This procedure helps you to tell this symptom from the others, and to pick the cheapest fix. It is the entry point of the pages that improve retrieval, and it is devoted to the decision. The fixes are described in the procedures that it links to.
 
-- [What do you need?](#what-do-you-need)
-- [Step 1: collect the failing questions](#step-1-collect-the-failing-questions)
-- [Step 2: read the hits](#step-2-read-the-hits)
-- [Step 3: name the symptom](#step-3-name-the-symptom)
-- [When tags are not the answer](#when-tags-are-not-the-answer)
-- [Which layer comes next?](#which-layer-comes-next)
-- [Follow-up](#follow-up)
-
 ## What do you need?
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.

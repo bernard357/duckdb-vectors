@@ -5,13 +5,6 @@ description: "Turn documents in various formats into one DuckDB file ready for s
 
 This procedure describes the successive steps for the creation of a relevant knowledge base for RAG. We start with one or multiple documents in various formats, and we deliver a single DuckDB file that is ready for semantic and keyword searches.
 
-- [Understand the indexation process](#understand-the-indexation-process)
-- [Step 1: gather relevant documents](#step-1-gather-relevant-documents)
-- [Step 2: transcode documents to Markdown](#step-2-transcode-documents-to-markdown)
-- [Step 3: tag Markdown pages and sections](#step-3-tag-markdown-pages-and-sections)
-- [Step 4: prefix chunks with tags before embedding](#step-4-prefix-chunks-with-tags-before-embedding)
-- [Step 5: check the knowledge base](#step-5-check-the-knowledge-base)
-
 ## Understand the indexation process
 
 The diagram below illustrates the preparation of a DuckDB knowledge base.

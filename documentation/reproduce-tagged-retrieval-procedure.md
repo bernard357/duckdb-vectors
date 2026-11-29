@@ -9,14 +9,6 @@ This page records measurements. It is not required reading: you can use the pack
 
 This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
 
-- [What do you need?](#what-do-you-need)
-- [Step 1: set up the repository](#step-1-set-up-the-repository)
-- [Step 2: the Anthropic code set, at no cost](#step-2-the-anthropic-code-set-at-no-cost)
-- [Step 3: LegalBench-RAG, at no cost](#step-3-legalbench-rag-at-no-cost)
-- [Step 4: FinanceBench, with section tags written in batch](#step-4-financebench-with-section-tags-written-in-batch)
-- [What to expect](#what-to-expect)
-- [Where do the numbers come from?](#where-do-the-numbers-come-from)
-
 ## What do you need?
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/).

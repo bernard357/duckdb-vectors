@@ -7,19 +7,6 @@ Your pages carry too little metadata for [projected tags](project-tags-in-embedd
 
 It is the third and fourth layer of the [troubleshooting procedure](troubleshoot-retrieval-procedure). Measure each step on your own questions with the [evaluation procedure](evaluate-retrieval-procedure), because a context costs model calls, and a longer text to embed.
 
-- [What does the model write?](#what-does-the-model-write)
-- [What do you need?](#what-do-you-need)
-- [Step 1: write the section contexts](#step-1-write-the-section-contexts)
-- [Step 2: index with the contexts](#step-2-index-with-the-contexts)
-- [How to tag PDF files?](#how-to-tag-pdf-files)
-- [How to keep tags fresh?](#how-to-keep-tags-fresh)
-- [How to use batch inference?](#how-to-use-batch-inference)
-- [What does it cost?](#what-does-it-cost)
-- [What gain can you expect?](#what-gain-can-you-expect)
-- [How to move tags written to the front matter?](#how-to-move-tags-written-to-the-front-matter)
-- [Option: derive page tags](#option-derive-page-tags)
-- [Follow-up](#follow-up)
-
 ## What does the model write?
 
 For each section, the model reads the whole page and writes the short context that situates the section in it. The prompt is the one of Anthropic, word for word. The page is sent once as a cached prompt prefix, and read from the cache for its other sections. The result is a sentence of about 50 words, for example "The backoff settings of the Cedar deployment runbook, which ...".

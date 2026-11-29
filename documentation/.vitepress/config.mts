@@ -43,6 +43,7 @@ export default withMermaid(
         text: 'Edit this page on GitHub',
       },
       sidebar,
+      outline: { level: [2, 3], label: 'On this page' },
       search: {
         provider: 'local',
       },

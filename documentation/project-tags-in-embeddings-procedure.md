@@ -5,15 +5,6 @@ description: "Put the metadata you already have in front of each chunk before it
 
 Your search returns the right kind of passage from the wrong document, and your pages already say which document is which: a title, a product, a company, a contract. This procedure puts that metadata in front of each chunk before it is embedded, with no model call. It takes minutes, and it is the first layer to try. The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you when this is the layer that you need.
 
-- [What do you need?](#what-do-you-need)
-- [Step 1: declare the tags](#step-1-declare-the-tags)
-- [Where do the values come from?](#where-do-the-values-come-from)
-- [Which values deserve a tag?](#which-values-deserve-a-tag)
-- [How to read the tags report?](#how-to-read-the-tags-report)
-- [Step 2: check the prefix](#step-2-check-the-prefix)
-- [What gain can you expect?](#what-gain-can-you-expect)
-- [Follow-up](#follow-up)
-
 ## What do you need?
 
 - Markdown pages or PDF files, and the `duckdb-vectors` package.

@@ -3,15 +3,6 @@ description: "Pitches, facts, badges and catalog fields to copy when you mention
 ---
 # Communication kit
 You are about to mention `duckdb-vectors` in a post, a talk, an awesome-list or a catalog? Copy what you need from this page. Each block has a copy button.
-- [Pitch](#pitch)
-- [Quotable facts](#quotable-facts)
-- [Diagram](#diagram)
-- [Badges](#badges)
-- [Snippets](#snippets)
-- [Catalog fields](#catalog-fields)
-- [Live listings](#live-listings)
-- [Tell us](#tell-us)
-- [Automated discovery](#automated-discovery)
 
 ## Pitch
 In 8 words:

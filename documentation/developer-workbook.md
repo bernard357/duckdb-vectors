@@ -133,6 +133,10 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 - __Every page has a one-line `description`__ in its front matter. It feeds the
   search, the social cards and the generated `documentation/public/llms.txt`.
   Never edit `llms.txt` by hand: run `scripts/docs_llms_txt.py`.
+- __No table of contents in the body.__ The "On this page" aside shows it. A page
+  opens with one or two sentences that say what the reader gets, then its first
+  section. `make lint-documentation` fails on three or more consecutive links to
+  the page's own sections before the first H2.
 - __Every page stays under its word budget__, counted on the body without front
   matter and fenced code: 600 words for `index.md`, 1,200 for `*-tutorial.md`,
   2,500 for the others. A deliberate exception is a `budget:` value in the front
