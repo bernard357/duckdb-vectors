@@ -1,4 +1,5 @@
 ---
+description: "Wire a Docker Agent to duckdb-vectors through the MCP search and report tools."
 level: intermediate
 time: 20 minutes
 path: MCP

@@ -1,4 +1,5 @@
 ---
+description: "Give Kilo Code a local knowledge base searched through duckdb-vectors over MCP."
 level: beginner
 time: 15 minutes
 path: MCP

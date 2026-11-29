@@ -1,0 +1,17 @@
+# duckdb-vectors
+
+> A small site that the documentation guards accept.
+
+## Get started
+
+- [First tutorial](https://bernard357.github.io/duckdb-vectors/first-tutorial): Learn the basics in a few steps.
+
+## Connect
+
+- [Connect to an agent](https://bernard357.github.io/duckdb-vectors/connect-guide): Connect an agent to the mini site.
+
+## Resources
+
+- [AGENTS.md](https://github.com/bernard357/duckdb-vectors/blob/main/AGENTS.md): how an agent works on this repository and adopts the package.
+- [PyPI project](https://pypi.org/project/duckdb-vectors/): install with `pip install duckdb-vectors`.
+- [Source repository](https://github.com/bernard357/duckdb-vectors): code, examples, and issues.

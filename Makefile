@@ -19,6 +19,7 @@ help:
 	@echo "$$ make ping-docker    - End-to-end ping: offline RAG container"
 	@echo "$$ make ping-lambda    - End-to-end ping: deploy and invoke on AWS Lambda"
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
+	@echo "$$ make lint-documentation - Check the documentation structure, budgets and llms.txt"
 	@echo "$$ make serve-documentation - Serve the VitePress documentation site locally"
 	@echo "$$ make build-documentation - Build the VitePress documentation site"
 	@echo "$$ make check-quickstart - Run the code blocks of the quickstart tutorial"
@@ -104,7 +105,7 @@ setup-hadolint:
 		echo "package). Needed only for 'make lint-dockerfile'."; \
 	}
 
-lint: lint-python lint-markdown lint-dockerfile
+lint: lint-python lint-markdown lint-documentation lint-dockerfile
 
 lint-python:
 	@echo "Running Ruff linter..."
@@ -118,6 +119,10 @@ lint-markdown:
 	@echo "Validating Markdown files..."
 	markdownlint ${MARKDOWN_FILES}
 
+lint-documentation:
+	@echo "Checking the documentation structure and llms.txt..."
+	.venv/bin/python scripts/docs_llms_txt.py --check
+	.venv/bin/python scripts/docs_structure_check.py
 lint-dockerfile:
 	@echo "Validating Dockerfiles..."
 	hadolint ${DOCKERFILES}
@@ -225,7 +230,9 @@ serve-documentation:
 
 build-documentation:
 	@echo "Building the documentation site..."
+	.venv/bin/python scripts/docs_llms_txt.py
 	npm run build
+	.venv/bin/python scripts/docs_link_check.py
 
 check-quickstart:
 	@echo "Running the quickstart tutorial..."

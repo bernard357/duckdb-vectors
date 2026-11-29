@@ -1,3 +1,6 @@
+---
+description: "The developer workflow with duckdb-vectors: index, search and integrate in your agent."
+---
 # User guide
 
 Is `duckdb-vectors` adapted to your use case? And how to use it? Let see how you can leverage the package for your agent.

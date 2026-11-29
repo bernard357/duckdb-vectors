@@ -1,3 +1,6 @@
+---
+description: "Run the free tags experiment: tags written by a model compared with projected metadata."
+---
 # Free tags experiment
 
 ::: info

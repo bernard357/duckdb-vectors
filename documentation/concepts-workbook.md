@@ -1,3 +1,6 @@
+---
+description: "The vocabulary of duckdb-vectors defined once: chunks, embeddings, hybrid search and a glossary."
+---
 # Core concepts
 
 The vocabulary of `duckdb-vectors`, defined once, in plain words. Other pages link here instead of redefining these terms. To see them at work, follow the [five-minute quickstart](quickstart-tutorial).

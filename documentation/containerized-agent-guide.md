@@ -1,3 +1,6 @@
+---
+description: "Package a small agent and its DuckDB index in one container."
+---
 # Containerized agent guide
 
 A teach-by-example walk-through: package a small agent in a container that

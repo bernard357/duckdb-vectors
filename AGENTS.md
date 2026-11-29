@@ -38,6 +38,7 @@ Conventions that are agent-facing and not already in the user guide:
 - **Inject an optional boto3 `session` parameter** on every boto-dependent function or class (the Bedrock embedder), defaulting to a module-level or default session.
 - **Prefer stdlib and the existing dependencies** — a new runtime dependency is a deliberate choice, recorded in `pyproject.toml`.
 - **Tag-driven releases.** The version comes from the git `vYYMMDD` tag via hatch-vcs; there is no checked-in version string. Pushing a tag publishes to PyPI. Record changes in `CHANGES.md` under `## Unreleased`.
+- **Documentation.** Pages are flat `documentation/{topic}-{genre}.md` files, each with a `description`, a sidebar entry and a word budget. The rules are in the [developer workbook](documentation/developer-workbook.md#what-are-the-documentation-conventions), and `make lint` enforces them. Never edit `documentation/public/llms.txt` by hand.
 
 ## Project structure
 

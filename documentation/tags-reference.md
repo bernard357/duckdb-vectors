@@ -1,3 +1,6 @@
+---
+description: "What a tag is, how the prefix is built, how metadata is merged and which keys are reserved."
+---
 # Tags reference
 
 This page is the reference of concepts of tagged retrieval in `duckdb-vectors`: what a tag is, how the prefix is built, how the metadata of a document is merged, and which keys are reserved. It does not say what to do when a search fails. The [troubleshooting procedure](troubleshoot-retrieval-procedure) does, and it leads to the procedures that apply the concepts, in the order of their cost: [project tags](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure).

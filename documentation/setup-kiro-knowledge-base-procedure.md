@@ -1,4 +1,5 @@
 ---
+description: "Make a folder of documents searchable from every Kiro workspace, in the IDE and the CLI."
 level: beginner
 time: 15 minutes
 path: MCP

@@ -1,4 +1,5 @@
 ---
+description: "Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors."
 level: beginner
 time: 10 minutes
 path: CLI

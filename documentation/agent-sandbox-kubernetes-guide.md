@@ -1,4 +1,5 @@
 ---
+description: "Deploy an agent that searches with duckdb-vectors in an agent sandbox on Kubernetes."
 level: advanced
 time: 45 minutes
 path: SDK

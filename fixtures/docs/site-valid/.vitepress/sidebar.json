@@ -1,0 +1,13 @@
+[
+  {
+    "text": "Get started",
+    "items": [{ "text": "First tutorial", "link": "/first-tutorial" }]
+  },
+  {
+    "text": "Connect <span class=\"VPBadge tip\">Advanced</span>",
+    "items": [
+      { "text": "Connect to an agent", "link": "/connect-guide" },
+      { "text": "Source", "link": "https://example.org/source" }
+    ]
+  }
+]

@@ -1,3 +1,6 @@
+---
+description: "Turn documents in various formats into one DuckDB file ready for semantic and keyword search."
+---
 # Build the knowledge base
 
 This procedure describes the successive steps for the creation of a relevant knowledge base for RAG. We start with one or multiple documents in various formats, and we deliver a single DuckDB file that is ready for semantic and keyword searches.

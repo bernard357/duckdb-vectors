@@ -1,4 +1,5 @@
 ---
+description: "Expose a folder of agent skills to an agent through semantic search."
 level: intermediate
 time: 30 minutes
 path: SDK

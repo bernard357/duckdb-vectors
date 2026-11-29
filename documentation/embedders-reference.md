@@ -1,3 +1,6 @@
+---
+description: "The embedding backends, the name:variant grammar and how to register your own."
+---
 # Embedders reference
 
 The embedder turns text into vectors. You pick it with the `backend` setting, as a string. This page lists the backends, the grammar of the string and the way to add your own.

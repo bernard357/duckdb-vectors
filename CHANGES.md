@@ -34,6 +34,17 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
   the "Promote a release" section of `CONTRIBUTING.md`.
 
 ### Added
+- __Documentation guards.__ `make lint` now runs `make lint-documentation`,
+  which fails when a page is missing from the sidebar or has no `description`,
+  when a page is over its word budget (600 for the home page, 1,200 for
+  tutorials, 2,500 otherwise, or a `budget:` front matter value), or when
+  `documentation/public/llms.txt` is stale. `llms.txt` is now generated from the
+  sidebar and the page descriptions by `scripts/docs_llms_txt.py`. The sidebar
+  moves to `documentation/.vitepress/sidebar.json`. `make build-documentation`
+  also checks the internal links and anchors of the built site. Every page
+  carries a `description`, the conventions are in the developer workbook, and
+  each page footer has a "Was this page helpful? Tell us" link. Two dead links
+  found by the check are fixed.
 
 - __Knowledge base in OpenCode.__ A new procedure,
   `setup-opencode-knowledge-base-procedure.md`, wires `duckdb-vectors mcp` into

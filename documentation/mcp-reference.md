@@ -1,3 +1,6 @@
+---
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search and report results."
+---
 # MCP reference
 
 The third surface turns retrieval into a tool an agent can call over the

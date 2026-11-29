@@ -1,3 +1,6 @@
+---
+description: "Pitches, facts, badges and catalog fields to copy when you mention duckdb-vectors."
+---
 # Communication kit
 You are about to mention `duckdb-vectors` in a post, a talk, an awesome-list or a catalog? Copy what you need from this page. Each block has a copy button.
 - [Pitch](#pitch)
@@ -63,7 +66,7 @@ Each fact links to the page that backs it.
 [Which model and dimension should I choose?](embedders-reference#which-model-and-dimension-should-i-choose)
 
 ## Diagram
-The picture compares the usual external vector database with a DuckDB file baked into the agent's container. Download [the image](media/duckdb-vectors.excalidraw.png) and use this alternative text:
+The picture compares the usual external vector database with a DuckDB file baked into the agent's container. Download [the image](/duckdb-vectors.excalidraw.png) and use this alternative text:
 
 ```text
 Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.

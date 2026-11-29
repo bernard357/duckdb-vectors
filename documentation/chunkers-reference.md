@@ -1,3 +1,6 @@
+---
+description: "The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour."
+---
 # Chunkers reference
 
 A chunker splits files into the passages that are embedded and searched. Indexing uses the composite chunker by default. This page lists the chunkers, the MIME dispatch, the contract of a chunker and the PDF and OCR behaviour.

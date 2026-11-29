@@ -1,0 +1,100 @@
+"""Check the internal links and anchors of the built documentation site.
+
+VitePress reports dead page links but does not verify ``#anchors``. This script
+parses every HTML file of the built site with ``html.parser`` and fails on an
+internal link to a missing page, or to an ``id`` that the target page does not
+define. External links, mail links and the links to assets are left alone.
+"""
+
+import argparse
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urldefrag, urlparse
+
+DEFAULT_DIST = Path("documentation/.vitepress/dist")
+DEFAULT_BASE = "/duckdb-vectors/"
+
+
+class PageScan(HTMLParser):
+    """Collect the ``id`` attributes and the ``href`` values of one page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name == "id" and value:
+                self.ids.add(value)
+            elif name == "name" and tag == "a" and value:
+                self.ids.add(value)
+            elif name == "href" and tag == "a" and value:
+                self.hrefs.append(value)
+
+
+def scan(path: Path) -> PageScan:
+    """Parse one HTML file."""
+    parser = PageScan()
+    parser.feed(path.read_text(encoding="utf-8"))
+    return parser
+
+
+def resolve(path: str, source: Path, dist: Path, base: str) -> Path | None:
+    """Return the file that an internal link path points to, or None to skip it."""
+    if path == "":
+        return source
+    if path.startswith(base):
+        full = dist / unquote(path[len(base) :])
+    elif path.startswith("/"):
+        return None
+    else:
+        full = source.parent / unquote(path)
+    if full.suffix:
+        return full
+    candidates = [full.with_name(f"{full.name}.html"), full / "index.html"]
+    return next((c for c in candidates if c.is_file()), candidates[0])
+
+
+def check_links(dist: Path = DEFAULT_DIST, base: str = DEFAULT_BASE) -> list[str]:
+    """Return one message per dead internal link or anchor."""
+    scans = {path: scan(path) for path in sorted(dist.rglob("*.html"))}
+    problems = []
+    for source, page in scans.items():
+        name = source.relative_to(dist)
+        for href in page.hrefs:
+            parts = urlparse(href)
+            if parts.scheme or parts.netloc or href.startswith(("mailto:", "tel:")):
+                continue
+            path, fragment = urldefrag(href)
+            if path.startswith("/") and not path.startswith(base):
+                continue
+            target = resolve(path, source, dist, base)
+            if target is None:
+                continue
+            if target.suffix != ".html" and target.exists():
+                continue
+            if not target.is_file():
+                problems.append(f"{name}: dead link {href}")
+                continue
+            if fragment and target in scans:
+                if unquote(fragment) not in scans[target].ids:
+                    problems.append(f"{name}: dead anchor {href}")
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Print the dead links; return 1 when there is any."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dist", type=Path, default=DEFAULT_DIST)
+    parser.add_argument("--base", default=DEFAULT_BASE)
+    args = parser.parse_args(argv)
+    problems = check_links(args.dist, args.base)
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

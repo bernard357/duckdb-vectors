@@ -1,3 +1,6 @@
+---
+description: "Every duckdb-vectors setting, its environment variable, its default and the precedence rule."
+---
 # Configuration reference
 
 Every setting of `duckdb-vectors` is read in `src/duckdb_vectors/config.py`, and this page is the only place that lists them. The CLI, the Python library and the MCP server resolve them in the same way.

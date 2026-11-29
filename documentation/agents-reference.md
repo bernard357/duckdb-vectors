@@ -1,3 +1,6 @@
+---
+description: "The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors."
+---
 # Agents reference
 
 What an agent, an agentic IDE or a registry can read to find and adopt `duckdb-vectors` without a human in the loop. This page lists the files that the project serves for that purpose.

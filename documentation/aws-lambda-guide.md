@@ -1,4 +1,5 @@
 ---
+description: "Run duckdb-vectors search inside an AWS Lambda function with the index baked into the image."
 level: advanced
 time: 45 minutes
 path: SDK

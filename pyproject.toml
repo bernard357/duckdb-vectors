@@ -121,6 +121,7 @@ testpaths = ["tests"]
 markers = [
     "slow: tests that take more than 200ms",
     "model: downloads a real model; deselected by default",
+    "wip: work in progress; run alone with make test-wip",
 ]
 
 [tool.coverage.run]

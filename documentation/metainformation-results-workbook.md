@@ -1,3 +1,6 @@
+---
+description: "The measured results of the free tags experiment."
+---
 # Free tags experiment: results
 
 ::: info

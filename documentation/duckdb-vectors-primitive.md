@@ -1,3 +1,6 @@
+---
+description: "How duckdb-vectors is built: its architecture, building blocks and extension points."
+---
 # Architecture
 
 This page explains how `duckdb-vectors` is built: the architecture, the

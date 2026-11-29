@@ -1,3 +1,6 @@
+---
+description: "The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation."
+---
 # Tagged retrieval background workbook
 
 ::: info

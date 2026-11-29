@@ -1,4 +1,6 @@
 ---
+description: "This page moved to the communication kit."
+redirect: true
 head:
   - - meta
     - http-equiv: refresh

@@ -1,4 +1,5 @@
 ---
+description: "Choose between the SDK path and the MCP path to connect an agent or editor to duckdb-vectors."
 level: beginner
 time: 10 minutes
 path: SDK or MCP

@@ -1,4 +1,5 @@
 ---
+description: "Turn a wiki maintained by an LLM into an answering machine with duckdb-vectors."
 level: intermediate
 time: 30 minutes
 path: SDK

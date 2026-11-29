@@ -1,4 +1,5 @@
 ---
+description: "Wire a LangChain agent to duckdb-vectors as a retrieval tool."
 level: intermediate
 time: 20 minutes
 path: SDK

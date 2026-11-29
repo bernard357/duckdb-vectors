@@ -1,3 +1,6 @@
+---
+description: "Rerun the tagged retrieval benchmark and compare your numbers with the published ones."
+---
 # Reproduce the tagged retrieval benchmark
 
 ::: info

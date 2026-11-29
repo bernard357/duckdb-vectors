@@ -1,3 +1,6 @@
+---
+description: "Put the metadata you already have in front of each chunk before it is embedded."
+---
 # Project tags in embeddings
 
 Your search returns the right kind of passage from the wrong document, and your pages already say which document is which: a title, a product, a company, a contract. This procedure puts that metadata in front of each chunk before it is embedded, with no model call. It takes minutes, and it is the first layer to try. The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you when this is the layer that you need.

@@ -1,3 +1,7 @@
+---
+description: "Moved: the old anchors of the tagged retrieval workbook point to the tags reference and the results workbook."
+redirect: true
+---
 # Tagged retrieval workbook
 
 This page is split by content type. The [tags reference](tags-reference) defines what a tag is, how the prefix is built, how the metadata of a document is merged and which keys are reserved. The [results workbook](tagged-retrieval-results-workbook) holds the published work and our own measurements. Each heading below keeps its old anchor and points to the new place.

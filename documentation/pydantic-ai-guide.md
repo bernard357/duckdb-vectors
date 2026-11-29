@@ -1,4 +1,5 @@
 ---
+description: "Wire a Pydantic AI agent to duckdb-vectors as a tool."
 level: intermediate
 time: 20 minutes
 path: SDK

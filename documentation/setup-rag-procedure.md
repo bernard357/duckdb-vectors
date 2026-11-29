@@ -1,4 +1,5 @@
 ---
+description: "Build an answering machine over a Markdown folder with duckdb-vectors."
 level: beginner
 time: 20 minutes
 path: SDK

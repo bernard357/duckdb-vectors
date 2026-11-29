@@ -1,3 +1,6 @@
+---
+description: "Decide in a few minutes whether in-process semantic search fits your use case."
+---
 # Is it for me?
 
 Is `duckdb-vectors` adapted to your use case? This page gathers the fit decision, the reasons behind the package, and the alternatives, so that you can decide in a few minutes. If the answer is yes, go on with the [five-minute quickstart](quickstart-tutorial).

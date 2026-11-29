@@ -1,4 +1,5 @@
 ---
+description: "Wire an n8n workflow to duckdb-vectors without writing a server."
 level: intermediate
 time: 20 minutes
 path: SDK

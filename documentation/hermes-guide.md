@@ -1,4 +1,5 @@
 ---
+description: "Wire the Hermes agent framework to duckdb-vectors."
 level: intermediate
 time: 20 minutes
 path: SDK

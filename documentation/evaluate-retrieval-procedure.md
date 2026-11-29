@@ -1,3 +1,6 @@
+---
+description: "Measure whether a change improves retrieval on questions you did not tune it on."
+---
 # Evaluate retrieval on your own queries
 
 You changed something, such as a tag, a context or an embedding model, and the answers look better. This procedure tells you whether they are, on questions that you did not tune the change on. A knowledge manager builds a set of questions with the passages that answer them, then compares each variant of the index with a baseline, with a confidence interval. It is the second layer of the [troubleshooting procedure](troubleshoot-retrieval-procedure), and it applies to every other layer.

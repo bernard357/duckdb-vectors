@@ -1,4 +1,5 @@
 ---
+description: "A frugal, embeddable semantic-search building block for agentic systems, with hybrid vector and exact-token search over a local DuckDB file and no external vector database."
 layout: home
 title: duckdb-vectors
 

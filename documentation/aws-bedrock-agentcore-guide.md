@@ -1,4 +1,5 @@
 ---
+description: "Bake a documentation index into an agent and deploy it on Amazon Bedrock AgentCore Runtime."
 level: advanced
 time: 45 minutes
 path: SDK

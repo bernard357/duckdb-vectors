@@ -1,4 +1,5 @@
 ---
+description: "Make a folder of documents searchable from every OpenCode session over MCP."
 level: beginner
 time: 15 minutes
 path: MCP

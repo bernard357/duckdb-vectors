@@ -1,3 +1,6 @@
+---
+description: "Have a language model write contextual tags for pages that carry too little metadata."
+---
 # Generate contextual tags with a model
 
 Your pages carry too little metadata for [projected tags](project-tags-in-embeddings-procedure) to separate them, and the search still returns passages from the wrong document or the wrong section. A language model can read each page once, offline, and write for each section a short context that situates it in its page. This is Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), moved upstream of indexing: the contexts are written once into sidematter files, and no model runs while you index or search. This procedure writes the contexts, keeps them fresh when pages change, and covers the derived page tags as an option.

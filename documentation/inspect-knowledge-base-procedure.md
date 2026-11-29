@@ -1,3 +1,6 @@
+---
+description: "Look inside a DuckDB knowledge base to check its content, tags and chunks."
+---
 # Inspect a knowledge base
 
 This sub-procedure details [step 5 of the build procedure](build-knowledge-base-procedure#step-5-check-the-knowledge-base). A knowledge manager looks inside a DuckDB knowledge base to check its content, to review the tags and their distribution, and to try searches before agents rely on it. Run it after each indexing, and again when the pages or the tags change.

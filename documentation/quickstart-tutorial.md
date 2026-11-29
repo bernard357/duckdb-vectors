@@ -1,3 +1,6 @@
+---
+description: "Index three small pages, search them by meaning and by exact token, and see how an agent plugs in."
+---
 # Try it in 5 minutes
 
 In five minutes you will index three small pages, run two searches, repeat one in Python, and see how an agent plugs in. You need Python 3.12 or later and a terminal. Nothing else is installed, and no account is needed.

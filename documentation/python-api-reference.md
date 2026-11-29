@@ -1,3 +1,6 @@
+---
+description: "The VectorStore methods and index_folder, which fill and query a store in process."
+---
 # Python API reference
 
 The Python library exposes `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder. Both run in-process, with no server.

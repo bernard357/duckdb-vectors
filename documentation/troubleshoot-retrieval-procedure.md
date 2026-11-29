@@ -1,3 +1,6 @@
+---
+description: "Fix a search that returns the right kind of passage from the wrong document."
+---
 # Troubleshoot a search that returns the wrong passages
 
 A search returns a passage that looks right and is wrong: the rollback procedure of another product, the revenue of another year, the clause of another contract. The words match, the document does not. This procedure helps you to tell this symptom from the others, and to pick the cheapest fix. It is the entry point of the pages that improve retrieval, and it is devoted to the decision. The fixes are described in the procedures that it links to.

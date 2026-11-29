@@ -1,3 +1,6 @@
+---
+description: "Prerequisites, conventions and workflow for contributors to duckdb-vectors."
+---
 # Developer workbook
 
 Questions and answers for contributors to the `duckdb-vectors` project: prerequisites,
@@ -103,14 +106,39 @@ Once registered with `register_chunker`, a new chunker participates in the
 no extra wiring, so a mixed-format folder picks up your format automatically.
 
 ## What are the documentation conventions?
-
 Documentation lives in `documentation/`, GitHub-Flavored Markdown with mermaid
-(no ASCII art), ATX sentence-case headers, and fenced code blocks. Two naming
-conventions keep the set expandable:
+(no ASCII art), ATX sentence-case headers, and fenced code blocks. The layout is
+flat: every page is a `documentation/{topic}-{genre}.md` file, and there is no
+sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
+- __One content type per page.__ A page teaches, or guides, or lists steps, or
+  explains, or states facts. It does not do two of these.
+- __The genre is the suffix of the name, and decides the sidebar group.__
 
-- __Platform pages carry a provider prefix__ — `aws-bedrock-agentcore-guide.md`. Other platforms follow the same shape with their own prefix (`gcp-`, `azure-`, `modal-`), typically a `-guide.md` (teach-by-example) and a -workbook.md` (FAQ) pair.
-- __Use-case pages are step-by-step procedures__ named `setup-{capability}-procedure.md`. One page per use case keeps the set growing without inflating any single page.
+  | Genre | Content | Sidebar group |
+  | --- | --- | --- |
+  | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started |
+  | `-guide` | Teach by example for one platform or framework | Connect, Deploy |
+  | `-procedure` | Numbered steps toward one result | Connect (editors), Recipes, Build a knowledge base, Improve retrieval |
+  | `-workbook` | Questions and answers, concepts, measurements | Get started, Under the hood, Research, Community |
+  | `-reference` | Facts to look up, written once | Reference |
 
+- __Platform pages carry a provider prefix__, such as `aws-lambda-guide.md`.
+  Use-case pages are named `setup-{capability}-procedure.md`.
+- __Shared steps live in `_include-*.md` fragments.__ A fragment is not a page:
+  it starts with no heading, is excluded from the build, and is pulled in with a
+  VitePress include.
+- __Every page is in the sidebar__, in `documentation/.vitepress/sidebar.json`,
+  unless its front matter says `redirect: true`. A redirect stub is a page kept
+  only for old links.
+- __Every page has a one-line `description`__ in its front matter. It feeds the
+  search, the social cards and the generated `documentation/public/llms.txt`.
+  Never edit `llms.txt` by hand: run `scripts/docs_llms_txt.py`.
+- __Every page stays under its word budget__, counted on the body without front
+  matter and fenced code: 600 words for `index.md`, 1,200 for `*-tutorial.md`,
+  2,500 for the others. A deliberate exception is a `budget:` value in the front
+  matter, so that it shows in review.
+- __Links and anchors are checked on the built site__ by
+  `scripts/docs_link_check.py`, which `make build-documentation` runs.
 ## How do I open a good pull request?
 
 - Keep each pull request focused on a single change.

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
+import sidebar from './sidebar.json'
 
 // https://vitepress.dev/reference/site-config
 //
@@ -41,109 +42,7 @@ export default withMermaid(
           'https://github.com/bernard357/duckdb-vectors/edit/main/documentation/:path',
         text: 'Edit this page on GitHub',
       },
-      sidebar: [
-        {
-          text: 'Get started',
-          items: [
-            { text: 'Is it for me?', link: '/fit-workbook' },
-            { text: 'Try it in 5 minutes', link: '/quickstart-tutorial' },
-            { text: 'Core concepts', link: '/concepts-workbook' },
-            { text: 'Your first agent', link: '/containerized-agent-guide' },
-            { text: 'User guide', link: '/duckdb-vectors-guide' },
-          ],
-        },
-        {
-          text: 'Connect',
-          items: [
-            { text: 'Connect to your agent or editor', link: '/connect-guide' },
-            { text: 'Docker Agent', link: '/docker-agent-guide' },
-            { text: 'LangChain', link: '/langchain-guide' },
-            { text: 'LangGraph', link: '/langgraph-guide' },
-            { text: 'Hermes', link: '/hermes-guide' },
-            { text: 'n8n', link: '/n8n-guide' },
-            { text: 'Strands Agents', link: '/strands-agent-guide' },
-            { text: 'Pydantic AI', link: '/pydantic-ai-guide' },
-            { text: 'Kilo Code', link: '/setup-kilo-code-knowledge-base-procedure' },
-            { text: 'Kiro', link: '/setup-kiro-knowledge-base-procedure' },
-            { text: 'OpenCode', link: '/setup-opencode-knowledge-base-procedure' },
-          ],
-        },
-        {
-          text: 'Recipes',
-          items: [
-            { text: 'Answer questions over a Markdown folder', link: '/setup-rag-procedure' },
-            { text: 'Chat with an LLM wiki', link: '/setup-llm-wiki-to-rag-procedure' },
-            { text: 'Let an agent pick its skills', link: '/setup-skills-search-procedure' },
-            { text: 'Index Word and PowerPoint files', link: '/transcode-to-markdown-procedure' },
-          ],
-        },
-        {
-          text: 'Deploy',
-          items: [
-            { text: 'AWS Lambda', link: '/aws-lambda-guide' },
-            { text: 'AWS Bedrock AgentCore', link: '/aws-bedrock-agentcore-guide' },
-            { text: 'Agent sandbox on Kubernetes', link: '/agent-sandbox-kubernetes-guide' },
-          ],
-        },
-        {
-          text: 'Build a knowledge base',
-          items: [
-            { text: 'Build a knowledge base', link: '/build-knowledge-base-procedure' },
-            { text: 'Inspect a knowledge base', link: '/inspect-knowledge-base-procedure' },
-          ],
-        },
-        {
-          text: 'Improve retrieval <span class="VPBadge tip">Advanced</span>',
-          items: [
-            { text: 'Troubleshoot wrong passages', link: '/troubleshoot-retrieval-procedure' },
-            { text: 'Project tags in embeddings', link: '/project-tags-in-embeddings-procedure' },
-            { text: 'Evaluate retrieval', link: '/evaluate-retrieval-procedure' },
-            { text: 'Generate contextual tags', link: '/generate-contextual-tags-procedure' },
-          ],
-        },
-        {
-          text: 'Reference',
-          collapsed: true,
-          items: [
-            { text: 'CLI', link: '/cli-reference' },
-            { text: 'Python API', link: '/python-api-reference' },
-            { text: 'MCP', link: '/mcp-reference' },
-            { text: 'Configuration', link: '/configuration-reference' },
-            { text: 'Embedders', link: '/embedders-reference' },
-            { text: 'Chunkers', link: '/chunkers-reference' },
-            { text: 'Ranking SQL', link: '/ranking-sql-reference' },
-            { text: 'Tags', link: '/tags-reference' },
-            { text: 'Agents', link: '/agents-reference' },
-          ],
-        },
-        {
-          text: 'Under the hood',
-          items: [
-            { text: 'Architecture', link: '/duckdb-vectors-primitive' },
-            { text: 'DuckDB inside', link: '/duckdb-workbook' },
-            { text: 'Performance workbook', link: '/performance-workbook' },
-          ],
-        },
-        {
-          text: 'Research',
-          collapsed: true,
-          items: [
-            { text: 'Tagged retrieval results', link: '/tagged-retrieval-results-workbook' },
-            { text: 'Tagged retrieval background', link: '/tagged-retrieval-background-workbook' },
-            { text: 'Reproduce the tagged benchmark', link: '/reproduce-tagged-retrieval-procedure' },
-            { text: 'Free tags experiment', link: '/metainformation-evaluation-procedure' },
-            { text: 'Free tags results', link: '/metainformation-results-workbook' },
-          ],
-        },
-        {
-          text: 'Community',
-          collapsed: true,
-          items: [
-            { text: 'Developer workbook', link: '/developer-workbook' },
-            { text: 'Communication kit', link: '/communication-kit' },
-          ],
-        },
-      ],
+      sidebar,
       search: {
         provider: 'local',
       },
