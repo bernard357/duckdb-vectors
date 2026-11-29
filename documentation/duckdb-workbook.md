@@ -1,7 +1,7 @@
 ---
-description: "The DuckDB schema, the hybrid ranking and the RRF fusion under duckdb-vectors."
+description: "Frequent questions about DuckDB: the schema, the hybrid ranking and the RRF fusion under duckdb-vectors."
 ---
-# DuckDB inside
+# Frequent questions
 
 Questions and answers about DuckDB, the stepping stone component for `duckdb-vectors`. It explains the engine underneath the component so you can reason about performance, extend the ranking SQL, or query the index directly.
 

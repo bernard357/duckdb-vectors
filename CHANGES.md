@@ -7,6 +7,7 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 ### Added
 - __`make test-wip`.__ Runs only the tests marked `wip`, without the `model` test, and succeeds when none is marked. CI fails when a `wip` mark is left in `tests/`, and `AGENTS.md` tells agents to mark the tests they work on.
 ### Changed
+- __Documentation: sidebar by task.__ The sidebar has nine foldable groups whose names start with a verb. "Improve retrieval" is merged into "Build your knowledge base", "Deploy your agent" follows it, and the "Connect your tool" items are in alphabetical order. "Answer questions over a Markdown folder" is now "Add a local knowledge base to your agent", and "DuckDB inside" is now "Frequent questions".
 - __Documentation: each fact once.__ Nine reference pages hold the facts that
   were repeated: `cli-reference`, `python-api-reference`, `mcp-reference`,
   `configuration-reference`, `embedders-reference`, `chunkers-reference`,

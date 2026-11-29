@@ -1,6 +1,7 @@
 [
   {
-    "text": "Get started",
+    "text": "Get started with duckdb-vectors",
+    "collapsed": false,
     "items": [
       {
         "text": "Is it for me?",
@@ -25,7 +26,8 @@
     ]
   },
   {
-    "text": "Connect",
+    "text": "Connect your tool",
+    "collapsed": false,
     "items": [
       {
         "text": "Connect to your agent or editor",
@@ -36,28 +38,8 @@
         "link": "/docker-agent-guide"
       },
       {
-        "text": "LangChain",
-        "link": "/langchain-guide"
-      },
-      {
-        "text": "LangGraph",
-        "link": "/langgraph-guide"
-      },
-      {
         "text": "Hermes",
         "link": "/hermes-guide"
-      },
-      {
-        "text": "n8n",
-        "link": "/n8n-guide"
-      },
-      {
-        "text": "Strands Agents",
-        "link": "/strands-agent-guide"
-      },
-      {
-        "text": "Pydantic AI",
-        "link": "/pydantic-ai-guide"
       },
       {
         "text": "Kilo Code",
@@ -68,16 +50,37 @@
         "link": "/setup-kiro-knowledge-base-procedure"
       },
       {
+        "text": "LangChain",
+        "link": "/langchain-guide"
+      },
+      {
+        "text": "LangGraph",
+        "link": "/langgraph-guide"
+      },
+      {
+        "text": "n8n",
+        "link": "/n8n-guide"
+      },
+      {
         "text": "OpenCode",
         "link": "/setup-opencode-knowledge-base-procedure"
+      },
+      {
+        "text": "Pydantic AI",
+        "link": "/pydantic-ai-guide"
+      },
+      {
+        "text": "Strands Agents",
+        "link": "/strands-agent-guide"
       }
     ]
   },
   {
-    "text": "Recipes",
+    "text": "Search your data",
+    "collapsed": false,
     "items": [
       {
-        "text": "Answer questions over a Markdown folder",
+        "text": "Add a local knowledge base to your agent",
         "link": "/setup-rag-procedure"
       },
       {
@@ -87,15 +90,46 @@
       {
         "text": "Let an agent pick its skills",
         "link": "/setup-skills-search-procedure"
-      },
-      {
-        "text": "Index Word and PowerPoint files",
-        "link": "/transcode-to-markdown-procedure"
       }
     ]
   },
   {
-    "text": "Deploy",
+    "text": "Build your knowledge base",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Build a knowledge base",
+        "link": "/build-knowledge-base-procedure"
+      },
+      {
+        "text": "Index Word and PowerPoint files",
+        "link": "/transcode-to-markdown-procedure"
+      },
+      {
+        "text": "Inspect a knowledge base",
+        "link": "/inspect-knowledge-base-procedure"
+      },
+      {
+        "text": "Troubleshoot wrong passages <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/troubleshoot-retrieval-procedure"
+      },
+      {
+        "text": "Project tags in embeddings <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/project-tags-in-embeddings-procedure"
+      },
+      {
+        "text": "Evaluate retrieval <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/evaluate-retrieval-procedure"
+      },
+      {
+        "text": "Generate contextual tags <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/generate-contextual-tags-procedure"
+      }
+    ]
+  },
+  {
+    "text": "Deploy your agent",
+    "collapsed": false,
     "items": [
       {
         "text": "AWS Lambda",
@@ -112,41 +146,7 @@
     ]
   },
   {
-    "text": "Build a knowledge base",
-    "items": [
-      {
-        "text": "Build a knowledge base",
-        "link": "/build-knowledge-base-procedure"
-      },
-      {
-        "text": "Inspect a knowledge base",
-        "link": "/inspect-knowledge-base-procedure"
-      }
-    ]
-  },
-  {
-    "text": "Improve retrieval <span class=\"VPBadge tip\">Advanced</span>",
-    "items": [
-      {
-        "text": "Troubleshoot wrong passages",
-        "link": "/troubleshoot-retrieval-procedure"
-      },
-      {
-        "text": "Project tags in embeddings",
-        "link": "/project-tags-in-embeddings-procedure"
-      },
-      {
-        "text": "Evaluate retrieval",
-        "link": "/evaluate-retrieval-procedure"
-      },
-      {
-        "text": "Generate contextual tags",
-        "link": "/generate-contextual-tags-procedure"
-      }
-    ]
-  },
-  {
-    "text": "Reference",
+    "text": "Look up the reference",
     "collapsed": true,
     "items": [
       {
@@ -188,14 +188,15 @@
     ]
   },
   {
-    "text": "Under the hood",
+    "text": "Look under the hood",
+    "collapsed": false,
     "items": [
       {
         "text": "Architecture",
         "link": "/duckdb-vectors-primitive"
       },
       {
-        "text": "DuckDB inside",
+        "text": "Frequent questions",
         "link": "/duckdb-workbook"
       },
       {
@@ -205,7 +206,7 @@
     ]
   },
   {
-    "text": "Research",
+    "text": "Explore the research",
     "collapsed": true,
     "items": [
       {
@@ -231,7 +232,7 @@
     ]
   },
   {
-    "text": "Community",
+    "text": "Join the community",
     "collapsed": true,
     "items": [
       {

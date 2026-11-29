@@ -116,11 +116,11 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 
   | Genre | Content | Sidebar group |
   | --- | --- | --- |
-  | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started |
-  | `-guide` | Teach by example for one platform or framework | Connect, Deploy |
-  | `-procedure` | Numbered steps toward one result | Connect (editors), Recipes, Build a knowledge base, Improve retrieval |
-  | `-workbook` | Questions and answers, concepts, measurements | Get started, Under the hood, Research, Community |
-  | `-reference` | Facts to look up, written once | Reference |
+  | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started with duckdb-vectors |
+  | `-guide` | Teach by example for one platform or framework | Connect your tool, Deploy your agent |
+  | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Search your data, Build your knowledge base |
+  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Look under the hood, Explore the research, Join the community |
+  | `-reference` | Facts to look up, written once | Look up the reference |
 
 - __Platform pages carry a provider prefix__, such as `aws-lambda-guide.md`.
   Use-case pages are named `setup-{capability}-procedure.md`.

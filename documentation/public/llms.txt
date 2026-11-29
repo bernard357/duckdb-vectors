@@ -2,7 +2,7 @@
 
 > A frugal, embeddable semantic-search building block for agentic systems, with hybrid vector and exact-token search over a local DuckDB file and no external vector database.
 
-## Get started
+## Get started with duckdb-vectors
 
 - [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether in-process semantic search fits your use case.
 - [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): Index three small pages, search them by meaning and by exact token, and see how an agent plugs in.
@@ -10,46 +10,43 @@
 - [Your first agent](https://bernard357.github.io/duckdb-vectors/containerized-agent-guide): Package a small agent and its DuckDB index in one container.
 - [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): The developer workflow with duckdb-vectors: index, search and integrate in your agent.
 
-## Connect
+## Connect your tool
 
 - [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): Choose between the SDK path and the MCP path to connect an agent or editor to duckdb-vectors.
 - [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through the MCP search and report tools.
-- [LangChain](https://bernard357.github.io/duckdb-vectors/langchain-guide): Wire a LangChain agent to duckdb-vectors as a retrieval tool.
-- [LangGraph](https://bernard357.github.io/duckdb-vectors/langgraph-guide): Wire a LangGraph graph to duckdb-vectors as a retrieval tool.
 - [Hermes](https://bernard357.github.io/duckdb-vectors/hermes-guide): Wire the Hermes agent framework to duckdb-vectors.
-- [n8n](https://bernard357.github.io/duckdb-vectors/n8n-guide): Wire an n8n workflow to duckdb-vectors without writing a server.
-- [Strands Agents](https://bernard357.github.io/duckdb-vectors/strands-agent-guide): Wire a Strands Agents agent to duckdb-vectors as a tool.
-- [Pydantic AI](https://bernard357.github.io/duckdb-vectors/pydantic-ai-guide): Wire a Pydantic AI agent to duckdb-vectors as a tool.
 - [Kilo Code](https://bernard357.github.io/duckdb-vectors/setup-kilo-code-knowledge-base-procedure): Give Kilo Code a local knowledge base searched through duckdb-vectors over MCP.
 - [Kiro](https://bernard357.github.io/duckdb-vectors/setup-kiro-knowledge-base-procedure): Make a folder of documents searchable from every Kiro workspace, in the IDE and the CLI.
+- [LangChain](https://bernard357.github.io/duckdb-vectors/langchain-guide): Wire a LangChain agent to duckdb-vectors as a retrieval tool.
+- [LangGraph](https://bernard357.github.io/duckdb-vectors/langgraph-guide): Wire a LangGraph graph to duckdb-vectors as a retrieval tool.
+- [n8n](https://bernard357.github.io/duckdb-vectors/n8n-guide): Wire an n8n workflow to duckdb-vectors without writing a server.
 - [OpenCode](https://bernard357.github.io/duckdb-vectors/setup-opencode-knowledge-base-procedure): Make a folder of documents searchable from every OpenCode session over MCP.
+- [Pydantic AI](https://bernard357.github.io/duckdb-vectors/pydantic-ai-guide): Wire a Pydantic AI agent to duckdb-vectors as a tool.
+- [Strands Agents](https://bernard357.github.io/duckdb-vectors/strands-agent-guide): Wire a Strands Agents agent to duckdb-vectors as a tool.
 
-## Recipes
+## Search your data
 
-- [Answer questions over a Markdown folder](https://bernard357.github.io/duckdb-vectors/setup-rag-procedure): Build an answering machine over a Markdown folder with duckdb-vectors.
+- [Add a local knowledge base to your agent](https://bernard357.github.io/duckdb-vectors/setup-rag-procedure): Add a local knowledge base to your agent by indexing a Markdown folder with duckdb-vectors.
 - [Chat with an LLM wiki](https://bernard357.github.io/duckdb-vectors/setup-llm-wiki-to-rag-procedure): Turn a wiki maintained by an LLM into an answering machine with duckdb-vectors.
 - [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
-- [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
 
-## Deploy
+## Build your knowledge base
+
+- [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
+- [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
+- [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
+- [Troubleshoot wrong passages <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
+- [Project tags in embeddings <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
+- [Evaluate retrieval <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
+- [Generate contextual tags <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
+
+## Deploy your agent
 
 - [AWS Lambda](https://bernard357.github.io/duckdb-vectors/aws-lambda-guide): Run duckdb-vectors search inside an AWS Lambda function with the index baked into the image.
 - [AWS Bedrock AgentCore](https://bernard357.github.io/duckdb-vectors/aws-bedrock-agentcore-guide): Bake a documentation index into an agent and deploy it on Amazon Bedrock AgentCore Runtime.
 - [Agent sandbox on Kubernetes](https://bernard357.github.io/duckdb-vectors/agent-sandbox-kubernetes-guide): Deploy an agent that searches with duckdb-vectors in an agent sandbox on Kubernetes.
 
-## Build a knowledge base
-
-- [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
-- [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
-
-## Improve retrieval
-
-- [Troubleshoot wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
-- [Project tags in embeddings](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
-- [Evaluate retrieval](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
-- [Generate contextual tags](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
-
-## Reference
+## Look up the reference
 
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its verbs and their options.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): The VectorStore methods and index_folder, which fill and query a store in process.
@@ -61,13 +58,13 @@
 - [Tags](https://bernard357.github.io/duckdb-vectors/tags-reference): What a tag is, how the prefix is built, how metadata is merged and which keys are reserved.
 - [Agents](https://bernard357.github.io/duckdb-vectors/agents-reference): The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors.
 
-## Under the hood
+## Look under the hood
 
 - [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): How duckdb-vectors is built: its architecture, building blocks and extension points.
-- [DuckDB inside](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): The DuckDB schema, the hybrid ranking and the RRF fusion under duckdb-vectors.
+- [Frequent questions](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): Frequent questions about DuckDB: the schema, the hybrid ranking and the RRF fusion under duckdb-vectors.
 - [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures.
 
-## Research
+## Explore the research
 
 - [Tagged retrieval results](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-results-workbook): The published results and our own measurements of tagged retrieval.
 - [Tagged retrieval background](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-background-workbook): The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation.
@@ -75,7 +72,7 @@
 - [Free tags experiment](https://bernard357.github.io/duckdb-vectors/metainformation-evaluation-procedure): Run the free tags experiment: tags written by a model compared with projected metadata.
 - [Free tags results](https://bernard357.github.io/duckdb-vectors/metainformation-results-workbook): The measured results of the free tags experiment.
 
-## Community
+## Join the community
 
 - [Developer workbook](https://bernard357.github.io/duckdb-vectors/developer-workbook): Prerequisites, conventions and workflow for contributors to duckdb-vectors.
 - [Communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit): Pitches, facts, badges and catalog fields to copy when you mention duckdb-vectors.

@@ -24,7 +24,7 @@ A search runs two methods, then merges their results.
 - __By meaning.__ The question is embedded, and the closest chunks win. This finds a paraphrase.
 - __By exact token.__ A keyword search, called BM25, finds chunks that contain the very same words. It does not stem words and does not know any language, so acronyms, codes and identifiers match as written.
 
-Each method ranks the chunks. The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk that both methods like rises to the top. Every hit carries its score. The reasons for these choices are in the [architecture](duckdb-vectors-primitive) and in [DuckDB inside](duckdb-workbook).
+Each method ranks the chunks. The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk that both methods like rises to the top. Every hit carries its score. The reasons for these choices are in the [architecture](duckdb-vectors-primitive) and in [Frequent questions](duckdb-workbook).
 
 ## Build then freeze, or append at runtime
 

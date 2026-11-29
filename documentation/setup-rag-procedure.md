@@ -1,11 +1,11 @@
 ---
-description: "Build an answering machine over a Markdown folder with duckdb-vectors."
+description: "Add a local knowledge base to your agent by indexing a Markdown folder with duckdb-vectors."
 level: beginner
 time: 20 minutes
 path: SDK
 ---
 
-# Answer questions over a Markdown folder
+# Add a local knowledge base to your agent
 
 Here we build an answering machine over your own documents with [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/). Follow the steps in order; each is a concrete action you can replay.
 

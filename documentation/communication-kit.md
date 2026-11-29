@@ -51,7 +51,7 @@ Each fact links to the page that backs it.
 3. Search is hybrid: an exact cosine scan fused with a BM25 exact-token scan through Reciprocal Rank Fusion.
 ```
 
-[DuckDB inside](duckdb-workbook)
+[Frequent questions](duckdb-workbook)
 
 ```text
 4. There is no ANN index by default, because measurement shows HNSW is not worth its recall and persistence cost at this scale.
