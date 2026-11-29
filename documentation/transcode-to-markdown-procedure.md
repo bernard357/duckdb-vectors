@@ -1,3 +1,9 @@
+---
+level: beginner
+time: 10 minutes
+path: CLI
+---
+
 # Index Word and PowerPoint files
 
 Here we convert a folder of office documents (`.docx`, `.odt`, `.pptx`, `.odp`) into Markdown, then index the result with `duckdb-vectors`. Conversion is done by [markitdown](https://github.com/microsoft/markitdown), run on demand with `uvx`, so nothing is installed. The same steps are packaged as the agent skill `skills/transcode-to-markdown`, which an agent can follow on its own.

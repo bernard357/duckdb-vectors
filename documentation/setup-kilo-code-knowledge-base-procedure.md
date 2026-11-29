@@ -1,3 +1,9 @@
+---
+level: beginner
+time: 15 minutes
+path: MCP
+---
+
 # Give Kilo Code a local knowledge base
 
 Wire your own folder of documents into [Kilo Code](https://kilo.ai) — the agentic extension for VS Code — so the assistant can search it while you work, without sending anything to a cloud retrieval service. Kilo Code is an MCP client; `duckdb-vectors mcp` is an MCP server over stdio. Point one at the other and the assistant gains `search` and `report` tools over your indexed documents.

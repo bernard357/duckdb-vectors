@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: SDK
+---
+
 # n8n guide
 
 Wire an [n8n](https://docs.n8n.io/) workflow to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) without
@@ -37,9 +43,7 @@ USER node
 
 Build the index once on your workstation before copying it in:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
+<!--@include: ./_include-build-index.md-->
 
 ## Step 2 — the Code node
 
@@ -105,10 +109,9 @@ args: ["mcp"]
 env:  DUCKDB_VECTORS_DB_PATH=/data/vectors.duckdb
 ```
 
-Either way the server resolves the index from the `DUCKDB_VECTORS_*`
-environment variables and serves the same two tools, `search` and
-`report`. See the [Docker Agent guide](docker-agent-guide.md) for the canonical
-MCP wiring reference.
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 ## Where to go next
 

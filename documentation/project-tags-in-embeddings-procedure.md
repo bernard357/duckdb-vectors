@@ -15,7 +15,7 @@ Your search returns the right kind of passage from the wrong document, and your 
 
 - Markdown pages or PDF files, and the `duckdb-vectors` package.
 - The file of failing questions of the [troubleshooting procedure](troubleshoot-retrieval-procedure#step-1-collect-the-failing-questions). You need it for the check at the end, and for the `tags` report.
-- The definitions of tag, prefix and sidematter are in the [tagged retrieval workbook](tagged-retrieval-workbook). This page does not repeat them.
+- The definitions of tag, prefix and sidematter are in the [tagged retrieval workbook](tags-reference). This page does not repeat them.
 
 ## Step 1: declare the tags
 
@@ -51,9 +51,9 @@ store.close()
 
 The order of the list is the order of the lines in the prefix. A tag whose path finds nothing in a page is left out of the prefix of that page. When you index again after a change of tags or of a value, only the chunks whose prefix changed are embedded again.
 
-Without `--tag-bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--tag-bm25`: in our runs the keyword index carried a large share of the gain, as the [performance workbook](performance-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
+Without `--tag-bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--tag-bm25`: in our runs the keyword index carried a large share of the gain, as the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
 
-The [workbook](tagged-retrieval-workbook#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
+The [workbook](tags-reference#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
 
 ## Where do the values come from?
 
@@ -78,7 +78,7 @@ product: Cedar
 exported_from: confluence
 ```
 
-A few lines of shell or Python are enough to generate one file per page. The merge rules and the collisions are described once, in the [workbook](tagged-retrieval-workbook#where-can-tags-live-besides-the-front-matter).
+A few lines of shell or Python are enough to generate one file per page. The merge rules and the collisions are described once, in the [workbook](tags-reference#where-can-tags-live-besides-the-front-matter).
 
 __The document information of a PDF file.__ A PDF file has no front matter, but it exposes its `title`, `author`, `subject` and `keywords` when the file declares them. The paths `$.title` and `$.author` work on PDF and Markdown files alike. Check them before you rely on them: many PDF files carry the name of a template, or nothing.
 
@@ -86,7 +86,7 @@ __The document information of a PDF file.__ A PDF file has no front matter, but 
 
 Ask one question for each candidate: do people name this value in their questions?
 
-If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [performance workbook](performance-workbook#what-else-do-the-runs-show).
+If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show).
 
 Three more rules, from the same runs:
 
@@ -136,7 +136,7 @@ Then replay your failing questions with `duckdb-vectors search`, and compare the
 
 ## What gain can you expect?
 
-Two measurements, both with no model call at indexing time. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder MiniLM-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](performance-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
+Two measurements, both with no model call at indexing time. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder MiniLM-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
 
 | Corpus (test questions) | Baseline Pass@20 | Title | Headings |
 | --- | --- | --- | --- |
@@ -155,6 +155,6 @@ Embedding the texts takes at most 12% longer with the default static model for t
 
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the next layer, to keep a tag on evidence.
 - [Generate contextual tags](generate-contextual-tags-procedure): where the metadata is thin.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): tags, prefix, JSONPath, sidematter.
+- [Tagged retrieval workbook](tags-reference): tags, prefix, JSONPath, sidematter.
 - [Free tags experiment](metainformation-evaluation-procedure): the record of the measure of title, headings and path.
 - [Performance workbook](performance-workbook): the measured results.

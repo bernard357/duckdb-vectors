@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 30 minutes
+path: SDK
+---
+
 # Let an agent pick its skills
 
 Here we expose a folder of agent skills to an agent through

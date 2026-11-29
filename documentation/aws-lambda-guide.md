@@ -1,3 +1,9 @@
+---
+level: advanced
+time: 45 minutes
+path: SDK
+---
+
 # AWS Lambda guide
 
 A teach-by-example walk-through for the simplest useful shape: a Lambda

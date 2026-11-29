@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: SDK
+---
+
 # Hermes guide
 
 Wire the [Hermes agent framework](https://github.com/NousResearch/hermes-agent)
@@ -35,11 +41,7 @@ $ pip install hermes-agent duckdb-vectors
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
-
-The first run downloads the fastembed model; later runs reuse the cache.
+<!--@include: ./_include-build-index.md-->
 
 ## Step 3 — the plugin
 
@@ -80,7 +82,6 @@ schema = {
     },
 }
 
-
 def handle_search(params, **kwargs):
     del kwargs
     hits = store.query(params["query"], top_k=params.get("top_k", 5))
@@ -94,7 +95,6 @@ def handle_search(params, **kwargs):
         for hit in hits
     ]
     return json.dumps({"success": True, "chunks": chunks})
-
 
 def register(ctx):
     ctx.register_tool(
@@ -150,10 +150,9 @@ mcp_servers:
       DUCKDB_VECTORS_DB_PATH: vectors.duckdb
 ```
 
-The MCP server resolves the index from the `DUCKDB_VECTORS_*` environment
-variables and serves the same two tools. See the
-[Docker Agent guide](docker-agent-guide.md) for the canonical MCP wiring
-reference.
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 ## Where to go next
 

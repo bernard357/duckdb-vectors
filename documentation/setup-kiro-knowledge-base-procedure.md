@@ -1,3 +1,9 @@
+---
+level: beginner
+time: 15 minutes
+path: MCP
+---
+
 # Give Kiro a shared local knowledge base
 
 Make a folder of your own documents — engineering conventions, workbooks, runbooks, past decisions — searchable from every [Kiro](https://kiro.dev) workspace, in both Kiro IDE and Kiro CLI, without sending anything to a cloud retrieval service. Two pieces work together:

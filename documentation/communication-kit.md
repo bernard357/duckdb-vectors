@@ -60,7 +60,7 @@ Each fact links to the page that backs it.
 5. Embedding is local and offline by default. Cloud embedding with Amazon Bedrock Titan is opt-in.
 ```
 
-[Which model and dimension should I choose?](performance-workbook#which-model-and-dimension-should-i-choose)
+[Which model and dimension should I choose?](embedders-reference#which-model-and-dimension-should-i-choose)
 
 ## Diagram
 The picture compares the usual external vector database with a DuckDB file baked into the agent's container. Download [the image](media/duckdb-vectors.excalidraw.png) and use this alternative text:
@@ -124,7 +124,5 @@ The package is listed on [PyPI](https://pypi.org/project/duckdb-vectors/). This 
 Did you mention `duckdb-vectors` somewhere, or do you know a venue where it belongs? [Open an issue](https://github.com/bernard357/duckdb-vectors/issues) or a pull request, and we will add it here.
 
 ## Automated discovery
-Two discovery conventions are already served from the project itself, so most venues can point at them rather than restate the content:
 
-- __`llms.txt`__ — a curated, Markdown index for LLMs at the root of the documentation endpoint: [llms.txt](https://bernard357.github.io/duckdb-vectors/llms.txt). The convention, proposed by Jeremy Howard in 2024, is an H1 project name, a one-line blockquote summary, then H2 sections of annotated Markdown links; it curates rather than dumps, and it does not control crawling. See [llmstxt.org](https://llmstxt.org/). We ship `llms.txt` only — `llms-full.txt` is deliberately out of scope.
-- __`AGENTS.md`__ — an agent-facing Markdown file sitting repository top-level: [AGENTS.md](https://github.com/bernard357/duckdb-vectors/blob/main/AGENTS.md), that can be used jointly by crawling agents and by agentic IDEs. It is the agreed "README for agents" standard that most coding agents now read. See [agents.md](https://agents.md/).
+The project serves `llms.txt`, `AGENTS.md`, `server.json` and two agent skills for crawlers and agentic tools. The [agents reference](agents-reference) describes each one, so most venues can point at it rather than restate the content.

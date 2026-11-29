@@ -21,7 +21,7 @@ It is the third and fourth layer of the [troubleshooting procedure](troubleshoot
 
 For each section, the model reads the whole page and writes the short context that situates the section in it. The prompt is the one of Anthropic, word for word. The page is sent once as a cached prompt prefix, and read from the cache for its other sections. The result is a sentence of about 50 words, for example "The backoff settings of the Cedar deployment runbook, which ...".
 
-The scripts write it to a sidematter file next to the page, named after it with `.sidematter.yaml` added. The [workbook](tagged-retrieval-workbook#where-can-tags-live-besides-the-front-matter) defines sidematter once, with its merge rules. Here is what the scripts add:
+The scripts write it to a sidematter file next to the page, named after it with `.sidematter.yaml` added. The [workbook](tags-reference#where-can-tags-live-besides-the-front-matter) defines sidematter once, with its merge rules. Here is what the scripts add:
 
 ```text
 pages/
@@ -172,15 +172,11 @@ Bedrock batch inference has its own quotas, far above the daily token quota of o
 
 ## What does it cost?
 
-The cost grows with the number of sections times the length of their pages, because the prompt of each section carries its page. Caching the page across sections removes most of that on demand, and batch halves the rest. Measured on four corpora, from 737 to 27,922 chunks, Bedrock billed $128.24 once for all of the curation, and the code set of Anthropic cost $1.92 for 737 sections, about $0.0026 per section. The figures are in the [performance workbook](performance-workbook#what-does-curation-cost).
-
-Embedding the contexts costs more than embedding short tags, because a context is about 50 words where a tag is a few. With bge-small, it made the embedding 31% slower. Run `--dry-run` first, and multiply the number of sections by the cost per section of the workbook, to know the order of magnitude before you start.
+Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-it-cost).
 
 ## What gain can you expect?
 
-A context written for each section helped on every corpus that we measured. The gains in Pass@20 on the context-dependent questions, with the default static model, MiniLM and bge-small, were +0.088, +0.071 and +0.074 on engineering pages, up to +0.147 on contracts, and up to +0.242 on SEC filings. With the default static model on the two public corpora, the gain did not survive the correction for multiple tests. The full table, with its intervals, is in the [performance workbook](performance-workbook#how-much-do-tags-improve-retrieval). The commands that reproduce it on public corpora are in the [reproduction procedure](reproduce-tagged-retrieval-procedure). The contexts of Anthropic's code set and of LegalBench-RAG are published as packs, so that you can check the result with no model call.
-
-Compared with the first layer, a context costs model calls and 17% to 21% more time to embed with the default static model. The result for you depends on your pages. Hence the need to measure with your own questions.
+Moved to the [background workbook](tagged-retrieval-background-workbook#what-gain-can-you-expect).
 
 ## How to move tags written to the front matter?
 
@@ -212,7 +208,7 @@ Agreement shows that a tag is consistent, and precision shows that it is right. 
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each step before you keep it.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, and the `tags` report.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check the tags, their values and the prefix.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): the concepts and the published work.
+- [Tagged retrieval workbook](tags-reference): the concepts and the published work.
 - [Performance workbook](performance-workbook): the measured gains and costs.
 - [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): the same results on public corpora.
 - [Issue #65](https://github.com/bernard357/duckdb-vectors/issues/65): the method and its pre-registration.

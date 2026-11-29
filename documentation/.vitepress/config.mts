@@ -16,6 +16,8 @@ export default withMermaid(
     base: '/duckdb-vectors/',
     lang: 'en-US',
     cleanUrls: true,
+    // Include fragments (_include-*.md) are never pages.
+    srcExclude: ['_*.md'],
     lastUpdated: true,
     // Pre-bundle Mermaid's CommonJS dependencies so the Vite dev server
     // resolves their ESM interop; without this the dev page can render blank.
@@ -53,6 +55,7 @@ export default withMermaid(
         {
           text: 'Connect',
           items: [
+            { text: 'Connect to your agent or editor', link: '/connect-guide' },
             { text: 'Docker Agent', link: '/docker-agent-guide' },
             { text: 'LangChain', link: '/langchain-guide' },
             { text: 'LangGraph', link: '/langgraph-guide' },
@@ -99,20 +102,37 @@ export default withMermaid(
           ],
         },
         {
+          text: 'Reference',
+          collapsed: true,
+          items: [
+            { text: 'CLI', link: '/cli-reference' },
+            { text: 'Python API', link: '/python-api-reference' },
+            { text: 'MCP', link: '/mcp-reference' },
+            { text: 'Configuration', link: '/configuration-reference' },
+            { text: 'Embedders', link: '/embedders-reference' },
+            { text: 'Chunkers', link: '/chunkers-reference' },
+            { text: 'Ranking SQL', link: '/ranking-sql-reference' },
+            { text: 'Tags', link: '/tags-reference' },
+            { text: 'Agents', link: '/agents-reference' },
+          ],
+        },
+        {
           text: 'Under the hood',
           items: [
             { text: 'Architecture', link: '/duckdb-vectors-primitive' },
             { text: 'DuckDB inside', link: '/duckdb-workbook' },
             { text: 'Performance workbook', link: '/performance-workbook' },
-            { text: 'Tagged retrieval workbook', link: '/tagged-retrieval-workbook' },
           ],
         },
         {
           text: 'Research',
           collapsed: true,
           items: [
+            { text: 'Tagged retrieval results', link: '/tagged-retrieval-results-workbook' },
+            { text: 'Tagged retrieval background', link: '/tagged-retrieval-background-workbook' },
             { text: 'Reproduce the tagged benchmark', link: '/reproduce-tagged-retrieval-procedure' },
             { text: 'Free tags experiment', link: '/metainformation-evaluation-procedure' },
+            { text: 'Free tags results', link: '/metainformation-results-workbook' },
           ],
         },
         {

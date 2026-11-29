@@ -1,3 +1,9 @@
+---
+level: advanced
+time: 45 minutes
+path: SDK
+---
+
 # Agent sandbox on Kubernetes guide
 
 Deploy an agent that uses `duckdb-vectors` on
@@ -124,11 +130,11 @@ frozen index is readable in the pod.
 
 Instead of importing the SDK directly, the agent can treat retrieval as an MCP
 tool: it spawns `duckdb-vectors mcp` as a child process __inside the agent
-container__ and talks to it over stdio. The server opens the same baked index
-read-only, resolved from the `DUCKDB_VECTORS_*` environment variables, and
-serves the `search` and `report` tools. See the
-[Docker Agent guide](docker-agent-guide.md) for the canonical MCP wiring
-reference.
+container__ and talks to it over stdio, against the same baked index.
+
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 Stdio is a same-container transport: an MCP client speaks to the server over
 the child process's stdin/stdout, so the server must run in the __same

@@ -11,6 +11,20 @@
 - [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): the architecture and building blocks of the package.
 - [DuckDB inside](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): the DuckDB schema, hybrid ranking, and RRF fusion.
 
+## Reference
+- [CLI reference](https://bernard357.github.io/duckdb-vectors/cli-reference): the verbs of the `duckdb-vectors` command and their options.
+- [Python API reference](https://bernard357.github.io/duckdb-vectors/python-api-reference): `VectorStore`, `index_folder` and their arguments.
+- [MCP reference](https://bernard357.github.io/duckdb-vectors/mcp-reference): the `search` and `report` tools and the shape of their results.
+- [Configuration reference](https://bernard357.github.io/duckdb-vectors/configuration-reference): every `DUCKDB_VECTORS_*` setting, with its default.
+- [Embedders reference](https://bernard357.github.io/duckdb-vectors/embedders-reference): the embedding backends and how to add one.
+- [Chunkers reference](https://bernard357.github.io/duckdb-vectors/chunkers-reference): the chunkers, the MIME dispatch, and PDF and OCR behaviour.
+- [Ranking SQL reference](https://bernard357.github.io/duckdb-vectors/ranking-sql-reference): scope and decay a search with your own `SELECT`.
+- [Tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference): tags, prefixes, merging, reserved keys and sidematter files.
+- [Agents reference](https://bernard357.github.io/duckdb-vectors/agents-reference): `llms.txt`, `AGENTS.md`, `server.json` and the agent skills.
+- [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): the SDK path versus the MCP path, and the integration guides.
+- [Tagged retrieval results](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-results-workbook): the measurements of tagged retrieval.
+- [Tagged retrieval background](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-background-workbook): published work, hypotheses and costs.
+
 ## Use cases
 
 - [Set up a RAG agent](https://bernard357.github.io/duckdb-vectors/setup-rag-procedure): turn a markdown folder into a RAG retrieval layer.

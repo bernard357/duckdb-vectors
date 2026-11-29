@@ -1,3 +1,9 @@
+---
+level: advanced
+time: 45 minutes
+path: SDK
+---
+
 # AWS Bedrock AgentCore guide
 
 A teach-by-example walk-through: build an agent that answers questions about [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/), bake the documentation index into it, and deploy it on Amazon Bedrock AgentCore Runtime with the AgentCore CLI. It mirrors the [containerized agent guide](containerized-agent-guide.md) but targets the managed AgentCore runtime instead of a plain container.
@@ -42,9 +48,7 @@ Index the documentation into a local DuckDB file that ships with the agent.
 Use the `fastembed` backend so retrieval is semantic and offline inside the
 runtime:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
+<!--@include: ./_include-build-index.md-->
 
 Keep `vectors.duckdb` next to the agent entrypoint so it is packaged with the
 deployment.
@@ -65,7 +69,6 @@ app = BedrockAgentCoreApp()
 agent = Agent()
 store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
 
-
 @app.entrypoint
 def invoke(payload):
     question = payload.get("prompt", "")
@@ -75,7 +78,6 @@ def invoke(payload):
         f"Answer using only this context:\n\n{context}\n\nQuestion: {question}"
     )
     return {"result": result.message}
-
 
 if __name__ == "__main__":
     app.run()

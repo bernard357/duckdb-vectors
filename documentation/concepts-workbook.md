@@ -12,7 +12,7 @@ Indexing reads your files and splits them into chunks. A chunk is a passage of t
 
 ## Embeddings and model choice
 
-An embedding is a list of numbers that places a chunk, or a question, on a map of meaning. Chunks that talk about the same thing land close together, even when they share no word. The embedding model draws that map. The default model is small, runs on your machine and works offline, so the index stays compact and the first search needs no account. A larger local model, a model from Hugging Face or a cloud model trade speed and file size for relevance. Choose the model by name when you index, and use the same one when you search. The [user guide](duckdb-vectors-guide#embedding-backends) lists the choices.
+An embedding is a list of numbers that places a chunk, or a question, on a map of meaning. Chunks that talk about the same thing land close together, even when they share no word. The embedding model draws that map. The default model is small, runs on your machine and works offline, so the index stays compact and the first search needs no account. A larger local model, a model from Hugging Face or a cloud model trade speed and file size for relevance. Choose the model by name when you index, and use the same one when you search. The [user guide](embedders-reference) lists the choices.
 
 ## Hybrid search
 

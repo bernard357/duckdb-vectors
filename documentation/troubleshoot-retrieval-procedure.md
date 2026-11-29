@@ -81,5 +81,5 @@ Go in the order of the cost of adoption. Stop at the first layer that fixes your
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the measure.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check the content, the tags and the prefix.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): the concepts.
+- [Tagged retrieval workbook](tags-reference): the concepts.
 - [Performance workbook](performance-workbook): the measured results.

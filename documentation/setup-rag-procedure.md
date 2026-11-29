@@ -1,3 +1,9 @@
+---
+level: beginner
+time: 20 minutes
+path: SDK
+---
+
 # Answer questions over a Markdown folder
 
 Here we build an answering machine over your own documents with [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/). Follow the steps in order; each is a concrete action you can replay.

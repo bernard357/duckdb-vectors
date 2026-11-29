@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: MCP
+---
+
 # Docker Agent guide
 
 Wire an agent running on [Docker Agent](https://docs.docker.com/ai/docker-agent/) to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) through the Model Context Protocol (MCP). Docker Agent spawns `duckdb-vectors mcp` as a local subprocess and calls its `search` tool over stdio — no bespoke glue, no external vector service.
@@ -62,11 +68,7 @@ The runnable config and a companion README live in [`fixtures/docker-agent/`](ht
 
 ## Step 1 — install duckdb-vectors
 
-The `mcp` verb ships in the base package — no extra to remember:
-
-```shell
-$ pip install duckdb-vectors
-```
+<!--@include: ./_include-install.md-->
 
 ## Step 2 — build an index
 

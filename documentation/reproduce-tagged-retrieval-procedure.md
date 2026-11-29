@@ -1,6 +1,10 @@
 # Reproduce the tagged retrieval benchmark
 
-This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](performance-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
+::: info
+This page records measurements. It is not required reading: you can use the package without it.
+:::
+
+This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
 
 - [What do you need?](#what-do-you-need)
 - [Step 1: set up the repository](#step-1-set-up-the-repository)

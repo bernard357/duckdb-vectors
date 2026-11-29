@@ -68,7 +68,7 @@ flowchart TD
 A few deliberate choices shape how `duckdb-vectors` retrieves, and they are backed by measurement rather than assumption:
 
 - __One DuckDB file is one index__, baked read-only into the agent's container image — no external vector database and no network hop on the query path.
-- __Indexes Markdown and PDF out of the box__: a composite chunker dispatches each file by MIME type — Markdown is split on headings, PDF is read per page with a local OCR fallback for scanned pages — in one pass over a mixed folder (see [Chunkers](duckdb-vectors-guide#chunkers)). Other formats are a small chunker extension point.
+- __Indexes Markdown and PDF out of the box__: a composite chunker dispatches each file by MIME type — Markdown is split on headings, PDF is read per page with a local OCR fallback for scanned pages — in one pass over a mixed folder (see [Chunkers](chunkers-reference)). Other formats are a small chunker extension point.
 - __Hybrid retrieval__: a brute-force exact cosine scan (`array_cosine_distance` over a `FLOAT[256]` ARRAY column at the default dimension — the width follows the chosen embedding model) fused with a BM25 exact-token scan via Reciprocal Rank Fusion. The BM25 index is built without stemming or stopwords on purpose, for language-agnostic exact-token matching.
 - __No ANN index by default__: the schema is HNSW-ready (a fixed-size ARRAY column), but the default path is brute force, because measurement shows HNSW is not worth the recall and persistence cost at the package's target scale.
 - __Local embedding by default__ (offline, in-process); cloud embedding (Bedrock Titan) is opt-in.
@@ -125,101 +125,13 @@ Keyword search runs on a DuckDB full-text (BM25) index over `text` and `title`. 
 
 The `Chunk` and `SearchResult` models are Pydantic classes; a `SearchResult` carries the chunk, the fused score, and the per-signal ranks (`vector_rank`, `text_rank`).
 
-## The SDK surface
+## The three surfaces
 
-The Python library (SDK) exposes the S3-Vectors-flavored write and read methods. Import `VectorStore` and drive it in-process:
+The package serves the same retrieval through three surfaces. Each has its own reference page:
 
-```python
-from duckdb_vectors import VectorStore
-
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
-
-# Chunk-first convenience: upsert raw texts.
-store.add_texts(
-    ids=["doc:0", "doc:1"],
-    texts=["an in-process analytical database", "vectors capture similarity"],
-    metadatas=[{"kind": "intro"}, {"kind": "intro"}],
-)
-
-# Hybrid search (vector + exact-token BM25, fused with RRF).
-for hit in store.query("embedded database", top_k=3):
-    print(hit.score, hit.chunk.chunk_id, hit.chunk.text)
-
-# Pure vector search with a precomputed embedding.
-vector = store.embedder.embed(["embedded database"])[0]
-hits = store.query_vectors(vector, top_k=3)
-
-# Read-side helpers.
-store.get_vectors(["doc:0"])
-store.list_vectors(limit=10)
-store.count()
-
-# Write-side helpers.
-store.delete_vectors(["doc:1"])
-store.close()
-```
-
-For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and its worked examples of injectable ranking SQL.
-
-## The CLI surface
-
-The CLI covers the three operational verbs and honors the same configuration (constructor argument > `DUCKDB_VECTORS_*` env > default):
-
-```shell
-$ duckdb-vectors index ./docs --backend fastembed:minishlab/potion-multilingual-128M      # index a folder
-$ duckdb-vectors report                             # stats on the database (JSON)
-$ duckdb-vectors search "how do retries work?" --top-k 5
-```
-
-Common options: `--db` (file path), `--backend` (embedder spec), `--top-k`,
-`--recursive` (on `index`), and `--output` (`json` by default, or `yaml`).
-
-## The MCP surface
-
-The third surface turns retrieval into a tool an agent can call over the
-[Model Context Protocol](https://modelcontextprotocol.io). `duckdb-vectors mcp`
-starts a Model Context Protocol server over stdio: it reads JSON-RPC from
-stdin and writes to stdout, so any MCP client — Docker Agent, Claude Desktop,
-Claude Code, Cursor — spawns it as a local subprocess and talks to it
-in-process, with no network and no port. It is the same serving path
-as the SDK and CLI, exposed as callable tools.
-
-```shell
-$ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
-```
-
-The server exposes two query-only tools, backed by a `VectorStore`
-resolved from the usual configuration (`--db` / `--backend` or the
-`DUCKDB_VECTORS_*` environment variables):
-
-| Tool | Does |
-| --- | --- |
-| `search` | Hybrid semantic + keyword search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`) |
-| `report` | Meta-information about the knowledge base: database path, backend, dimensions, chunk count, sources |
-
-The server is self-describing at the `initialize` handshake: alongside the
-per-tool descriptions it returns a server-level `description` and an
-`instructions` block that frame the two tools as a pair — scope the index with
-`report`, then ground answers with `search`; neither changes the indexed
-documents (opening the index can create an empty database file) and both return
-JSON — so a client gets that guidance even with no skill or docs wired in.
-
-A client wires it in by command, not by discovery. For example, a Docker Agent
-`mcp` toolset points at the command directly:
-
-```yaml
-toolsets:
-  - type: mcp
-    command: duckdb-vectors
-    args: ["mcp"]
-    env:
-      DUCKDB_VECTORS_DB_PATH: /app/vectors.duckdb
-```
-
-See the [Docker Agent guide](docker-agent-guide.md) for a complete, runnable
-integration. Transport is stdio today, which fits the co-located
-subprocess model; a networked (HTTP) transport is a possible future addition
-for cross-container use.
+- The [Python API reference](python-api-reference) covers `VectorStore` and `index_folder`, for code that runs in-process.
+- The [CLI reference](cli-reference) covers the `duckdb-vectors` verbs, for the shell and for build steps.
+- The [MCP reference](mcp-reference) covers the `search` and `report` tools, for agents and editors.
 
 ## How a search is answered
 
@@ -231,6 +143,17 @@ for cross-container use.
    list, each result carrying its component ranks.
 
 Set `hybrid=False` on `query` for vector-only ranking. The lexical signal is  deliberately an exact-token match (no stemming) so acronyms and codes are found without a language dependency; see the [design note](#design-note-lexical-search-without-stemming).
+
+## Why brute force, not an ANN index?
+
+Because at this scale an approximate-nearest-neighbour index buys no speed and gives up exact results. Measured over 1,000 chunks with the DuckDB `vss` extension (HNSW, cosine metric), at the earlier 384-dim default, against the exact top-k as ground truth:
+
+| Approach | Vector-ranking p50 | Recall@5 |
+| --- | --- | --- |
+| Brute-force exact scan | ~30.1 ms | 1.00 |
+| HNSW index (`vss` extension) | ~29.6 ms | 0.96 mean, 0.80 worst-case |
+
+The query plan confirmed `HNSW_INDEX_SCAN`, so this was a genuine HNSW path: ~2% faster, within noise, for 4% lower mean recall. HNSW also needs DuckDB's experimental index-persistence flag. Even at 100,000 chunks the exact scan answers in about a tenth of a second, so the default stays exact. The schema is HNSW-ready — a fixed-size `FLOAT[dim]` array column — for anyone who outgrows that range.
 
 ## Design note: lexical search without stemming
 

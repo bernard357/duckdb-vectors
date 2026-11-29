@@ -1,3 +1,9 @@
+---
+level: beginner
+time: 15 minutes
+path: MCP
+---
+
 # Give OpenCode a local knowledge base
 
 Make a folder of your own documents searchable from every [OpenCode](https://opencode.ai) session, without sending anything to a cloud retrieval service. OpenCode is an MCP client and `duckdb-vectors mcp` is an MCP server over stdio. One entry in OpenCode's global config gives the agent `search` and `report` tools over your indexed folder, in the desktop app and in the terminal alike.
@@ -60,7 +66,7 @@ Open `~/.config/opencode/opencode.json` and add an entry under `mcp.servers`, ne
 }
 ```
 
-[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server indexes the folder on startup, then serves. The `environment` block projects the contextual tags that engineering-brain keeps in its sidematter files; drop it for a corpus without them, and see the [tagged retrieval workbook](tagged-retrieval-workbook.md) for what these settings do.
+[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server indexes the folder on startup, then serves. The `environment` block projects the contextual tags that engineering-brain keeps in its sidematter files; drop it for a corpus without them, and see the [tagged retrieval workbook](tags-reference) for what these settings do.
 
 A few things to get right:
 

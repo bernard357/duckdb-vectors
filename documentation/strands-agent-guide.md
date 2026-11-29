@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: SDK
+---
+
 # Strands Agents guide
 
 Wire a [Strands Agents](https://strandsagents.com/) agent to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/)
@@ -34,11 +40,7 @@ $ pip install duckdb-vectors strands-agents
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
-
-The first run downloads the fastembed model; later runs reuse the cache.
+<!--@include: ./_include-build-index.md-->
 
 ## Step 3 — wrap store.query as a tool
 
@@ -54,7 +56,6 @@ from duckdb_vectors import VectorStore
 store = VectorStore(
     db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
 )
-
 
 @tool
 def search(query: str, top_k: int = 5) -> str:
@@ -123,10 +124,9 @@ with mcp:
     print(agent("how is a search answered?"))
 ```
 
-The MCP server resolves the index from the `DUCKDB_VECTORS_*` environment
-variables and serves the same two tools. See the
-[Docker Agent guide](docker-agent-guide.md) for the canonical MCP wiring
-reference.
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 ## Where to go next
 

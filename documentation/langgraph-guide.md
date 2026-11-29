@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: SDK
+---
+
 # LangGraph guide
 
 Wire a [LangGraph](https://langchain-ai.github.io/langgraph/) graph to
@@ -33,11 +39,7 @@ $ pip install duckdb-vectors langgraph langchain-openai
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
-
-The first run downloads the fastembed model; later runs reuse the cache.
+<!--@include: ./_include-build-index.md-->
 
 ## Step 3 — the retrieval node
 
@@ -57,12 +59,10 @@ store = VectorStore(
 )
 model = init_chat_model("openai:gpt-4o-mini")
 
-
 class State(TypedDict):
     question: str
     context: str
     answer: str
-
 
 def retrieve(state: State) -> dict:
     hits = store.query(state["question"], top_k=5)
@@ -87,7 +87,6 @@ def generate(state: State) -> dict:
         f"Question: {state['question']}"
     )
     return {"answer": model.invoke(prompt).content}
-
 
 builder = StateGraph(State)
 builder.add_node("retrieve", retrieve)
@@ -141,10 +140,9 @@ tools = await client.get_tools()
 tool_node = ToolNode(tools)
 ```
 
-The MCP server resolves the index from the `DUCKDB_VECTORS_*` environment
-variables and serves the same two tools. See the
-[Docker Agent guide](docker-agent-guide.md) for the canonical MCP wiring
-reference.
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 ## Where to go next
 

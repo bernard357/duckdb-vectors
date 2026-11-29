@@ -106,7 +106,7 @@ ORDER BY prefix_characters DESC
 LIMIT 5;
 ```
 
-Models cut input beyond their window, at 512 tokens for every model of fastembed 0.9.1, and at 128 for the two paraphrase-multilingual models. Four characters make about one token. A prefix of several hundred characters, added to a long chunk, pushes the end of the chunk out of the window. Shorten the prefix by dropping tags that the report calls decorative. See [How long can the prefix be?](tagged-retrieval-workbook#how-long-can-the-prefix-be).
+Models cut input beyond their window, at 512 tokens for every model of fastembed 0.9.1, and at 128 for the two paraphrase-multilingual models. Four characters make about one token. A prefix of several hundred characters, added to a long chunk, pushes the end of the chunk out of the window. Shorten the prefix by dropping tags that the report calls decorative. See [How long can the prefix be?](tags-reference#how-long-can-the-prefix-be).
 
 ## Step 6: try searches
 
@@ -150,5 +150,5 @@ A handful of questions shows a problem. It does not measure a gain: for that, us
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags, and read the tags report.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline, and keep them fresh.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): why tags help, which JSONPath expressions work, and how to control the vocabulary.
+- [Tagged retrieval workbook](tags-reference): why tags help, which JSONPath expressions work, and how to control the vocabulary.
 - [Performance workbook](performance-workbook): the measured results.

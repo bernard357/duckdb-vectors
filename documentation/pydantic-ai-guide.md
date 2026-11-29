@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 20 minutes
+path: SDK
+---
+
 # Pydantic AI guide
 
 Wire a [Pydantic AI](https://ai.pydantic.dev/) agent to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) as a
@@ -34,11 +40,7 @@ $ pip install duckdb-vectors pydantic-ai
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
-```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
-```
-
-The first run downloads the fastembed model; later runs reuse the cache.
+<!--@include: ./_include-build-index.md-->
 
 ## Step 3 — register store.query as a tool
 
@@ -55,7 +57,6 @@ store = VectorStore(
     db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
 )
 agent = Agent("openai:gpt-4o-mini")
-
 
 @agent.tool_plain
 def search(query: str, top_k: int = 5) -> list[dict]:
@@ -124,10 +125,9 @@ server = MCPServerStdio(
 agent = Agent("openai:gpt-4o-mini", toolsets=[server])
 ```
 
-The MCP server resolves the index from the `DUCKDB_VECTORS_*` environment
-variables and serves the same two tools. See the
-[Docker Agent guide](docker-agent-guide.md) for the canonical MCP wiring
-reference.
+<!--@include: ./_include-mcp-entry.md-->
+
+<!--@include: ./_include-db-path.md-->
 
 ## Where to go next
 

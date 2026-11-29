@@ -5,6 +5,17 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
 ### Changed
+- __Documentation: each fact once.__ Nine reference pages hold the facts that
+  were repeated: `cli-reference`, `python-api-reference`, `mcp-reference`,
+  `configuration-reference`, `embedders-reference`, `chunkers-reference`,
+  `ranking-sql-reference`, `tags-reference` and `agents-reference`. Repeated
+  install, index, MCP and database-path steps are include fragments
+  (`_include-*.md`). The user guide shrinks to a how-to, the architecture page
+  keeps the explanation, and the measurements of tagged retrieval move to
+  `tagged-retrieval-results-workbook`. A new `connect-guide` compares the SDK
+  and MCP paths for all integration guides, and the Connect, Recipes and
+  Deploy pages show their level, time and path under the title. Every old
+  heading keeps its anchor as a stub that links to the new place.
 - __A front door for newcomers.__ The home page is a short landing page with
   four ways in. Three new pages answer the first questions: `fit-workbook.md`
   ("Is it for me?"), `concepts-workbook.md` (core concepts and one glossary)

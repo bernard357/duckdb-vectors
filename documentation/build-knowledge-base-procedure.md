@@ -79,7 +79,7 @@ Do not start with the most expensive way to tag. Go through the layers in the or
 3. __Generate contextual tags with a model__ where the metadata is thin. A language model writes a short context for each section, once and offline, into a sidematter file next to each page. The [generation procedure](generate-contextual-tags-procedure) does it, for Markdown pages and for PDF files.
 4. __Keep the tags fresh__ when pages change, with a check in continuous integration. The [generation procedure](generate-contextual-tags-procedure#how-to-keep-tags-fresh) covers it.
 
-The [tagged retrieval workbook](tagged-retrieval-workbook) answers the questions about the concepts: what a tag is, how a sidematter file is merged, and which keys are reserved.
+The [tagged retrieval workbook](tags-reference) answers the questions about the concepts: what a tag is, how a sidematter file is merged, and which keys are reserved.
 
 ## Step 4: prefix chunks with tags before embedding
 
@@ -104,7 +104,7 @@ $ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
     --tag-bm25
 ```
 
-The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by the curation toolbox. The [tagged retrieval workbook](tagged-retrieval-workbook#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
+The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by the curation toolbox. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
 
 ## Step 5: check the knowledge base
 
@@ -137,5 +137,5 @@ Use the same `--backend` for `index`, `report` and `search`. If the sample searc
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): pick the cheapest layer of tagging, step 3.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure): the layers of step 3.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results, step 5.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags and the evidence behind them.
+- [Tagged retrieval workbook](tags-reference): questions and answers on tags and the evidence behind them.
 - [User guide](duckdb-vectors-guide): the indexing and search reference.

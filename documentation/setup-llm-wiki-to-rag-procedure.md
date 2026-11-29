@@ -1,3 +1,9 @@
+---
+level: intermediate
+time: 30 minutes
+path: SDK
+---
+
 # Chat with an LLM wiki
 
 Here we turn an LLM-maintained wiki into an answering

@@ -1,0 +1,24 @@
+# Agents reference
+
+What an agent, an agentic IDE or a registry can read to find and adopt `duckdb-vectors` without a human in the loop. This page lists the files that the project serves for that purpose.
+
+## Discovery files
+
+Two discovery conventions are already served from the project itself, so most venues can point at them rather than restate the content:
+
+- __`llms.txt`__ — a curated, Markdown index for LLMs at the root of the documentation endpoint: [llms.txt](https://bernard357.github.io/duckdb-vectors/llms.txt). The convention, proposed by Jeremy Howard in 2024, is an H1 project name, a one-line blockquote summary, then H2 sections of annotated Markdown links; it curates rather than dumps, and it does not control crawling. See [llmstxt.org](https://llmstxt.org/). We ship `llms.txt` only — `llms-full.txt` is deliberately out of scope.
+- __`AGENTS.md`__ — an agent-facing Markdown file sitting repository top-level: [AGENTS.md](https://github.com/bernard357/duckdb-vectors/blob/main/AGENTS.md), that can be used jointly by crawling agents and by agentic IDEs. It is the agreed "README for agents" standard that most coding agents now read. See [agents.md](https://agents.md/).
+
+- __`server.json`__ — the entry of the project in the [MCP registry](https://registry.modelcontextprotocol.io): the package name on PyPI, the `uvx` runtime hint, the stdio transport, the `mcp` argument, and the `DUCKDB_VECTORS_DB_PATH` variable that the server opens read-only. The file is at the root of the repository: [server.json](https://github.com/bernard357/duckdb-vectors/blob/main/server.json).
+
+## Skills
+
+Two agent skills ship under [`skills/`](https://github.com/bernard357/duckdb-vectors/tree/main/skills):
+
+- __`search-duckdb-vectors`__ searches a local knowledge base with the hybrid retrieval, running the package on demand with `uvx`, without an install.
+- __`transcode-to-markdown`__ converts Word, PowerPoint and OpenDocument files into Markdown, so that a folder of reference documents can be indexed.
+
+## See also
+
+- [MCP reference](mcp-reference): the tools that the server exposes.
+- [Communication kit](communication-kit): pitches, facts and badges for people.
