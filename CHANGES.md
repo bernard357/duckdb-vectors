@@ -3,7 +3,12 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
-## Unreleased
+## v261129
+
+PDF files join the tagging scripts, chunks carry reserved document metadata, and
+`kb-evaluate` tests free tags with indexes that survive between runs. The tagged
+retrieval documentation is rewritten in layers of solution.
+
 
 ### Added
 
@@ -25,7 +30,10 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
   failure, embeds only the chunks it has not seen.
 ### Changed
 - Package metadata: SPDX `license = "MIT"` with `license-files` (PEP 639),
-  development status Beta, and refreshed trove classifiers.
+  development status Beta, refreshed trove classifiers; `pypdf>=7.2` required,
+  Python 3.14 classifier added.
+- Tagged retrieval documentation rewritten in layers of solution, starting from
+  `troubleshoot-retrieval-procedure.md`.
 ## v261127
 
 Sidematter files carry tags and metadata next to a document, `kb-context` and
