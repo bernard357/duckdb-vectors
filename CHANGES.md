@@ -4,6 +4,8 @@ All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
+### Added
+- __`make test-wip`.__ Runs only the tests marked `wip`, without the `model` test, and succeeds when none is marked. CI fails when a `wip` mark is left in `tests/`, and `AGENTS.md` tells agents to mark the tests they work on.
 ### Changed
 - __Documentation: each fact once.__ Nine reference pages hold the facts that
   were repeated: `cli-reference`, `python-api-reference`, `mcp-reference`,

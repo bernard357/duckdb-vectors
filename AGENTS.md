@@ -12,6 +12,7 @@ Drive common tasks through `make`; do not call the underlying tools directly:
 - `make setup` — check prerequisites and install the Python + Node toolchain into a local `.venv`
 - `make lint` / `make format` — check / apply ruff, mypy, markdownlint, hadolint
 - `make test` — run the pytest suite
+- `make test-wip` — run only the tests marked `wip`
 - `make coverage` — run the suite under coverage
 - `make build` — build the wheel and sdist (version from the git tag via hatch-vcs)
 - `make build-documentation` / `make serve-documentation` — build / preview the VitePress site
@@ -38,6 +39,7 @@ Conventions that are agent-facing and not already in the user guide:
 - **Inject an optional boto3 `session` parameter** on every boto-dependent function or class (the Bedrock embedder), defaulting to a module-level or default session.
 - **Prefer stdlib and the existing dependencies** — a new runtime dependency is a deliberate choice, recorded in `pyproject.toml`.
 - **Tag-driven releases.** The version comes from the git `vYYMMDD` tag via hatch-vcs; there is no checked-in version string. Pushing a tag publishes to PyPI. Record changes in `CHANGES.md` under `## Unreleased`.
+- **TDD with `wip`.** Mark the tests you are working on with `pytestmark = pytest.mark.wip` in the test file, or `@pytest.mark.wip` on a single test. Iterate with `make test-wip`, and remove every mark before committing. CI fails when a `wip` mark is left in `tests/`.
 - **Documentation.** Pages are flat `documentation/{topic}-{genre}.md` files, each with a `description`, a sidebar entry and a word budget. The rules are in the [developer workbook](documentation/developer-workbook.md#what-are-the-documentation-conventions), and `make lint` enforces them. Never edit `documentation/public/llms.txt` by hand.
 
 ## Project structure

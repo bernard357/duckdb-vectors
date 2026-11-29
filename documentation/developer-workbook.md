@@ -178,6 +178,7 @@ The `Makefile` consolidates the most frequent commands used throughout this proj
 - `make setup` — check prerequisites, create the `.venv`, install tooling
 - `make lint` — Ruff, mypy, Markdown, and Dockerfile checks
 - `make test` — the pytest suite
+- `make test-wip` — only the tests marked `wip`
 - `make coverage` — the pytest suite under coverage, writing the HTML report
 - `make serve-coverage` — serve the HTML coverage report in a browser
 - `make format` — apply Ruff formatting
@@ -240,6 +241,11 @@ A test module is named after the location of the code it tests: the path under
 `test_duckdb_vectors_store_ranking_sql.py`. Put the tests of a new module in the
 test module of that name, and helpers several test modules share in
 `src/development/` (pytest fixtures in `tests/conftest.py`).
+
+To iterate on a few tests, mark them with `pytestmark = pytest.mark.wip` at the
+top of the test module, or `@pytest.mark.wip` on one test, then run
+`make test-wip`. Remove the marks once the tests pass: CI fails when a `wip` mark
+is left in `tests/`.
 
 One test is held out of this default run by the `model` marker: an opt-in
 end-to-end test that downloads the real `onnx-community/Qwen3-Embedding-0.6B-ONNX`

@@ -35,5 +35,10 @@ jobs:
         run: make setup PYTHON_VERSION=${{ matrix.python-version }}
       - name: Lint
         run: make lint
+      - name: No wip mark left behind
+        run: |
+          if git grep -n -E "pytest\.mark\.wip" -- tests; then
+            echo "Remove the wip marks before merging"; exit 1
+          fi
       - name: Test
         run: make test

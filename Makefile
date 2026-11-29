@@ -3,6 +3,7 @@ help:
 	@echo "$$ make setup     - Check prerequisites, create the venv, install tooling"
 	@echo "$$ make lint      - Run Ruff, Markdown, and Dockerfile lint checks"
 	@echo "$$ make test      - Run the pytest suite"
+	@echo "$$ make test-wip  - Run only the tests marked wip"
 	@echo "$$ make coverage  - Run tests with coverage and write the HTML report"
 	@echo "$$ make serve-coverage - Serve the HTML coverage report in a browser"
 	@echo "$$ make prune     - Report dead-code candidates with vulture (advisory)"
@@ -134,6 +135,11 @@ format:
 test:
 	@echo "Running tests..."
 	.venv/bin/pytest -q -m "not model"
+
+test-wip:
+	@echo "Running the tests marked wip..."
+	@.venv/bin/pytest -q -m "wip and not model"; status=$$?; \
+	if [ $$status -eq 5 ]; then echo "No test is marked wip"; exit 0; fi; exit $$status
 
 # Tagged retrieval benchmark. Pass options through BENCH_ARGS, for example
 # make bench-tagged BENCH_ARGS="--dataset ragmate --conditions baseline"
