@@ -1,5 +1,6 @@
 ---
 description: "Prerequisites, conventions and workflow for contributors to duckdb-vectors."
+budget: 2800
 ---
 # Developer workbook
 
@@ -121,6 +122,20 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Search your data, Build your knowledge base |
   | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Look under the hood, Explore the research, Join the community |
   | `-reference` | Facts to look up, written once | Look up the reference |
+
+- __Each genre has one heading sequence.__ A step reads `Step N: <verb> <object>`,
+  with a colon. The closing section is `Next steps` on every reading page and
+  `See also` on a reference. The H1 equals the sidebar label, without the genre
+  suffix; a page whose title is longer than its label sets `sidebar_label:` in
+  its front matter. `make lint-documentation` checks the three rules.
+
+  | Genre | Sequence |
+  | --- | --- |
+  | `-tutorial` | introduction, `Step N: <verb> <object>`, `Next steps` |
+  | `-guide` | `When should I use <X>?` (optional), `What you will build`, `What do you need?`, `Step N: <verb> <object>`, `Verify <...>`, `The MCP alternative` (optional), `Next steps` |
+  | `-procedure` | introduction, `What do you need?`, `Step N: <verb> <object>`, optional question headings, `Next steps` |
+  | `-workbook` | question headings only, plus an optional `Glossary`, then `Next steps` |
+  | `-reference` | noun headings for the facts, then `See also` |
 
 - __Platform pages carry a provider prefix__, such as `aws-lambda-guide.md`.
   Use-case pages are named `setup-{capability}-procedure.md`.
@@ -291,3 +306,9 @@ its URL; stop it with Ctrl-C.
 The report is advisory: there is no `--cov-fail-under` gate, so `make coverage`
 never fails on a low number. Both `htmlcov/` and the `.coverage` data file are
 gitignored and removed by `make clean`.
+
+## Next steps
+
+- [Architecture](duckdb-vectors-primitive): the modules you will touch.
+- [Python API reference](python-api-reference): the public surface to keep stable.
+- [Communication kit](communication-kit): how to talk about a release.

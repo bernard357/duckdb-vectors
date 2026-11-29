@@ -118,3 +118,9 @@ Moved to the [results page](metainformation-results-workbook#results).
 - Code: the commit of each row of the run log, with `scripts/kb_evaluate.py` and `scripts/benchmark_kb_analyze.py`.
 - Data and splits: the corpora and digests of [the reproduction procedure](reproduce-tagged-retrieval-procedure).
 - The method and the pre-registration are recorded in the issue that tracks this evaluation.
+
+## Next steps
+
+- [Free tags results](metainformation-results-workbook): the measured outcome.
+- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): run the benchmarks yourself.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags in your own index.

@@ -1,7 +1,7 @@
 ---
 description: "Rerun the tagged retrieval benchmark and compare your numbers with the published ones."
 ---
-# Reproduce the tagged retrieval benchmark
+# Reproduce the tagged benchmark
 
 ::: info
 This page records measurements. It is not required reading: you can use the package without it.
@@ -27,7 +27,7 @@ $ cd duckdb-vectors
 $ make setup-python
 ```
 
-## Step 2: the Anthropic code set, at no cost
+## Step 2: run the Anthropic code set at no cost
 
 The first command converts Anthropic's code set into pages, with its questions as a validation set. The data is downloaded from the Anthropic cookbook, pinned to one commit. The second command writes our section tags into the pages, from a pack in `fixtures/benchmarks/`, with no model call. It refuses a pack that names a page or a section that the folder does not have.
 
@@ -64,7 +64,7 @@ The last command prints one row per model, with the baseline failure rate in hyb
 
 On a laptop, the pages and the tags take a few seconds, and the evaluation 87 seconds with potion, 111 seconds with MiniLM and 261 seconds with bge-small. The six figures of the comparison with Anthropic are 33%, 46% and 62% in vector search, and 33%, 58% and 56% in hybrid search.
 
-## Step 3: LegalBench-RAG, at no cost
+## Step 3: run LegalBench-RAG at no cost
 
 The LegalBench-RAG data is not downloaded automatically. Fetch the archive from the [authors' download link](https://github.com/zeroentropy-ai/legalbenchrag#download), 86 MB, and unpack it into `tmp/benchmarks/cache/legalbenchrag/data`. Then the steps are the same as for the code set, with the test split:
 
@@ -90,7 +90,7 @@ The evaluation takes about 3 minutes with potion, 8 minutes with MiniLM and 33 m
 
 Note that the script prints "helps" for potion here, while the published decision says that it does not pass. This is expected: run on one corpus, the script corrects for three tests, while the published decision corrects for all nine tests of the three corpora. Give it the result files of every corpus, and it applies the same correction.
 
-## Step 4: FinanceBench, with section tags written in batch
+## Step 4: run FinanceBench with section tags written in batch
 
 FinanceBench is published under CC BY-NC 4.0, so we publish its results and not its section tags. The data is downloaded on first use, pinned to commit `cc39aeb`. We used the `eu.` inference profile from `eu-central-1`, and the options `--model` and `--region` select others.
 
@@ -124,3 +124,9 @@ To apply the same measurement to your own pages, follow the [evaluation procedur
 - Embedding models through fastembed: `minishlab/potion-multilingual-128M`, `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` and `BAAI/bge-small-en-v1.5`.
 - Section tags, questions, page tags and judgements: `eu.anthropic.claude-haiku-4-5-20251001-v1:0` on Amazon Bedrock, temperature 0.
 - Prompts, versioned in `fixtures/prompts/`: `contextual-header.v1`, Anthropic's prompt; `query-local.v1`; `query-contextual.v1`; `relevance-judge.v1`; `schema-discovery.v2`; `tagging.v2`.
+
+## Next steps
+
+- [Tagged retrieval results](tagged-retrieval-results-workbook): the numbers to compare with.
+- [Free tags experiment](metainformation-evaluation-procedure): the second experiment.
+- [Evaluate retrieval](evaluate-retrieval-procedure): measure on your own queries.

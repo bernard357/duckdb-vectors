@@ -1,7 +1,7 @@
 ---
 description: "The tokens, parameter and columns that let you scope or rewrite the ranking SQL."
 ---
-# Ranking SQL reference
+# Ranking SQL
 
 Search runs two signals, a vector scan and a BM25 scan, and fuses them. You can replace the `SELECT` of either signal to scope the search to some chunks, or to rank by your own rule. This page lists the tokens, the parameter, the columns in scope and the precedence, with two examples.
 

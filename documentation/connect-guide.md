@@ -65,7 +65,7 @@ def retrieve_context(question: str, k: int = 5) -> str:
     return "\n\n".join(blocks)
 ```
 
-## Where to go next
+## Next steps
 
 - [Your first agent](containerized-agent-guide) builds a self-contained agent image around this wrapper.
 - [MCP reference](mcp-reference) lists the tools that an MCP client sees.

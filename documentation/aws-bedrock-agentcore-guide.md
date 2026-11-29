@@ -5,7 +5,7 @@ time: 45 minutes
 path: SDK
 ---
 
-# AWS Bedrock AgentCore guide
+# AWS Bedrock AgentCore
 
 A teach-by-example walk-through: build an agent that answers questions about [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/), bake the documentation index into it, and deploy it on Amazon Bedrock AgentCore Runtime with the AgentCore CLI. It mirrors the [containerized agent guide](containerized-agent-guide.md) but targets the managed AgentCore runtime instead of a plain container.
 
@@ -32,7 +32,7 @@ flowchart LR
     Model --> Answer[result]
 ```
 
-## Step 1 — install the toolkit
+## What do you need?
 
 AgentCore needs Python 3.10+ and AWS credentials configured. Install the SDK,
 Strands, and the starter toolkit:
@@ -43,7 +43,7 @@ $ pip install duckdb-vectors
 $ agentcore --help
 ```
 
-## Step 2 — bake the index
+## Step 1: bake the index
 
 Index the documentation into a local DuckDB file that ships with the agent.
 Use the `fastembed` backend so retrieval is semantic and offline inside the
@@ -54,7 +54,7 @@ runtime:
 Keep `vectors.duckdb` next to the agent entrypoint so it is packaged with the
 deployment.
 
-## Step 3 — the agent entrypoint
+## Step 2: write the agent entrypoint
 
 AgentCore invokes a function decorated with `@app.entrypoint`. Open the index
 read-only once at module load, retrieve per request, and hand the chunks to the
@@ -87,7 +87,7 @@ if __name__ == "__main__":
 List `duckdb-vectors`, `bedrock-agentcore`, and `strands-agents` in the
 agent's `requirements.txt`.
 
-## Step 4 — configure, deploy, invoke
+## Step 3: configure, deploy and invoke the agent
 
 The toolkit creates the IAM execution role, builds the artifact (container via
 CodeBuild, or direct code deploy), and hosts it in AgentCore Runtime:
@@ -110,3 +110,9 @@ That means `duckdb-vectors` makes no assumption about credentials. When a part o
 - If you embed at runtime with `bedrock:titan`, the embedder's boto3 client uses the same ambient role, which must   allow `bedrock:InvokeModel` on the Titan embed model. You can also pass an   explicit boto3 `session` to the embedder if you need different credentials.
 
 This inherit-from-execution-context model is the same on any AWS compute (AgentCore, Lambda, ECS, EC2): grant the role, and `duckdb-vectors` picks up credentials through the default boto3 chain.
+
+## Next steps
+
+- [AWS Lambda guide](aws-lambda-guide): the same index behind a function, for short calls.
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [MCP reference](mcp-reference): the tools an agent can call.

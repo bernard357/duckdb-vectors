@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# Hermes guide
+# Hermes
 
 Wire the [Hermes agent framework](https://github.com/NousResearch/hermes-agent)
 to `duckdb-vectors` as a retrieval tool. Hermes loads plugins that register
@@ -29,7 +29,7 @@ flowchart LR
     Hermes -->|grounded answer| User
 ```
 
-## Step 1 — install the pieces
+## What do you need?
 
 Install Hermes and `duckdb-vectors` into the same environment so the plugin
 handler can import the SDK:
@@ -38,13 +38,13 @@ handler can import the SDK:
 $ pip install hermes-agent duckdb-vectors
 ```
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 3 — the plugin
+## Step 2: write the plugin
 
 A Hermes plugin is a directory under `~/.hermes/plugins/` with a `plugin.yaml`
 manifest and an `__init__.py` exposing `register(ctx)`. The manifest names the
@@ -109,7 +109,7 @@ def register(ctx):
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`.
 
-## Step 4 — enable the plugin
+## Step 3: enable the plugin
 
 Plugins are opt-in. Enable it by name, then start Hermes — the model can call
 `search` immediately:
@@ -155,7 +155,7 @@ mcp_servers:
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [LangChain guide](langchain-guide.md) wraps the same `store.query` call
   as a single tool for a looping agent.

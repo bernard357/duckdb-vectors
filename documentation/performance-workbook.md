@@ -182,7 +182,7 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json 
 
 `kb-context`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [generation procedure](generate-contextual-tags-procedure) and the [evaluation procedure](evaluate-retrieval-procedure) explain each `kb-` step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
 
-## Follow-up
+## Next steps
 
 - [User guide](duckdb-vectors-guide): the API, indexing, and configuration, including `lock_timeout`.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags, and the evidence behind them.

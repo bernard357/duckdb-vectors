@@ -1,7 +1,7 @@
 ---
 description: "The MCP tools of duckdb-vectors, with the JSON shape of the search and report results."
 ---
-# MCP reference
+# MCP
 
 The third surface turns retrieval into a tool an agent can call over the
 [Model Context Protocol](https://modelcontextprotocol.io). `duckdb-vectors mcp`

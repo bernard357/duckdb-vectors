@@ -1,7 +1,7 @@
 ---
 description: "Package a small agent and its DuckDB index in one container."
 ---
-# Containerized agent guide
+# Your first agent
 
 A teach-by-example walk-through: package a small agent in a container that
 answers questions about [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) itself. The agent indexes this very
@@ -31,7 +31,7 @@ flowchart LR
     end
 ```
 
-## Step 1 — the agent code
+## Step 1: write the agent code
 
 The agent is one small module. It has a build-time path that indexes a folder,
 and a query-time path that opens the index read-only and retrieves chunks. It
@@ -65,7 +65,7 @@ def answer(question: str, db_path: str, top_k: int = 5):
 See [`src/containerized-agent/agent.py`](https://github.com/bernard357/duckdb-vectors/blob/main/src/containerized-agent/agent.py) for
 the full module with a small CLI.
 
-## Step 2 — index the documentation
+## Step 2: index the documentation
 
 Point the agent at the documentation folder to build the index:
 
@@ -78,7 +78,7 @@ The counts reflect this repository's documentation at the time of writing;
 yours will differ as pages are added. The first run downloads the fastembed
 model; later runs reuse the cached model.
 
-## Step 3 — ask a question locally
+## Step 3: ask a question locally
 
 ```shell
 $ python src/containerized-agent/agent.py --db vectors.duckdb "how is a search answered?"
@@ -91,7 +91,7 @@ The top hit is the primitive's "how a search is answered" section — the
 retrieval is working. A full agent would feed these chunks to an LLM and return
 a written answer; the retrieval step is what `duckdb-vectors` provides.
 
-## Step 4 — the two-stage Dockerfile
+## Step 4: write the two-stage Dockerfile
 
 The build stage installs the `fastembed` backend, downloads its model, copies the
 documentation, and indexes it. The runtime stage copies only the agent, the
@@ -126,7 +126,7 @@ CMD ["what is duckdb-vectors?"]
 
 See [`src/containerized-agent/Dockerfile`](https://github.com/bernard357/duckdb-vectors/blob/main/src/containerized-agent/Dockerfile).
 
-## Step 5 — build and run the container
+## Step 5: build and run the container
 
 Build from the repository root (the build context must include both
 `src/containerized-agent/` and `documentation/`):
@@ -138,3 +138,9 @@ $ docker run --rm duckdb-vectors-agent "how is a search answered?"
 
 The frozen index is inside the image, so the container needs no volume and no
 network to answer.
+
+## Next steps
+
+- [AWS Lambda guide](aws-lambda-guide): ship the agent as a function.
+- [Agent sandbox on Kubernetes guide](agent-sandbox-kubernetes-guide): run it in an isolated pod.
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.

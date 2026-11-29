@@ -9,7 +9,7 @@ path: SDK
 
 Here we build an answering machine over your own documents with [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/). Follow the steps in order; each is a concrete action you can replay.
 
-## Step 1 — get chunkable documents
+## Step 1: get chunkable documents
 
 Indexing uses the composite chunker by default, dispatching each file to the
 registered chunker claiming its MIME type. The markdown chunker is one
@@ -25,7 +25,7 @@ claims, convert to markdown first:
 Aim for documents with clear headings and sections of roughly a few hundred
 words — that granularity embeds well and keeps retrieved chunks focused.
 
-## Step 2 — gather them in one place
+## Step 2: gather them in one place
 
 Collect the markdown in a single folder that will be the index input:
 
@@ -39,7 +39,7 @@ documentation/
 The source can be a local folder, an S3 prefix synced down, a git checkout, or
 a wiki export. `duckdb-vectors` only needs files on disk when indexing runs.
 
-## Step 3 — chunk and index
+## Step 3: chunk and index
 
 Index the folder into a DuckDB file. Choose a chunking strategy and an
 embedding backend:
@@ -66,7 +66,7 @@ Confirm the result:
 $ duckdb-vectors report
 ```
 
-## Step 4 — integrate in agentic software
+## Step 4: integrate in agentic software
 
 Use the Python API against the local `.duckdb` file. Open read-only for
 serving, retrieve per request, and hand the chunks to your LLM:
@@ -86,7 +86,7 @@ def answer(question: str) -> str:
 
 At this point you have a working RAG retrieval layer in python.
 
-## Step 5 — package a container with the database
+## Step 5: package a container with the database
 
 Freeze the index into an image so the container is self-contained. Build the
 index in a builder stage and copy only the frozen file into the runtime stage:
@@ -111,7 +111,7 @@ The container now holds the database and answers read-only with no external
 service. See the [containerized agent guide](containerized-agent-guide.md) for a complete,
 runnable version.
 
-## Step 6 — release a container with the agent and the database
+## Step 6: release a container with the agent and the database
 
 Add your agent code to the runtime stage so one image bundles the agentic code,
 the `duckdb-vectors` dependency, and the baked-in database:
@@ -126,3 +126,9 @@ For managed AWS runtimes, continue with the
 [Bedrock AgentCore guide](aws-bedrock-agentcore-guide.md) (agentic) or the
 [Lambda guide](aws-lambda-guide.md) (single-turn). The release is one
 reproducible artifact: code, dependency, and index together.
+
+## Next steps
+
+- [Build a knowledge base](build-knowledge-base-procedure): prepare better content.
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Your first agent](containerized-agent-guide): a complete containerized example.

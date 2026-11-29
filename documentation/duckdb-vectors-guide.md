@@ -126,3 +126,9 @@ To embed chunks with tags from their frontmatter, index with `--tag-field "label
 ## How to connect and deploy?
 
 Inside an agent, retrieval becomes context. The [Connect overview](connect-guide) compares the SDK path and the MCP path, lists the integration guides for your framework or editor, and gives a generic tool wrapper. To ship the index inside the container image of your agent, follow [Your first agent](containerized-agent-guide). Then deploy it on [AWS Lambda](aws-lambda-guide), on [Amazon Bedrock AgentCore](aws-bedrock-agentcore-guide) or on [Kubernetes](agent-sandbox-kubernetes-guide). Because the index is a file baked into the image, there is no data tier to provision.
+
+## Next steps
+
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
+- [Troubleshoot wrong passages](troubleshoot-retrieval-procedure): when a search returns the wrong text.

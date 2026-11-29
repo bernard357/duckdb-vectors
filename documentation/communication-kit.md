@@ -30,7 +30,7 @@ Each fact links to the page that backs it.
 1. One DuckDB file is one index, baked read-only into the agent's container image: no vector database service and no network hop on the query path.
 ```
 
-[Architecture](duckdb-vectors-primitive#understand-the-architecture)
+[Architecture](duckdb-vectors-primitive#what-is-the-architecture)
 
 ```text
 2. Retrieval takes about 26 ms at p50 over a 1,000-chunk index and about 105 ms over 100,000 chunks, fully in-process, on a MacBook Pro M1 (2021).

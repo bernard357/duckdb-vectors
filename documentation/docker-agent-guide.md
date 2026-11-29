@@ -5,7 +5,7 @@ time: 20 minutes
 path: MCP
 ---
 
-# Docker Agent guide
+# Docker Agent
 
 Wire an agent running on [Docker Agent](https://docs.docker.com/ai/docker-agent/) to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) through the Model Context Protocol (MCP). Docker Agent spawns `duckdb-vectors mcp` as a local subprocess and calls its `search` tool over stdio — no bespoke glue, no external vector service.
 
@@ -67,11 +67,11 @@ agents:
 
 The runnable config and a companion README live in [`fixtures/docker-agent/`](https://github.com/bernard357/duckdb-vectors/blob/main/fixtures/docker-agent/agent.yaml).
 
-## Step 1 — install duckdb-vectors
+## What do you need?
 
 <!--@include: ./_include-install.md-->
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file. Here we index this project's own documentation:
 
@@ -82,7 +82,7 @@ Indexed 13 files, 98 chunks (98 embedded, 0 reused, 0 pruned).
 
 The counts reflect this repository at the time of writing; yours will differ. The first run downloads the fastembed model; later runs reuse the cache.
 
-## Step 3 — point the YAML at the index
+## Step 2: point the YAML at the index
 
 Docker Agent reads the index path from the environment variable referenced in the config. Export it to the absolute path of the file you just built:
 
@@ -90,7 +90,7 @@ Docker Agent reads the index path from the environment variable referenced in th
 $ export DUCKDB_VECTORS_DB_PATH="$PWD/vectors.duckdb"
 ```
 
-## Step 4 — run the agent and ask a question
+## Step 3: run the agent and ask a question
 
 ```shell
 $ docker agent run fixtures/docker-agent/agent.yaml "how is a search answered?"
@@ -112,7 +112,7 @@ $ duckdb-vectors mcp --help
 
 A full session needs an MCP client to drive the stdio handshake; Docker Agent is that client.
 
-## Where to go next
+## Next steps
 
 - To ship a self-contained image that carries both the agent and a frozen index, follow the [containerized agent guide](containerized-agent-guide.md).
 - The same `duckdb-vectors mcp` command works with any MCP client — Claude Desktop, Claude Code, and Cursor all spawn local-stdio servers the same way.

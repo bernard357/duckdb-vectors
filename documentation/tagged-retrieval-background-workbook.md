@@ -1,7 +1,7 @@
 ---
 description: "The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation."
 ---
-# Tagged retrieval background workbook
+# Tagged retrieval background
 
 ::: info
 This page records measurements and published work. It is not required reading: the [tags reference](tags-reference) defines the concepts, and the [troubleshooting procedure](troubleshoot-retrieval-procedure) tells what to do.
@@ -94,7 +94,7 @@ A context written for each section helped on every corpus that we measured. The 
 
 Compared with the first layer, a context costs model calls and 17% to 21% more time to embed with the default static model. The result for you depends on your pages. Hence the need to measure with your own questions.
 
-## Follow-up
+## Next steps
 
 - [Results workbook](tagged-retrieval-results-workbook): the measurements, with every figure and its interval.
 - [Tags reference](tags-reference): the concepts behind these results.

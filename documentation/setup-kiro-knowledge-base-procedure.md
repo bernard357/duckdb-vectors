@@ -1,4 +1,5 @@
 ---
+sidebar_label: Kiro
 description: "Make a folder of documents searchable from every Kiro workspace, in the IDE and the CLI."
 level: beginner
 time: 15 minutes
@@ -26,7 +27,7 @@ flowchart TD
     Docs[documents folder] -->|incremental index on startup| MCP
 ```
 
-## Step 1 — pick the folder and the database path
+## Step 1: pick the folder and the database path
 
 Choose the folder to index and where to keep the database. Indexing dispatches each file by type: Markdown is split on headings, PDFs are read per page with a local OCR fallback; convert other formats to Markdown first.
 
@@ -38,7 +39,7 @@ $ mkdir -p ~/.kiro/knowledge
 
 Note both paths as __absolute__ paths: MCP launch arguments are not shell-expanded, so `~` does not work in the config. This page uses `/Users/you/Public/engineering-brain/documentation` and `/Users/you/.kiro/knowledge/engineering-brain.duckdb`.
 
-## Step 2 — add the MCP server to the user-level config
+## Step 2: add the MCP server to the user-level config
 
 Open `~/.kiro/settings/mcp.json` (in Kiro IDE: command palette, __Kiro: Open user MCP config (JSON)__) and add an entry under `mcpServers`, next to any servers already there:
 
@@ -72,7 +73,7 @@ Open `~/.kiro/settings/mcp.json` (in Kiro IDE: command palette, __Kiro: Open use
 
 Saving the file reconnects the servers in Kiro IDE; new Kiro CLI sessions pick it up.
 
-## Step 3 — add a skill that routes questions to it
+## Step 3: add a skill that routes questions to it
 
 The MCP tools are available everywhere, but the agent only reaches for them when it recognizes a question the knowledge base answers. A skill makes that explicit. Create `~/.kiro/skills/search-engineering-brain/SKILL.md`; the folder name must match the `name` field (lowercase letters, numbers, and hyphens), and the description must stay under 1,024 characters, because Kiro shows only the name and description until the skill activates:
 
@@ -105,7 +106,7 @@ description: >
 
 Adapt the description to your own corpus: name the kinds of pages it holds and the phrases your team uses. Workspace skills in `.kiro/skills/` with the same name take precedence over this global one.
 
-## Step 4 — confirm it works
+## Step 4: confirm it works
 
 In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with two tools, `search` and `report`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
 
@@ -135,3 +136,9 @@ The index is built when the server starts, not live. After editing the documents
 - __A custom Kiro CLI agent does not see the tools or the skill.__ The default agent loads both automatically. A custom agent needs `"includeMcpJson": true` to get servers from `mcp.json`, and a `skill://~/.kiro/skills/*/SKILL.md` entry in its `resources` to load global skills.
 - __Untrusted workspace.__ Kiro CLI asks before every MCP tool call in a workspace you have not trusted, even with `autoApprove`; trust the workspace to stop the prompts.
 - __"is locked by another process".__ Another session held the file for longer than the lock timeout, usually a first full index of a large folder. Wait for it to finish, or raise `DUCKDB_VECTORS_LOCK_TIMEOUT` in the server's `env`.
+
+## Next steps
+
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
+- [Build a knowledge base](build-knowledge-base-procedure): prepare better content.

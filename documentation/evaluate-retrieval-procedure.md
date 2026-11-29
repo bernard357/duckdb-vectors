@@ -1,4 +1,5 @@
 ---
+sidebar_label: Evaluate retrieval
 description: "Measure whether a change improves retrieval on questions you did not tune it on."
 ---
 # Evaluate retrieval on your own queries
@@ -103,7 +104,7 @@ There is no magic number, and the width of the interval is what to read. In our 
 
 As a rule of thumb, which is our judgement and not a measured threshold, start with 150 contextual questions, and add more if the interval of the gain that you care about still spans zero. A small gain needs more questions than a large one. If you cannot afford them, then say so in your report and treat the result as a hint. The measures and costs that we observed are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
 
-## Follow-up
+## Next steps
 
 - [Generate contextual tags](generate-contextual-tags-procedure): the third layer, which `kb-evaluate` measures.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.

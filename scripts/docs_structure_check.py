@@ -8,6 +8,13 @@ the front matter sets ``budget:``. Words are counted on the body, with includes
 expanded and fenced code left out. A page also fails when three or more
 consecutive list items before its first H2 link to anchors of the same page: the
 "On this page" aside already shows that table of contents.
+
+Three heading rules apply to the genres of a page, read from its name. A step
+heading of a tutorial, guide or procedure reads ``Step N: <verb> <object>``,
+with a colon. The last section of a reading page (tutorial, guide, procedure,
+workbook) is ``Next steps``, and that of a reference is ``See also``. The H1 of
+a page equals its sidebar label, without the badge, unless the front matter
+sets ``sidebar_label:`` to that label. Headings inside fenced code are ignored.
 """
 
 import argparse
@@ -17,10 +24,12 @@ from pathlib import Path
 
 from docs_site import (
     DEFAULT_ROOT,
+    FENCE,
     Page,
     count_words,
     read_pages,
     read_sidebar,
+    sidebar_labels,
     sidebar_stems,
 )
 
@@ -28,6 +37,9 @@ BUDGET_INDEX = 600
 BUDGET_TUTORIAL = 1200
 BUDGET_DEFAULT = 2500
 TOC_LINKS = 3
+STEP_GENRES = ("-tutorial", "-guide", "-procedure")
+READING_GENRES = (*STEP_GENRES, "-workbook")
+DASHED_STEP = re.compile(r"^Step \d+\s*[\u2014\u2013-]")
 ANCHOR_ITEM = re.compile(r"^\s*[-*+]\s+\[[^\]]+\]\(#[^)]+\)\s*$")
 
 
@@ -53,10 +65,49 @@ def longest_toc_run(body: str) -> int:
     return longest
 
 
+def headings(body: str, level: int) -> list[str]:
+    """Return the headings of one level, leaving out fenced code."""
+    prefix = "#" * level + " "
+    texts = [
+        line[len(prefix) :].strip()
+        for line in FENCE.sub("", body).splitlines()
+        if line.startswith(prefix)
+    ]
+    return [re.sub(r"\s*\{#[^}]*\}$", "", text) for text in texts]
+
+
+def check_headings(page: Page, label: str | None) -> list[str]:
+    """Return the violations of the step, closing and H1 rules of a page."""
+    name, stem, problems = page.path.name, page.stem, []
+    h2s = headings(page.body, 2)
+    if stem.endswith(STEP_GENRES):
+        for text in h2s:
+            if DASHED_STEP.match(text):
+                problems.append(
+                    f"{name}: step heading '{text}' should read "
+                    "'Step N: <verb> <object>'"
+                )
+    expected = "See also" if stem.endswith("-reference") else "Next steps"
+    if stem.endswith((*READING_GENRES, "-reference")):
+        last = h2s[-1] if h2s else None
+        if last != expected:
+            problems.append(
+                f"{name}: the last section is '{last}', expected '{expected}'"
+            )
+    h1s = headings(page.body, 1)
+    if label is not None and h1s and h1s[0] != label:
+        if page.sidebar_label != label:
+            problems.append(
+                f"{name}: H1 '{h1s[0]}' differs from the sidebar label '{label}'"
+            )
+    return problems
+
+
 def check_structure(root: Path = DEFAULT_ROOT) -> list[str]:
     """Return one message per violation found under ``root``."""
     pages = read_pages(root)
     linked = sidebar_stems(read_sidebar(root))
+    labels = sidebar_labels(root)
     problems = []
     for stem in sorted(linked - set(pages)):
         problems.append(f"sidebar links to /{stem}, which is not a page")
@@ -72,6 +123,7 @@ def check_structure(root: Path = DEFAULT_ROOT) -> list[str]:
             problems.append(
                 f"{name}: table of contents in the body, the aside shows it"
             )
+        problems.extend(check_headings(page, labels.get(stem)))
         words, budget = count_words(page.body), budget_of(page)
         if words > budget:
             problems.append(f"{name}: {words} words, over the budget of {budget}")

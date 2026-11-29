@@ -13,11 +13,11 @@ This is a basic, best-effort path. Headings, text, tables and, for Word files, l
 
 PDF files are not part of this procedure. `duckdb-vectors` indexes them directly, and markitdown returns flat text without headings for them.
 
-## Step 1: check the prerequisites
+## What do you need?
 
 You need [`uv`](https://docs.astral.sh/uv/). For `.odt` and `.odp` files you also need LibreOffice, whose `soffice` command converts them to Word and PowerPoint formats first. On macOS, install it with `brew install --cask libreoffice`. The binary sits at `/Applications/LibreOffice.app/Contents/MacOS/soffice` and is usually not on your `PATH`.
 
-## Step 2: convert OpenDocument files
+## Step 1: convert OpenDocument files
 
 Skip this step if you only have `.docx` and `.pptx` files.
 
@@ -27,7 +27,7 @@ $ soffice --headless --convert-to docx --outdir scratch my-report.odt
 $ soffice --headless --convert-to pptx --outdir scratch my-slides.odp
 ```
 
-## Step 3: convert to Markdown
+## Step 2: convert to Markdown
 
 Run markitdown on each file. The output is named after the full file name, so that `report.docx` and `report.odt` do not overwrite each other.
 
@@ -38,7 +38,7 @@ $ for f in documents/*.docx documents/*.pptx scratch/*.docx scratch/*.pptx; do
 > done
 ```
 
-## Step 4: index and search
+## Step 3: index and search
 
 ```shell
 $ uvx duckdb-vectors index knowledge
@@ -60,3 +60,9 @@ Each result carries the heading of its section, because Word headings and slide 
 | Pictures and diagrams | lost | lost |
 
 Everything runs on your machine. Do not enable the cloud options of markitdown, which send content to a remote service.
+
+## Next steps
+
+- [Build a knowledge base](build-knowledge-base-procedure): the full procedure around this step.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
+- [Chunkers reference](chunkers-reference): how files are split.

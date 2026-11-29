@@ -59,3 +59,9 @@ The same index answers through three doors.
 - __Front matter__ — the block of key-value pairs at the top of a Markdown page. It becomes the metadata of the chunks.
 - __Harness__ — the agent framework or runtime that calls the search.
 - __MCP__ — the Model Context Protocol, which lets a client call tools served by another process.
+
+## Next steps
+
+- [Try it in 5 minutes](quickstart-tutorial): index three pages and search them.
+- [User guide](duckdb-vectors-guide): from content to a connected agent.
+- [Architecture](duckdb-vectors-primitive): how the pieces fit.

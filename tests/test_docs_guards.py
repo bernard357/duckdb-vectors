@@ -81,7 +81,7 @@ def test_structure_passes_on_the_valid_site() -> None:
 
 def test_structure_reports_a_page_missing_from_the_sidebar(site: Path) -> None:
     (site / "orphan-guide.md").write_text(
-        '---\ndescription: "Orphan."\n---\n# Orphan\n'
+        '---\ndescription: "Orphan."\n---\n# Orphan\n## Next steps\n'
     )
     problems = docs_structure_check.check_structure(site)
     assert problems == ["orphan-guide.md: not in the sidebar"]
@@ -93,7 +93,7 @@ def test_structure_skips_fragments_and_redirect_stubs(site: Path) -> None:
 
 
 def test_structure_reports_a_missing_description(site: Path) -> None:
-    (site / "connect-guide.md").write_text("# Connect guide\n")
+    (site / "connect-guide.md").write_text("# Connect to an agent\n## Next steps\n")
     problems = docs_structure_check.check_structure(site)
     assert problems == ["connect-guide.md: no description in the front matter"]
 
@@ -135,15 +135,18 @@ def test_structure_honours_the_budget_override(site: Path) -> None:
 def test_structure_counts_the_words_of_includes(site: Path) -> None:
     (site / "_include-step.md").write_text("word " * 1300)
     problems = docs_structure_check.check_structure(site)
-    assert problems == ["first-tutorial.md: 1309 words, over the budget of 1200"]
+    assert problems == ["first-tutorial.md: 1316 words, over the budget of 1200"]
 
 
 TOC = "- [One](#one)\n- [Two](#two)\n- [Three](#three)\n"
 
 
 def write_connect(site: Path, body: str) -> None:
-    head = '---\ndescription: "Connect an agent to the mini site."\n---\n# Connect\n'
-    (site / "connect-guide.md").write_text(head + body)
+    head = (
+        '---\ndescription: "Connect an agent to the mini site."\n---\n'
+        "# Connect to an agent\n"
+    )
+    (site / "connect-guide.md").write_text(head + body + "\n## Next steps\n")
 
 
 def test_structure_reports_a_table_of_contents_in_the_body(site: Path) -> None:
@@ -195,3 +198,91 @@ def test_link_check_reports_a_dead_anchor() -> None:
 )
 def test_link_check_exit_code(name: str, code: int) -> None:
     assert docs_link_check.main(["--dist", str(FIXTURES / name)]) == code
+
+
+def write_guide(site: Path, body: str, h1: str = "Connect to an agent") -> None:
+    head = f'---\ndescription: "Connect an agent to the mini site."\n---\n# {h1}\n'
+    (site / "connect-guide.md").write_text(head + body)
+
+
+def test_structure_reports_a_step_heading_with_a_dash(site: Path) -> None:
+    write_guide(site, "## Step 1 \u2014 install\n\n## Next steps\n")
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        "connect-guide.md: step heading 'Step 1 \u2014 install' "
+        "should read 'Step N: <verb> <object>'"
+    ]
+
+
+def test_structure_ignores_headings_inside_fenced_code(site: Path) -> None:
+    body = "```text\n# Other title\n## Step 1 \u2014 x\n```\n## Next steps\n"
+    write_guide(site, body)
+    assert docs_structure_check.check_structure(site) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "closing"),
+    [
+        ("connect-guide.md", "Next steps"),
+        ("first-tutorial.md", "Next steps"),
+    ],
+)
+def test_structure_reports_a_missing_closing_section(
+    site: Path, name: str, closing: str
+) -> None:
+    page = site / name
+    page.write_text(page.read_text().replace(f"## {closing}", "## Follow-up"))
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        f"{name}: the last section is 'Follow-up', expected '{closing}'"
+    ]
+
+
+def test_structure_expects_see_also_on_a_reference(site: Path) -> None:
+    (site / "cli-reference.md").write_text(
+        '---\ndescription: "The CLI."\n---\n# CLI\n## Next steps\n'
+    )
+    sidebar = site / ".vitepress" / "sidebar.json"
+    sidebar.write_text(
+        sidebar.read_text().replace(
+            '{ "text": "Source"',
+            '{ "text": "CLI", "link": "/cli-reference" },\n      { "text": "Source"',
+        )
+    )
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        "cli-reference.md: the last section is 'Next steps', expected 'See also'"
+    ]
+
+
+def test_structure_reports_an_h1_that_differs_from_the_sidebar_label(
+    site: Path,
+) -> None:
+    write_guide(site, "## Next steps\n", h1="Connect guide")
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        "connect-guide.md: H1 'Connect guide' differs from the sidebar label "
+        "'Connect to an agent'"
+    ]
+
+
+def test_structure_accepts_a_declared_sidebar_label(site: Path) -> None:
+    head = (
+        '---\ndescription: "Connect an agent."\nsidebar_label: Connect to an agent\n'
+        "---\n# Connect your agent to the mini site\n## Next steps\n"
+    )
+    (site / "connect-guide.md").write_text(head)
+    assert docs_structure_check.check_structure(site) == []
+
+
+def test_structure_compares_the_h1_with_the_label_without_its_badge(
+    site: Path,
+) -> None:
+    sidebar = site / ".vitepress" / "sidebar.json"
+    sidebar.write_text(
+        sidebar.read_text().replace(
+            "Connect to an agent",
+            'Connect to an agent <span class=\\"VPBadge\\">New</span>',
+        )
+    )
+    assert docs_structure_check.check_structure(site) == []

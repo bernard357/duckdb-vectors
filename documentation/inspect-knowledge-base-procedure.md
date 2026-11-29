@@ -137,7 +137,7 @@ A handful of questions shows a problem. It does not measure a gain: for that, us
 4. Index again. Only the chunks whose prefix changed are embedded again.
 5. Run your questions before and after, and compare the hits.
 
-## Follow-up
+## Next steps
 
 - [Build a knowledge base](build-knowledge-base-procedure): the parent procedure.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): from the symptom to the layer that fixes it.

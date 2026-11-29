@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# LangChain guide
+# LangChain
 
 Wire a [LangChain](https://python.langchain.com/docs/introduction/) agent to
 [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) as a retrieval tool. The agent owns the model and the loop;
@@ -28,7 +28,7 @@ flowchart LR
     Agent -->|grounded answer| User
 ```
 
-## Step 1 — install the pieces
+## What do you need?
 
 `duckdb-vectors` carries the retrieval code; add LangChain and a model
 provider of your choice:
@@ -37,14 +37,14 @@ provider of your choice:
 $ pip install duckdb-vectors langchain langchain-openai
 ```
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file. Here we
 index this project's own documentation:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 3 — wrap store.query as a tool
+## Step 2: wrap store.query as a tool
 
 The `@tool` decorator turns a plain function into a LangChain tool: the
 function name becomes the tool name and the docstring becomes the description
@@ -72,7 +72,7 @@ def search(query: str, top_k: int = 5) -> str:
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`.
 
-## Step 4 — give the tool to an agent
+## Step 3: give the tool to an agent
 
 Bind the tool to a model and let the agent decide when to retrieve:
 
@@ -129,7 +129,7 @@ tools = await client.get_tools()
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [LangGraph guide](langgraph-guide.md) turns the same `store.query` call
   into a retrieval node inside a graph.

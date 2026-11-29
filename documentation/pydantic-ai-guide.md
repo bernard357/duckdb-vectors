@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# Pydantic AI guide
+# Pydantic AI
 
 Wire a [Pydantic AI](https://ai.pydantic.dev/) agent to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) as a
 retrieval tool. The fit is natural: both sit on pydantic, so the chunks
@@ -29,7 +29,7 @@ flowchart LR
     Agent -->|grounded answer| User
 ```
 
-## Step 1 — install the pieces
+## What do you need?
 
 `duckdb-vectors` carries the retrieval code; add Pydantic AI:
 
@@ -37,13 +37,13 @@ flowchart LR
 $ pip install duckdb-vectors pydantic-ai
 ```
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 3 — register store.query as a tool
+## Step 2: register store.query as a tool
 
 Create an `Agent`, then register the tool with `@agent.tool_plain`. The
 docstring's `Args` section describes each argument to the model. Open the store
@@ -83,7 +83,7 @@ Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text` — all pydantic fields, so the returned
 dicts round-trip without reshaping.
 
-## Step 4 — run the agent
+## Step 3: run the agent
 
 Ask a question; the agent calls `search`, grounds its answer in the chunks, and
 replies:
@@ -130,7 +130,7 @@ agent = Agent("openai:gpt-4o-mini", toolsets=[server])
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [LangChain guide](langchain-guide.md) wraps the same `store.query` call
   as a `@tool` for a LangChain agent.

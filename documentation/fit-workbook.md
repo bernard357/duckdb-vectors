@@ -67,3 +67,9 @@ We did our homework, as reflected in the [alternatives](#alternatives). It appea
   — a DuckDB-backed RAG store (from Posit) that can run fully in memory and search with BM25 when no embedding model is configured. Pleasant for quick local experiments. Our focus is the frozen, read-only, image-baked serving path and an S3-Vectors-flavored API rather than an in-memory exploration store.
 - [dvs](https://github.com/allen2c/dvs)
   — a DuckDB + OpenAI vector similarity search service. Choose it if an OpenAI-tied service is what you want. We default to local, offline embeddings and treat cloud providers as an opt-in, keeping the base install slim and CI-friendly.
+
+## Next steps
+
+- [Try it in 5 minutes](quickstart-tutorial): see it work on three pages.
+- [Core concepts](concepts-workbook): the vocabulary used across the site.
+- [User guide](duckdb-vectors-guide): the full path from content to agent.

@@ -1,7 +1,7 @@
 ---
 description: "The measured results of the free tags experiment."
 ---
-# Free tags experiment: results
+# Free tags results
 
 ::: info
 This page records measurements. It is not required reading: you can use the package without it.
@@ -94,3 +94,9 @@ What the figures show, for guidance and not for the decision:
 - For T, H, P and TH, the gain runs from +0.035 to +0.151 on LegalBench-RAG, where it is counted for nearly every model, from +0.022 to +0.066 on the engineering pages, counted for T and H with all three models, from -0.003 to +0.071 on the code set, where none is counted, and from +0.009 to +0.150 on FinanceBench, counted only with bge-small-384.
 - The rule misses because of the number of tests and of questions. The code set has 162 test questions and FinanceBench 110, and Holm covers 96 tests. A rule with fewer conditions, or more questions on these two corpora, could have a different outcome. Changing the rule now, after seeing these results, would not be a pre-registered test.
 - Titles, headings and paths cost 4% to 12% more time to embed with potion-256. Section tags written by a model (C) gain more on most corpora, and cost 17% to 21% more, plus the cost of the model.
+
+## Next steps
+
+- [Free tags experiment](metainformation-evaluation-procedure): the protocol behind these numbers.
+- [Tagged retrieval results](tagged-retrieval-results-workbook): the main benchmark.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure): use tags in your own index.

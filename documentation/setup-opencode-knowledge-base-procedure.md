@@ -1,4 +1,5 @@
 ---
+sidebar_label: OpenCode
 description: "Make a folder of documents searchable from every OpenCode session over MCP."
 level: beginner
 time: 15 minutes
@@ -119,3 +120,9 @@ In the checks above, the prompt named the knowledge base, and the agent used it.
 ## Keeping the index fresh
 
 The index is built when the server starts, not live. After editing the documents, reconnect the server: saving `opencode.json` reconnects it, and so does restarting OpenCode. Indexing is incremental, so only changed, added, and deleted files are processed.
+
+## Next steps
+
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
+- [Build a knowledge base](build-knowledge-base-procedure): prepare better content.

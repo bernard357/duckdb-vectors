@@ -29,6 +29,7 @@ class Page(BaseModel):
     description: str = ""
     budget: int | None = None
     redirect: bool = False
+    sidebar_label: str = ""
     body: str = ""
 
 
@@ -69,6 +70,7 @@ def read_pages(root: Path = DEFAULT_ROOT) -> dict[str, Page]:
             description=str(meta.get("description") or "").strip(),
             budget=meta.get("budget"),
             redirect=bool(meta.get("redirect", False)),
+            sidebar_label=str(meta.get("sidebar_label") or "").strip(),
             body=expand_includes(body, root),
         )
     return pages
@@ -89,6 +91,15 @@ def expand_includes(body: str, root: Path) -> str:
 def count_words(body: str) -> int:
     """Count the words of a body, leaving out fenced code blocks."""
     return len(FENCE.sub("", body).split())
+
+
+def sidebar_labels(root: Path = DEFAULT_ROOT) -> dict[str, str]:
+    """Return the plain-text sidebar label of each linked page stem."""
+    return {
+        item.stem: TAG.sub("", BADGE.sub("", item.text)).strip()
+        for group in read_sidebar(root)
+        for item in group.items
+    }
 
 
 def read_sidebar(root: Path = DEFAULT_ROOT) -> list[SidebarGroup]:

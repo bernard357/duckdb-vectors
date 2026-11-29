@@ -5,7 +5,7 @@ time: 45 minutes
 path: SDK
 ---
 
-# AWS Lambda guide
+# AWS Lambda
 
 A teach-by-example walk-through for the simplest useful shape: a Lambda
 function that takes a question as input and returns a grounded answer as
@@ -48,7 +48,7 @@ flowchart LR
     Bedrock --> Response["{answer}"]
 ```
 
-## Step 1 — bake the index into the image
+## Step 1: bake the index into the image
 
 Lambda container images are read-only except for `/tmp`. Bake the index at
 build time and open it read-only — no writable path needed:
@@ -63,7 +63,7 @@ COPY handler.py ${LAMBDA_TASK_ROOT}/
 CMD ["handler.lambda_handler"]
 ```
 
-## Step 2 — the handler
+## Step 2: write the handler
 
 Open the store once at module load (reused across warm invocations), retrieve
 per request, and make a single direct Bedrock call to generate the answer:
@@ -111,7 +111,7 @@ environment and reused across warm invocations. Trigger a warm-up query if you
 use the `fastembed` backend, so the first real request does not pay the
 one-time model load.
 
-## Step 3 — package and deploy
+## Step 3: package and deploy
 
 Build the image, push to ECR, and create the function from it:
 
@@ -151,3 +151,9 @@ the image, so keep it lean:
   after install.
 - Drop unused locales and any OCR models you do not need; bake only the models
   your documents actually require.
+
+## Next steps
+
+- [AWS Bedrock AgentCore guide](aws-bedrock-agentcore-guide): run the same agent as a managed runtime.
+- [Your first agent](containerized-agent-guide): the container route.
+- [Configuration reference](configuration-reference): the environment variables the function reads.

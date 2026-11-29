@@ -1,4 +1,5 @@
 ---
+sidebar_label: Kilo Code
 description: "Give Kilo Code a local knowledge base searched through duckdb-vectors over MCP."
 level: beginner
 time: 15 minutes
@@ -20,7 +21,7 @@ flowchart TD
     Kilo -->|grounded answer| You
 ```
 
-## Step 1 — gather a folder of documents
+## Step 1: gather a folder of documents
 
 Collect the documents you want Kilo Code to draw on into one folder. Indexing defaults to the composite chunker, which dispatches each file to the registered chunker claiming its MIME type: the markdown chunker splits markdown on headings and the PDF chunker reads PDFs directly, so both are first-class; convert other formats (HTML, office documents) to markdown first.
 
@@ -33,7 +34,7 @@ knowledge/
 
 A local folder is all that is needed at index time — it can be a working copy, a git checkout, or a wiki export.
 
-## Step 2 — note the folder and database paths
+## Step 2: note the folder and database paths
 
 No manual install or indexing step is needed: the MCP server indexes the folder
 on startup (incrementally, so an unchanged folder is re-read but nothing is
@@ -43,7 +44,7 @@ DuckDB file to build — because Kilo Code spawns the subprocess with its own
 working directory. For example `/abs/path/to/knowledge` and
 `/abs/path/to/knowledge.duckdb`.
 
-## Step 3 — add the MCP server to Kilo Code
+## Step 3: add the MCP server to Kilo Code
 
 Kilo Code reads MCP servers from a JSON config. Add a server launched with
 [`uvx`](https://docs.astral.sh/uv/), which fetches and runs the latest published
@@ -83,7 +84,7 @@ A few things to get right:
 - __Scope.__ Put this in the project-level config so the knowledge base travels with the workspace, or in the global (user-level) config for a personal library shared across projects. Kilo Code's [MCP documentation](https://kilo.ai/docs/automate/mcp/using-in-kilo-code) gives the exact file name and location for each scope — check it, as the extension owns these paths.
 - __`uvx` on PATH.__ The config assumes `uvx` is on the PATH the extension inherits. VS Code does not always inherit a shell PATH, so if the server fails to start, pin the absolute `uvx` path (for example `/absolute/path/to/uvx`), or install the package and point `command` at the absolute `duckdb-vectors` binary instead.
 
-## Step 4 — confirm it works
+## Step 4: confirm it works
 
 After saving the config, Kilo Code starts the server and lists its tools. `duckdb-vectors mcp` registers two query-only tools:
 
@@ -99,3 +100,9 @@ $ DUCKDB_VECTORS_DB_PATH="$PWD/knowledge.duckdb" duckdb-vectors report
 ## Keeping the index fresh
 
 The index is built on startup, not live; edits to the source folder are not picked up while the server runs. When the documents change, __restart (or reconnect) the server in Kilo Code__ — it re-indexes the folder on startup, and because indexing is incremental only the changed, added, and removed files are reconciled, so the refresh is fast. No separate indexing command is needed.
+
+## Next steps
+
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
+- [Build a knowledge base](build-knowledge-base-procedure): prepare better content.

@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# Strands Agents guide
+# Strands Agents
 
 Wire a [Strands Agents](https://strandsagents.com/) agent to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/)
 as a retrieval tool. Strands is model-driven: you give an agent a model and a
@@ -29,7 +29,7 @@ flowchart LR
     Agent -->|grounded answer| User
 ```
 
-## Step 1 — install the pieces
+## What do you need?
 
 `duckdb-vectors` carries the retrieval code; add the Strands SDK:
 
@@ -37,13 +37,13 @@ flowchart LR
 $ pip install duckdb-vectors strands-agents
 ```
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 3 — wrap store.query as a tool
+## Step 2: wrap store.query as a tool
 
 Import `@tool` from `strands`. The function name becomes the tool name; the
 docstring and type hints become the spec the model reads. Open the store once
@@ -76,7 +76,7 @@ def search(query: str, top_k: int = 5) -> str:
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`.
 
-## Step 4 — give the tool to an agent
+## Step 3: give the tool to an agent
 
 Pass the tool to an `Agent` and ask a question; the loop calls `search` and
 grounds the answer:
@@ -129,7 +129,7 @@ with mcp:
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [AWS Bedrock AgentCore guide](aws-bedrock-agentcore-guide.md) deploys a
   Strands agent on the managed AgentCore runtime with a baked-in index.

@@ -1,4 +1,5 @@
 ---
+sidebar_label: Troubleshoot wrong passages
 description: "Fix a search that returns the right kind of passage from the wrong document."
 ---
 # Troubleshoot a search that returns the wrong passages
@@ -71,7 +72,7 @@ Go in the order of the cost of adoption. Stop at the first layer that fixes your
 3. [Generate contextual tags with a model](generate-contextual-tags-procedure) where the metadata is thin. This is written once, offline, in sidematter files.
 4. [Keep the tags fresh](generate-contextual-tags-procedure#how-to-keep-tags-fresh) in continuous integration.
 
-## Follow-up
+## Next steps
 
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the measure.

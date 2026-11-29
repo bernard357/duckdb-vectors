@@ -1,4 +1,5 @@
 ---
+sidebar_label: Generate contextual tags
 description: "Have a language model write contextual tags for pages that carry too little metadata."
 ---
 # Generate contextual tags with a model
@@ -193,7 +194,7 @@ $ make kb-tags KB=pages STEP=apply KB_ARGS="--keep framework_or_tool language_or
 
 Agreement shows that a tag is consistent, and precision shows that it is right. Neither shows that the tag helps. Choose which fields to keep on the dev split, with the [evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants), and not on how plausible they look.
 
-## Follow-up
+## Next steps
 
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each step before you keep it.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, and the `tags` report.

@@ -1,7 +1,7 @@
 ---
 description: "The published results and our own measurements of tagged retrieval."
 ---
-# Tagged retrieval results workbook
+# Tagged retrieval results
 
 ::: info
 This page records measurements. It is not required reading: the [tags reference](tags-reference) defines the concepts, and the [troubleshooting procedure](troubleshoot-retrieval-procedure) tells what to do.
@@ -116,7 +116,7 @@ Moved to the [background workbook](tagged-retrieval-background-workbook#what-doe
 
 Moved to the [background workbook](tagged-retrieval-background-workbook#what-do-we-expect-and-what-did-our-runs-find).
 
-## Follow-up
+## Next steps
 
 - [Tags reference](tags-reference): the concepts behind these measurements.
 - [Performance workbook](performance-workbook): index size, query time and cost.

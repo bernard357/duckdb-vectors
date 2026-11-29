@@ -7,7 +7,7 @@ This page explains how `duckdb-vectors` is built: the architecture, the
 building blocks it exposes, and the three surfaces you drive it through — the
 Python SDK, the command-line interface, and an MCP server for agents.
 
-## Understand container lifecycle
+## What is the container lifecycle?
 
 A baked-in index makes the container self-contained: no external vector database, no network dependency at query time, and a reproducible artifact that is identical in every environment. The two ways to fill an index, build-then-freeze and runtime append, are explained in [core concepts](concepts-workbook#build-then-freeze-or-append-at-runtime).
 
@@ -37,7 +37,7 @@ The solution supports static and dynamic indexing:
   registry (for example a set of tools or skills), then search it. See
   the example [Search over skills](setup-skills-search-procedure.md).
 
-## Understand the architecture
+## What is the architecture?
 
 `duckdb-vectors` is a small retrieval building block. One DuckDB file is one
 index. You put chunks of text (with metadata) into it, and you query it with a
@@ -66,7 +66,7 @@ flowchart TD
     RRF --> Results[ranked SearchResults]
 ```
 
-## Data architecture decisions and facts
+## Which data architecture decisions were made?
 
 A few deliberate choices shape how `duckdb-vectors` retrieves, and they are backed by measurement rather than assumption:
 
@@ -78,7 +78,7 @@ A few deliberate choices shape how `duckdb-vectors` retrieves, and they are back
 
 Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk index at the 256-dim default and ~105 ms over 100,000 chunks, fully in-process — versus a network round-trip for a hosted vector database. A first index of a 247-file documentation folder takes ~4 s, and a restart that finds nothing changed ~1 s. Model and dimension are the lever on both latency and storage: the static 256-dim default embeds the query in ~0.3 ms, while a larger `fastembed:` tier or an `hf:` model (the loader now runs real models like Qwen3-Embedding and EmbeddingGemma) trades speed and file size for relevance. Index size, query and indexing times, MCP serving, the per-model ladder, the HNSW comparison, and the network-versus-in-process boundary are answered in the [performance workbook](performance-workbook).
 
-## Building blocks
+## What are the building blocks?
 
 Each block is small and replaceable. You can use the defaults or swap any one.
 
@@ -108,7 +108,7 @@ Each block is small and replaceable. You can use the defaults or swap any one.
 - __CLI__ — a thin wrapper over the store and indexer: `index`, `report`,
   `search`, and `mcp` (serve retrieval over stdio to an agent).
 
-## The data model
+## What is the data model?
 
 The store keeps its content in one table, `chunks`, with a fixed-size embedding column:
 
@@ -128,7 +128,7 @@ Keyword search runs on a DuckDB full-text (BM25) index over `text` and `title`. 
 
 The `Chunk` and `SearchResult` models are Pydantic classes; a `SearchResult` carries the chunk, the fused score, and the per-signal ranks (`vector_rank`, `text_rank`).
 
-## The three surfaces
+## What are the three surfaces?
 
 The package serves the same retrieval through three surfaces. Each has its own reference page:
 
@@ -145,7 +145,7 @@ The package serves the same retrieval through three surfaces. Each has its own r
 4. The two rankings are fused with Reciprocal Rank Fusion into one ordered
    list, each result carrying its component ranks.
 
-Set `hybrid=False` on `query` for vector-only ranking. The lexical signal is  deliberately an exact-token match (no stemming) so acronyms and codes are found without a language dependency; see the [design note](#design-note-lexical-search-without-stemming).
+Set `hybrid=False` on `query` for vector-only ranking. The lexical signal is  deliberately an exact-token match (no stemming) so acronyms and codes are found without a language dependency; see the [design note](#why-does-lexical-search-skip-stemming).
 
 ## Why brute force, not an ANN index?
 
@@ -158,7 +158,7 @@ Because at this scale an approximate-nearest-neighbour index buys no speed and g
 
 The query plan confirmed `HNSW_INDEX_SCAN`, so this was a genuine HNSW path: ~2% faster, within noise, for 4% lower mean recall. HNSW also needs DuckDB's experimental index-persistence flag. Even at 100,000 chunks the exact scan answers in about a tenth of a second, so the default stays exact. The schema is HNSW-ready — a fixed-size `FLOAT[dim]` array column — for anyone who outgrows that range.
 
-## Design note: lexical search without stemming
+## Why does lexical search skip stemming?
 
 Hybrid search here fuses semantic (vector) retrieval with a BM25 lexical signal, but the BM25 index is built deliberately with `stemmer = 'none'` and `stopwords = 'none'`. This is a considered choice, not an oversight.
 

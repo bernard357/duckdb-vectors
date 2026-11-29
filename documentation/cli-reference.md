@@ -1,7 +1,7 @@
 ---
 description: "The duckdb-vectors command: its verbs and their options."
 ---
-# CLI reference
+# CLI
 
 The `duckdb-vectors` command indexes a folder, reports on a database, searches it, measures tags and serves it over MCP. Run `duckdb-vectors --help` to list the verbs, `duckdb-vectors <verb> --help` for the options of one verb, and `duckdb-vectors --version` for the tag-derived package version.
 

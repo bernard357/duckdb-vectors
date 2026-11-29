@@ -145,7 +145,7 @@ Title and headings are positive for every embedder on every corpus, and none of 
 
 Embedding the texts takes at most 12% longer with the default static model for these tag sets. A sentence written by a model takes 17% to 21% longer, as the next layer shows.
 
-## Follow-up
+## Next steps
 
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the next layer, to keep a tag on evidence.
 - [Generate contextual tags](generate-contextual-tags-procedure): where the metadata is thin.

@@ -5,7 +5,7 @@ time: 45 minutes
 path: SDK
 ---
 
-# Agent sandbox on Kubernetes guide
+# Agent sandbox on Kubernetes
 
 Deploy an agent that uses `duckdb-vectors` on
 [Agent Sandbox](https://agent-sandbox.sigs.k8s.io/docs/), the Kubernetes-native
@@ -43,7 +43,7 @@ flowchart LR
     Hits --> Agent[agent in pod]
 ```
 
-## Step 1 — bake the index into the sandbox image
+## Step 1: bake the index into the sandbox image
 
 Install `duckdb-vectors`, copy the documentation, and index it at build time so
 the pod opens a frozen, read-only file. Pin the fastembed cache so the model
@@ -68,7 +68,7 @@ $ docker build -t <registry>/duckdb-vectors-sandbox:latest .
 $ docker push <registry>/duckdb-vectors-sandbox:latest
 ```
 
-## Step 2 — call the SDK in the pod
+## Step 2: call the SDK in the pod
 
 Inside the pod the agent opens the baked index read-only and retrieves
 in-process. The `DUCKDB_VECTORS_DB_PATH` set in the image means the CLI and SDK
@@ -88,7 +88,7 @@ for hit in hits:
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`.
 
-## Step 3 — declare the Sandbox
+## Step 3: declare the Sandbox
 
 The `Sandbox` CRD manages a single stateful pod with a stable identity. Point
 its pod template at the image you pushed:
@@ -145,7 +145,7 @@ would need a network transport (streamable-HTTP over `localhost`) — which this
 server does not expose; it serves stdio only. Keep the MCP server in the agent
 container, or use the in-process SDK call above.
 
-## Where to go next
+## Next steps
 
 - The [AWS Lambda guide](aws-lambda-guide.md) covers the stateless single-turn
   shape on AWS.

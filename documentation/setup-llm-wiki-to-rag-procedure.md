@@ -46,14 +46,14 @@ flowchart LR
     Search --> Agent[answering agent]
 ```
 
-## Step 1 — point at the wiki pages
+## Step 1: point at the wiki pages
 
 Identify the directory the LLM maintains (the wiki layer, not the raw sources).
 It is already markdown with headings, so no conversion is needed. If the wiki
 adds YAML frontmatter (tags, dates), it is preserved in the chunk text and can
 be queried later through metadata-scoped ranking SQL.
 
-## Step 2 — index the wiki
+## Step 2: index the wiki
 
 Index the wiki folder. Headings give the chunker natural boundaries, and the
 page breadcrumb becomes each chunk's title:
@@ -63,7 +63,7 @@ $ duckdb-vectors index ./wiki --recursive --backend fastembed:minishlab/potion-m
 $ duckdb-vectors report
 ```
 
-## Step 3 — keep the index current
+## Step 3: keep the index current
 
 The wiki changes whenever the LLM ingests a new source. Re-index to pick up
 changes; ETag reuse means only changed chunks are re-embedded and pages the
@@ -77,7 +77,7 @@ Run this after each ingest (or on a schedule, or as a step in the wiki's own
 maintenance loop). Because re-indexing is incremental, it is cheap to run
 often, so the answering machine stays in step with the wiki.
 
-## Step 4 — serve answers
+## Step 4: serve answers
 
 Open the index read-only and retrieve per question, then let the agent answer
 from the retrieved pages:
@@ -94,3 +94,9 @@ for hit in hits:
 The result: the LLM keeps the wiki rich and current; `duckdb-vectors` turns
 that living wiki into fast, grounded answers — a compounding knowledge base
 with an answering machine on top.
+
+## Next steps
+
+- [Build a knowledge base](build-knowledge-base-procedure): prepare better content.
+- [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.

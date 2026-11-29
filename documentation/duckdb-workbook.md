@@ -5,7 +5,7 @@ description: "Frequent questions about DuckDB: the schema, the hybrid ranking an
 
 Questions and answers about DuckDB, the stepping stone component for `duckdb-vectors`. It explains the engine underneath the component so you can reason about performance, extend the ranking SQL, or query the index directly.
 
-## Understand DuckDB
+## What is DuckDB?
 
 [DuckDB](https://duckdb.org) is an in-process analytical database for fast SQL
 on local data. Created in 2018 at CWI Amsterdam, it is often described as
@@ -165,7 +165,7 @@ exactly (`$v::FLOAT[384]` for a 384-dim column); a wrong dimension raises a bind
 error. Keep the embedder's `dimensions` and the table dimension in sync; the
 store does this for you.
 
-## Follow-up
+## Next steps
 
 - [DuckDB documentation](https://duckdb.org/docs/)
 - [DuckDB Python API](https://duckdb.org/docs/stable/clients/python/overview)

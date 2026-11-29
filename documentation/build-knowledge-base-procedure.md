@@ -1,7 +1,7 @@
 ---
 description: "Turn documents in various formats into one DuckDB file ready for semantic and keyword search."
 ---
-# Build the knowledge base
+# Build a knowledge base
 
 This procedure describes the successive steps for the creation of a relevant knowledge base for RAG. We start with one or multiple documents in various formats, and we deliver a single DuckDB file that is ready for semantic and keyword searches.
 
@@ -127,7 +127,7 @@ $ duckdb-vectors tags --db knowledge.duckdb \
 
 Use the same `--backend` for `index`, `report` and `search`. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.
 
-## Follow-up
+## Next steps
 
 - [Transcode office documents](transcode-to-markdown-procedure): convert Word and PowerPoint files to Markdown, step 2.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): pick the cheapest layer of tagging, step 3.

@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# LangGraph guide
+# LangGraph
 
 Wire a [LangGraph](https://langchain-ai.github.io/langgraph/) graph to
 [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) as a retrieval node. The node calls `store.query` and writes
@@ -27,7 +27,7 @@ flowchart LR
     Generate -->|grounded answer| End[answer in state]
 ```
 
-## Step 1 — install the pieces
+## What do you need?
 
 `duckdb-vectors` carries the retrieval code; add LangGraph and a model
 provider:
@@ -36,13 +36,13 @@ provider:
 $ pip install duckdb-vectors langgraph langchain-openai
 ```
 
-## Step 2 — build an index
+## Step 1: build an index
 
 Point the CLI at a folder of markdown to produce a single DuckDB file:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 3 — the retrieval node
+## Step 2: write the retrieval node
 
 Open the store once at module scope. The node reads the question from state,
 retrieves chunks, and writes a joined context string back into state:
@@ -76,7 +76,7 @@ def retrieve(state: State) -> dict:
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`.
 
-## Step 4 — the generate node and the graph
+## Step 3: write the generate node and the graph
 
 The `generate` node reads the context from state and asks the model to answer.
 Wire the two nodes in sequence:
@@ -145,7 +145,7 @@ tool_node = ToolNode(tools)
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [LangChain guide](langchain-guide.md) wraps the same `store.query` call
   as a single `@tool` for a looping agent instead of a graph node.

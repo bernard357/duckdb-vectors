@@ -7,6 +7,7 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 ### Added
 - __`make test-wip`.__ Runs only the tests marked `wip`, without the `model` test, and succeeds when none is marked. CI fails when a `wip` mark is left in `tests/`, and `AGENTS.md` tells agents to mark the tests they work on.
 ### Changed
+- __Documentation: one heading sequence per genre.__ Step headings read `Step N: <verb> <object>`, the closing section is `Next steps` (`See also` on references), and each H1 equals its sidebar label, without the genre suffix. A page with a longer title sets `sidebar_label:`. `make lint-documentation` checks the three rules, and the developer workbook gives the sequence of each genre.
 - __Documentation: no table of contents in page bodies.__ Ten pages no longer open with a list of links to their own sections, because the "On this page" aside shows it. The aside now lists H2 and H3 headings. `make lint-documentation` fails when a page has three or more such links before its first H2, and the developer workbook states the convention.
 - __Documentation: sidebar by task.__ The sidebar has nine foldable groups whose names start with a verb. "Improve retrieval" is merged into "Build your knowledge base", "Deploy your agent" follows it, and the "Connect your tool" items are in alphabetical order. "Answer questions over a Markdown folder" is now "Add a local knowledge base to your agent", and "DuckDB inside" is now "Frequent questions".
 - __Documentation: each fact once.__ Nine reference pages hold the facts that

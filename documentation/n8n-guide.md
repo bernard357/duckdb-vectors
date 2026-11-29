@@ -5,7 +5,7 @@ time: 20 minutes
 path: SDK
 ---
 
-# n8n guide
+# n8n
 
 Wire an [n8n](https://docs.n8n.io/) workflow to [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) without
 writing a service. n8n is low-code: a node runs the retrieval, and the rest of
@@ -28,7 +28,7 @@ flowchart LR
     Model -->|grounded answer| Out[response]
 ```
 
-## Step 1 — put duckdb-vectors in the n8n container
+## Step 1: put duckdb-vectors in the n8n container
 
 The in-container path needs `duckdb-vectors` importable from the same runtime
 n8n uses. Build an image from the n8n base and add the package plus a prebuilt
@@ -46,7 +46,7 @@ Build the index once on your workstation before copying it in:
 
 <!--@include: ./_include-build-index.md-->
 
-## Step 2 — the Code node
+## Step 2: write the Code node
 
 n8n's Code node runs a snippet per item. Point it at the baked index, call
 `store.query`, and return the chunks as the item's JSON so the next node reads
@@ -78,7 +78,7 @@ carries `source`, `title`, and `text`. If you prefer to shell out, an Execute
 Command node running `duckdb-vectors search "$question" --db
 /data/vectors.duckdb` returns the same chunks as JSON (the default output).
 
-## Step 3 — ground the answer
+## Step 3: ground the answer
 
 Feed the retrieved chunks into an LLM node (the AI Agent or Basic LLM Chain
 node) as context, and let the model answer the original question from them. The
@@ -114,7 +114,7 @@ env:  DUCKDB_VECTORS_DB_PATH=/data/vectors.duckdb
 
 <!--@include: ./_include-db-path.md-->
 
-## Where to go next
+## Next steps
 
 - The [LangChain guide](langchain-guide.md) wraps the same `store.query` call
   as a code-first tool for a looping agent.
