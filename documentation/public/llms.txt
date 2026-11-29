@@ -3,6 +3,9 @@
 > A frugal, embeddable semantic-search building block for agentic systems — hybrid vector + exact-token search over a local DuckDB file, no external vector database.
 
 ## Documentation
+- [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): when in-process semantic search fits, why, and the alternatives.
+- [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): index three small pages, then search them by meaning and by exact token.
+- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): chunks, embeddings, hybrid search, the two ways to fill an index, and a glossary.
 
 - [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): the straightforward developer workflow — index, search, integrate.
 - [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): the architecture and building blocks of the package.

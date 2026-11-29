@@ -22,13 +22,7 @@ graph LR
 
 ## Glossary
 
-- DuckDB — in-process analytical database engine; runs inside the Python
-  process
-- ARRAY — fixed-size list column type; `FLOAT[384]` holds a 384-dim embedding
-- VSS — the vector similarity search extension (HNSW indexing); optional here
-- FTS — the full-text search extension providing BM25 scoring
-- markdown extension — community extension that parses markdown into SQL rows
-
+The terms of DuckDB and of the package are defined in the [glossary of the core concepts](concepts-workbook#glossary).
 ## How to query data?
 
 DuckDB runs standard SQL and can read files directly, without a load step.

@@ -21,6 +21,7 @@ help:
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
 	@echo "$$ make serve-documentation - Serve the VitePress documentation site locally"
 	@echo "$$ make build-documentation - Build the VitePress documentation site"
+	@echo "$$ make check-quickstart - Run the code blocks of the quickstart tutorial"
 	@echo "$$ make push      - Rebase onto main and push commits to git remote"
 	@echo " ... and you have access to git, uv, ruff and pytest directly as well."
 
@@ -226,6 +227,9 @@ build-documentation:
 	@echo "Building the documentation site..."
 	npm run build
 
+check-quickstart:
+	@echo "Running the quickstart tutorial..."
+	.venv/bin/python scripts/docs_quickstart_check.py
 preview-documentation:
 	@echo "Previewing the built documentation site..."
 	npm run preview

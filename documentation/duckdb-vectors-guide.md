@@ -6,22 +6,7 @@ If you are looking for an internal view of `duckdb-vectors`, then jump to the [A
 
 ## Is `duckdb-vectors` a good fit for your use case?
 
-In-process semantic search fits when the corpus is in the thousands of items, mostly static, and travels with a single agent, and when a local function call beating a network round trip matters more than elastic write throughput. It does __not__ replace a managed vector database for large multi-tenant corpora, high-churn write workloads, or sustained high-concurrency serving. Naming the boundary is part of the pitch: the smaller scope is exactly what buys the simplicity.
-
-The mismatch is easiest to see side by side:
-
-| Facet | Separate vector database | `duckdb-vectors` |
-| --- | --- | --- |
-| Corpus size | millions of vectors, sharded | a few thousand items, in one file |
-| Write pattern | high-churn, live updates | read-mostly, re-indexed on build |
-| Deployment | a separate service to run | a file baked into the agent image |
-| Query path | MCP or network round trip | local call, in-process execution |
-| Concurrency | scalable back-end service | scale-out by design |
-| You operate | deploy, secure, monitor, pay | `pip install` and `Dockerfile` |
-
-Pick the left column when you genuinely have that scale. For the right column — the in-process semantic search — the left column is machinery you do not need.
-
-For where "a few thousand items" actually tops out — the chunk-count ceiling, the resulting database size, and how scan latency grows — see [How does query time grow with the corpus?](performance-workbook#how-does-query-time-grow-with-the-corpus) in the performance workbook.
+See [Is it for me?](fit-workbook) for the fit decision, the reasons and the alternatives.
 
 ## How to install `duckdb-vectors`?
 
@@ -248,7 +233,7 @@ from duckdb_vectors import register_chunker
 register_chunker("pdf-tesseract", lambda variant: MyTesseractPdfChunker())
 ```
 
-See the README's [Embedding backends](https://github.com/bernard357/duckdb-vectors#embedding-backends) and [Chunking backends](https://github.com/bernard357/duckdb-vectors#chunking-backends) sections for the same tables at a glance.
+The tables above list every backend and chunker that ships with the package.
 
 Or from the shell:
 
@@ -289,8 +274,22 @@ hits = store.query("refund window", vector_sql=scoped, text_sql=scoped)
 
 An injected template uses these substituted tokens: `{table}`, `{distance}` (vector signal only), `{bm25}` (text signal only), and `{top_k}`. The search text is available as the bound parameter `$q`, and these columns are in scope: `metadata`, `source`, `title`, `stamped_at`, `text`.
 
-Overrides can be set once — shared across queries — via `Settings` or the `DUCKDB_VECTORS_VECTOR_SQL` / `DUCKDB_VECTORS_TEXT_SQL` environment variables, or passed per call as above. Precedence is per-call > settings > default; a custom `SELECT` owns its own `WHERE` and supersedes the convenience `filter` dict for that signal. See the README's [Metadata-aware search](https://github.com/bernard357/duckdb-vectors#metadata-aware-search-injectable-ranking-sql) section for more worked examples.
+Overrides can be set once — shared across queries — via `Settings` or the `DUCKDB_VECTORS_VECTOR_SQL` / `DUCKDB_VECTORS_TEXT_SQL` environment variables, or passed per call as above. Precedence is per-call > settings > default; a custom `SELECT` owns its own `WHERE` and supersedes the convenience `filter` dict for that signal. The next two examples show an audience filter and an age decay.
 
+Two uses of an injected `SELECT` come back often. The first serves several audiences from one agent: the harness reads "customer" or "staff" from the token that reaches the agent, and injects it in the `WHERE`, so that only the matching pages are considered. The second decays aging pages, so that fresh content ranks above old content. Here, older chunks sink, and `age_days` lives in the metadata:
+
+```python
+decayed = (
+    "SELECT chunk_id FROM {table} "
+    "ORDER BY {distance} "
+    "* (1 + CAST(json_extract_string(metadata, '$.age_days') AS DOUBLE) "
+    "/ 365.0) "
+    "LIMIT {top_k}"
+)
+store.query("latest guidance", hybrid=False, vector_sql=decayed)
+```
+
+The injected `SELECT` is caller-authored SQL that runs against your own database, and the query path only reads it. The query text and the embedding are parameter-bound.
 For a quick check from the shell, the `search` verb runs the same hybrid query and prints the ranked hits:
 
 ```shell
@@ -307,6 +306,13 @@ The `mcp` verb serves the same retrieval as a Model Context Protocol server over
 $ duckdb-vectors mcp                     # serve retrieval over stdio
 ```
 
+## How to adapt `duckdb-vectors`?
+The default configuration works out of the box. These are the places where you can adapt it:
+- Choose your harnessing framework, or create your own. `duckdb-vectors` focuses on semantic search: pass a string, and it returns matching chunks. Use them as you want.
+- Put attributes in the front matter of your Markdown pages. They are stored as JSON metadata, returned with each chunk, and available to your own `SELECT` statements.
+- Choose your embedding model by string. The default is a compact 256-dimension multilingual model. Step up the `fastembed:` ladder (384, 768 or 1024 dimensions) for more relevance, load any Hugging Face ONNX repository with `hf:<repo-id>`, or embed in the cloud with `bedrock:titan`.
+- Implement your own chunker if your documents are neither Markdown nor PDF.
+Adding an embedding backend or a chunker is a great first contribution, because the registries are built for it. See [CONTRIBUTING.md](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md) to get started.
 ## How to integrate into a harness?
 
 Inside an agent, retrieval becomes context. The pattern is: open the store at startup, then call `query` per user turn and feed the chunks to the model. This is framework-agnostic: the same store drops into a container, AWS Strands, Pydantic AI, etc. The examples below are basic snippets to be adapted to your own use case.

@@ -43,6 +43,9 @@ export default withMermaid(
         {
           text: 'Get started',
           items: [
+            { text: 'Is it for me?', link: '/fit-workbook' },
+            { text: 'Try it in 5 minutes', link: '/quickstart-tutorial' },
+            { text: 'Core concepts', link: '/concepts-workbook' },
             { text: 'Your first agent', link: '/containerized-agent-guide' },
             { text: 'User guide', link: '/duckdb-vectors-guide' },
           ],

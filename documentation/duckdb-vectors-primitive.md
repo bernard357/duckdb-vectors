@@ -6,9 +6,7 @@ Python SDK, the command-line interface, and an MCP server for agents.
 
 ## Understand container lifecycle
 
-A baked-in index makes the container self-contained: no external vector database, no network dependency at query time, and a reproducible artifact that is identical in every environment. The build-then-freeze lifecycle opens the file read-only at run time, which needs no experimental persistence flags because the default ranking is a plain cosine scan.
-
-You can also expand the database during the execution of the container. The store opens writable, so you can append a registry (for example a set of tools or skills) at startup and then search it. A writable DuckDB file is single-writer, so keep writes to one process. A frozen index baked into an image is simply opened and queried — reads and writes share one store mode. 
+A baked-in index makes the container self-contained: no external vector database, no network dependency at query time, and a reproducible artifact that is identical in every environment. The two ways to fill an index, build-then-freeze and runtime append, are explained in [core concepts](concepts-workbook#build-then-freeze-or-append-at-runtime).
 
 Given a search query, the container returns the most
 relevant chunks of text. 
@@ -64,6 +62,18 @@ flowchart TD
     FTS --> RRF
     RRF --> Results[ranked SearchResults]
 ```
+
+## Data architecture decisions and facts
+
+A few deliberate choices shape how `duckdb-vectors` retrieves, and they are backed by measurement rather than assumption:
+
+- __One DuckDB file is one index__, baked read-only into the agent's container image — no external vector database and no network hop on the query path.
+- __Indexes Markdown and PDF out of the box__: a composite chunker dispatches each file by MIME type — Markdown is split on headings, PDF is read per page with a local OCR fallback for scanned pages — in one pass over a mixed folder (see [Chunkers](duckdb-vectors-guide#chunkers)). Other formats are a small chunker extension point.
+- __Hybrid retrieval__: a brute-force exact cosine scan (`array_cosine_distance` over a `FLOAT[256]` ARRAY column at the default dimension — the width follows the chosen embedding model) fused with a BM25 exact-token scan via Reciprocal Rank Fusion. The BM25 index is built without stemming or stopwords on purpose, for language-agnostic exact-token matching.
+- __No ANN index by default__: the schema is HNSW-ready (a fixed-size ARRAY column), but the default path is brute force, because measurement shows HNSW is not worth the recall and persistence cost at the package's target scale.
+- __Local embedding by default__ (offline, in-process); cloud embedding (Bedrock Titan) is opt-in.
+
+Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk index at the 256-dim default and ~105 ms over 100,000 chunks, fully in-process — versus a network round-trip for a hosted vector database. A first index of a 247-file documentation folder takes ~4 s, and a restart that finds nothing changed ~1 s. Model and dimension are the lever on both latency and storage: the static 256-dim default embeds the query in ~0.3 ms, while a larger `fastembed:` tier or an `hf:` model (the loader now runs real models like Qwen3-Embedding and EmbeddingGemma) trades speed and file size for relevance. Index size, query and indexing times, MCP serving, the per-model ladder, the HNSW comparison, and the network-versus-in-process boundary are answered in the [performance workbook](performance-workbook).
 
 ## Building blocks
 
@@ -149,7 +159,7 @@ store.delete_vectors(["doc:1"])
 store.close()
 ```
 
-For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and the README section on injectable ranking SQL.
+For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and its worked examples of injectable ranking SQL.
 
 ## The CLI surface
 
@@ -220,7 +230,17 @@ for cross-container use.
 4. The two rankings are fused with Reciprocal Rank Fusion into one ordered
    list, each result carrying its component ranks.
 
-Set `hybrid=False` on `query` for vector-only ranking. The lexical signal is  deliberately an exact-token match (no stemming) so acronyms and codes are found without a language dependency; see the README design note.
+Set `hybrid=False` on `query` for vector-only ranking. The lexical signal is  deliberately an exact-token match (no stemming) so acronyms and codes are found without a language dependency; see the [design note](#design-note-lexical-search-without-stemming).
+
+## Design note: lexical search without stemming
+
+Hybrid search here fuses semantic (vector) retrieval with a BM25 lexical signal, but the BM25 index is built deliberately with `stemmer = 'none'` and `stopwords = 'none'`. This is a considered choice, not an oversight.
+
+Semantic search already covers meaning, paraphrase, and synonyms, and it does so across languages. Traditional stemmed full-text search (Porter stemming plus a per-language stopword list) adds compute and storage, ties the index to one language, and — in our prior benchmarks on comparable corpora — did not improve relevance enough to justify that cost once semantic retrieval was in place.
+
+What vectors do *not* handle well is exact short tokens: acronyms, product codes, identifiers, and single-keyword queries. That is precisely where a lexical signal earns its keep. So the BM25 index is kept, but as a language-agnostic exact-token match: `ESRS` finds `ESRS`, while `run` does not conflate with `running`. The two signals are complementary — vectors for meaning, exact-token BM25 for the literal strings vectors miss.
+
+A developer who wants classic stemmed full-text behavior can still have it: build their own FTS index and supply a custom `text_sql` (see the [guide](duckdb-vectors-guide#how-to-search-for-matching-content)). The default simply does not impose stemming on everyone.
 
 ## What about cold start and latency?
 

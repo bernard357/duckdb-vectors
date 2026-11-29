@@ -2,7 +2,7 @@
 
 `duckdb-vectors` is a frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. This file is for an agent or agentic IDE **working in this repository**.
 
-For what the package is and how to **use** it — installation, the `VectorStore` SDK entry point, the `duckdb-vectors mcp` tool surface, the CLI verbs, and the embedding and chunking backends — see [README.md](README.md). Do not restate that material here; link to it so the two files never drift apart.
+For what the package is and how to **use** it — installation, the `VectorStore` SDK entry point, the `duckdb-vectors mcp` tool surface, the CLI verbs, and the embedding and chunking backends — see the [five-minute quickstart](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) and the [user guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide) on the documentation site (sources in `documentation/quickstart-tutorial.md` and `documentation/duckdb-vectors-guide.md`). Do not restate that material here; link to it so the files never drift apart.
 
 ## The Makefile is the toolbox
 
@@ -29,7 +29,7 @@ Prefer implementing single-file or single-module changes inline — edit the fil
 
 ## House conventions
 
-Conventions that are agent-facing and not already in README:
+Conventions that are agent-facing and not already in the user guide:
 
 - **Flat `src/` layout.** The package lives in `src/duckdb_vectors/` (a `src` layout). Do not "fix" it to a nested or top-level-package layout.
 - **Invoke venv binaries directly** — `.venv/bin/ruff`, `.venv/bin/pytest`, `.venv/bin/mypy` — never `source .venv/bin/activate`.

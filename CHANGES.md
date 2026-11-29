@@ -5,6 +5,13 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
 ### Changed
+- __A front door for newcomers.__ The home page is a short landing page with
+  four ways in. Three new pages answer the first questions: `fit-workbook.md`
+  ("Is it for me?"), `concepts-workbook.md` (core concepts and one glossary)
+  and `quickstart-tutorial.md`, a five-minute tutorial that builds its own
+  corpus. `make check-quickstart` runs the tutorial's code blocks. The README
+  is slimmed to a pointer into the site, and the sections that left the home
+  page moved to the user guide and the architecture page.
 - __Documentation site navigation.__ The sidebar is regrouped into Get started,
   Connect, Recipes, Deploy, Build a knowledge base, Improve retrieval
   (advanced), Under the hood, Research and Community, with plain labels and
