@@ -61,7 +61,7 @@ There are four sources, from the most to the least effort. Try them in this orde
 
 __Front matter that people write.__ The values are right and they use the words of your searchers. Use them first. Where they are sparse, ask the authors to fill them in for the few pages that matter.
 
-__Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.path` and `section.headings`. The last one is the chain of headings of the section, joined with `>`. These keys are not in release v261127 or earlier: they need the release that follows it. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section:
+__Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.path` and `section.headings`. The last one is the chain of headings of the section, joined with `>`. These keys are available from release v261129. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section:
 
 ```shell
 $ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
