@@ -60,21 +60,38 @@ export default withMermaid(
               text: 'Build a knowledge base',
               link: '/build-knowledge-base-procedure',
             },
+          ],
+        },
+        {
+          text: 'Improve retrieval',
+          items: [
             {
-              text: 'Tag a knowledge base',
-              link: '/tag-knowledge-base-procedure',
+              text: 'Troubleshoot wrong passages',
+              link: '/troubleshoot-retrieval-procedure',
+            },
+            {
+              text: 'Project tags in embeddings',
+              link: '/project-tags-in-embeddings-procedure',
+            },
+            {
+              text: 'Evaluate retrieval',
+              link: '/evaluate-retrieval-procedure',
+            },
+            {
+              text: 'Generate contextual tags',
+              link: '/generate-contextual-tags-procedure',
             },
             {
               text: 'Inspect a knowledge base',
               link: '/inspect-knowledge-base-procedure',
             },
             {
-              text: 'Evaluate metainformation tags',
-              link: '/metainformation-evaluation-procedure',
-            },
-            {
               text: 'Reproduce the tagged benchmark',
               link: '/reproduce-tagged-retrieval-procedure',
+            },
+            {
+              text: 'Evaluate metainformation tags',
+              link: '/metainformation-evaluation-procedure',
             },
           ],
         },

@@ -144,9 +144,22 @@ The Source column names the release in [CHANGES.md](https://github.com/bernard35
 
 One change is worth a note, because the projection behind it was wrong. Rebuilding the keyword index on every write looked like the cost that made large builds slow: timings at 2,000 and 6,000 chunks grew faster than linearly, and a curve through them projected ~22-25 min to build 100,000 chunks, against ~3-4 min with a single rebuild. Measured afterwards, one rebuild over 50,000 chunks takes 0.09 s; the real cost was the row-by-row writes, at ~1.6-2 ms per chunk, so deferring the rebuild gained only 10-20%, and batching the writes made them about five times faster. Deferring the rebuild also needed a safeguard: a row written after the last rebuild was missing from keyword search without any error, so writes now mark the index stale in the database file and the next keyword search rebuilds it. Profile the stage that costs the time before projecting a gain.
 
+## Where are the results of tagged retrieval?
+
+The sections below measure the same index with different tags. They are grouped here by the layer of the [troubleshooting procedure](troubleshoot-retrieval-procedure) that they inform, from the cheapest to the most expensive. The sections keep their order, because each one builds on the questions and the baselines of the previous one.
+
+| Layer | What it costs | Sections |
+| --- | --- | --- |
+| 1. Project the metadata that you already have | No model call, minutes | [Do the tags that cost nothing help?](#do-the-tags-that-cost-nothing-help), the native page tags in [What else do the runs show?](#what-else-do-the-runs-show), and [Which tags help?](#which-tags-help) |
+| 2. Measure on your own queries | The questions and the judge | [How were the questions made?](#how-were-the-questions-made) |
+| 3. Generate contextual tags with a model | Model calls, and a longer text to embed | [How much do tags improve retrieval?](#how-much-do-tags-improve-retrieval), Does it reproduce Anthropic's result?, [What does curation cost?](#what-does-curation-cost) |
+| All layers | Time and file size | [What does tagging cost?](#what-does-tagging-cost) |
+
+Each layer has a procedure that applies it: [project tags](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure). The [reproduction procedure](reproduce-tagged-retrieval-procedure) re-runs the measures on public corpora.
+
 ## How much do tags improve retrieval?
 
-__A context written offline for each section helps on every corpus; page tags help only where they carry what queries ask for.__ A language model, Claude Haiku 4.5, read each page once and wrote, for every section, the short context that situates it in its page, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt word for word. The contexts went into the pages' front matter, under the [`sections` key](tagged-retrieval-workbook#how-to-give-each-section-its-own-context), and were indexed as an ordinary tag, `context: $.retrieval.context`, in the embedding and the keyword index. No model ran at indexing or search time. The [tagging procedure](tag-knowledge-base-procedure) does the same on any folder of Markdown pages.
+__A context written offline for each section helps on every corpus; page tags help only where they carry what queries ask for.__ A language model, Claude Haiku 4.5, read each page once and wrote, for every section, the short context that situates it in its page, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt word for word. The contexts went into the pages' front matter, under the [`sections` key](tagged-retrieval-workbook#how-to-give-each-section-its-own-context), and were indexed as an ordinary tag, `context: $.retrieval.context`, in the embedding and the keyword index. No model ran at indexing or search time. The [generation procedure](generate-contextual-tags-procedure) does the same on any folder of Markdown pages.
 
 The test was recorded in [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65) before any test split was scored: context in both the embedding and the keyword index (`context:both`) against the same index without it, hybrid search, Pass@20, on the test split, in the stratum where page context should matter, for three embedders on three corpora. It "helps" when the 95% paired bootstrap interval excludes zero and the sign-flip p-value survives a Holm correction over the nine tests. Seven of nine help:
 
@@ -262,7 +275,7 @@ $ .venv/bin/python scripts/benchmark_embedders.py                  # the model c
 $ make bench-tagged BENCH_ARGS="--dataset multihop --sample-queries 500 --ablate --suffix"  # tagged retrieval
 $ .venv/bin/python -m scripts.benchmark_kb_datasets legalbench \
     --folder tmp/kb/legalbench/pages --work tmp/kb/legalbench       # a public set as Markdown pages
-$ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench  # contexts (see the tagging procedure)
+$ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench  # contexts (see the generation procedure)
 $ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
     KB_ARGS="--from-pack fixtures/benchmarks/legalbench-contexts.json.gz"  # or our contexts, no model
 $ make kb-evaluate KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
@@ -270,13 +283,16 @@ $ make kb-evaluate KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
 $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json  # tables and decision
 ```
 
-`kb-context`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [tagging procedure](tag-knowledge-base-procedure) explains each `kb-` step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
+`kb-context`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [generation procedure](generate-contextual-tags-procedure) and the [evaluation procedure](evaluate-retrieval-procedure) explain each `kb-` step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
 
 ## Follow-up
 
 - [User guide](duckdb-vectors-guide): the API, indexing, and configuration, including `lock_timeout`.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags, and the evidence behind them.
-- [Tag a knowledge base](tag-knowledge-base-procedure): write section contexts and page tags offline, and measure them.
+- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
+- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
+- [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
 - [Technical design](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.
 - [Knowledge base in Kiro](setup-kiro-knowledge-base-procedure): one index shared by every Kiro workspace over MCP.

@@ -19,7 +19,7 @@ Each of the steps illustrated above are described in following sections:
 
 1. You start by selecting the reference documents that, together, constitute the explicit knowledge used by a specialized conversational agent.
 2. While `duckdb-vectors` can ingest PDF files, it is better to transcode reference documents to the Markdown format. This format is efficient for chunking, and it accepts structured meta-data.
-3. Tag the Markdown documents, adding meta-information that scope full pages, sections, or both.
+3. Tag the documents, adding meta-information that scopes full pages, sections, or both, from the cheapest layer to the most expensive one.
 4. For the creation of the DuckDB database, each page is split in meaningful chunks. Context is preserved by prefixing chunks with selected tags.
 5. At the end of the process, you can control the content of the knowledge base and play with sample searches.
 
@@ -64,40 +64,22 @@ The [transcoding procedure](transcode-to-markdown-procedure) applies it to a fol
 
 ## Step 3: tag Markdown pages and sections
 
-Tags are meta-information written in the front matter of a Markdown page. They serve two purposes:
+Tags are meta-information attached to a page or to a section. Chunking removes context, so a chunk can no longer say which product, which company or which contract it belongs to. A tag puts that context back. The tags of a page are also stored with its chunks, so that a plain `SELECT` can filter on page attributes. For example, to list the chunks of the policy pages:
 
-1. __Contextual retrieval.__ Chunking removes context, so a chunk can no longer say which product or which audience it belongs to. Tags restore it, as explained by Anthropic in [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval). Page-level tags apply to every chunk of the page. Section-level tags, kept under the `sections` key, apply to the chunks of one section. In both cases the tags are put in front of the chunk before it is embedded.
-2. __Regular SQL queries.__ The tags of a page are also stored with its chunks, so that a plain `SELECT` can filter on page attributes. For example, to list the chunks of the policy pages:
-
-   ```sql
-   SELECT source, title
-   FROM chunks
-   WHERE json_extract_string(metadata, '$.kind') = 'policy';
-   ```
-
-The curation toolbox uses a language model to write section contexts and page tags for you, once, offline, and it measures the result on your own questions:
-
-```shell
-$ make kb-context KB=pages
-$ make kb-tags KB=pages
+```sql
+SELECT source, title
+FROM chunks
+WHERE json_extract_string(metadata, '$.kind') = 'policy';
 ```
 
-The scripts write the tags to a sidematter file next to each page, such as `retry-policy.md.sidematter.yaml`, so the pages stay as people wrote them. A PDF file has no front matter, but it can carry a sidematter file as well. Its top-level keys apply to the whole document, and its `pages` mapping, keyed by 1-based page number, applies to the chunks of one page:
+Do not start with the most expensive way to tag. Go through the layers in the order of their cost, and stop at the first one that gives the answers that your users need. The [troubleshooting procedure](troubleshoot-retrieval-procedure) helps to decide.
 
-```yaml
-# annual-report-2025.pdf.sidematter.yaml
-retrieval:
-  company: Cedar Holdings
-  period: FY2025
-pages:
-  12:
-    retrieval:
-      context: The segment revenue table of the 2025 annual report of Cedar Holdings.
-```
+1. __Project the metadata that you already have__, such as a title, a product or a company, in front of each chunk. No model is called, and it takes minutes. The [projection procedure](project-tags-in-embeddings-procedure) does it.
+2. __Measure on your own questions__, before and after, so that a tag is kept on evidence. The [evaluation procedure](evaluate-retrieval-procedure) does it.
+3. __Generate contextual tags with a model__ where the metadata is thin. A language model writes a short context for each section, once and offline, into a sidematter file next to each page. The [generation procedure](generate-contextual-tags-procedure) does it, for Markdown pages and for PDF files.
+4. __Keep the tags fresh__ when pages change, with a check in continuous integration. The [generation procedure](generate-contextual-tags-procedure#how-to-keep-tags-fresh) covers it.
 
-The document information of the PDF file wins over the sidematter file when the same key is in both. `kb-context` and `kb-tags` write for Markdown pages only; a PDF sidematter file is written by hand or by another tool.
-
-The [tagging procedure](tag-knowledge-base-procedure) is the sub-procedure for this step: it builds a validation set, writes the contexts and tags, and measures whether they help. The [tagged retrieval workbook](tagged-retrieval-workbook) answers the questions that come up when you choose and control tags.
+The [tagged retrieval workbook](tagged-retrieval-workbook) answers the questions about the concepts: what a tag is, how a sidematter file is merged, and which keys are reserved.
 
 ## Step 4: prefix chunks with tags before embedding
 
@@ -122,7 +104,7 @@ $ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
     --tag-bm25
 ```
 
-The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by the curation toolbox. The [tagged retrieval workbook](tagged-retrieval-workbook#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it.
+The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by the curation toolbox. The [tagged retrieval workbook](tagged-retrieval-workbook#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
 
 ## Step 5: check the knowledge base
 
@@ -152,7 +134,8 @@ Use the same `--backend` for `index`, `report` and `search`. If the sample searc
 ## Follow-up
 
 - [Transcode office documents](transcode-to-markdown-procedure): convert Word and PowerPoint files to Markdown, step 2.
-- [Tag a knowledge base](tag-knowledge-base-procedure): write section contexts and page tags offline, step 3.
+- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): pick the cheapest layer of tagging, step 3.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure): the layers of step 3.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results, step 5.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags and the evidence behind them.
 - [User guide](duckdb-vectors-guide): the indexing and search reference.

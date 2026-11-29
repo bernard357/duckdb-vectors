@@ -82,7 +82,7 @@ harness reproduces the cookbook.
 
 The runs that replace the first results treat every corpus as a folder of
 Markdown pages, the way a knowledge manager's corpus is, and go through the
-[curation scripts](../documentation/tag-knowledge-base-procedure.md).
+[curation scripts](../documentation/evaluate-retrieval-procedure.md).
 `benchmark_kb_datasets.py` writes a public dataset out as such a folder, with its
 questions as a validation set whose golden chunks are the folder's own chunk
 ids, split once into dev and test:

@@ -2,7 +2,7 @@
 
 This procedure measures whether the metainformation that every knowledge base already has improves retrieval: the title of a page, the chain of headings of a section, the path of a file, and the front matter that people wrote. No language model writes these tags and none runs at indexing time. The result decides whether `duckdb-vectors` projects some of them by default, so that a new user gets part of the gain of [tagged retrieval](tagged-retrieval-workbook) with no configuration.
 
-It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the tagging procedure](tag-knowledge-base-procedure#step-4-measure-the-tags) and uses its scripts.
+It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants) and uses its scripts.
 
 - [What are the tags and the conditions?](#what-are-the-tags-and-the-conditions)
 - [What do you need?](#what-do-you-need)

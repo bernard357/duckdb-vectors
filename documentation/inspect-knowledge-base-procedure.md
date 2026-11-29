@@ -84,7 +84,7 @@ Do the same for derived tags, under `$.retrieval`. For section contexts, which d
 
 ## Step 4: read the tags report
 
-The `tags` verb computes the figures of every declared tag over the whole index, and gives a verdict:
+The `tags` verb computes the figures of every declared tag over the whole index, and gives a verdict for each: `effective` or `decorative`. Run it with your questions, because the verdict relies on them:
 
 ```shell
 $ duckdb-vectors tags --db knowledge.duckdb \
@@ -93,25 +93,7 @@ $ duckdb-vectors tags --db knowledge.duckdb \
     --queries my-queries.txt
 ```
 
-| Field | What it tells you |
-| --- | --- |
-| `coverage` | Share of documents that carry the tag. Low coverage means most chunks get no help from it. |
-| `cardinality` | Number of distinct values. |
-| `entropy` | How evenly the values are spread, from 0 (one value everywhere) to 1 (every value equally common). |
-| `documents_per_value` | How many documents share a value. About one adds a note: a title helps if queries use titles, an opaque code does not. |
-| `query_mention` | With `--queries`: share of the queries that contain at least one value of the tag as whole words. |
-| `verdict`, `reasons` | `effective` or `decorative`, and why. |
-| `margin_*`, `d_*`, `value_*` | How much the tag raises the similarity of chunks of one document (`margin`, `d`) or of chunks that share its value (`value`) over other chunks, with and without the tag. Reported, not used for the verdict. |
-
-A tag is __decorative__ when its coverage is below 50%, when it has a single value, or, with queries, when fewer than 20% of the queries contain one of its values. Every other tag is __effective__. Without `--queries` only sparse and constant tags are screened out, and each tag carries a note that says so.
-
-> __Provisional.__ The query-mention threshold was fitted on 17 tags from validation sets that later proved unable to show what tags restore, and the later runs of [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65) did not re-test it. Use it as a hint, not a verdict.
-
-Why the verdict relies on queries: in the first benchmark, over 17 tags in four corpora, the rank correlation between the separation lift of a tag and the retrieval gain it brought was close to zero, while the share of queries that mention the values of a tag correlated at 0.62. The [performance workbook](performance-workbook#which-tags-help) says which tags helped in the later runs.
-
-The report judges page tags. A section context such as `$.retrieval.context` is a sentence that no query contains, and it differs from section to section, so the report counts one value per page and always calls it decorative. Ignore the verdict for contexts, and judge them on your own questions, as the [tagging procedure](tag-knowledge-base-procedure#step-4-measure-the-tags) does.
-
-The report cannot tell you whether a tag helps your searchers. It tells you which tags to try and which to drop first. Its `warnings` list also says when prefix and chunk probably exceed the input window of the model, which the next step looks at.
+The fields of the report, the rule of the verdict and its limits are described once, in the [projection procedure](project-tags-in-embeddings-procedure#how-to-read-the-tags-report). In short, the report tells you which tags to try and which to drop first. It cannot tell you whether a tag helps your searchers, and its verdict is provisional. Its `warnings` list also says when prefix and chunk probably exceed the input window of the model, which step 5 looks at.
 
 ## Step 5: look at the embedded prefix
 
@@ -151,7 +133,7 @@ $ duckdb-vectors search "refund window for the enterprise plan" --db plain.duckd
 $ duckdb-vectors search "refund window for the enterprise plan" --db tagged.duckdb --top-k 3
 ```
 
-A handful of questions shows a problem. It does not measure a gain: for that, use the validation set of the [tagging procedure](tag-knowledge-base-procedure#step-1-build-a-validation-set).
+A handful of questions shows a problem. It does not measure a gain: for that, use the questions and the measure of the [evaluation procedure](evaluate-retrieval-procedure).
 
 ## Step 7: iterate
 
@@ -164,6 +146,9 @@ A handful of questions shows a problem. It does not measure a gain: for that, us
 ## Follow-up
 
 - [Build a knowledge base](build-knowledge-base-procedure): the parent procedure.
-- [Tag a knowledge base](tag-knowledge-base-procedure): write section contexts and page tags offline, and measure them.
+- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): from the symptom to the layer that fixes it.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags, and read the tags report.
+- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
+- [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline, and keep them fresh.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): why tags help, which JSONPath expressions work, and how to control the vocabulary.
 - [Performance workbook](performance-workbook): the measured results.

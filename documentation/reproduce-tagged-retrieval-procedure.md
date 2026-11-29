@@ -1,6 +1,6 @@
 # Reproduce the tagged retrieval benchmark
 
-This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](performance-workbook#how-much-do-tags-improve-retrieval) and in the post [Introducing Tagged Retrieval, an evolution of Contextual Retrieval](https://boringsteps.org/contextual-retrieval-in-the-frontmatter). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
+This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](performance-workbook#how-much-do-tags-improve-retrieval) and in the post [Your search finds the right passage in the wrong document](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
 
 - [What do you need?](#what-do-you-need)
 - [Step 1: set up the repository](#step-1-set-up-the-repository)
@@ -20,10 +20,10 @@ No account and no key are needed for steps 2 and 3.
 
 ## Step 1: set up the repository
 
-Everything below runs from a clone of the repository, at release v261119, the first one with tagged retrieval and the curation scripts. Results are written as JSON files, keyed by the git commit, and one script prints the tables and the decision.
+Everything below runs from a clone of the repository, at release v261127, the first one that writes section tags to sidematter files. We measured at release v261119, with section tags in the front matter, and the indexer builds the same chunks from either file. Results are written as JSON files, keyed by the git commit, and one script prints the tables and the decision.
 
 ```shell
-$ git clone --branch v261119 https://github.com/bernard357/duckdb-vectors.git
+$ git clone --branch v261127 https://github.com/bernard357/duckdb-vectors.git
 $ cd duckdb-vectors
 $ make setup-python
 ```
@@ -115,11 +115,11 @@ You should get our numbers within a small margin, and not exactly. There are two
 - DuckDB does not guarantee the order of results with equal scores. When we ran the same evaluation twice, nDCG moved by up to 0.0006 and Pass@5 by up to 0.001.
 - Section tags that you write yourself differ from ours, even at temperature 0. With our packs, this second source of variation is gone.
 
-To apply the same measurement to your own pages, follow the [tagging procedure](tag-knowledge-base-procedure).
+To apply the same measurement to your own pages, follow the [evaluation procedure](evaluate-retrieval-procedure), and the [generation procedure](generate-contextual-tags-procedure) to write contexts. The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you which layer to start with.
 
 ## Where do the numbers come from?
 
-- Code: release v261119, the curation scripts in `scripts/kb_*.py`. The method, the pre-registration and the results are recorded in [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65).
+- Code: measured at release v261119, reproduced from release v261127, with the curation scripts in `scripts/kb_*.py`. The method, the pre-registration and the results are recorded in [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65).
 - Data: Anthropic's cookbook at commit `ce8b2629`, MIT. LegalBench-RAG subsets privacy_qa, contractnli and cuad, 194 questions each; code MIT, data CC BY 4.0 and MIT. FinanceBench open sample at commit `cc39aeb4`, CC BY-NC 4.0. The [benchmark README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md) has the sources and licences.
 - Splits, frozen by page: engineering pages `b0389e706464bead`, LegalBench-RAG `3a12ea0599e4425b`, FinanceBench `a67fb18cc0c6ca02`, code set `da768fde2106de04`.
 - Embedding models through fastembed: `minishlab/potion-multilingual-128M`, `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` and `BAAI/bge-small-en-v1.5`.

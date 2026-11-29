@@ -68,6 +68,10 @@ duckdb-vectors/
 
 The tree names the load-bearing modules an agent routinely edits, not every leaf, so routine additions do not falsify it.
 
+## Retrieval quality
+
+A search that returns the right kind of passage from the wrong document is fixed in four layers, ordered by cost: project the metadata that already exists (`--tag-field`), measure on your own queries (`kb-evaluate`), generate contextual tags with a model (`kb-context`, written to sidematter files), and keep them fresh in continuous integration (`kb-context --check`). Start from `documentation/troubleshoot-retrieval-procedure.md`, which leads to the procedures of each layer. Sidematter and the reserved keys are defined once, in `documentation/tagged-retrieval-workbook.md`; link to it and do not define them again.
+
 ## Pointers
 
 - Documentation site: <https://bernard357.github.io/duckdb-vectors/>

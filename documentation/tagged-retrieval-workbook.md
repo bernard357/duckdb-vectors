@@ -1,12 +1,14 @@
 # Tagged retrieval workbook
 
-Questions that knowledge managers ask about tagged retrieval in `duckdb-vectors`, answered with the practice first and the evidence after. The pages that apply it are the [build procedure](build-knowledge-base-procedure), the [tagging procedure](tag-knowledge-base-procedure) and the [inspection procedure](inspect-knowledge-base-procedure).
+This workbook is the reference of concepts of tagged retrieval in `duckdb-vectors`: what a tag is, how the prefix is built, how the metadata of a document is merged, and which keys are reserved. It does not say what to do when a search fails. The [troubleshooting procedure](troubleshoot-retrieval-procedure) does, and it leads to the procedures that apply the concepts, in the order of their cost: [project tags](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure).
 
 - [What is tagged retrieval?](#what-is-tagged-retrieval)
 - [What is a tag for?](#what-is-a-tag-for)
-- [How to turn tags on?](#how-to-turn-tags-on)
+- [How are tags declared?](#how-are-tags-declared)
 - [Which JSONPath expressions work?](#which-jsonpath-expressions-work)
 - [How to give each section its own context?](#how-to-give-each-section-its-own-context)
+- [Where can tags live besides the front matter?](#where-can-tags-live-besides-the-front-matter)
+- [Which keys are reserved?](#which-keys-are-reserved)
 - [Who should write the tags?](#who-should-write-the-tags)
 - [How to control the tag vocabulary?](#how-to-control-the-tag-vocabulary)
 - [How long can the prefix be?](#how-long-can-the-prefix-be)
@@ -24,6 +26,8 @@ Three terms are used consistently in the documentation:
 - A __section context__ is a sentence that situates one section in its page. It is stored as metadata of that section, and it is indexed like any other tag.
 - The __prefix__ is the block of tag lines put in front of the chunk text before embedding.
 
+Adopters meet the practice in four layers, ordered by cost: project the metadata that you already have, measure on your own questions, generate contextual tags with a model where the metadata is thin, and keep the tags fresh in continuous integration. The procedures of the follow-up section carry them.
+
 ## What is a tag for?
 
 Chunking removes context. A chunk that says "the refund window is 30 days" no longer says which product or which audience it belongs to, so a search for the enterprise plan can return the consumer chunk. A tag restores that context. With tagged retrieval each chunk is embedded as its tags followed by its text:
@@ -38,47 +42,16 @@ Only the embedded text changes. The chunk stored in the index, and the text retu
 
 A tag helps when its value is something a searcher says, or something that separates chunks the searcher would confuse: a product, a company, a news source. A tag that every document shares adds noise, because it separates nothing. A tag shared by several documents that have something in common is what you want. A tag with a different value on every document does no harm by itself: a title can match words in a query, while an opaque code such as `REF-001` cannot.
 
-## How to turn tags on?
+## How are tags declared?
 
-Tagging is off by default, and an index built without it is the same as before. Declare the tags as an ordered list of `label: $.path` pairs, where the path is a JSONPath expression evaluated over the front matter of the page:
+Tagging is off by default, and an index built without it is the same as before. A tag is declared as a `label: $.path` pair, where the path is a JSONPath expression evaluated over the metadata of the document. The list of pairs is ordered, and the order is the order of the lines in the prefix. It is given to the indexer with `--tag-field`, to `Settings` as `tag_fields`, or in the environment as `DUCKDB_VECTORS_TAG_FIELDS`. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) shows the three forms.
 
-```shell
-$ duckdb-vectors index ./docs --recursive \
-    --tag-field "product: $.product.name" \
-    --tag-field "audience: $.audience[*]"
-```
+Four rules describe the behavior:
 
-From the environment, separate the pairs with semicolons:
-
-```shell
-$ export DUCKDB_VECTORS_TAG_FIELDS="product: $.product.name; audience: $.audience[*]"
-```
-
-From Python, pass the same list as `tag_fields` to `Settings`:
-
-```python
-from duckdb_vectors import VectorStore, index_folder
-from duckdb_vectors.config import Settings
-
-settings = Settings(
-    db_path="vectors.duckdb",
-    tag_fields=["product: $.product.name", "audience: $.audience[*]"],
-)
-store = VectorStore(settings=settings)
-index_folder(store, "docs", recursive=True)
-store.close()
-```
-
-The order of the list is the order of the lines in the prefix. A tag whose path finds nothing in a document is left out of the prefix of that document. Changing the list, or a front matter value, re-embeds only the chunks whose prefix changed. `add_texts` and `put_vectors` tag too, from the metadata you pass.
-
-By default the tags only change the embedding. Add `--tag-bm25`, or set `DUCKDB_VECTORS_TAG_BM25=true`, to also match them in the exact-token keyword search, so that a query that names a product finds chunks whose text never says it:
-
-```shell
-$ duckdb-vectors index ./docs --recursive \
-    --tag-field "product: $.product.name" --tag-bm25
-```
-
-The keyword index is built by the process that indexes, and a search follows whatever index the file holds. Indexing again with the other `--tag-bm25` setting rebuilds it, even when no page changed.
+- A tag whose path finds nothing in a document is left out of the prefix of that document.
+- Changing the list, or a value, embeds again only the chunks whose prefix changed. `add_texts` and `put_vectors` tag too, from the metadata that you pass.
+- By default the tags only change the embedding. `--tag-bm25`, or `DUCKDB_VECTORS_TAG_BM25=true`, also matches them in the exact-token keyword search.
+- The keyword index is built by the process that indexes, and a search follows whatever index the file holds. Indexing again with the other `--tag-bm25` setting rebuilds it, even when no page changed.
 
 ## Which JSONPath expressions work?
 
@@ -119,7 +92,7 @@ $ duckdb-vectors index ./docs --recursive \
     --tag-field "context: $.retrieval.context" --tag-bm25
 ```
 
-An entry whose path matches no section is logged as a warning, so a renamed heading does not fail silently. Writing a context like this for every section, with a language model that reads each page once, is Anthropic's Contextual Retrieval moved upstream of indexing. The [tagging procedure](tag-knowledge-base-procedure) does it, and measures the result on your own questions.
+An entry whose path matches no section is logged as a warning, so a renamed heading does not fail silently. Writing a context like this for every section, with a language model that reads each page once, is Anthropic's Contextual Retrieval moved upstream of indexing. The [generation procedure](generate-contextual-tags-procedure) does it, and the [evaluation procedure](evaluate-retrieval-procedure) measures the result on your own questions.
 
 ## Where can tags live besides the front matter?
 
@@ -135,13 +108,28 @@ sections:
       context: How to roll back a failed Cedar release, after the canary step.
 ```
 
-The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every `--tag-field` expression and every SQL filter then works the same, whichever file the value came from. The [tagging procedure](tag-knowledge-base-procedure) writes its tags to sidematter files by default.
+The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every `--tag-field` expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
+
+## Which keys are reserved?
+
+Some keys of the metadata have a meaning for the chunkers and the scripts, so do not use them for other purposes.
+
+| Key | Where | Meaning |
+| --- | --- | --- |
+| `sections` | Front matter or sidematter of a Markdown page | Metadata for the chunks of one section, keyed by `section_path`. Never copied into chunk metadata as such. |
+| `pages` | Sidematter of a PDF file | Metadata for the chunks of one page, keyed by the 1-based page number. |
+| `retrieval` | Front matter or sidematter | Values derived by a model or a script for retrieval, such as `retrieval.context`. They stay apart from the tags that people wrote. |
+| `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
+| `document.title`, `document.path` | Added by the chunkers to every chunk | The title of the page, and its path relative to the indexed folder. |
+| `section.headings` | Added by the Markdown chunker | The headings of the section, from H1 down, joined with ` > `. |
+
+The names `document` and `section` are reserved: they win over a front matter key of the same name. The [user guide](duckdb-vectors-guide#chunkers) gives the fallback order of the title. The three keys added by the chunkers cost nothing to produce, and the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) shows how to use them as tags.
 
 ## Who should write the tags?
 
 People write the best tags, because they know the words that searchers use. Use the front matter that already exists, and fill it in where it is sparse.
 
-A language model can derive more tags when pages have little front matter. Keep what it writes under its own key, such as `$.retrieval.product`, so that derived values never mix with tags written by people. The [tagging procedure](tag-knowledge-base-procedure#step-3-derive-page-tags) proposes the fields, tags every page twice to check that the model agrees with itself, and asks a person to review a sample. Agreement shows that a tag is consistent. It does not show that the tag helps, and only a run on your own questions does.
+A language model can derive more tags when pages have little front matter. Keep what it writes under its own key, such as `$.retrieval.product`, so that derived values never mix with tags written by people. The [generation procedure](generate-contextual-tags-procedure#option-derive-page-tags) explains how, and reports that on our pages derived page tags did not help. Agreement between two passes shows that a tag is consistent. It does not show that the tag helps, and only a run on your own questions does.
 
 ## How to control the tag vocabulary?
 
@@ -215,9 +203,12 @@ Constraints on reading the results:
 
 ## Follow-up
 
-- [Build a knowledge base](build-knowledge-base-procedure): the end-to-end procedure that uses tags.
-- [Tag a knowledge base](tag-knowledge-base-procedure): write section contexts and page tags offline, and measure them.
+- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point, from the symptom to the layer.
+- [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
+- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): keep a tag on evidence.
+- [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline, and keep them fresh.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
+- [Build a knowledge base](build-knowledge-base-procedure): the end-to-end procedure that uses tags.
 - [Performance workbook](performance-workbook): the measured results.
 - [User guide](duckdb-vectors-guide): the indexing and search reference.
 - [Issue #64](https://github.com/bernard357/duckdb-vectors/issues/64): the tracking issue of this work.
