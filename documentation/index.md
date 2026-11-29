@@ -41,7 +41,7 @@ Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk ind
 
 - __Chat with your LLM-wiki__ — You have setup an agentic knowledge base that is managed and enhanced incrementally. It consists of a growing set of Markdown pages, that deserves careful chunking and embedding for response relevance. You want a simple complementary toolchain for chatting with your Wiki. [Leverage an LLM-managed wiki into an agent](setup-llm-wiki-to-rag-procedure.md).
 
-- __Plug a knowledge base into your editor__ — You work in an MCP-capable editor such as Kilo Code or Kiro and want the assistant to search your own documents as you go, without sending anything to a cloud retrieval service. `duckdb-vectors mcp` is a local MCP server over stdio, so the editor spawns it and gains `search` and `report` tools over your indexed folder. In Kiro, one user-level entry plus a global skill share the same knowledge base across every Kiro IDE and Kiro CLI workspace. [Wire a knowledge base into Kilo Code](setup-kilo-code-knowledge-base-procedure.md) or [share one across Kiro](setup-kiro-knowledge-base-procedure.md).
+- __Plug a knowledge base into your editor__ — You work in an MCP-capable editor such as Kilo Code, Kiro or OpenCode and want the assistant to search your own documents as you go, without sending anything to a cloud retrieval service. `duckdb-vectors mcp` is a local MCP server over stdio, so the editor spawns it and gains `search` and `report` tools over your indexed folder. In Kiro, one user-level entry plus a global skill share the same knowledge base across every Kiro IDE and Kiro CLI workspace. [Wire a knowledge base into Kilo Code](setup-kilo-code-knowledge-base-procedure.md), [share one across Kiro](setup-kiro-knowledge-base-procedure.md), or [give one to OpenCode](setup-opencode-knowledge-base-procedure.md).
 
 ## Quick start
 
@@ -100,8 +100,9 @@ Pick the entry point that matches where you are:
   [RAG answering machine](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-rag-procedure.md),
   [LLM wiki to RAG](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-llm-wiki-to-rag-procedure.md),
   [semantic skills search](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-skills-search-procedure.md),
-  [Kilo Code knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kilo-code-knowledge-base-procedure.md), or
-  [Kiro knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kiro-knowledge-base-procedure.md).
+  [Kilo Code knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kilo-code-knowledge-base-procedure.md),
+  [Kiro knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-kiro-knowledge-base-procedure.md), or
+  [OpenCode knowledge base](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/setup-opencode-knowledge-base-procedure.md).
 
 - New to DuckDB? See the [DuckDB workbook](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/duckdb-workbook.md).
 

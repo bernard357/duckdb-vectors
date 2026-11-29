@@ -3,6 +3,15 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
+## Unreleased
+
+### Added
+
+- __Knowledge base in OpenCode.__ A new procedure,
+  `setup-opencode-knowledge-base-procedure.md`, wires `duckdb-vectors mcp` into
+  OpenCode's global config under `mcp.servers`, with one pooled server shared
+  by every open directory.
+
 ## v261129
 
 PDF files join the tagging scripts, chunks carry reserved document metadata, and
