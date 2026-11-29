@@ -161,14 +161,6 @@ Bedrock batch inference has its own quotas, far above the daily token quota of o
 
 `fetch` prints the tokens that the jobs used. The usage report of the step counts on-demand calls only.
 
-## What does it cost?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-it-cost).
-
-## What gain can you expect?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-gain-can-you-expect).
-
 ## How to move tags written to the front matter?
 
 A knowledge base tagged before sidematter files existed holds `retrieval`, `sections` and `crc` in the front matter of its pages. While they stay there, they win over any new value in a sidematter file. Move them once:

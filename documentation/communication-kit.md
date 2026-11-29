@@ -48,7 +48,7 @@ Each fact links to the page that backs it.
 4. There is no ANN index by default, because measurement shows HNSW is not worth its recall and persistence cost at this scale.
 ```
 
-[Why brute force, not an ANN index?](performance-workbook#why-brute-force-not-an-ann-index)
+[Why brute force, not an ANN index?](duckdb-vectors-primitive#why-brute-force-not-an-ann-index)
 
 ```text
 5. Embedding is local and offline by default. Cloud embedding with Amazon Bedrock Titan is opt-in.

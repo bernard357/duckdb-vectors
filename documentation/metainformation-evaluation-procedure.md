@@ -109,10 +109,6 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/free-test-*.
 
 The script prints a table per corpus, then one line per condition: `default` or `no default`, the number of models with a gain, the number of counted losses, and the growth of the time to embed. Change the default of `tag_fields` in `src/duckdb_vectors/config.py` only for a condition that says `default`.
 
-## Results
-
-Moved to the [results page](metainformation-results-workbook#results).
-
 ## Where do the numbers come from?
 
 - Code: the commit of each row of the run log, with `scripts/kb_evaluate.py` and `scripts/benchmark_kb_analyze.py`.

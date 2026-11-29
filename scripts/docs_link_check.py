@@ -4,9 +4,12 @@ VitePress reports dead page links but does not verify ``#anchors``. This script
 parses every HTML file of the built site with ``html.parser`` and fails on an
 internal link to a missing page, or to an ``id`` that the target page does not
 define. External links, mail links and the links to assets are left alone.
+It also checks ``documentation/.vitepress/redirects.json``: every target, a page
+and an optional ``#anchor``, must exist in the built site.
 """
 
 import argparse
+import json
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -84,13 +87,39 @@ def check_links(dist: Path = DEFAULT_DIST, base: str = DEFAULT_BASE) -> list[str
     return problems
 
 
+def check_redirects(redirects: Path, dist: Path = DEFAULT_DIST) -> list[str]:
+    """Return one message per redirect target missing from the built site."""
+    mapping = json.loads(redirects.read_text(encoding="utf-8"))
+    scans: dict[Path, PageScan] = {}
+    problems = []
+    for old, new in mapping.items():
+        page, _, anchor = new.partition("#")
+        target = dist / f"{page}.html"
+        if not target.is_file():
+            problems.append(f"{redirects.name}: {old} points to a missing page {new}")
+            continue
+        if target not in scans:
+            scans[target] = scan(target)
+        if anchor and unquote(anchor) not in scans[target].ids:
+            problems.append(f"{redirects.name}: {old} points to a missing anchor {new}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     """Print the dead links; return 1 when there is any."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dist", type=Path, default=DEFAULT_DIST)
     parser.add_argument("--base", default=DEFAULT_BASE)
+    parser.add_argument(
+        "--redirects",
+        type=Path,
+        help="redirect map; default: redirects.json beside the dist folder",
+    )
     args = parser.parse_args(argv)
     problems = check_links(args.dist, args.base)
+    redirects = args.redirects or args.dist.parent / "redirects.json"
+    if redirects.is_file():
+        problems += check_redirects(redirects, args.dist)
     for problem in problems:
         print(problem)
     return 1 if problems else 0

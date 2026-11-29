@@ -4,6 +4,7 @@ Each rule has a failing-input test. The mini sites live in ``fixtures/docs/``;
 a test that needs a broken source site copies ``site-valid`` and breaks it.
 """
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -286,3 +287,55 @@ def test_structure_compares_the_h1_with_the_label_without_its_badge(
         )
     )
     assert docs_structure_check.check_structure(site) == []
+
+
+STUB = "## Old section\n\nMoved to the [connect guide](connect-guide#new-section).\n"
+
+
+def test_structure_reports_a_stub_section(site: Path) -> None:
+    write_connect(site, "Intro.\n" + STUB + "## Real section\n\nContent.\n")
+    problems = docs_structure_check.check_structure(site)
+    assert problems == [
+        'connect-guide.md: section "Old section" is only a "Moved to" link'
+    ]
+
+
+def test_structure_accepts_stub_sections_on_a_redirect_page(site: Path) -> None:
+    stub = site / "old-procedure.md"
+    stub.write_text(stub.read_text() + STUB)
+    assert docs_structure_check.check_structure(site) == []
+
+
+def test_structure_accepts_a_moved_to_sentence_inside_a_real_section(
+    site: Path,
+) -> None:
+    body = "## Section\n\nMoved to the [guide](a#b). It also says more.\n\nMore.\n"
+    write_connect(site, body)
+    assert docs_structure_check.check_structure(site) == []
+
+
+def write_redirects(tmp_path: Path, mapping: dict[str, str]) -> Path:
+    path = tmp_path / "redirects.json"
+    path.write_text(json.dumps(mapping))
+    return path
+
+
+def test_redirects_pass_when_every_target_exists(tmp_path: Path) -> None:
+    redirects = write_redirects(tmp_path, {"gone#old": "other#details", "x": "other"})
+    assert docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid") == []
+
+
+def test_redirects_report_a_missing_page(tmp_path: Path) -> None:
+    redirects = write_redirects(tmp_path, {"gone#old": "missing#details"})
+    problems = docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid")
+    assert problems == [
+        "redirects.json: gone#old points to a missing page missing#details"
+    ]
+
+
+def test_redirects_report_a_missing_anchor(tmp_path: Path) -> None:
+    redirects = write_redirects(tmp_path, {"gone#old": "other#nowhere"})
+    problems = docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid")
+    assert problems == [
+        "redirects.json: gone#old points to a missing anchor other#nowhere"
+    ]

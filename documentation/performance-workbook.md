@@ -52,7 +52,7 @@ __~3.6 s for the real corpus__ (247 files, 5,172 chunks), and ~2.0 s for the syn
 | Real engineering documentation | 247 | 5,172 | 3.6 s | 1.8 s |
 | Synthetic (seed 20261103) | 250 | 1,590 | 2.0 s | 0.6 s |
 
-A first index chunks every file, embeds every chunk, writes them, and builds the keyword index. Chunking is fast because one DuckDB connection serves every Markdown file of a run, and writing is fast because each batch is one `DELETE` and one `INSERT` per 5,000 rows rather than two statements per chunk. With the default static model, embedding is cheap too; a contextual model makes embedding the dominant cost (see [Which model and dimension should I choose?](#which-model-and-dimension-should-i-choose)). These figures exclude the one-time downloads of a first launch: the package, the embedding model, and the DuckDB `markdown` and `fts` extensions.
+A first index chunks every file, embeds every chunk, writes them, and builds the keyword index. Chunking is fast because one DuckDB connection serves every Markdown file of a run, and writing is fast because each batch is one `DELETE` and one `INSERT` per 5,000 rows rather than two statements per chunk. With the default static model, embedding is cheap too; a contextual model makes embedding the dominant cost (see [Which model and dimension should I choose?](embedders-reference#which-model-and-dimension-should-i-choose)). These figures exclude the one-time downloads of a first launch: the package, the embedding model, and the DuckDB `markdown` and `fts` extensions.
 
 ## What does a restart cost?
 
@@ -85,14 +85,6 @@ Yes. Measured with two processes querying one database file at once, every query
 
 __~4 s for 10,000 chunks and ~20 s for 50,000__, added through `add_texts` in batches of 2,000 (hashing backend, so the figures isolate the writes). The keyword index is not rebuilt per call: writes mark it stale in the database file, and it is rebuilt once, when the store closes or on the first keyword search that finds it stale. That rebuild takes ~0.09 s for 50,000 chunks. Close the store when done writing, so readers find a fresh index; a writer that exits without closing loses nothing, because the next search sees the stale marker and rebuilds.
 
-## Which model and dimension should I choose?
-
-Moved to the [embedders reference](embedders-reference#which-model-and-dimension-should-i-choose).
-
-## Why brute force, not an ANN index?
-
-Moved to the [architecture page](duckdb-vectors-primitive#why-brute-force-not-an-ann-index).
-
 ## What does the package deliberately leave out?
 
 Two things, both scope choices that keep it small rather than missing features.
@@ -122,42 +114,6 @@ Most of them improved by fixing one measured cost at a time. The before and afte
 The Source column names the release in [CHANGES.md](https://github.com/bernard357/duckdb-vectors/blob/main/CHANGES.md) that records each change. The model row compares two figures measured with the same earlier benchmark script; the 4.8 MB of the first table comes from the current script, whose synthetic chunks differ slightly, so do not compare it with the 9.5 MB.
 
 One change is worth a note, because the projection behind it was wrong. Rebuilding the keyword index on every write looked like the cost that made large builds slow: timings at 2,000 and 6,000 chunks grew faster than linearly, and a curve through them projected ~22-25 min to build 100,000 chunks, against ~3-4 min with a single rebuild. Measured afterwards, one rebuild over 50,000 chunks takes 0.09 s; the real cost was the row-by-row writes, at ~1.6-2 ms per chunk, so deferring the rebuild gained only 10-20%, and batching the writes made them about five times faster. Deferring the rebuild also needed a safeguard: a row written after the last rebuild was missing from keyword search without any error, so writes now mark the index stale in the database file and the next keyword search rebuilds it. Profile the stage that costs the time before projecting a gain.
-
-## Where are the results of tagged retrieval?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#where-are-the-results-of-tagged-retrieval).
-
-## How much do tags improve retrieval?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval).
-
-## Does it reproduce Anthropic's result?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result).
-
-## What else do the runs show?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show).
-
-## How were the questions made?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#how-were-the-questions-made).
-
-## Which tags help?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#which-tags-help).
-
-## Do the tags that cost nothing help?
-
-Moved to the [results workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help).
-
-## What does tagging cost?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-tagging-cost).
-
-## What does curation cost?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
 
 ## How to reproduce these numbers?
 

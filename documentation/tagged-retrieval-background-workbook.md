@@ -84,7 +84,7 @@ The cost grows with sections times page length, because each section's prompt ca
 
 ## What does it cost?
 
-The cost grows with the number of sections times the length of their pages, because the prompt of each section carries its page. Caching the page across sections removes most of that on demand, and batch halves the rest. Measured on four corpora, from 737 to 27,922 chunks, Bedrock billed $128.24 once for all of the curation, and the code set of Anthropic cost $1.92 for 737 sections, about $0.0026 per section. The figures are in the [performance workbook](tagged-retrieval-results-workbook#what-does-curation-cost).
+The cost grows with the number of sections times the length of their pages, because the prompt of each section carries its page. Caching the page across sections removes most of that on demand, and batch halves the rest. Measured on four corpora, from 737 to 27,922 chunks, Bedrock billed $128.24 once for all of the curation, and the code set of Anthropic cost $1.92 for 737 sections, about $0.0026 per section. The figures are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
 
 Embedding the contexts costs more than embedding short tags, because a context is about 50 words where a tag is a few. With bge-small, it made the embedding 31% slower. Run `--dry-run` first, and multiply the number of sections by the cost per section of the workbook, to know the order of magnitude before you start.
 

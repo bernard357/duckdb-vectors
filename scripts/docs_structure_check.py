@@ -15,6 +15,8 @@ with a colon. The last section of a reading page (tutorial, guide, procedure,
 workbook) is ``Next steps``, and that of a reference is ``See also``. The H1 of
 a page equals its sidebar label, without the badge, unless the front matter
 sets ``sidebar_label:`` to that label. Headings inside fenced code are ignored.
+A page without ``redirect: true`` also fails on a stub section, an H2 whose body
+is only a "Moved to" link: old anchors belong to ``.vitepress/redirects.json``.
 """
 
 import argparse
@@ -40,6 +42,7 @@ TOC_LINKS = 3
 STEP_GENRES = ("-tutorial", "-guide", "-procedure")
 READING_GENRES = (*STEP_GENRES, "-workbook")
 DASHED_STEP = re.compile(r"^Step \d+\s*[\u2014\u2013-]")
+STUB_BODY = re.compile(r"^Moved to\b[^\n]*\]\([^)\n]*\)[^\n]*$")
 ANCHOR_ITEM = re.compile(r"^\s*[-*+]\s+\[[^\]]+\]\(#[^)]+\)\s*$")
 
 
@@ -74,6 +77,17 @@ def headings(body: str, level: int) -> list[str]:
         if line.startswith(prefix)
     ]
     return [re.sub(r"\s*\{#[^}]*\}$", "", text) for text in texts]
+
+
+def stub_sections(body: str) -> list[str]:
+    """Return the H2 titles whose body is only a "Moved to" link."""
+    found = []
+    for chunk in re.split(r"^## ", FENCE.sub("", body), flags=re.MULTILINE)[1:]:
+        title, _, rest = chunk.partition("\n")
+        text = rest.strip()
+        if STUB_BODY.match(text):
+            found.append(re.sub(r"\s*\{#[^}]*\}$", "", title.strip()))
+    return found
 
 
 def check_headings(page: Page, label: str | None) -> list[str]:
@@ -124,6 +138,8 @@ def check_structure(root: Path = DEFAULT_ROOT) -> list[str]:
                 f"{name}: table of contents in the body, the aside shows it"
             )
         problems.extend(check_headings(page, labels.get(stem)))
+        for title in stub_sections(page.body):
+            problems.append(f'{name}: section "{title}" is only a "Moved to" link')
         words, budget = count_words(page.body), budget_of(page)
         if words > budget:
             problems.append(f"{name}: {words} words, over the budget of {budget}")

@@ -156,8 +156,13 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   matter and fenced code: 600 words for `index.md`, 1,200 for `*-tutorial.md`,
   2,500 for the others. A deliberate exception is a `budget:` value in the front
   matter, so that it shows in review.
+- __No "Moved to" sections.__ When a section moves, delete it and add its old
+  anchor to `documentation/.vitepress/redirects.json`, as `"page#old": "page#new"`.
+  The theme sends a reader of the old anchor to the new one.
+  `make lint-documentation` fails on a section that holds only a "Moved to" link.
 - __Links and anchors are checked on the built site__ by
-  `scripts/docs_link_check.py`, which `make build-documentation` runs.
+  `scripts/docs_link_check.py`, which `make build-documentation` runs. It also
+  checks that every target of `redirects.json` exists.
 ## How do I open a good pull request?
 
 - Keep each pull request focused on a single change.

@@ -100,22 +100,6 @@ __Never measurably against, often for, and not often enough to become a default.
 
 The point estimates of title, headings and both are positive for every embedder on every corpus, and none of the 96 intervals lies below zero. On the code set, with 162 questions, and on FinanceBench, with 110, the intervals are too wide for most gains to survive the correction. Embedding the texts takes at most 12% longer with potion-256 for these four sets, against 17% to 21% for a context written by a model. The default of `tag_fields` stays empty: the first layer of tagged retrieval remains the metadata that people name in their questions, and the title and the headings are a cheap tag to try when a corpus has no other.
 
-## What does tagging cost?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-tagging-cost).
-
-## What does curation cost?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
-
-## What does published work show?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-does-published-work-show).
-
-## What do we expect, and what did our runs find?
-
-Moved to the [background workbook](tagged-retrieval-background-workbook#what-do-we-expect-and-what-did-our-runs-find).
-
 ## Next steps
 
 - [Tags reference](tags-reference): the concepts behind these measurements.
