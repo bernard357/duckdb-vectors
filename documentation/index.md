@@ -8,8 +8,8 @@ hero:
   text: Semantic search for agents, in one DuckDB file
   tagline: Hybrid search by meaning and exact token, in tens of milliseconds, with no vector database to run.
   image:
-    src: /duckdb-vectors.excalidraw.png
-    alt: Two ways to add semantic search to an agent. The usual external vector database needs a network round trip. A DuckDB file baked into the agent's own container does not.
+    src: /duckdb-vectors-square.png
+    alt: A robot and a duck working together in a small blue house, the agent and its DuckDB file in one container.
   actions:
     - theme: brand
       text: Try it in 5 minutes
