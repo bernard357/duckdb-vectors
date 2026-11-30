@@ -27,7 +27,7 @@ COPY dist/ ./dist/
 RUN pip install --no-cache-dir "$(echo ./dist/*.whl)"
 COPY src/docker-rag-agent/agent.py .
 COPY documentation/ ./documentation/
-RUN python agent.py --index ./documentation --db /build/vectors.duckdb
+RUN python agent.py --index ./documentation --database /build/vectors.duckdb
 RUN python agent.py --warm
 
 FROM python:3.12-slim AS runtime
@@ -45,6 +45,6 @@ COPY src/docker-rag-agent/agent.py .
 COPY --from=builder /build/vectors.duckdb /app/vectors.duckdb
 COPY --from=builder /opt/fastembed_cache /opt/fastembed_cache
 COPY --from=builder /opt/hf_cache /opt/hf_cache
-ENV DUCKDB_VECTORS_DB_PATH=/app/vectors.duckdb
-ENTRYPOINT ["python", "agent.py", "--db", "/app/vectors.duckdb"]
+ENV DUCKDB_VECTORS_DATABASE=/app/vectors.duckdb
+ENTRYPOINT ["python", "agent.py", "--database", "/app/vectors.duckdb"]
 CMD ["how is a search answered?"]

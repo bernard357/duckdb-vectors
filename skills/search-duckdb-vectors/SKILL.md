@@ -46,8 +46,8 @@ Index the folder once, then search it. Both commands run via `uvx`; output is
 JSON by default so the result is machine-parseable.
 
 ```shell
-$ uvx duckdb-vectors index /abs/path/to/docs --recursive --db /abs/path/to/kb.duckdb
-$ uvx duckdb-vectors search "how does the retry policy work?" --db /abs/path/to/kb.duckdb --output json
+$ uvx duckdb-vectors index /abs/path/to/docs --recursive --database /abs/path/to/kb.duckdb
+$ uvx duckdb-vectors search "how does the retry policy work?" --database /abs/path/to/kb.duckdb --output json
 ```
 
 `search` returns a JSON array of ranked results, best first. Each result nests
@@ -68,7 +68,7 @@ server instead of the CLI. It indexes the folder on startup, then serves the
 `search` and `report` tools over stdio:
 
 ```shell
-$ uvx duckdb-vectors mcp --index /abs/path/to/docs --recursive --db /abs/path/to/kb.duckdb
+$ uvx duckdb-vectors mcp --index /abs/path/to/docs --recursive --database /abs/path/to/kb.duckdb
 ```
 
 The client spawns this as a child process and calls `search(query, top_k)` and
@@ -78,10 +78,21 @@ whole session rather than shelling out per query.
 
 ## Checking what the knowledge base contains
 
-Before searching an unfamiliar index, `report` describes it — database path,
-embedding backend, vector dimensions, chunk count, and the list of sources — so
+Before searching an unfamiliar index, `status --sources` describes it — database path,
+embeddings model, vector dimensions, chunk count, and the list of sources — so
 the agent can judge whether the corpus is worth searching and what it covers:
 
 ```shell
-$ uvx duckdb-vectors report --db /abs/path/to/kb.duckdb --output json
+$ uvx duckdb-vectors status --sources --database /abs/path/to/kb.duckdb --output json
+```
+
+## Using a manifest
+When the knowledge base carries a `.duckdb-vectors.yaml` manifest, no flag is
+needed: the pages, the database, the embeddings model and the tags come from it.
+`--manifest` takes the file or its folder, and the commands also find it by
+walking up from the current folder.
+
+```shell
+$ uvx duckdb-vectors --manifest /abs/path/to/kb search "how does the retry policy work?"
+$ uvx duckdb-vectors mcp --manifest /abs/path/to/kb
 ```

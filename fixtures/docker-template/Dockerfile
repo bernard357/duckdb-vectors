@@ -12,13 +12,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends libxcb1 libgl1 
 COPY . /build
 RUN pip install --no-cache-dir "."
 # docs/ is your markdown corpus; adjust the path to your project.
-RUN duckdb-vectors index ./docs --db /build/vectors.duckdb \
-    --backend fastembed:minishlab/potion-multilingual-128M
+RUN duckdb-vectors index ./docs --database /build/vectors.duckdb \
+    --embeddings local:minishlab/potion-multilingual-128M
 
 FROM python:3.12-slim AS runtime
 WORKDIR /app
 COPY --from=builder /build/vectors.duckdb /app/vectors.duckdb
 RUN pip install --no-cache-dir "duckdb-vectors"
-ENV DUCKDB_VECTORS_DB_PATH=/app/vectors.duckdb
-ENV DUCKDB_VECTORS_BACKEND=fastembed:minishlab/potion-multilingual-128M
+ENV DUCKDB_VECTORS_DATABASE=/app/vectors.duckdb
+ENV DUCKDB_VECTORS_EMBEDDINGS=local:minishlab/potion-multilingual-128M
 CMD ["duckdb-vectors", "search", "how does the system handle retries?"]

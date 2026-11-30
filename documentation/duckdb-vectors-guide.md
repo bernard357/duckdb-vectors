@@ -54,19 +54,19 @@ The values are stored as JSON, and some types are normalized on the way in; see 
 
 Indexing chunks each document, embeds the chunks, and writes them to a DuckDB file. The folder indexer embeds only what changed since the last run.
 
-Two choices matter for indexing: the __chunker__ that splits documents and the __embedding backend__ that vectorises the chunks. Both default sensibly — the composite chunker dispatches each file to the registered chunker claiming its MIME type, and `fastembed:minishlab/potion-multilingual-128M` is the default embedder. The embedding backend is selectable by string; see the [chunkers reference](chunkers-reference) and the [embedders reference](embedders-reference). The embedding backend identity is folded into each chunk's ETag, so switching backends re-embeds everything correctly.
+Two choices matter for indexing: the __chunker__ that splits documents and the __embedding backend__ that vectorises the chunks. Both default sensibly — the composite chunker dispatches each file to the registered chunker claiming its MIME type, and `local:minishlab/potion-multilingual-128M` is the default embedder. The embedding backend is selectable by string; see the [chunkers reference](chunkers-reference) and the [embedders reference](embedders-reference). The embedding backend identity is folded into each chunk's ETag, so switching backends re-embeds everything correctly.
 
 ::: code-group
 
 ```shell [CLI]
-$ duckdb-vectors index ./documentation --recursive --backend fastembed:minishlab/potion-multilingual-128M
-$ duckdb-vectors report                  # what landed in the database
+$ duckdb-vectors index ./documentation --recursive --embeddings local:minishlab/potion-multilingual-128M
+$ duckdb-vectors status                  # what landed in the database
 ```
 
 ```python [Python]
 from duckdb_vectors import VectorStore, index_folder
 
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 report = index_folder(store, "documentation", recursive=True)
 print(report)  # files, chunks, embedded, reused, written, pruned
 store.close()
@@ -102,7 +102,7 @@ Query with a natural-language string. Search is hybrid by default: semantic
 similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
 
 ```python
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 for hit in store.query("how do retries work?", top_k=5):
     print(f"{hit.score:.4f}  {hit.chunk.source}  {hit.chunk.title}")
 ```

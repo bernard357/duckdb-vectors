@@ -10,12 +10,6 @@ help:
 	@echo "$$ make format    - Format Python code with Ruff"
 	@echo "$$ make build     - Build the wheel and sdist with uv"
 	@echo "$$ make bench-tagged - Run the tagged retrieval benchmark (downloads data)"
-	@echo "$$ make kb-context KB=dir    - Write offline section contexts into a knowledge base"
-	@echo "$$ make kb-tags KB=dir       - Derive page-level tags (STEP=discover|tag|apply)"
-	@echo "$$ make kb-sidematter KB=dir - Move tags from front matter to sidematter files (KB_ARGS=--reverse)"
-	@echo "$$ make kb-validation KB=dir - Build a validation set (STEP=local|contextual|...)"
-	@echo "$$ make kb-evaluate KB=dir   - Measure tags and contexts on a knowledge base"
-	@echo "$$ make kb-batch KB=dir      - Run queued requests as Bedrock batch jobs (STEP=submit|status|fetch)"
 	@echo "$$ make clean     - Remove build artifacts and caches"
 	@echo "$$ make ping-docker    - End-to-end ping: offline RAG container"
 	@echo "$$ make ping-lambda    - End-to-end ping: deploy and invoke on AWS Lambda"
@@ -32,19 +26,19 @@ help:
 # ensure child processes get variables set in this Makefile
 .EXPORT_ALL_VARIABLES:
 
-# default embedding backend for the CLI and examples
-# "fastembed:<model>" uses fastembed (minimum viable setup); "hf:<repo>" loads
-# any Hugging Face ONNX repo; "bedrock:titan" embeds in the cloud; "hashing" is
-# a deterministic, dependency-free fixture for tests only
-DUCKDB_VECTORS_BACKEND ?= fastembed:minishlab/potion-multilingual-128M
+# default embeddings model for the CLI and examples
+# "local:<model>" uses fastembed (minimum viable setup); "huggingface:<repo>"
+# loads any Hugging Face ONNX repo; "bedrock:titan" embeds in the cloud;
+# "hashing" is a deterministic, dependency-free fixture for tests only
+DUCKDB_VECTORS_EMBEDDINGS ?= local:minishlab/potion-multilingual-128M
 # default DuckDB database path
-DUCKDB_VECTORS_DB_PATH ?= vectors.duckdb
+DUCKDB_VECTORS_DATABASE ?= vectors.duckdb
 # default Python path for imports
 PYTHONPATH ?= .
 # source locations for static analysis
 PYTHON_PATHS := src/ tests/ scripts/
 # markdown files for static analysis
-MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts fixtures/prompts -name '*.md') $(shell find documentation -name '*.md')
+MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts src/duckdb_vectors/generation/prompts -name '*.md') $(shell find documentation -name '*.md')
 # Dockerfiles for static analysis
 DOCKERFILES := $(shell find . -name 'Dockerfile' -not -path './.venv/*')
 
@@ -148,47 +142,6 @@ bench-tagged:
 	@echo "Running the tagged retrieval benchmark..."
 	.venv/bin/python -m scripts.benchmark_tagged $(BENCH_ARGS)
 
-# Knowledge-base curation, upstream of indexing (scripts/kb_*.py). KB is the
-# folder of Markdown pages, WORK the folder for caches, the validation set and
-# results. A language model is called through Amazon Bedrock (eu. profile);
-# answers are cached by content. Extra options go through KB_ARGS, for example
-# make kb-validation KB=docs STEP=contextual KB_ARGS="--size 300"
-KB ?=
-WORK ?= tmp/kb/$(notdir $(KB))
-STEP ?=
-TAGS ?=
-KB_ARGS ?=
-kb-check:
-	@test -n "$(KB)" || (echo "Set KB to the folder of Markdown pages"; exit 1)
-
-kb-context: kb-check
-	@echo "Writing section contexts into $(KB)..."
-	.venv/bin/python -m scripts.kb_context "$(KB)" --work "$(WORK)" $(value KB_ARGS)
-
-kb-tags: kb-check
-	@echo "Deriving page-level tags for $(KB) ($(or $(STEP),discover))..."
-	.venv/bin/python -m scripts.kb_tags $(or $(STEP),discover) "$(KB)" --work "$(WORK)" $(value KB_ARGS)
-
-kb-sidematter: kb-check
-	@echo "Moving tags of $(KB) between front matter and sidematter files..."
-	.venv/bin/python -m scripts.kb_sidematter "$(KB)" $(value KB_ARGS)
-
-kb-validation: kb-check
-	@echo "Building the validation set of $(KB) ($(or $(STEP),local))..."
-	.venv/bin/python -m scripts.kb_validation $(or $(STEP),local) "$(KB)" --work "$(WORK)" $(value KB_ARGS)
-
-# Batch inference: run a curation step with KB_ARGS="--batch" to queue its
-# requests, then STEP=submit, status and fetch, then the step again.
-BATCH_BUCKET ?=
-BATCH_ROLE_ARN ?=
-kb-batch: kb-check
-	@echo "Bedrock batch jobs of $(WORK) ($(or $(STEP),status))..."
-	.venv/bin/python -m scripts.kb_batch $(or $(STEP),status) --work "$(WORK)" $(if $(BATCH_BUCKET),--bucket "$(BATCH_BUCKET)") $(if $(BATCH_ROLE_ARN),--role-arn "$(BATCH_ROLE_ARN)")
-
-kb-evaluate: kb-check
-	@echo "Evaluating tags and contexts on $(KB)..."
-	.venv/bin/python -m scripts.kb_evaluate "$(KB)" --work "$(WORK)" $(if $(TAGS),--tags '$(value TAGS)') $(value KB_ARGS)
-
 coverage:
 	@echo "Running tests with coverage..."
 	.venv/bin/pytest --cov=src/duckdb_vectors --cov-branch --cov-report=html --cov-report=term-missing
@@ -237,6 +190,7 @@ serve-documentation:
 build-documentation:
 	@echo "Building the documentation site..."
 	.venv/bin/python scripts/docs_llms_txt.py
+	.venv/bin/duckdb-vectors config --schema > documentation/public/manifest.schema.json
 	npm run build
 	.venv/bin/python scripts/docs_link_check.py
 

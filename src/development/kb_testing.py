@@ -1,18 +1,18 @@
 """What the tests of the curation scripts share: a scripted model and a small set.
 
-The scripted model answers each curation prompt from the text it gets, in the
-shape the prompt asks for, with answers tuned to the pages of
-``fixtures/tagged/`` (products Beacon and Cedar, a field ``mood`` the two
-tagging passes disagree on, questions that copy their passage). Unlike
-:mod:`development.fake_model`, which only has to keep the scripts running, it
-lets the tests assert on what the scripts do with each answer.
+The scripted model answers each generation prompt from the text it gets, in
+the shape the prompt asks for, with answers tuned to the pages of
+``fixtures/tagged/`` (products Beacon and Cedar, questions that copy their
+passage). Unlike the ``fake`` engine of the package, which only has to keep the
+commands running, it lets the tests assert on what they do with each answer.
 """
 
 import json
 
-from development.curation import AnswerCache, Model, chunk_folder
 from development.paths import FIXTURES
-from scripts import kb_validation
+from duckdb_vectors.evaluation import validation as kb_validation
+from duckdb_vectors.evaluation.support import chunk_folder
+from duckdb_vectors.generation import AnswerCache, Model, Usage
 
 TAGGED = FIXTURES / "tagged"
 HASHING = "hashing"
@@ -24,30 +24,6 @@ def fake_invoke(system: str, blocks: list[dict], max_tokens: int) -> str:
     if "situate this chunk" in text:
         chunk = text.split("<chunk>")[1].split("</chunk>")[0].split()
         return "Context about " + " ".join(chunk[:3])
-    if "Propose at most" in text:
-        return json.dumps(
-            {
-                "fields": [
-                    {
-                        "name": "product",
-                        "description": "The product.",
-                        "values": ["Beacon", "Cedar", "Other"],
-                        "example_queries": [],
-                        "lost_context": "procedures",
-                    },
-                    {
-                        "name": "mood",
-                        "description": "Unstable.",
-                        "values": "free",
-                    },
-                ],
-                "rejected": [{"name": "title", "reason": "unique"}],
-            }
-        )
-    if "Schema (field" in text:
-        product = "Cedar" if "Cedar" in text else "Beacon" if "Beacon" in text else None
-        reverse = text.index("- mood") < text.index("- product")
-        return json.dumps({"product": product, "mood": "calm" if reverse else "busy"})
     if "reference answer taken from the passage" in text:
         words = text.split("Passage:")[1].split()
         return json.dumps(
@@ -69,8 +45,20 @@ def fake_invoke(system: str, blocks: list[dict], max_tokens: int) -> str:
     raise AssertionError(f"unexpected prompt: {text[:80]}")
 
 
+class ScriptedEngine:
+    """An engine that answers with :func:`fake_invoke`, or with ``answer``."""
+
+    usage: Usage | None = None
+
+    def __init__(self, answer=None) -> None:
+        self._answer = answer or fake_invoke
+
+    def invoke(self, system: str, blocks: list[dict], max_tokens: int) -> str:
+        return self._answer(system, blocks, max_tokens)
+
+
 def fake_model() -> Model:
-    return Model("fake", invoke=fake_invoke)
+    return Model("fake", engine=ScriptedEngine())
 
 
 def small_validation_set(kb, tmp_path):

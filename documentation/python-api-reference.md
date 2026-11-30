@@ -12,7 +12,7 @@ The Python library (SDK) exposes the S3-Vectors-flavored write and read methods.
 ```python
 from duckdb_vectors import VectorStore
 
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 
 # Chunk-first convenience: upsert raw texts.
 store.add_texts(
@@ -46,7 +46,7 @@ For metadata scoping and age decay through an injected `SELECT`, see the [develo
 `VectorStore` accepts these arguments:
 
 - `db_path` — the DuckDB file (default `vectors.duckdb`).
-- `backend` — the embedding backend spec, e.g. `fastembed:<model>` or `bedrock:titan` (default `fastembed:minishlab/potion-multilingual-128M`).
+- `backend` — the embedding backend spec, e.g. `local:<model>` or `bedrock:titan` (default `local:minishlab/potion-multilingual-128M`).
 - `embedder` — pass a ready `Embedder` instance to bypass backend resolution.
 - `settings` — pass a fully-built `Settings` object instead of the individual arguments.
 
@@ -73,7 +73,7 @@ Query with a natural-language string. Search is hybrid by default: semantic
 similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
 
 ```python
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 for hit in store.query("how do retries work?", top_k=5):
     print(f"{hit.score:.4f}  {hit.chunk.source}  {hit.chunk.title}")
 ```

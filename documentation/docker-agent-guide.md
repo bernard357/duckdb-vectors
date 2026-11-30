@@ -62,7 +62,7 @@ agents:
         args: ["mcp"]
         tools: ["search", "report"]
         env:
-          DUCKDB_VECTORS_DB_PATH: ${env.DUCKDB_VECTORS_DB_PATH}
+          DUCKDB_VECTORS_DATABASE: ${env.DUCKDB_VECTORS_DATABASE}
 ```
 
 The runnable config and a companion README live in [`fixtures/docker-agent/`](https://github.com/bernard357/duckdb-vectors/blob/main/fixtures/docker-agent/agent.yaml).
@@ -76,7 +76,7 @@ The runnable config and a companion README live in [`fixtures/docker-agent/`](ht
 Point the CLI at a folder of markdown to produce a single DuckDB file. Here we index this project's own documentation:
 
 ```shell
-$ duckdb-vectors index ./documentation --db vectors.duckdb
+$ duckdb-vectors index ./documentation --database vectors.duckdb
 Indexed 13 files, 98 chunks (98 embedded, 0 reused, 0 pruned).
 ```
 
@@ -87,7 +87,7 @@ The counts reflect this repository at the time of writing; yours will differ. Th
 Docker Agent reads the index path from the environment variable referenced in the config. Export it to the absolute path of the file you just built:
 
 ```shell
-$ export DUCKDB_VECTORS_DB_PATH="$PWD/vectors.duckdb"
+$ export DUCKDB_VECTORS_DATABASE="$PWD/vectors.duckdb"
 ```
 
 ## Step 3: run the agent and ask a question

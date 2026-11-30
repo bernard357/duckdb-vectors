@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from development import metrics
 from development.datasets import parse_anthropic
+from duckdb_vectors.evaluation import metrics
 from scripts.benchmark_tagged import (
     CONDITIONS,
     build_store,

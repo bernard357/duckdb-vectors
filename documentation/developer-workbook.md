@@ -48,7 +48,7 @@ the registry is designed for a growing set. See `src/duckdb_vectors/embedders/`
 for the hashing, fastembed, and Bedrock examples, and keep heavy dependencies
 behind an optional extra in `pyproject.toml`.
 
-The core `hf:<repo-id>` backend (`embedders/huggingface.py`) loads the large
+The core `huggingface:<repo-id>` backend (`embedders/huggingface.py`) loads the large
 majority of ONNX embedding exports on the Hub across four graph shapes, all
 handled additively so no working model regresses:
 
@@ -215,11 +215,11 @@ The `Makefile` consolidates the most frequent commands used throughout this proj
 | Folder | Holds | Rule |
 | --- | --- | --- |
 | `src/duckdb_vectors/` | the package | the only code shipped in the wheel |
-| `src/development/` | helpers shared by tests, benchmarks and scripts: paths, metrics, dataset loaders, curation helpers, the fake model | importable everywhere through the editable install, never imported by the package |
+| `src/development/` | helpers shared by tests, benchmarks and scripts: paths, dataset loaders, test helpers | importable everywhere through the editable install, never imported by the package |
 | `src/<example>/` | runnable example agents, one folder each with its code, `requirements.txt` and `Dockerfile`: `docker-rag-agent`, `containerized-agent`, `lambda-rag-agent`, `agentcore-rag-agent`, `huggingface-embedder`, `pdf-index`, `skill-registry` | hyphenated names, so they never shadow an importable package; not shipped in the wheel |
 | `tests/` | the pytest suite and its own small fixtures | |
-| `scripts/` | every runnable command: `benchmark_*.py`, the `kb_*.py` curation steps, the `ping_*` end-to-end checks, maintenance utilities | run from the repository root with `python -m scripts.<name>` or a `make` target |
-| `fixtures/` | passive data only: sample pages (`markdown/`, `tagged/`), PDFs, versioned prompts (`prompts/`), CloudFormation templates, the Docker Agent config, a template `Dockerfile` (`docker-template/`) | no code: a `.py` or `.sh` file belongs in `src/` or `scripts/` |
+| `scripts/` | every runnable command: `benchmark_*.py`, the `ping_*` end-to-end checks, maintenance utilities | run from the repository root with `python -m scripts.<name>` or a `make` target |
+| `fixtures/` | passive data only: sample pages (`markdown/`, `tagged/`), PDFs, sample manifests (`manifests/`), CloudFormation templates, the Docker Agent config, a template `Dockerfile` (`docker-template/`) | no code: a `.py` or `.sh` file belongs in `src/` or `scripts/` |
 | `documentation/` | the VitePress site | |
 | `tmp/` | local outputs: downloaded datasets, benchmark results, curation work folders | ignored by git |
 
@@ -260,8 +260,8 @@ A test module is named after the location of the code it tests: the path under
 `src/`, or from the repository root for `scripts/`, with `/` replaced by `_` and
 `.py` dropped. `tests/test_duckdb_vectors_config.py` tests
 `src/duckdb_vectors/config.py`, `tests/test_duckdb_vectors_chunkers.py` the
-`chunkers/` package as a whole, and `tests/test_scripts_kb_tags.py` tests
-`scripts/kb_tags.py`. A second module for the same file adds a suffix, as in
+`chunkers/` package as a whole, and `tests/test_duckdb_vectors_manifest.py` tests
+`src/duckdb_vectors/manifest.py`. A second module for the same file adds a suffix, as in
 `test_duckdb_vectors_store_ranking_sql.py`. Put the tests of a new module in the
 test module of that name, and helpers several test modules share in
 `src/development/` (pytest fixtures in `tests/conftest.py`).
@@ -273,7 +273,7 @@ is left in `tests/`.
 
 One test is held out of this default run by the `model` marker: an opt-in
 end-to-end test that downloads the real `onnx-community/Qwen3-Embedding-0.6B-ONNX`
-export through the `hf:` backend and embeds text (external-data + decoder graph,
+export through the `huggingface:` backend and embeds text (external-data + decoder graph,
 1024-dimensional output). `make test` runs `-m "not model"` so it stays offline
 and fast; the model test never fires there. Run it explicitly when you want to
 exercise the real download, external-data co-location, ONNX session, tokenizer,

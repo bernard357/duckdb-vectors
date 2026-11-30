@@ -55,7 +55,7 @@ from pydantic_ai import Agent
 from duckdb_vectors import VectorStore
 
 store = VectorStore(
-    db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
+    db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
 )
 agent = Agent("openai:gpt-4o-mini")
 
@@ -121,7 +121,7 @@ from pydantic_ai.mcp import MCPServerStdio
 server = MCPServerStdio(
     command="duckdb-vectors",
     args=["mcp"],
-    env={"DUCKDB_VECTORS_DB_PATH": "vectors.duckdb"},
+    env={"DUCKDB_VECTORS_DATABASE": "vectors.duckdb"},
 )
 agent = Agent("openai:gpt-4o-mini", toolsets=[server])
 ```

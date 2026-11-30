@@ -21,7 +21,7 @@ The chunkers add three reserved keys to the metadata of each chunk, so a tag fie
 | `document.path` | Path relative to the indexed folder, without extension |
 | `section.headings` | Text of the headings of the section, from H1 down, joined with ` > ` |
 
-Each condition adds a set of tags to the embedded text and to the keyword index (the `both` placement of `kb-evaluate`).
+Each condition adds a set of tags to the embedded text and to the keyword index (the `both` placement of `evaluate-retrieval`).
 
 | Condition | Tags |
 | --- | --- |
@@ -39,8 +39,8 @@ F is defined by one rule, so that it cannot be tuned: every page-level key of th
 
 ## What do you need?
 
-- A clone of this repository with `make setup` done, and no AWS account: this evaluation calls no model.
-- The four corpora prepared as pages under `tmp/kb/<corpus>/pages`, with their section tags (condition C) and their validation set `tmp/kb/<corpus>/validation.json`, as in the [reproduction procedure](reproduce-tagged-retrieval-procedure). The engineering pages are private, so their figures cannot be checked by anyone else.
+- `pip install duckdb-vectors`, and no AWS account: this evaluation calls no model. The analysis script `scripts/benchmark_kb_analyze.py` needs a clone of this repository.
+- The four corpora prepared as pages under `tmp/kb/<corpus>/pages`, each with a manifest `tmp/kb/<corpus>/.duckdb-vectors.yaml` that sets `pages: pages` and `work: .`, with their section tags (condition C) and their validation set `tmp/kb/<corpus>/validation.json`, as in the [reproduction procedure](reproduce-tagged-retrieval-procedure). The engineering pages are private, so their figures cannot be checked by anyone else.
 - The frozen splits of the earlier measurement, identified by their digests: code set `da768fde2106de04`, LegalBench-RAG `3a12ea0599e4425b`, FinanceBench `a67fb18cc0c6ca02`, engineering pages `b0389e706464bead`. A run that reports another digest is not comparable.
 - The three embedding models through fastembed, downloaded once: `minishlab/potion-multilingual-128M` (potion-256, the default), `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (MiniLM-384) and `BAAI/bge-small-en-v1.5` (bge-small-384).
 - A committed working tree for the test run. Each result file records the git SHA and whether the tree was dirty, so a test run on a dirty tree is not accepted.
@@ -63,12 +63,12 @@ The conditions, the corpora, the metric and the decision rule are written in a c
 Run every condition on the development split of each corpus and model. `--index-dir` keeps one index per model and condition, named `<model>-<condition>.duckdb`. The questions of the dev and test splits differ, but the chunks do not, so a later run on the other split finds every etag in the kept indexes and embeds nothing. The same holds after a failed run: the next run embeds only what is missing. `--free-tags` adds the conditions T, H, P, TH, and THF and THC from the sets named F and C.
 
 ```shell
-$ .venv/bin/python -m scripts.kb_evaluate tmp/kb/legalbench/pages --work tmp/kb/legalbench \
-    --backend fastembed:minishlab/potion-multilingual-128M --split dev \
+$ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
+    --embeddings local:minishlab/potion-multilingual-128M --split dev \
     --free-tags --placements both --index-dir tmp/kb/legalbench/index \
     --tags 'F=collection: $.collection;document: $.document' \
     --tags 'C=context: $.retrieval.context' \
-    --output tmp/kb/legalbench/results/free-dev-potion.json
+    --results tmp/kb/legalbench/results/free-dev-potion.json
 ```
 
 The script `tmp/run-free-tags.sh dev` runs the four corpora with the three models. Print the tables with the analysis script, on development files only:
@@ -85,20 +85,20 @@ Nothing in the conditions or in the rule changes because of what this step shows
 Time to embed is not read from the evaluation runs: the runs share a caching embedder between conditions, which hides the cost of longer texts. With `--time-embedding`, the script embeds the texts of each condition again with the wrapped model, with no cache, and keeps the best of three runs. Run it with potion-256 on each corpus and with nothing else busy on the machine.
 
 ```shell
-$ .venv/bin/python -m scripts.kb_evaluate tmp/kb/legalbench/pages --work tmp/kb/legalbench \
-    --backend fastembed:minishlab/potion-multilingual-128M --split test \
+$ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
+    --embeddings local:minishlab/potion-multilingual-128M --split test \
     --free-tags --placements both --time-embedding \
     --index-dir tmp/kb/legalbench/index \
     --tags 'F=collection: $.collection;document: $.document' \
     --tags 'C=context: $.retrieval.context' \
-    --output tmp/kb/legalbench/results/free-test-potion.json
+    --results tmp/kb/legalbench/results/free-test-potion.json
 ```
 
 This command is also the test run of potion-256 in step 3, so the timing and the score come from one file.
 
 ## Step 3: score the test splits once
 
-On a committed tree, run the command of step 2 for potion-256, and the same command without `--time-embedding` and with `--backend` set to MiniLM and bge, for each corpus. Name the files `free-test-<model>.json`. Run each test once. If a run fails, fix the cause and run it again with the same `--index-dir`; the result file of a failed run is not kept.
+On a committed tree, run the command of step 2 for potion-256, and the same command without `--time-embedding` and with `--embeddings` set to MiniLM and bge, for each corpus. Name the files `free-test-<model>.json`. Run each test once. If a run fails, fix the cause and run it again with the same `--index-dir`; the result file of a failed run is not kept.
 
 ## Step 4: apply the decision rule
 
@@ -111,7 +111,7 @@ The script prints a table per corpus, then one line per condition: `default` or 
 
 ## Where do the numbers come from?
 
-- Code: the commit of each row of the run log, with `scripts/kb_evaluate.py` and `scripts/benchmark_kb_analyze.py`.
+- Code: the commit of each row of the run log, with `src/duckdb_vectors/evaluation/` and `scripts/benchmark_kb_analyze.py`.
 - Data and splits: the corpora and digests of [the reproduction procedure](reproduce-tagged-retrieval-procedure).
 - The method and the pre-registration are recorded in the issue that tracks this evaluation.
 

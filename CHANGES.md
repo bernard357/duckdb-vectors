@@ -5,8 +5,13 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
 ### Added
+- __Manifest.__ An optional `.duckdb-vectors.yaml` at the root of a knowledge base holds its settings, validated by pydantic models, with `${VAR}` substitution, a refusal of literal secrets in `_api_key` and `_token` keys, and a published JSON Schema. `--manifest`, `DUCKDB_VECTORS_MANIFEST` or a walk up from the current folder find it.
+- __New commands.__ `init`, `config` (origins of every value, `--schema`), `status`, `annotate`, `move-tags-to-sidematter`, `move-tags-to-frontmatter`, and the question workflow `generate-questions`, `import-questions`, `split-questions`, `pool-passages`, `judge-passages`, `audit-judge`, `score-audit`, then `evaluate-retrieval`. They replace the `make kb-*` targets.
+- __Bedrock batch jobs.__ With a `batch` section, `index` (Bedrock embeddings), `annotate` and `judge-passages` queue their requests as batch jobs and exit with status 3 until the work is done. Running the same command again is the whole procedure.
+- __Anthropic and OpenAI engines.__ `annotation.model` accepts `anthropic:` and `openai:` next to `bedrock:`, and `openai_base_url` reaches OpenAI-compatible servers. New extras `anthropic` and `openai`.
 - __`make test-wip`.__ Runs only the tests marked `wip`, without the `model` test, and succeeds when none is marked. CI fails when a `wip` mark is left in `tests/`, and `AGENTS.md` tells agents to mark the tests they work on.
 ### Changed
+- __CLI and settings.__ `--database` and `--embeddings` replace `--db` and `--backend`, which stay one release as hidden aliases. The prefixes `local:` and `huggingface:` replace `fastembed:` and `hf:`, which stay as aliases and record the same model identifier, so no index is re-embedded. The precedence is flag, then `DUCKDB_VECTORS_*` variable, then manifest, then default. `report` is merged into `status` and stays one release as a hidden alias.
 - __Documentation: square hero image.__ The home page shows a square cartoon of a robot and a duck, cropped from the picture of the introductory blog post, in place of the wide diagram that rendered too small. The diagram stays in the README, "Is it for me?" and the communication kit.
 - __Documentation: no "Moved to" sections.__ The 18 stub sections of live pages are gone, and `documentation/.vitepress/redirects.json` sends their old anchors, and those of the tagged retrieval workbook, to the new sections. `make lint-documentation` fails on a new stub, and `docs_link_check.py` checks the targets of the map. "Add a local knowledge base to your agent" ends after the query and links to "Your first agent" for the container.
 - __Documentation: one heading sequence per genre.__ Step headings read `Step N: <verb> <object>`, the closing section is `Next steps` (`See also` on references), and each H1 equals its sidebar label, without the genre suffix. A page with a longer title sets `sidebar_label:`. `make lint-documentation` checks the three rules, and the developer workbook gives the sequence of each genre.
@@ -57,6 +62,10 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
   `setup-opencode-knowledge-base-procedure.md`, wires `duckdb-vectors mcp` into
   OpenCode's global config under `mcp.servers`, with one pooled server shared
   by every open directory.
+
+### Removed
+- __`scripts/kb_*.py` and `make kb-*`.__ The commands above replace them; release v261127 keeps the old ones.
+- __Page-level tag classification.__ `kb_tags.py` brought no measurable gain: its code, prompts, tests and documentation are removed.
 
 ## v261129
 

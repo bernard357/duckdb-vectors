@@ -1,0 +1,390 @@
+"""The commands of the database: status, index, search, tags and mcp."""
+
+import json
+from pathlib import Path
+
+import typer
+
+from duckdb_vectors.cli._app import app
+from duckdb_vectors.cli._common import (
+    BACKEND_ALIAS,
+    DATABASE_OPTION,
+    DB_ALIAS,
+    EMBEDDINGS_OPTION,
+    NO_BATCH_OPTION,
+    OUTPUT_OPTION,
+    TAG_BM25_OPTION,
+    TAG_FIELDS_OPTION,
+    OutputFormat,
+    emit,
+    excluded,
+    exit_with,
+    first,
+    pages_of,
+    settings_for,
+    state_of,
+    usage_errors,
+    work_of,
+)
+from duckdb_vectors.config import Settings
+
+DOCUMENT_SUFFIXES = (".md", ".pdf")
+
+
+def _database_status(settings: Settings, with_sources: bool) -> dict:
+    """The database block of ``status``; the file is never created."""
+    path = Path(settings.db_path)
+    block: dict = {
+        "path": settings.db_path,
+        "embeddings": settings.backend,
+        "exists": path.exists(),
+    }
+    if not path.exists():
+        return block
+    from duckdb_vectors.store import VectorStore
+
+    store = VectorStore(settings=settings)
+    try:
+        chunks = store.list_vectors()
+        sources = sorted({chunk.source for chunk in chunks if chunk.source})
+        block.update(
+            {
+                "dimensions": store.dimensions,
+                "chunks": len(chunks),
+                "tag_fields": settings.tag_fields,
+            }
+        )
+        block["indexed_pages"] = len(sources)
+        if with_sources:
+            block["sources"] = sources
+        block["_sources"] = sources
+    finally:
+        store.close()
+    return block
+
+
+def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> dict:
+    """The pages block of ``status``: documents, stale annotations, not indexed."""
+    from duckdb_vectors.annotation.annotate import stale_pages
+    from duckdb_vectors.annotation.documents import documents
+    from duckdb_vectors.config import resolve_setting
+
+    manifest = state_of(ctx).manifest()
+    folder = pages_of(ctx)
+    skip = excluded(ctx, settings)
+    found = [str(path.relative_to(folder)) for path in documents(folder, skip)]
+    block: dict = {"folder": str(folder), "documents": len(found)}
+    if resolve_setting("annotation_model", None, manifest).value:
+        target = manifest.annotation.write_to if manifest else "sidematter"
+        block["stale_annotations"] = stale_pages(folder, target, skip)
+    block["not_indexed"] = [name for name in found if name not in indexed]
+    return block
+
+
+def _questions_status(work: Path) -> dict | None:
+    path = work / "validation.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    items = data.get("items", [])
+    split = data.get("split") or {}
+    return {
+        "questions": len(items),
+        "strata": sorted({item.get("stratum", "") for item in items}),
+        "split": split.get("digest"),
+        "pooled": sum(1 for item in items if item.get("pooled")),
+        "judged": sum(1 for item in items if item.get("grades")),
+    }
+
+
+def _batch_status(work: Path) -> list[dict]:
+    from duckdb_vectors.batch.jobs import load_jobs
+
+    return [
+        {key: job.get(key) for key in ("name", "status", "records", "kind", "fetched")}
+        for job in load_jobs(work / "batch")
+    ]
+
+
+def _results_status(work: Path) -> list[str]:
+    folder = work / "results"
+    if not folder.is_dir():
+        return []
+    files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime)
+    return [str(path) for path in files[-3:]]
+
+
+def next_command(
+    has_manifest: bool,
+    database: dict,
+    pages: dict | None,
+    questions: dict | None,
+    jobs: list[dict],
+) -> str:
+    """The command to run next, as ``git status`` suggests one."""
+    if any(job["status"] not in ("Completed", "Failed") for job in jobs):
+        return "run the command that queued the batch jobs again, later"
+    if pages and pages.get("stale_annotations"):
+        return "duckdb-vectors annotate"
+    if not database.get("exists") or (pages and pages.get("not_indexed")):
+        return "duckdb-vectors index" if has_manifest else "duckdb-vectors index FOLDER"
+    if questions is None:
+        return "duckdb-vectors search QUERY"
+    if not questions["split"]:
+        return "duckdb-vectors split-questions"
+    if not questions["pooled"]:
+        return "duckdb-vectors pool-passages"
+    if not questions["judged"]:
+        return "duckdb-vectors judge-passages"
+    return "duckdb-vectors evaluate-retrieval"
+
+
+@app.command()
+def status(
+    ctx: typer.Context,
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    sources: bool = typer.Option(False, "--sources", help="List the indexed sources."),
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Show where the knowledge base stands, and the next command to run.
+
+    The manifest in use, the pages (with the annotations that are missing or
+    stale), the database, the questions and their split, the batch jobs and the
+    latest retrieval results.
+    """
+    settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    manifest = state_of(ctx).manifest()
+    with usage_errors():
+        block = _database_status(settings, sources)
+        indexed = set(block.pop("_sources", []))
+        pages = _pages_status(ctx, settings, indexed) if manifest else None
+        work = work_of(ctx)
+        questions = _questions_status(work)
+        jobs = _batch_status(work)
+    payload = {
+        "manifest": str(manifest.path) if manifest else None,
+        "pages": pages,
+        "database": block,
+        "questions": questions,
+        "batch": jobs,
+        "results": _results_status(work),
+        "next": next_command(manifest is not None, block, pages, questions, jobs),
+    }
+    emit(payload, output)
+
+
+@app.command()
+def index(
+    ctx: typer.Context,
+    folder: str | None = typer.Argument(
+        None, help="Folder of pages. Optional when the manifest names `pages`."
+    ),
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    recursive: bool | None = typer.Option(
+        None,
+        "--recursive/--no-recursive",
+        help="Recurse into sub-folders (default: the manifest, else off).",
+    ),
+    tag_fields: list[str] | None = TAG_FIELDS_OPTION,
+    tag_bm25: bool | None = TAG_BM25_OPTION,
+    no_batch: bool = NO_BATCH_OPTION,
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Index the pages into the database.
+
+    Only what changed since the last run is embedded. With a `batch` section and
+    a bedrock: embeddings model, the embeddings run as Bedrock batch jobs, and
+    the command exits with status 3 until they are done.
+    """
+    from duckdb_vectors.indexer import index_folder
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(
+        ctx, first(database, db), first(embeddings, backend), tag_fields, tag_bm25
+    )
+    manifest = state_of(ctx).manifest()
+    pages = pages_of(ctx, folder)
+    if recursive is None:
+        recursive = manifest.recursive if manifest else False
+    skip = excluded(ctx, settings)
+    with usage_errors():
+        store = VectorStore(settings=settings)
+    try:
+        batched = _batched_embedder(ctx, store, settings, no_batch)
+        if batched is None:
+            report = index_folder(store, pages, recursive=recursive, exclude=skip)
+        else:
+            report, code = batched(
+                lambda: index_folder(store, pages, recursive=recursive, exclude=skip)
+            )
+            if report is None:
+                exit_with(code)
+    finally:
+        store.close()
+    emit(report.model_dump(), output)
+
+
+def _batched_embedder(ctx, store, settings, no_batch):
+    """A runner that batches the embeddings of ``store``, or ``None`` for online."""
+    manifest = state_of(ctx).manifest()
+    if no_batch or manifest is None or not settings.backend.startswith("bedrock:"):
+        return None
+    with usage_errors():
+        config = manifest.require_batch()
+    if config is None:
+        return None
+    from duckdb_vectors.batch import BatchQueue, run_batched
+    from duckdb_vectors.batch.embeddings import BatchedEmbedder, EmbeddingCache
+
+    inner = store.embedder
+    work = work_of(ctx)
+    queue = BatchQueue(work / "batch")
+    cache = EmbeddingCache(work / "cache" / "embeddings", inner.model_identifier)
+    region = settings.embedder_attributes.get("region")
+    store.embedder = BatchedEmbedder(
+        inner, queue, cache, getattr(inner, "model_id", ""), region
+    )
+
+    def run(task):
+        with usage_errors():
+            return run_batched(
+                queue,
+                config,
+                lambda _queue: task(),
+                default_region=region or "eu-central-1",
+            )
+
+    return run
+
+
+@app.command()
+def search(
+    ctx: typer.Context,
+    query: str = typer.Argument(..., help="Query text."),
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    top_k: int | None = typer.Option(
+        None, "--top-k", help="Number of results (default 20)."
+    ),
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Hybrid search the index."""
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(
+        ctx, first(database, db), first(embeddings, backend), top_k=top_k
+    )
+    store = VectorStore(settings=settings)
+    try:
+        results = store.query(query, top_k=settings.top_k)
+    finally:
+        store.close()
+    emit([result.model_dump() for result in results], output)
+
+
+@app.command()
+def tags(
+    ctx: typer.Context,
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    tag_fields: list[str] | None = TAG_FIELDS_OPTION,
+    queries: str | None = typer.Option(
+        None,
+        "--queries",
+        help="File of sample queries, one per line, to check against tag values.",
+    ),
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Measure which frontmatter tags help search and which only add noise.
+
+    Reports, for each tag, its coverage, cardinality, entropy, documents per
+    value and embedding separation, with an effective or decorative verdict.
+    With --queries the verdict also checks that queries use the tag's values.
+    Tags come from --tag-field, DUCKDB_VECTORS_TAG_FIELDS or the manifest.
+    """
+
+    from duckdb_vectors.store import VectorStore
+    from duckdb_vectors.tag_stats import compute_tag_report
+
+    sample = None
+    if queries is not None:
+        with open(queries, encoding="utf-8") as handle:
+            sample = [line.strip() for line in handle if line.strip()]
+    settings = settings_for(
+        ctx, first(database, db), first(embeddings, backend), tag_fields
+    )
+    store = VectorStore(settings=settings)
+    try:
+        result = compute_tag_report(store, queries=sample)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    finally:
+        store.close()
+    emit(result.model_dump(), output)
+
+
+@app.command()
+def mcp(
+    ctx: typer.Context,
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    index: str | None = typer.Option(
+        None, "--index", help="Folder to index into the database before serving."
+    ),
+    recursive: bool = typer.Option(
+        False, "--recursive", help="Recurse into sub-folders when indexing."
+    ),
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+) -> None:
+    """Serve retrieval as an MCP server over stdio.
+
+    With --manifest, the server takes its database, embeddings model and tags
+    from the manifest. With --index FOLDER it indexes that folder into the
+    database before serving, so a client can launch a self-contained server.
+    Indexing is incremental: an unchanged folder is re-chunked but nothing is
+    re-embedded or rewritten, and the database file is locked only for the
+    brief lookup and writes.
+    """
+    from duckdb_vectors.mcp_server import run_stdio
+
+    settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    run_stdio(settings, index_folder=index, recursive=recursive)
+
+
+@app.command(hidden=True)
+def report(
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Deprecated: report on database content. Use `status`."""
+    from duckdb_vectors.store import VectorStore
+
+    store = VectorStore(db_path=first(database, db), backend=first(embeddings, backend))
+    try:
+        chunks = store.list_vectors()
+        sources = sorted({chunk.source for chunk in chunks if chunk.source})
+        payload = {
+            "db_path": store.settings.db_path,
+            "backend": store.settings.backend,
+            "dimensions": store.dimensions,
+            "chunks": len(chunks),
+            "tag_fields": store.settings.tag_fields,
+            "sources": sources,
+        }
+    finally:
+        store.close()
+    emit(payload, output)

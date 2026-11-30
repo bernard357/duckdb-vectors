@@ -56,7 +56,7 @@ them:
 from duckdb_vectors import VectorStore
 
 store = VectorStore(
-    db_path="/data/vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
+    db_path="/data/vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
 )
 question = _input.item.json["question"]
 hits = store.query(question, top_k=5)
@@ -75,7 +75,7 @@ return [
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
 carries `source`, `title`, and `text`. If you prefer to shell out, an Execute
-Command node running `duckdb-vectors search "$question" --db
+Command node running `duckdb-vectors search "$question" --database
 /data/vectors.duckdb` returns the same chunks as JSON (the default output).
 
 ## Step 3: ground the answer
@@ -90,7 +90,7 @@ Confirm the CLI resolves the baked index from inside the container before
 wiring the workflow:
 
 ```shell
-$ docker exec -it n8n duckdb-vectors report --db /data/vectors.duckdb
+$ docker exec -it n8n duckdb-vectors status --database /data/vectors.duckdb
 ```
 
 The report prints the backend, dimensions, chunk count, and sources — proof the
@@ -107,7 +107,7 @@ it at:
 ```text
 command: duckdb-vectors
 args: ["mcp"]
-env:  DUCKDB_VECTORS_DB_PATH=/data/vectors.duckdb
+env:  DUCKDB_VECTORS_DATABASE=/data/vectors.duckdb
 ```
 
 <!--@include: ./_include-mcp-entry.md-->

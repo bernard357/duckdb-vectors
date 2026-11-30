@@ -1,0 +1,185 @@
+"""``init`` writes a manifest; ``config`` shows what the settings resolve to."""
+
+from pathlib import Path
+
+import typer
+import yaml
+
+from duckdb_vectors.cli._app import app
+from duckdb_vectors.cli._common import (
+    OUTPUT_OPTION,
+    OutputFormat,
+    emit,
+    say,
+    state_of,
+    usage_errors,
+)
+from duckdb_vectors.config import SETTING_KEYS, resolve_setting
+from duckdb_vectors.manifest import (
+    MANIFEST_NAME,
+    ManifestError,
+    json_schema_text,
+    parse_model_spec,
+)
+
+TEMPLATE = """\
+# yaml-language-server: $schema=https://bernard357.github.io/duckdb-vectors/manifest.schema.json
+version: 1
+pages: .                        # folder of Markdown and PDF documents
+recursive: true
+database: vectors.duckdb
+work: .duckdb-vectors           # caches, questions, results, batch queue
+top_k: 20
+embeddings:
+  model: local:minishlab/potion-multilingual-128M
+{tags}
+# A generation model turns on `annotate`, `generate-questions` and
+# `judge-passages`. The attributes of one provider are ignored while the model
+# names another, so switching provider is a one-line change. A key or a token is
+# only ever a ${{VAR}} reference, never a literal.
+# annotation:
+#   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
+#   bedrock_region: ${{AWS_REGION:-eu-central-1}}
+#   bedrock_profile: ${{AWS_PROFILE:-default}}
+#   anthropic_api_key: ${{ANTHROPIC_API_KEY}}
+#   anthropic_base_url: https://api.anthropic.com
+#   openai_api_key: ${{OPENAI_API_KEY}}
+#   openai_base_url: https://api.openai.com/v1
+#   write_to: sidematter          # or frontmatter
+#   workers: 8
+#   max_document_chars: 12000
+
+# With a batch section, `index` (bedrock: embeddings), `annotate` and
+# `judge-passages` (bedrock: model) queue their requests as Bedrock batch jobs
+# and exit with status 3 until the jobs are done. Run the same command again.
+# batch:
+#   bedrock_bucket: ${{BATCH_BUCKET}}
+#   bedrock_role_arn: ${{BATCH_ROLE_ARN}}
+"""
+
+
+def reserved_tag_fields(folder: Path) -> list[str]:
+    """The tags that the sidematter files of ``folder`` already make available.
+
+    A sidematter file that holds a context under ``retrieval`` yields the tag
+    ``context: $.retrieval.context``.
+    """
+    for side in sorted(folder.rglob("*.sidematter.yaml")):
+        try:
+            data = yaml.safe_load(side.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+        entries = [
+            entry
+            for key in ("sections", "pages")
+            for entry in (data.get(key) or {}).values()
+            if isinstance(entry, dict)
+        ]
+        if any(
+            isinstance(entry.get("retrieval"), dict)
+            and entry["retrieval"].get("context")
+            for entry in entries
+        ):
+            return ["context: $.retrieval.context"]
+    return []
+
+
+def render_manifest(folder: Path) -> str:
+    """The commented manifest of ``init``, with the tags found in ``folder``."""
+    fields = reserved_tag_fields(folder)
+    if fields:
+        lines = ["tags:", "  fields:", *[f'    - "{field}"' for field in fields]]
+        lines.append("  bm25: true")
+    else:
+        lines = [
+            "# tags:",
+            "#   fields:",
+            '#     - "context: $.retrieval.context"',
+            "#   bm25: true",
+        ]
+    return TEMPLATE.format(tags="\n".join(lines))
+
+
+@app.command()
+def init(
+    folder: str = typer.Argument(".", help="Folder of the knowledge base."),
+    force: bool = typer.Option(False, "--force", help="Overwrite an existing file."),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Write a commented .duckdb-vectors.yaml manifest.
+
+    It runs no model and downloads nothing, and refuses to overwrite a manifest
+    without --force.
+    """
+    root = Path(folder).expanduser()
+    if not root.is_dir():
+        raise typer.BadParameter(f"{root}: not a folder")
+    target = root / MANIFEST_NAME
+    if target.exists() and not force:
+        raise typer.BadParameter(f"{target} exists; use --force to overwrite it")
+    target.write_text(render_manifest(root), encoding="utf-8")
+    say(f"wrote {target}")
+    say("hint: add .duckdb-vectors/ to .gitignore, since it holds caches and results")
+    emit({"manifest": str(target.resolve())}, output)
+
+
+def _mask(name: str, value: str) -> str:
+    return "(set)" if name.endswith(("_api_key", "_token")) else value
+
+
+def _provider(ctx: typer.Context, section: str, spec: str | None) -> dict:
+    """The provider of ``spec`` and its active attributes, or why they fail."""
+    if not spec:
+        return {"model": None}
+    provider, _ = parse_model_spec(spec)
+    manifest = state_of(ctx).manifest()
+    entry: dict = {"model": spec, "provider": provider, "attributes": {}}
+    if manifest is None:
+        return entry
+    try:
+        attributes = manifest.attributes(section, spec)
+    except ManifestError as error:
+        entry["error"] = str(error)
+        return entry
+    entry["attributes"] = {
+        name: _mask(name, value) for name, value in attributes.items()
+    }
+    return entry
+
+
+@app.command()
+def config(
+    ctx: typer.Context,
+    schema: bool = typer.Option(
+        False, "--schema", help="Print the JSON Schema of the manifest."
+    ),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Print the resolved settings, the origin of each value and the provider.
+
+    The origin is the flag, the environment, the manifest or the default.
+    """
+    if schema:
+        typer.echo(json_schema_text().rstrip())
+        return
+    with usage_errors():
+        manifest = state_of(ctx).manifest()
+    settings = {
+        key: resolve_setting(key, None, manifest).model_dump() for key in SETTING_KEYS
+    }
+    settings["recursive"] = {
+        "value": manifest.recursive if manifest else False,
+        "origin": manifest.origin("recursive") if manifest else "default",
+    }
+    payload = {
+        "manifest": str(manifest.path) if manifest else None,
+        "settings": settings,
+        "providers": {
+            "embeddings": _provider(ctx, "embeddings", settings["embeddings"]["value"]),
+            "annotation": _provider(
+                ctx, "annotation", settings["annotation_model"]["value"]
+            ),
+        },
+        "batch": bool(manifest and manifest.batch),
+    }
+    emit(payload, output)

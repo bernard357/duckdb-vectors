@@ -50,7 +50,7 @@ Kilo Code reads MCP servers from a JSON config. Add a server launched with
 [`uvx`](https://docs.astral.sh/uv/), which fetches and runs the latest published
 [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand — no
 manual `pip install`. Point it at your folder with `--index` and at the database
-with `--db`; the server indexes on startup, then serves:
+with `--database`; the server indexes on startup, then serves:
 
 ```json
 {
@@ -63,7 +63,7 @@ with `--db`; the server indexes on startup, then serves:
         "--index",
         "/abs/path/to/knowledge",
         "--recursive",
-        "--db",
+        "--database",
         "/abs/path/to/knowledge.duckdb"
       ]
     }
@@ -94,7 +94,7 @@ After saving the config, Kilo Code starts the server and lists its tools. `duckd
 Ask the assistant something your documents answer and confirm it calls `search` and grounds its reply in the returned chunks. You can also verify the server independently of Kilo Code:
 
 ```shell
-$ DUCKDB_VECTORS_DB_PATH="$PWD/knowledge.duckdb" duckdb-vectors report
+$ DUCKDB_VECTORS_DATABASE="$PWD/knowledge.duckdb" duckdb-vectors status
 ```
 
 ## Keeping the index fresh

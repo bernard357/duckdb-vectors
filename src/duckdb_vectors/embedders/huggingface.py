@@ -104,11 +104,12 @@ class HuggingFaceEmbedder:
         tokenizer=None,
         model_dir: str | None = None,
         max_length: int = 512,
+        token: str | None = None,
     ) -> None:
         if not repo_id:
             raise ValueError(
                 "The 'hf' backend requires a repository id, e.g. "
-                "'hf:Qwen/Qwen3-Embedding-0.6B'."
+                "'huggingface:Qwen/Qwen3-Embedding-0.6B'."
             )
         self._repo_id = repo_id
         self._pooling = pooling or self._default_pooling(repo_id)
@@ -116,6 +117,7 @@ class HuggingFaceEmbedder:
         self._tokenizer = tokenizer
         self._model_dir = model_dir
         self._max_length = max_length
+        self._token = token
         self._dimensions: int | None = None
         self._input_names: set[str] | None = None
         self._input_shapes: dict[str, list[Any]] | None = None
@@ -144,9 +146,14 @@ class HuggingFaceEmbedder:
                 "The 'hf' backend requires huggingface_hub. Install it with "
                 "'pip install duckdb-vectors'."
             ) from exc
+        if self._token:
+            return snapshot_download(
+                repo_id=self._repo_id,
+                allow_patterns=list(_SNAPSHOT_PATTERNS),
+                token=self._token,
+            )
         return snapshot_download(
-            repo_id=self._repo_id,
-            allow_patterns=list(_SNAPSHOT_PATTERNS),
+            repo_id=self._repo_id, allow_patterns=list(_SNAPSHOT_PATTERNS)
         )
 
     def _resolve_onnx_dir(self, snapshot_dir: str) -> str:

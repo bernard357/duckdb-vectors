@@ -1,5 +1,6 @@
 """Shared fixtures."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -8,6 +9,19 @@ import pytest
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.store import VectorStore
+
+
+@pytest.fixture(autouse=True)
+def _isolated_environment(monkeypatch):
+    """No ``DUCKDB_VECTORS_*`` variable of the shell or of ``make`` leaks into a test.
+
+    A variable outranks a manifest, so one that ``make`` exports by default would
+    hide the manifest that a test writes.
+    """
+    for name in list(os.environ):
+        if name.startswith("DUCKDB_VECTORS_"):
+            monkeypatch.delenv(name)
+
 
 TAGGED = Path(__file__).parent.parent / "fixtures" / "tagged"
 TAGGED_PDF = Path(__file__).parent.parent / "fixtures" / "tagged-pdf"

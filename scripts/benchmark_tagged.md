@@ -9,7 +9,7 @@ the hypotheses H1 to H5 are in
 
 ```shell
 $ make bench-tagged
-$ make bench-tagged BENCH_ARGS="--conditions baseline --backend hashing --limit-queries 20"
+$ make bench-tagged BENCH_ARGS="--conditions baseline --embeddings hashing --limit-queries 20"
 ```
 
 The script is `scripts/benchmark_tagged.py`. The first run downloads the
@@ -113,9 +113,9 @@ contexts of the two permissively licensed sets are published in
 that their results can be reproduced with no model call. FinanceBench keeps
 results only.
 
-Section contexts then come from `make kb-context`, or from a pack with
-`KB_ARGS="--from-pack fixtures/benchmarks/<corpus>-contexts.json.gz"`, and `make kb-evaluate` scores
-each condition. `benchmark_kb_analyze.py` prints the tables and the pre-registered
+Section contexts then come from `duckdb-vectors annotate`, or from a pack with
+`annotate --from-pack fixtures/benchmarks/<corpus>-contexts.json.gz`, and
+`duckdb-vectors evaluate-retrieval` scores each condition. `benchmark_kb_analyze.py` prints the tables and the pre-registered
 decision, Holm-corrected over every primary test given:
 
 ```shell

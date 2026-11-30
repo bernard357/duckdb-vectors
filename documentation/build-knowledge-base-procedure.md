@@ -82,8 +82,10 @@ The [tagged retrieval workbook](tags-reference) answers the questions about the 
 Indexing builds the DuckDB file, and it updates it when you run it again. Only the chunks whose text or tags changed are embedded again.
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --db knowledge.duckdb
+$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb
 ```
+
+Optionally, write the settings once in the folder of the knowledge base, so that no command needs a flag. `duckdb-vectors init ./pages` writes a commented `.duckdb-vectors.yaml`, the [manifest](manifest-reference). Then `duckdb-vectors index`, `search` and `status` find it from any sub-folder.
 
 Two options control how tags reach the embeddings:
 
@@ -93,39 +95,39 @@ Two options control how tags reach the embeddings:
 For example:
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
+$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
     --tag-field "product: $.product.name" \
     --tag-field "audience: $.audience[*]" \
     --tag-field "context: $.retrieval.context" \
     --tag-bm25
 ```
 
-The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by the curation toolbox. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
+The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by `duckdb-vectors annotate`. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
 
 ## Step 5: check the knowledge base
 
 The [inspection procedure](inspect-knowledge-base-procedure) is the sub-procedure for this step. It goes further than the commands below: it reviews the coverage and the values of each tag, and the prefix that was embedded.
 
-Report on the content of the database: the number of chunks, the embedding backend, the declared tags, and the indexed sources.
+Show where the knowledge base stands, which means its pages and its database: the number of chunks, the embeddings model, the declared tags, the pages not yet indexed, and, with `--sources`, the indexed sources. It ends with the next command to run.
 
 ```shell
-$ duckdb-vectors report --db knowledge.duckdb
+$ duckdb-vectors status --database knowledge.duckdb
 ```
 
 Then run sample searches, with questions that your users would really ask:
 
 ```shell
-$ duckdb-vectors search "how do we roll back a release?" --db knowledge.duckdb --top-k 5
+$ duckdb-vectors search "how do we roll back a release?" --database knowledge.duckdb --top-k 5
 ```
 
 To find out which tags help and which only add noise, measure them against a file of real queries, one per line:
 
 ```shell
-$ duckdb-vectors tags --db knowledge.duckdb \
+$ duckdb-vectors tags --database knowledge.duckdb \
     --tag-field "product: $.product.name" --queries my-queries.txt
 ```
 
-Use the same `--backend` for `index`, `report` and `search`. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.
+Use the same embeddings model for `index`, `status` and `search`: set it in the manifest, or pass the same `--embeddings` each time. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.
 
 ## Next steps
 

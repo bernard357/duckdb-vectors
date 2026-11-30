@@ -30,15 +30,15 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from development import metrics
 from development.datasets import LOADERS, Dataset
 from development.paths import BENCHMARK_CACHE, BENCHMARK_RESULTS, REPO_ROOT
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.evaluation import metrics
 from duckdb_vectors.store import VectorStore
 
-DEFAULT_BACKEND = "fastembed:minishlab/potion-multilingual-128M"
+DEFAULT_BACKEND = "local:minishlab/potion-multilingual-128M"
 DEFAULT_KS = (5, 10, 20)
 COST_SAMPLE = 100
 CONDITIONS = ("baseline", "tags_embedding", "tags_bm25", "tags_both")
@@ -334,7 +334,7 @@ def summarize(report: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dataset", choices=sorted(LOADERS), default="anthropic")
-    parser.add_argument("--backend", default=DEFAULT_BACKEND)
+    parser.add_argument("--embeddings", default=DEFAULT_BACKEND)
     parser.add_argument("--tag-field", dest="tag_fields", action="append", default=[])
     parser.add_argument("--conditions", nargs="+", default=list(CONDITIONS))
     parser.add_argument("--top-k", nargs="+", type=int, default=list(DEFAULT_KS))

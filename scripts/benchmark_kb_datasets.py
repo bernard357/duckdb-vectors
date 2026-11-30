@@ -1,6 +1,7 @@
 """Public datasets written out as Markdown knowledge bases, with validation sets.
 
-The curation scripts (``scripts/kb_*.py``) work on a folder of Markdown pages,
+The curation commands (``duckdb-vectors annotate`` and the question commands)
+work on a folder of Markdown pages,
 as a knowledge manager's corpus is. These functions turn a public dataset into
 such a folder and its questions into a ``validation.json`` whose golden chunks
 are the folder's own chunk ids, so the whole path, from offline contexts in
@@ -17,10 +18,10 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from development.curation import chunk_folder, write_json
 from development.datasets import load_anthropic
 from development.paths import BENCHMARK_CACHE
-from scripts.kb_validation import Item, ValidationSet, freeze_split
+from duckdb_vectors.evaluation.support import chunk_folder, write_json
+from duckdb_vectors.evaluation.validation import Item, ValidationSet, freeze_split
 
 _CACHE = BENCHMARK_CACHE
 _BACKTICKS = re.compile(r"`+")

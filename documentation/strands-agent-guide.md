@@ -55,7 +55,7 @@ from strands import Agent, tool
 from duckdb_vectors import VectorStore
 
 store = VectorStore(
-    db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
+    db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
 )
 
 @tool
@@ -116,7 +116,7 @@ mcp = MCPClient(
         StdioServerParameters(
             command="duckdb-vectors",
             args=["mcp"],
-            env={"DUCKDB_VECTORS_DB_PATH": "vectors.duckdb"},
+            env={"DUCKDB_VECTORS_DATABASE": "vectors.duckdb"},
         )
     )
 )

@@ -16,6 +16,7 @@ so a call can create the database file and its tables when they are missing;
 the tools never add, change, or delete indexed chunks.
 """
 
+import os
 import threading
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
@@ -25,6 +26,7 @@ from mcp.server.mcpserver import MCPServer
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
+from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.store import VectorStore
 
 _SERVER_DESCRIPTION = (
@@ -100,6 +102,13 @@ class _SharedEmbedder:
         return self._embedder
 
 
+def _resolve(settings: Settings) -> Embedder:
+    """Resolve the embedder of ``settings``, with the attributes of its manifest."""
+    if settings.embedder_attributes:
+        return resolve_embedder(settings.backend, settings.embedder_attributes)
+    return resolve_embedder(settings.backend)
+
+
 def build_server(
     settings: Settings | None = None,
     embedder: Embedder | None = None,
@@ -120,7 +129,7 @@ def build_server(
     only the per-tool docstrings, plus the installed package ``version``.
     """
     resolved = settings or Settings()
-    shared = _SharedEmbedder(embedder or resolve_embedder(resolved.backend))
+    shared = _SharedEmbedder(embedder or _resolve(resolved))
     server: MCPServer = MCPServer(
         name="duckdb-vectors",
         description=_SERVER_DESCRIPTION,
@@ -241,8 +250,12 @@ def run_stdio(
     settings: Settings | None = None,
     index_folder: str | None = None,
     recursive: bool = False,
+    manifest: Manifest | str | os.PathLike[str] | None = None,
 ) -> None:
     """Build the server and serve it over stdio until the client disconnects.
+
+    A ``manifest`` supplies the settings that the environment does not, as it
+    does for :class:`Settings`; the server never looks for one by itself.
 
     When ``index_folder`` is given, the target folder is indexed into the
     database before the server starts, so a client can launch a self-contained
@@ -252,8 +265,8 @@ def run_stdio(
     other sessions sharing it keep querying. The index report is written to
     stderr; stdout is reserved for the MCP protocol.
     """
-    resolved = settings or Settings()
-    embedder = resolve_embedder(resolved.backend)
+    resolved = settings or Settings(manifest=manifest)
+    embedder = _resolve(resolved)
     if index_folder is not None:
         _index_before_serving(resolved, index_folder, recursive, embedder)
     build_server(resolved, embedder=embedder).run(transport="stdio")

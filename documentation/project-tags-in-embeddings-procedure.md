@@ -16,7 +16,7 @@ Your search returns the right kind of passage from the wrong document, and your 
 A tag is a `label: $.path` pair, where the path is a JSONPath expression evaluated over the metadata of the page. Declare as many pairs as you need, and index:
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
+$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
     --tag-field "product: $.product.name" \
     --tag-field "audience: $.audience[*]" \
     --tag-bm25
@@ -58,7 +58,7 @@ __Front matter that people write.__ The values are right and they use the words 
 __Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.path` and `section.headings`. The last one is the chain of headings of the section, joined with `>`. These keys are available from release v261129. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section:
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --db knowledge.duckdb \
+$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
     --tag-field "title: $.document.title" \
     --tag-field "where: $.section.headings" \
     --tag-bm25
@@ -93,7 +93,7 @@ Three more rules, from the same runs:
 The `tags` verb computes the figures of every declared tag over the whole index, and gives a verdict. Pass your questions, because the verdict relies on them:
 
 ```shell
-$ duckdb-vectors tags --db knowledge.duckdb \
+$ duckdb-vectors tags --database knowledge.duckdb \
     --tag-field "product: $.product.name" \
     --tag-field "kind: $.kind" \
     --queries failing-questions.txt

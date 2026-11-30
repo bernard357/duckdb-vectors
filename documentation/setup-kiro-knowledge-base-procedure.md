@@ -54,7 +54,7 @@ Open `~/.kiro/settings/mcp.json` (in Kiro IDE: command palette, __Kiro: Open use
         "--index",
         "/Users/you/Public/engineering-brain/documentation",
         "--recursive",
-        "--db",
+        "--database",
         "/Users/you/.kiro/knowledge/engineering-brain.duckdb"
       ],
       "disabled": false,
@@ -117,7 +117,7 @@ Then ask a question your documents answer, such as "how do we name AWS resources
 You can also check the index without Kiro:
 
 ```shell
-$ uvx duckdb-vectors report --db /Users/you/.kiro/knowledge/engineering-brain.duckdb
+$ uvx duckdb-vectors status --database /Users/you/.kiro/knowledge/engineering-brain.duckdb
 ```
 
 ## Several sessions, one index

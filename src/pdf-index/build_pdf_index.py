@@ -20,7 +20,7 @@ def main() -> None:
     pdf_folder, db_path = sys.argv[1], sys.argv[2]
     store = VectorStore(
         db_path=db_path,
-        backend="fastembed:minishlab/potion-multilingual-128M",
+        backend="local:minishlab/potion-multilingual-128M",
     )
     try:
         report = index_folder(store, pdf_folder, chunker=PdfChunker(), recursive=True)

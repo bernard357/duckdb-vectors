@@ -27,7 +27,7 @@
       ],
       "environmentVariables": [
         {
-          "name": "DUCKDB_VECTORS_DB_PATH",
+          "name": "DUCKDB_VECTORS_DATABASE",
           "description": "Path to the DuckDB index file the server opens read-only."
         }
       ]

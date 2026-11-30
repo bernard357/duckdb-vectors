@@ -55,8 +55,20 @@ dependencies = [
 
 [project.optional-dependencies]
 bedrock = ["boto3>=1.34"]
+anthropic = ["anthropic>=0.40"]
+openai = ["openai>=1.40"]
 benchmarks = ["tiktoken>=0.7"]
-dev = ["pytest>=8.0", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11", "vulture>=2.11"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "vulture>=2.11",
+    "jsonschema>=4",
+    "boto3>=1.34",
+    "anthropic>=0.40",
+    "openai>=1.40",
+]
 
 [project.scripts]
 duckdb-vectors = "duckdb_vectors.cli:app"
@@ -90,6 +102,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "W"]
 
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares an option as the default value of its parameter.
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
 # vulture is an advisory dead-code detector (`make prune`), not part of `make
 # lint`. ignore_names lists symbols it flags that are reached dynamically or
 # are tested public API — confirmed false positives, each kept for the reason
@@ -102,8 +118,25 @@ ignore_names = [
     # Typer command callbacks / MCP tool handlers — framework-dispatched, never
     # called directly.
     "main",
+    "init",
+    "config",
+    "status",
+    "index",
+    "tags",
     "mcp",
     "search",
+    "report",
+    "annotate",
+    "move_tags_to_sidematter",
+    "move_tags_to_frontmatter",
+    "generate_questions",
+    "import_questions",
+    "split_questions",
+    "pool_passages",
+    "judge_passages",
+    "audit_judge",
+    "score_audit",
+    "evaluate_retrieval",
     # S3-Vectors-flavored public API on VectorStore — exercised by the test
     # suite (add_texts 7x, delete_vectors 2x, query_vectors 1x), part of the
     # documented surface.
@@ -141,6 +174,8 @@ warn_unused_ignores = true
 # than vendor third-party type packages.
 [[tool.mypy.overrides]]
 module = [
+    "anthropic",
+    "anthropic.*",
     "boto3",
     "botocore",
     "botocore.*",
@@ -150,6 +185,8 @@ module = [
     "llama_cpp",
     "mcp.*",
     "onnxruntime",
+    "openai",
+    "openai.*",
     "pypdf",
     "pypdf.*",
     "pypdfium2",

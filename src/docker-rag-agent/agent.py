@@ -6,8 +6,8 @@ GGUF, via llama-cpp-python). Everything runs offline — the embedding model and
 the generation model are baked into the image — so this is the local
 counterpart to the Bedrock-backed Lambda and AgentCore agents.
 
-Build-time:  python agent.py --index <docs-folder> --db <file>
-Query-time:  python agent.py --db <file> "your question"
+Build-time:  python agent.py --index <docs-folder> --database <file>
+Query-time:  python agent.py --database <file> "your question"
 Output is a single JSON object: {"answer": ..., "sources": [...]}.
 """
 
@@ -18,7 +18,7 @@ import os
 from duckdb_vectors import VectorStore, index_folder
 
 BACKEND = os.environ.get(
-    "DUCKDB_VECTORS_BACKEND", "fastembed:minishlab/potion-multilingual-128M"
+    "DUCKDB_VECTORS_EMBEDDINGS", "local:minishlab/potion-multilingual-128M"
 )
 # The local generation model, fetched from HuggingFace into the image's cache
 # at build time so the running container needs no network.
@@ -94,7 +94,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="duckdb-vectors local RAG agent")
     parser.add_argument("question", nargs="?", help="Question to answer.")
     parser.add_argument("--index", help="Folder of markdown to index.")
-    parser.add_argument("--db", default="vectors.duckdb", help="DuckDB file.")
+    parser.add_argument("--database", default="vectors.duckdb", help="DuckDB file.")
     parser.add_argument("--top-k", type=int, default=TOP_K)
     parser.add_argument(
         "--warm", action="store_true", help="Pre-fetch the generation model."

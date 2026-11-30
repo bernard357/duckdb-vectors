@@ -1,13 +1,24 @@
 ---
-description: "The embedding backends, the name:variant grammar and how to register your own."
+description: "The embeddings prefixes and models, the prefix:model grammar and how to register your own."
 ---
 # Embedders
 
-The embedder turns text into vectors. You pick it with the `backend` setting, as a string. This page lists the backends, the grammar of the string and the way to add your own.
+The embedder turns text into vectors. You pick it with the `embeddings` setting, as a string, in the [manifest](manifest-reference), with `--embeddings` or with `DUCKDB_VECTORS_EMBEDDINGS`. This page lists the models, the grammar of the string and the way to add your own.
 
-## Backends
+## Prefixes
+Each prefix selects a back-end. In a manifest, the attributes named `<prefix>_<attribute>` in the same section configure it.
 
-A backend is resolved from a string — a `name:variant` pair (`fastembed:<model>`, `hf:<repo-id>`, `bedrock:titan`) or a bare name (`hashing`). The default is `fastembed:minishlab/potion-multilingual-128M`, a static multilingual model that keeps vectors and the DuckDB file as small as possible. The registry is contributor-extensible, so you can register an open or closed, local or cloud backend without touching the core:
+| Prefix | Runs | Attributes | Extra | Former prefix |
+| --- | --- | --- | --- | --- |
+| `local:<model>` | a bundled ONNX model through fastembed, with the core install; `local:hashing` is the deterministic test embedder | none | none | `fastembed:` |
+| `huggingface:<repo>` | any ONNX repository of the Hugging Face Hub | `huggingface_token` | none | `hf:` |
+| `bedrock:<model>` | Amazon Bedrock embeddings, such as `bedrock:titan` or `bedrock:cohere.embed-multilingual-v3` | `bedrock_region`, `bedrock_profile` | `bedrock` | none |
+
+The former prefixes stay accepted as aliases, and resolve to the same embedders. The model identifier that the database records does not change, so an existing index is reused and nothing is re-embedded. The prefix `openai:` is reserved and not implemented. With a `batch` section, `bedrock:` embeddings of `index` run as batch jobs, and an embeddings cache by model and text means that a re-run after a fetch embeds nothing.
+
+## Models
+
+An embedder is resolved from a string, a `prefix:model` pair (`local:<model>`, `huggingface:<repo-id>`, `bedrock:titan`) or a bare name (`hashing`). The default is `local:minishlab/potion-multilingual-128M`, a static multilingual model that keeps vectors and the DuckDB file as small as possible. The registry is contributor-extensible, so you can register an open or closed, local or cloud backend without touching the core:
 
 ```python
 from duckdb_vectors import register_embedder
@@ -15,21 +26,21 @@ from duckdb_vectors import register_embedder
 register_embedder("mybackend", lambda variant: MyEmbedder(variant))
 ```
 
-The `fastembed:` backend runs a bundled ONNX model with no torch dependency. Pick the dimension tier that fits your relevance/size budget:
+The `local:` prefix runs a bundled ONNX model with no torch dependency. Pick the dimension tier that fits your relevance/size budget:
 
 | Backend | Spec | Dimensions | Use for |
 | --- | --- | --- | --- |
-| fastembed potion (static, multilingual) | `fastembed:minishlab/potion-multilingual-128M` | 256 | default; smallest DB, international docs |
-| fastembed MiniLM (multilingual) | `fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | balanced multilingual relevance |
-| fastembed mpnet (multilingual) | `fastembed:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | higher multilingual relevance |
-| fastembed e5-large (multilingual) | `fastembed:intfloat/multilingual-e5-large` | 1024 | strongest multilingual relevance |
-| fastembed bge-small (English) | `fastembed:BAAI/bge-small-en-v1.5` | 384 | English-only, compact |
-| fastembed bge-large (English) | `fastembed:BAAI/bge-large-en-v1.5` | 1024 | English-only, strongest |
-| Hugging Face ONNX (any repo) | `hf:<repo-id>`, e.g. `hf:Qwen/Qwen3-Embedding-0.6B` | probed | any HF repo shipping ONNX weights |
+| fastembed potion (static, multilingual) | `local:minishlab/potion-multilingual-128M` | 256 | default; smallest DB, international docs |
+| fastembed MiniLM (multilingual) | `local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | balanced multilingual relevance |
+| fastembed mpnet (multilingual) | `local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | higher multilingual relevance |
+| fastembed e5-large (multilingual) | `local:intfloat/multilingual-e5-large` | 1024 | strongest multilingual relevance |
+| fastembed bge-small (English) | `local:BAAI/bge-small-en-v1.5` | 384 | English-only, compact |
+| fastembed bge-large (English) | `local:BAAI/bge-large-en-v1.5` | 1024 | English-only, strongest |
+| Hugging Face ONNX (any repo) | `huggingface:<repo-id>`, e.g. `huggingface:Qwen/Qwen3-Embedding-0.6B` | probed | any HF repo shipping ONNX weights |
 | Bedrock Titan | `bedrock:titan` | 1024 | cloud embedding |
 | Hashing (deterministic, no deps) | `hashing` | 384 | tests and CI only, not relevance |
 
-The `hf:<repo-id>` backend is core (no extra install): it downloads a repository's ONNX weights and `tokenizer.json` via `huggingface_hub`, runs them through the ONNX runtime fastembed already vendors, mean-pools by default, and uses last-token pooling for Qwen3-style repos. Use it to load a model fastembed does not bundle. It now loads the large majority of ONNX embedding exports on the Hub, not just single-file sentence-transformer encoders. A repo must publish ONNX weights (for example `onnx/model.onnx`) for this backend to load it.
+The `huggingface:<repo-id>` prefix is core (no extra install): it downloads a repository's ONNX weights and `tokenizer.json` via `huggingface_hub`, runs them through the ONNX runtime fastembed already vendors, mean-pools by default, and uses last-token pooling for Qwen3-style repos. Use it to load a model fastembed does not bundle. It now loads the large majority of ONNX embedding exports on the Hub, not just single-file sentence-transformer encoders. A repo must publish ONNX weights (for example `onnx/model.onnx`) for this backend to load it.
 
 The loader handles three ONNX shapes:
 
@@ -44,7 +55,7 @@ from duckdb_vectors import VectorStore, index_folder
 
 store = VectorStore(
     db_path="vectors.duckdb",
-    backend="hf:onnx-community/Qwen3-Embedding-0.6B-ONNX",
+    backend="huggingface:onnx-community/Qwen3-Embedding-0.6B-ONNX",
 )
 index_folder(store, "documentation", recursive=True)
 ```
@@ -55,22 +66,22 @@ index_folder(store, "documentation", recursive=True)
 
 Start with the default, and step up only if relevance on your own corpus falls short. Model choice moves both latency and storage: the cosine scan does work proportional to __dimension × chunk count__, and the file grows linearly with the dimension.
 
-The default, `fastembed:minishlab/potion-multilingual-128M`, is a 256-dimension static [Model2Vec](https://github.com/MinishLab/model2vec) model: it embeds a query in ~0.1-0.3 ms, keeps the file smallest, and serves multilingual documentation. A contextual (transformer) model such as the MiniLM, mpnet, or e5 tiers ranks better on nuanced or ambiguous queries, at the cost of a larger vector, a larger file, a slower scan, and a much slower embed, which then dominates both query time and indexing time.
+The default, `local:minishlab/potion-multilingual-128M`, is a 256-dimension static [Model2Vec](https://github.com/MinishLab/model2vec) model: it embeds a query in ~0.1-0.3 ms, keeps the file smallest, and serves multilingual documentation. A contextual (transformer) model such as the MiniLM, mpnet, or e5 tiers ranks better on nuanced or ambiguous queries, at the cost of a larger vector, a larger file, a slower scan, and a much slower embed, which then dominates both query time and indexing time.
 
 Measured candidates (embed p50 over 20 iterations; `hit@k` is a small fixed multilingual relevance sanity check, not a full benchmark; produced by `scripts/benchmark_embedders.py`):
 
 | Model | Dimensions | Embed p50 | hit@1 | hit@3 |
 | --- | --- | --- | --- | --- |
-| `fastembed:minishlab/potion-multilingual-128M` (default) | 256 | 0.1 ms | 0.80 | 1.00 |
-| `fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | 4.2 ms | 0.80 | 1.00 |
-| `fastembed:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | 11.2 ms | 0.80 | 1.00 |
-| `fastembed:intfloat/multilingual-e5-large` | 1024 | 35.6 ms | 0.80 | 1.00 |
-| `fastembed:BAAI/bge-small-en-v1.5` | 384 | 4.0 ms | 0.80 | 1.00 |
-| `fastembed:BAAI/bge-large-en-v1.5` | 1024 | 35.2 ms | 1.00 | 1.00 |
-| `hf:onnx-community/Qwen3-Embedding-0.6B-ONNX` | 1024 | 44.1 ms | 1.00 | 1.00 |
-| `hf:onnx-community/embeddinggemma-300m-ONNX` | 768 | ~23 ms | 0.80 | 1.00 |
+| `local:minishlab/potion-multilingual-128M` (default) | 256 | 0.1 ms | 0.80 | 1.00 |
+| `local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | 4.2 ms | 0.80 | 1.00 |
+| `local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | 11.2 ms | 0.80 | 1.00 |
+| `local:intfloat/multilingual-e5-large` | 1024 | 35.6 ms | 0.80 | 1.00 |
+| `local:BAAI/bge-small-en-v1.5` | 384 | 4.0 ms | 0.80 | 1.00 |
+| `local:BAAI/bge-large-en-v1.5` | 1024 | 35.2 ms | 1.00 | 1.00 |
+| `huggingface:onnx-community/Qwen3-Embedding-0.6B-ONNX` | 1024 | 44.1 ms | 1.00 | 1.00 |
+| `huggingface:onnx-community/embeddinggemma-300m-ONNX` | 768 | ~23 ms | 0.80 | 1.00 |
 
-The two `hf:` rows run through the generalized Hugging Face loader. Qwen3-Embedding is a decoder-style export with external weights; at 1,024 dims and ~44 ms it is the slowest and largest option, and the only one to reach `hit@1` 1.00 on the multilingual bank. EmbeddingGemma bakes pooling and its projection heads into the graph, and the loader reads that final output directly; reading the raw backbone instead drops `hit@1` to 0.60. Measure on your own corpus before trading the default's size and speed for a larger model.
+The two `huggingface:` rows run through the generalized Hugging Face loader. Qwen3-Embedding is a decoder-style export with external weights; at 1,024 dims and ~44 ms it is the slowest and largest option, and the only one to reach `hit@1` 1.00 on the multilingual bank. EmbeddingGemma bakes pooling and its projection heads into the graph, and the loader reads that final output directly; reading the raw backbone instead drops `hit@1` to 0.60. Measure on your own corpus before trading the default's size and speed for a larger model.
 
 ## The Bedrock extra
 
@@ -82,5 +93,6 @@ $ pip install "duckdb-vectors[bedrock]"
 
 ## See also
 
-- [Configuration reference](configuration-reference): the `backend` setting.
+- [Manifest reference](manifest-reference): the `embeddings` section.
+- [Configuration reference](configuration-reference): the `embeddings` setting.
 - [Performance workbook](performance-workbook): the measured cost of each model.

@@ -36,7 +36,7 @@ Install the package, index a folder, and search it:
 ```shell [CLI]
 $ pip install duckdb-vectors
 $ duckdb-vectors index ./docs
-$ duckdb-vectors report
+$ duckdb-vectors status
 $ duckdb-vectors search "my question"
 ```
 

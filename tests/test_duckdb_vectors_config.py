@@ -1,4 +1,4 @@
-"""Settings precedence: constructor > env > default."""
+"""Settings precedence: argument > env > manifest > default."""
 
 from unittest import mock
 
@@ -8,7 +8,9 @@ from duckdb_vectors.config import (
     DEFAULT_BACKEND,
     DEFAULT_DB_PATH,
     Settings,
+    resolve_setting,
 )
+from duckdb_vectors.manifest import load_manifest
 
 
 def test_defaults_apply_when_nothing_set():
@@ -94,3 +96,136 @@ def test_tag_bm25_from_environment_and_argument(monkeypatch):
     monkeypatch.setenv("DUCKDB_VECTORS_TAG_BM25", "true")
     assert Settings().tag_bm25 is True
     assert Settings(tag_bm25=False).tag_bm25 is False
+
+
+MANIFEST_TEXT = """\
+pages: docs
+database: kb.duckdb
+work: scratch
+top_k: 5
+embeddings: local:hashing
+tags:
+  fields: ["context: $.retrieval.context"]
+  bm25: true
+annotation:
+  model: bedrock:model
+  bedrock_region: eu-west-3
+  anthropic_api_key: ${ANTHROPIC_API_KEY}
+"""
+
+
+@pytest.fixture
+def manifest_file(tmp_path):
+    file = tmp_path / ".duckdb-vectors.yaml"
+    file.write_text(MANIFEST_TEXT)
+    return file
+
+
+def test_manifest_fills_what_nothing_else_sets(manifest_file):
+    with mock.patch.dict("os.environ", {}, clear=True):
+        settings = Settings(manifest=manifest_file)
+    assert settings.db_path == str(manifest_file.parent / "kb.duckdb")
+    assert settings.backend == "local:hashing"
+    assert settings.top_k == 5
+    assert settings.tag_fields == ["context: $.retrieval.context"]
+    assert settings.tag_bm25 is True
+    assert settings.work == manifest_file.parent / "scratch"
+
+
+@pytest.mark.parametrize(
+    ("key", "variable", "value", "expected"),
+    [
+        ("database", "DUCKDB_VECTORS_DATABASE", "/env.duckdb", "/env.duckdb"),
+        ("embeddings", "DUCKDB_VECTORS_EMBEDDINGS", "hashing:64", "hashing:64"),
+        ("top_k", "DUCKDB_VECTORS_TOP_K", "9", 9),
+        ("tag_bm25", "DUCKDB_VECTORS_TAG_BM25", "false", False),
+        ("work", "DUCKDB_VECTORS_WORK", "/env-work", "/env-work"),
+        ("pages", "DUCKDB_VECTORS_PAGES", "/env-pages", "/env-pages"),
+        (
+            "tag_fields",
+            "DUCKDB_VECTORS_TAG_FIELDS",
+            "a: $.a;b: $.b",
+            ["a: $.a", "b: $.b"],
+        ),
+        (
+            "annotation_model",
+            "DUCKDB_VECTORS_ANNOTATION_MODEL",
+            "fake",
+            "fake",
+        ),
+    ],
+)
+def test_flag_beats_environment_beats_manifest_beats_default(
+    manifest_file, key, variable, value, expected
+):
+    manifest = load_manifest(manifest_file, env={})
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert resolve_setting(key, None, manifest).origin in ("manifest", "default")
+        flagged = resolve_setting(key, "FLAG" if key != "top_k" else 3, manifest)
+        assert flagged.origin == "flag"
+        assert resolve_setting(key, None, None).origin == "default"
+    with mock.patch.dict("os.environ", {variable: value}, clear=True):
+        resolved = resolve_setting(key, None, manifest)
+        assert resolved.origin == "environment"
+        assert resolved.value == expected
+        assert resolve_setting(key, None, None).value == expected
+
+
+def test_manifest_origin_is_reported(manifest_file):
+    manifest = load_manifest(manifest_file, env={})
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert resolve_setting("top_k", None, manifest).origin == "manifest"
+        assert resolve_setting("annotation_model", None, manifest).value == (
+            "bedrock:model"
+        )
+        sparse = load_manifest(manifest_file.parent, env={})
+        sparse._explicit = frozenset()
+        assert resolve_setting("top_k", None, sparse).origin == "default"
+
+
+def test_deprecated_variables_still_work():
+    env = {
+        "DUCKDB_VECTORS_DB_PATH": "/old.duckdb",
+        "DUCKDB_VECTORS_BACKEND": "hashing:32",
+    }
+    with mock.patch.dict("os.environ", env, clear=True):
+        settings = Settings()
+    assert settings.db_path == "/old.duckdb"
+    assert settings.backend == "hashing:32"
+    env["DUCKDB_VECTORS_DATABASE"] = "/new.duckdb"
+    env["DUCKDB_VECTORS_EMBEDDINGS"] = "hashing:64"
+    with mock.patch.dict("os.environ", env, clear=True):
+        settings = Settings()
+    assert settings.db_path == "/new.duckdb"
+    assert settings.backend == "hashing:64"
+
+
+def test_embeddings_argument_is_the_backend_argument():
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert Settings(embeddings="hashing").backend == "hashing"
+        assert Settings(embeddings="hashing").embeddings == "hashing"
+
+
+def test_settings_without_manifest_has_no_side_effect(tmp_path, monkeypatch):
+    (tmp_path / ".duckdb-vectors.yaml").write_text("top_k: 3\n")
+    monkeypatch.chdir(tmp_path)
+    with mock.patch.dict("os.environ", {}, clear=True):
+        settings = Settings()
+    assert settings.top_k == 20
+    assert settings.manifest is None
+    assert settings.embedder_attributes == {}
+
+
+def test_only_the_active_provider_attributes_reach_the_backend(tmp_path):
+    file = tmp_path / ".duckdb-vectors.yaml"
+    file.write_text(
+        "embeddings:\n"
+        "  model: bedrock:titan\n"
+        "  bedrock_region: eu-west-3\n"
+        "  huggingface_token: ${HF_TOKEN}\n"
+    )
+    with mock.patch.dict("os.environ", {}, clear=True):
+        settings = Settings(manifest=file)
+        assert settings.embedder_attributes == {"region": "eu-west-3"}
+        overridden = Settings(manifest=file, embeddings="local:hashing")
+        assert overridden.embedder_attributes == {}

@@ -74,9 +74,7 @@ def test_version_flag_fallback_when_metadata_missing(monkeypatch):
     def raise_not_found(name):
         raise importlib.metadata.PackageNotFoundError(name)
 
-    monkeypatch.setattr(
-        "duckdb_vectors.cli.importlib.metadata.version", raise_not_found
-    )
+    monkeypatch.setattr("importlib.metadata.version", raise_not_found)
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0, result.output
     assert "0.0.0+unknown" in result.output
@@ -124,3 +122,142 @@ def test_index_tag_bm25_flag_makes_tags_searchable_by_keyword(tmp_path):
     assert done.exit_code == 0, done.output
     hits = json.loads(runner.invoke(app, ["search", "zyxwv", *base]).output)
     assert hits[0]["text_rank"] == 1
+
+
+def _knowledge_base(tmp_path, extra=""):
+    base = tmp_path / "kb"
+    (base / "pages" / "deep").mkdir(parents=True)
+    (base / "pages" / "intro.md").write_text(DOC)
+    (base / ".duckdb-vectors.yaml").write_text(
+        f"pages: pages\nembeddings: local:hashing\n{extra}"
+    )
+    return base
+
+
+def test_init_writes_a_manifest_and_refuses_a_second_run(tmp_path):
+    first = runner.invoke(app, ["init", str(tmp_path)])
+    assert first.exit_code == 0, first.output
+    written = tmp_path / ".duckdb-vectors.yaml"
+    text = written.read_text()
+    assert "$schema=" in text and "pages: ." in text and "# annotation:" in text
+    assert "gitignore" in first.output
+    from duckdb_vectors.manifest import load_manifest
+
+    assert load_manifest(written).database.endswith("vectors.duckdb")
+    second = runner.invoke(app, ["init", str(tmp_path)])
+    assert second.exit_code == 2 and "--force" in second.output
+    assert runner.invoke(app, ["init", str(tmp_path), "--force"]).exit_code == 0
+
+
+def test_init_prefills_the_tags_found_in_sidematter_files(tmp_path):
+    (tmp_path / "a.md").write_text("# A\n")
+    (tmp_path / "a.md.sidematter.yaml").write_text(
+        "sections:\n  a:\n    retrieval:\n      context: about a\n"
+    )
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
+    text = (tmp_path / ".duckdb-vectors.yaml").read_text()
+    assert '- "context: $.retrieval.context"' in text
+
+
+def test_config_reports_the_origin_of_each_value_and_the_active_provider(
+    tmp_path, monkeypatch
+):
+    base = _knowledge_base(
+        tmp_path,
+        "top_k: 5\nannotation:\n  model: bedrock:m\n  bedrock_region: eu-west-3\n"
+        "  anthropic_api_key: ${ANTHROPIC_API_KEY}\n",
+    )
+    monkeypatch.setenv("DUCKDB_VECTORS_TOP_K", "3")
+    result = runner.invoke(app, ["--manifest", str(base), "config", "--output", "yaml"])
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(result.output)
+    assert payload["manifest"] == str((base / ".duckdb-vectors.yaml").resolve())
+    assert payload["settings"]["top_k"] == {"value": 3, "origin": "environment"}
+    assert payload["settings"]["pages"]["origin"] == "manifest"
+    assert payload["settings"]["work"]["origin"] == "default"
+    assert payload["providers"]["annotation"]["attributes"] == {"region": "eu-west-3"}
+    assert payload["providers"]["embeddings"]["provider"] == "local"
+
+
+def test_config_schema_prints_the_json_schema():
+    result = runner.invoke(app, ["config", "--schema"])
+    assert result.exit_code == 0
+    schema = json.loads(result.output)
+    assert schema["additionalProperties"] is False
+    assert {"pages", "embeddings", "tags", "annotation", "batch"} <= set(
+        schema["properties"]
+    )
+
+
+def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    db = str(tmp_path / "cli.duckdb")
+    runner.invoke(
+        app, ["index", str(docs), "--database", db, "--embeddings", "hashing"]
+    )
+    args = ["--database", db, "--embeddings", "hashing"]
+    status = json.loads(runner.invoke(app, ["status", "--sources", *args]).output)
+    old = json.loads(runner.invoke(app, ["report", *args]).output)
+    block = status["database"]
+    assert block["path"] == old["db_path"] and block["embeddings"] == old["backend"]
+    assert block["dimensions"] == old["dimensions"] and block["chunks"] == old["chunks"]
+    assert (
+        block["tag_fields"] == old["tag_fields"] and block["sources"] == old["sources"]
+    )
+    assert status["next"] == "duckdb-vectors search QUERY"
+
+
+def test_index_and_search_use_the_manifest_found_by_walking_up(tmp_path, monkeypatch):
+    base = _knowledge_base(tmp_path)
+    monkeypatch.chdir(base / "pages" / "deep")
+    indexed = runner.invoke(app, ["index"])
+    assert indexed.exit_code == 0, indexed.output
+    assert json.loads(indexed.output)["chunks"] >= 1
+    assert (base / "vectors.duckdb").exists()
+    hits = json.loads(runner.invoke(app, ["search", "analytical database"]).output)
+    assert hits and hits[0]["chunk"]["source"] == "intro.md"
+
+
+def test_index_without_folder_or_manifest_is_a_usage_error(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["index"])
+    assert result.exit_code == 2 and "FOLDER" in result.output
+
+
+def test_the_manifest_flag_overrides_the_walk_up_and_a_missing_one_fails(tmp_path):
+    result = runner.invoke(app, ["--manifest", str(tmp_path / "nope"), "status"])
+    assert result.exit_code == 2 and "not found" in result.output
+
+
+def test_environment_overrides_the_manifest_and_a_flag_overrides_both(
+    tmp_path, monkeypatch
+):
+    base = _knowledge_base(tmp_path, "top_k: 1\n")
+    runner.invoke(app, ["--manifest", str(base), "index"])
+    (base / "pages" / "second.md").write_text("# Two\n\nAnalytical database two.\n")
+    runner.invoke(app, ["--manifest", str(base), "index"])
+    base_args = ["--manifest", str(base), "search", "analytical database"]
+    assert len(json.loads(runner.invoke(app, base_args).output)) == 1
+    monkeypatch.setenv("DUCKDB_VECTORS_TOP_K", "2")
+    assert len(json.loads(runner.invoke(app, base_args).output)) == 2
+    flagged = runner.invoke(app, [*base_args, "--top-k", "1"])
+    assert len(json.loads(flagged.output)) == 1
+
+
+def test_mcp_with_a_manifest_passes_resolved_settings_to_run_stdio(
+    tmp_path, monkeypatch
+):
+    base = _knowledge_base(tmp_path, "top_k: 4\n")
+    seen = {}
+
+    def fake_run(settings, index_folder=None, recursive=False, manifest=None):
+        seen.update(settings=settings, index=index_folder)
+
+    monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
+    result = runner.invoke(app, ["--manifest", str(base), "mcp"])
+    assert result.exit_code == 0, result.output
+    settings = seen["settings"]
+    assert settings.backend == "local:hashing" and settings.top_k == 4
+    assert settings.db_path == str((base / "vectors.duckdb").resolve())

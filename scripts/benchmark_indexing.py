@@ -19,7 +19,8 @@ Run it from the repository root with the project venv:
     $ .venv/bin/python scripts/benchmark_indexing.py
     $ .venv/bin/python scripts/benchmark_indexing.py --files 1000
     $ .venv/bin/python scripts/benchmark_indexing.py --folder /path/to/docs
-    $ .venv/bin/python scripts/benchmark_indexing.py --backend hashing --json out.json
+    $ .venv/bin/python scripts/benchmark_indexing.py --embeddings hashing \\
+        --json out.json
 
 The embedding model is loaded before timing starts, so the figures exclude its
 one-time download and load. Nothing here is wired into the test suite.
@@ -40,7 +41,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from duckdb_vectors import VectorStore, index_folder  # noqa: E402
 
-DEFAULT_BACKEND = "fastembed:minishlab/potion-multilingual-128M"
+DEFAULT_BACKEND = "local:minishlab/potion-multilingual-128M"
 DEFAULT_FILES = 250
 SEED = 20261103
 
@@ -177,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         help=f"synthetic pages to generate (default: {DEFAULT_FILES})",
     )
     parser.add_argument(
-        "--backend",
+        "--embeddings",
         default=DEFAULT_BACKEND,
         help="embedding backend (default: the static fastembed model)",
     )

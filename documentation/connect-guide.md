@@ -44,7 +44,7 @@ For a framework that is not listed, open the store once at startup, call `query`
 ```python
 from duckdb_vectors import VectorStore
 
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 
 def retrieve_context(question: str, k: int = 5) -> str:
     hits = store.query(question, top_k=k)

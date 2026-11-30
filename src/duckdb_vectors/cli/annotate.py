@@ -1,0 +1,183 @@
+"""``annotate`` and the two ``move-tags-to-*`` commands."""
+
+from pathlib import Path
+
+import typer
+
+from duckdb_vectors.cli._app import app
+from duckdb_vectors.cli._common import (
+    NO_BATCH_OPTION,
+    OUTPUT_OPTION,
+    WORK_OPTION,
+    OutputFormat,
+    annotation_model,
+    batch_queue_for,
+    emit,
+    excluded,
+    exit_with,
+    pages_of,
+    say,
+    state_of,
+    usage_errors,
+    work_of,
+)
+
+
+@app.command()
+def annotate(
+    ctx: typer.Context,
+    check: bool = typer.Option(
+        False,
+        "--check",
+        help="List the pages whose crc is missing or stale, with no model call. "
+        "Exit 1 if there are any.",
+    ),
+    from_pack: Path | None = typer.Option(
+        None,
+        "--from-pack",
+        help="Apply the contexts of an earlier run (a contexts.json, maybe "
+        "gzipped) instead of calling the model.",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Write the contexts to the work folder only."
+    ),
+    force: bool = typer.Option(
+        False, "--force", help="Ignore the page crc and write every page again."
+    ),
+    no_batch: bool = NO_BATCH_OPTION,
+    write_to: str | None = typer.Option(
+        None,
+        "--write-to",
+        help="Where the contexts go: sidematter (default) or frontmatter.",
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="Generation model, as provider:model."
+    ),
+    workers: int | None = typer.Option(None, "--workers", help="Parallel requests."),
+    max_document_chars: int | None = typer.Option(
+        None,
+        "--max-document-chars",
+        help="For longer pages, send the opening and the section's neighbours.",
+    ),
+    work: str | None = WORK_OPTION,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Write the context of every section of each page and every page of each PDF.
+
+    A model reads each page once and writes the short context that situates each
+    section within it. Pages whose crc is current are skipped. With a `batch`
+    section and a bedrock: model, the requests run as batch jobs and the command
+    exits with status 3 until they are done: run it again.
+    """
+    from duckdb_vectors.annotation import annotate as annotation
+    from duckdb_vectors.annotation.documents import TARGETS
+    from duckdb_vectors.generation import Model
+
+    manifest = state_of(ctx).manifest()
+    folder = pages_of(ctx)
+    work_folder = work_of(ctx, work)
+    config = manifest.annotation if manifest else None
+    target = write_to or (config.write_to if config else "sidematter")
+    if target not in TARGETS:
+        raise typer.BadParameter("--write-to takes sidematter or frontmatter")
+    skip = excluded(ctx)
+    if check:
+        stale = annotation.stale_pages(folder, target, skip)
+        for name in stale:
+            typer.echo(name)
+        say(f"{len(stale)} pages without a current crc")
+        exit_with(1 if stale else 0)
+        return
+    if from_pack is not None:
+        with usage_errors():
+            code = annotation.apply_pack(
+                folder, work_folder, from_pack, dry_run, target
+            )
+        exit_with(code)
+        return
+    spec, attributes = annotation_model(ctx, model)
+    chars = max_document_chars or (config.max_document_chars if config else None)
+    count = workers or (config.workers if config else 8)
+    queue = batch_queue_for(ctx, spec, no_batch, work_folder)
+
+    def run(active) -> dict:
+        with usage_errors():
+            return annotation.annotate(
+                folder,
+                work_folder,
+                Model(spec, batch=active, attributes=attributes),
+                workers=count,
+                max_document_chars=chars,
+                force=force,
+                write_to=target,
+                dry_run=dry_run,
+                exclude=skip,
+            )
+
+    if queue is None:
+        report: dict | None = run(None)
+    else:
+        from duckdb_vectors.batch import run_batched
+
+        with usage_errors():
+            batch = manifest.require_batch() if manifest else None
+        assert batch is not None
+        report, code = run_batched(
+            queue,
+            batch,
+            run,
+            default_region=attributes.get("region", "eu-central-1"),
+        )
+        if report is None:
+            exit_with(code)
+            return
+    emit(report, output)
+
+
+def _move(ctx: typer.Context, reverse: bool, dry_run: bool, output: OutputFormat):
+    from duckdb_vectors.annotation.move_tags import migrate
+
+    folder = pages_of(ctx)
+    report = migrate(folder, reverse, dry_run, excluded(ctx))
+    verb = "would move" if dry_run else "moved"
+    for name, keys in report["moved"].items():
+        say(f"{verb} {', '.join(keys)}: {name}")
+    for name, found in report["collisions"].items():
+        say(f"collision, page left unchanged: {name}: {', '.join(found)}")
+    say(
+        f"{len(report['moved'])} pages {verb.replace('would move', 'to move')}, "
+        f"{len(report['collisions'])} collisions, {report['unchanged']} unchanged"
+    )
+    emit(report, output)
+    exit_with(1 if report["collisions"] else 0)
+
+
+@app.command("move-tags-to-sidematter")
+def move_tags_to_sidematter(
+    ctx: typer.Context,
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Report what would move, write nothing."
+    ),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Move generated keys from the front matter of each page into its sidematter.
+
+    The keys are retrieval, sections and crc. A collision leaves that page
+    unchanged and exits with status 1.
+    """
+    _move(ctx, False, dry_run, output)
+
+
+@app.command("move-tags-to-frontmatter")
+def move_tags_to_frontmatter(
+    ctx: typer.Context,
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Report what would move, write nothing."
+    ),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Move generated keys from the sidematter of each page back into its front matter.
+
+    A collision leaves that page unchanged and exits with status 1.
+    """
+    _move(ctx, True, dry_run, output)

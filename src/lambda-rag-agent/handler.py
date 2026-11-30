@@ -17,7 +17,7 @@ from duckdb_vectors import VectorStore
 
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 RAG_MODEL_ID = os.environ.get("RAG_MODEL_ID", "us.amazon.nova-pro-v1:0")
-DB_PATH = os.environ.get("DUCKDB_VECTORS_DB_PATH", "vectors.duckdb")
+DB_PATH = os.environ.get("DUCKDB_VECTORS_DATABASE", "vectors.duckdb")
 TOP_K = int(os.environ.get("PING_TOP_K", "5"))
 
 # Opened once per execution environment, reused across warm invocations.

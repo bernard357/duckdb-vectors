@@ -23,7 +23,7 @@ COPY src/containerized-agent/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY src/containerized-agent/agent.py .
 COPY documentation/ ./documentation/
-RUN python agent.py --index ./documentation --db /build/vectors.duckdb
+RUN python agent.py --index ./documentation --database /build/vectors.duckdb
 
 FROM python:3.12-slim AS runtime
 WORKDIR /app
@@ -34,6 +34,6 @@ COPY src/containerized-agent/agent.py .
 COPY --from=builder /build/vectors.duckdb /app/vectors.duckdb
 # Carry the downloaded fastembed model so the container needs no network.
 COPY --from=builder /opt/fastembed_cache /opt/fastembed_cache
-ENV DUCKDB_VECTORS_DB_PATH=/app/vectors.duckdb
-ENTRYPOINT ["python", "agent.py", "--db", "/app/vectors.duckdb"]
+ENV DUCKDB_VECTORS_DATABASE=/app/vectors.duckdb
+ENTRYPOINT ["python", "agent.py", "--database", "/app/vectors.duckdb"]
 CMD ["what is duckdb-vectors?"]

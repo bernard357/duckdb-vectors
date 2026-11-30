@@ -8,15 +8,15 @@ once the model is baked into the image. Hand the retrieved chunks to an LLM to
 generate prose answers; swap ``backend`` for ``bedrock:titan`` for cloud
 embedding.
 
-Build-time:  python agent.py --index <docs-folder> --db <file>
-Query-time:  python agent.py --db <file> "your question"
+Build-time:  python agent.py --index <docs-folder> --database <file>
+Query-time:  python agent.py --database <file> "your question"
 """
 
 import argparse
 
 from duckdb_vectors import VectorStore, index_folder
 
-BACKEND = "fastembed:minishlab/potion-multilingual-128M"
+BACKEND = "local:minishlab/potion-multilingual-128M"
 
 
 def build_index(docs: str, db_path: str) -> None:
@@ -99,7 +99,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="duckdb-vectors doc agent")
     parser.add_argument("question", nargs="?", help="Question to answer.")
     parser.add_argument("--index", help="Folder of markdown to index.")
-    parser.add_argument("--db", default="vectors.duckdb", help="DuckDB file.")
+    parser.add_argument("--database", default="vectors.duckdb", help="DuckDB file.")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--chat", action="store_true", help="Interactive chat loop.")
     args = parser.parse_args()

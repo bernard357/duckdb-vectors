@@ -1,0 +1,85 @@
+"""Pages and PDF files as the annotation commands read them: front matter, crc."""
+
+from duckdb_vectors.annotation import documents as curation
+from duckdb_vectors.annotation.documents import (
+    read_front_matter,
+    set_front_matter_key,
+)
+
+
+def test_set_front_matter_key_rewrites_only_that_key():
+    page = "---\ntitle: A\nretrieval:\n  old: 1\nowner: bob\n---\n# A\n\nBody.\n"
+    updated = set_front_matter_key(page, "retrieval", {"product": "Cedar"})
+    assert read_front_matter(updated) == {
+        "title": "A",
+        "owner": "bob",
+        "retrieval": {"product": "Cedar"},
+    }
+    assert updated.endswith("# A\n\nBody.\n")
+    assert read_front_matter(set_front_matter_key(updated, "retrieval", None)) == {
+        "title": "A",
+        "owner": "bob",
+    }
+    assert set_front_matter_key("# A\n", "k", 1).startswith("---\nk: 1\n---\n")
+
+
+def test_page_crc_ignores_front_matter_line_endings_and_trailing_space():
+    from duckdb_vectors.annotation.documents import page_crc, set_crc
+
+    plain = "---\ntitle: A\n---\nHello  \nWorld\n"
+    assert page_crc(plain) == page_crc("Hello\r\nWorld")
+    assert page_crc(plain) == page_crc("---\ntitle: B\n---\nHello\nWorld\n")
+    assert page_crc(plain) != page_crc("Hello\nWorld!")
+    value = page_crc(plain)
+    assert len(value) == 8 and int(value, 16) >= 0
+    stamped = set_crc(plain)
+    assert read_front_matter(stamped) == {"title": "A", "crc": value}
+    assert page_crc(stamped) == value
+
+
+def test_write_sidematter_creates_updates_and_deletes_the_file(tmp_path):
+    from duckdb_vectors.annotation.documents import read_target, write_sidematter
+
+    page = tmp_path / "a.md"
+    page.write_text("# A\n\nBody.\n")
+    side = tmp_path / "a.md.sidematter.yaml"
+    assert write_sidematter(page, {"crc": "0123abcd", "owner": "me"}) is True
+    assert write_sidematter(page, {"crc": "0123abcd"}) is False  # nothing changes
+    assert read_target(page, "sidematter") == {"crc": "0123abcd", "owner": "me"}
+    write_sidematter(page, {"crc": None})
+    assert read_target(page, "sidematter") == {"owner": "me"}
+    write_sidematter(page, {"owner": None})
+    assert not side.exists()
+    assert page.read_text() == "# A\n\nBody.\n"
+
+
+def test_is_current_reads_the_stored_crc_it_is_given():
+    from duckdb_vectors.annotation.documents import is_current, page_crc
+
+    text = "---\ncrc: 00000000\n---\nBody.\n"
+    assert is_current(text, True) is False  # the front matter crc is stale
+    assert is_current(text, True, page_crc(text)) is True  # the sidematter's
+    assert is_current(text, True, "") is False  # no crc in the sidematter
+    assert is_current(text, False, page_crc(text)) is False  # tags missing
+
+
+def test_documents_lists_markdown_and_pdf_files(kb_pdf):
+    (kb_pdf / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    names = [p.name for p in curation.documents(kb_pdf)]
+    assert names == ["annual-report.pdf", "notes.md"]
+    assert [p.name for p in curation.pages(kb_pdf)] == ["notes.md"]
+
+
+def test_pdf_page_texts_reads_each_page_through_the_pdf_chunker(kb_pdf):
+    texts = curation.pdf_page_texts(kb_pdf / "annual-report.pdf")
+    assert list(texts) == [1, 2, 3]
+    assert "Beacon Annual Report" in texts[1] and "thirty days" in texts[3]
+
+
+def test_document_crc_hashes_the_bytes_of_a_pdf_and_the_body_of_a_page(kb_pdf):
+    pdf = kb_pdf / "annual-report.pdf"
+    assert curation.document_crc(pdf) == curation.file_crc(pdf)
+    assert len(curation.file_crc(pdf)) == 8
+    page = kb_pdf / "notes.md"
+    page.write_text("---\ntitle: x\n---\nBody\n", encoding="utf-8")
+    assert curation.document_crc(page) == curation.page_crc("Body\n")

@@ -21,7 +21,8 @@ import argparse
 import json
 from pathlib import Path
 
-from development.metrics import holm
+from duckdb_vectors.embedders.registry import canonical_embeddings
+from duckdb_vectors.evaluation.metrics import holm
 
 PRIMARY = "context:both"
 MODE = "hybrid"
@@ -31,11 +32,9 @@ MIN_EMBEDDERS = 2
 MAX_TIME_GROWTH = 0.20
 DEFAULT_EMBEDDER = "potion-256"
 SHORT = {
-    "fastembed:minishlab/potion-multilingual-128M": "potion-256",
-    "fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": (
-        "MiniLM-384"
-    ),
-    "fastembed:BAAI/bge-small-en-v1.5": "bge-small-384",
+    "local:minishlab/potion-multilingual-128M": "potion-256",
+    "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": ("MiniLM-384"),
+    "local:BAAI/bge-small-en-v1.5": "bge-small-384",
 }
 
 
@@ -67,11 +66,11 @@ def decisions(reports: list[dict]) -> dict[str, bool]:
 
 
 def key(report: dict) -> str:
-    return f"{report['corpus']} / {SHORT.get(report['backend'], report['backend'])}"
+    return f"{report['corpus']} / {embedder_of(report)}"
 
 
 def embedder_of(report: dict) -> str:
-    return SHORT.get(report["backend"], report["backend"])
+    return SHORT.get(canonical_embeddings(report["backend"]), report["backend"])
 
 
 def tests(reports: list[dict], conditions: list[str]) -> dict[str, dict]:

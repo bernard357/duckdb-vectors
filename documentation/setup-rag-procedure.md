@@ -45,7 +45,7 @@ Index the folder into a DuckDB file. Choose a chunking strategy and an
 embedding backend:
 
 ```shell
-$ duckdb-vectors index ./documentation --recursive --backend fastembed:minishlab/potion-multilingual-128M
+$ duckdb-vectors index ./documentation --recursive --embeddings local:minishlab/potion-multilingual-128M
 ```
 
 - __Chunking options.__ Indexing dispatches each file through the composite
@@ -53,9 +53,9 @@ $ duckdb-vectors index ./documentation --recursive --backend fastembed:minishlab
   splits markdown on headings and windows long sections to ~300 words, and the
   `PdfChunker` handles PDFs per page. Supply a custom `Chunker` (any object with
   `chunk(text, source)`) for other formats or sizes.
-- __Embedding options.__ `fastembed:minishlab/potion-multilingual-128M`
+- __Embedding options.__ `local:minishlab/potion-multilingual-128M`
   (offline, 256-dim static multilingual) is the default and the minimum viable
-  setup for real relevance; other `fastembed:` tiers and `hf:<repo-id>` trade
+  setup for real relevance; other `local:` tiers and `huggingface:<repo-id>` trade
   size for relevance, and `bedrock:titan` embeds through Bedrock. (`hashing` is a deterministic, dependency-free fixture for
   tests and CI, not for relevance.) Re-running the index only re-embeds changed
   chunks (ETag reuse) and prunes chunks for deleted files.
@@ -63,7 +63,7 @@ $ duckdb-vectors index ./documentation --recursive --backend fastembed:minishlab
 Confirm the result:
 
 ```shell
-$ duckdb-vectors report
+$ duckdb-vectors status
 ```
 
 ## Step 4: integrate in agentic software
@@ -74,7 +74,7 @@ serving, retrieve per request, and hand the chunks to your LLM:
 ```python
 from duckdb_vectors import VectorStore
 
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 
 
 def answer(question: str) -> str:

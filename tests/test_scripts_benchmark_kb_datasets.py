@@ -2,9 +2,7 @@
 
 import json
 
-from development.curation import (
-    chunk_folder,
-)
+from duckdb_vectors.evaluation.support import chunk_folder
 
 
 def test_anthropic_pages_map_every_published_chunk_to_its_section(

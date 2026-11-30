@@ -47,9 +47,52 @@ def test_registry_raises_on_unknown():
         resolve_embedder("does-not-exist")
 
 
-def test_registry_raises_on_removed_local_backend():
-    with pytest.raises(ValueError, match="Unknown embedding backend 'local'"):
-        resolve_embedder("local")
+def test_local_prefix_resolves_like_fastembed():
+    local = resolve_embedder("local:BAAI/bge-small-en-v1.5")
+    legacy = resolve_embedder("fastembed:BAAI/bge-small-en-v1.5")
+    assert type(local) is type(legacy) is FastembedEmbedder
+    assert local.model_identifier == legacy.model_identifier
+    assert local.model_identifier == "fastembed:BAAI/bge-small-en-v1.5"
+    assert resolve_embedder("local").model_identifier == f"fastembed:{DEFAULT_MODEL}"
+
+
+def test_local_hashing_resolves_like_hashing():
+    assert resolve_embedder("local:hashing").model_identifier == (
+        resolve_embedder("hashing").model_identifier
+    )
+    assert resolve_embedder("local:hashing:128").dimensions == 128
+
+
+def test_huggingface_prefix_resolves_like_hf():
+    modern = resolve_embedder("huggingface:Qwen/Qwen3-Embedding-0.6B")
+    legacy = resolve_embedder("hf:Qwen/Qwen3-Embedding-0.6B")
+    assert type(modern) is type(legacy) is HuggingFaceEmbedder
+    assert modern.model_identifier == legacy.model_identifier
+    assert modern.model_identifier == "hf:Qwen/Qwen3-Embedding-0.6B"
+
+
+def test_huggingface_prefix_requires_a_repository():
+    with pytest.raises(ValueError, match="requires a repository id"):
+        resolve_embedder("huggingface")
+
+
+def test_attributes_reach_only_factories_that_declare_them():
+    seen = {}
+
+    def with_attributes(variant, attributes=None):
+        seen.update(attributes or {})
+        return HashingEmbedder(dimensions=8)
+
+    register_embedder("attr-backend", with_attributes)
+    register_embedder("plain-backend", lambda variant: HashingEmbedder(dimensions=8))
+    resolve_embedder("attr-backend", {"region": "eu-west-3"})
+    resolve_embedder("plain-backend", {"region": "eu-west-3"})
+    assert seen == {"region": "eu-west-3"}
+
+
+def test_bedrock_attributes_set_the_region():
+    embedder = resolve_embedder("bedrock:titan", {"region": "eu-west-3"})
+    assert embedder._region_name == "eu-west-3"
 
 
 def test_contributor_registration_hook():
@@ -76,7 +119,7 @@ def test_fastembed_model_identifier_prefix():
 
 
 def test_default_backend_resolves_to_potion_multilingual():
-    assert DEFAULT_BACKEND == "fastembed:minishlab/potion-multilingual-128M"
+    assert DEFAULT_BACKEND == "local:minishlab/potion-multilingual-128M"
 
 
 def test_mean_pool_weights_by_attention_mask():

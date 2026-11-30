@@ -1,0 +1,372 @@
+"""The ``.duckdb-vectors.yaml`` manifest of a knowledge base.
+
+A knowledge base is a folder of pages and the database built from them. Its
+optional manifest holds the settings that every command would otherwise take as
+flags. The models are strict (``extra="forbid"``), so a misspelled key fails
+with its key path and the path of the file.
+
+``load_manifest`` substitutes ``${VAR}`` references on the raw YAML tree, then
+validates and resolves paths against the folder of the manifest. A variable
+that is missing and has no default is kept as a placeholder and fails only when
+the back-end that uses it is active (see :meth:`Manifest.attributes`).
+"""
+
+import json
+import os
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    PrivateAttr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+from duckdb_vectors.tagging import parse_tag_fields
+
+MANIFEST_NAME = ".duckdb-vectors.yaml"
+MANIFEST_ENV = "DUCKDB_VECTORS_MANIFEST"
+DEFAULT_EMBEDDINGS = "local:minishlab/potion-multilingual-128M"
+GENERATION_PROVIDERS = ("bedrock", "anthropic", "openai", "fake")
+SECRET_SUFFIXES = ("_api_key", "_token")
+_VARIABLE = re.compile(
+    r"\$\$\{|\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<default>[^}]*))?\}"
+)
+_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
+
+
+class ManifestError(ValueError):
+    """The manifest is missing, malformed or incomplete.
+
+    The message names the file and, when it applies, the key path.
+    """
+
+
+def parse_model_spec(spec: str) -> tuple[str, str]:
+    """Split a ``provider:model`` string into its two parts.
+
+    A bare name (``hashing``, ``fake``) has an empty model. Raises
+    ``ValueError`` for an empty provider.
+    """
+    provider, _, model = spec.partition(":")
+    if not provider.strip():
+        raise ValueError(f"expected 'provider:model', got {spec!r}")
+    return provider.strip(), model.strip()
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EmbeddingsConfig(_Strict):
+    """The ``embeddings`` section: a model and the attributes of its provider."""
+
+    model: str = DEFAULT_EMBEDDINGS
+    huggingface_token: str | None = None
+    bedrock_region: str | None = None
+    bedrock_profile: str | None = None
+
+    @field_validator("model")
+    @classmethod
+    def _model(cls, value: str) -> str:
+        parse_model_spec(value)
+        return value
+
+
+class TagsConfig(_Strict):
+    """The ``tags`` section: tags embedded with each chunk."""
+
+    fields: list[str] = []
+    bm25: bool = False
+
+    @field_validator("fields")
+    @classmethod
+    def _fields(cls, value: list[str]) -> list[str]:
+        parse_tag_fields(value)
+        return value
+
+
+class AnnotationConfig(_Strict):
+    """The ``annotation`` section: the generation model and its provider."""
+
+    model: str | None = None
+    bedrock_region: str | None = None
+    bedrock_profile: str | None = None
+    anthropic_api_key: str | None = None
+    anthropic_base_url: str | None = None
+    openai_api_key: str | None = None
+    openai_base_url: str | None = None
+    write_to: Literal["sidematter", "frontmatter"] = "sidematter"
+    workers: int = 8
+    max_document_chars: int | None = None
+
+    @field_validator("model")
+    @classmethod
+    def _model(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        provider, _ = parse_model_spec(value)
+        if provider not in GENERATION_PROVIDERS:
+            known = ", ".join(GENERATION_PROVIDERS)
+            raise ValueError(f"unknown provider {provider!r}; use one of: {known}")
+        return value
+
+
+class BatchConfig(_Strict):
+    """The ``batch`` section: where Bedrock batch jobs read and write."""
+
+    bedrock_bucket: str | None = None
+    bedrock_role_arn: str | None = None
+
+
+class Manifest(_Strict):
+    """The manifest of a knowledge base, schema version 1."""
+
+    version: Literal[1] = 1
+    pages: str = "."
+    recursive: bool = True
+    database: str = "vectors.duckdb"
+    work: str = ".duckdb-vectors"
+    top_k: int = 20
+    embeddings: EmbeddingsConfig = EmbeddingsConfig()
+    tags: TagsConfig = TagsConfig()
+    annotation: AnnotationConfig = AnnotationConfig()
+    batch: BatchConfig | None = None
+
+    _path: Path | None = PrivateAttr(default=None)
+    _explicit: frozenset[str] = PrivateAttr(default=frozenset())
+    _unresolved: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _shorthand(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(data.get("embeddings"), str):
+            data = {**data, "embeddings": {"model": data["embeddings"]}}
+        return data
+
+    @field_validator("top_k")
+    @classmethod
+    def _top_k(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("must be at least 1")
+        return value
+
+    @property
+    def path(self) -> Path | None:
+        """The file that this manifest was loaded from."""
+        return self._path
+
+    @property
+    def folder(self) -> Path:
+        """The folder of the manifest, which every path is relative to."""
+        return self._path.parent if self._path else Path.cwd()
+
+    @property
+    def explicit(self) -> frozenset[str]:
+        """The dotted key paths that the file sets, such as ``tags.fields``."""
+        return self._explicit
+
+    def origin(self, key: str) -> str:
+        """Return ``"manifest"`` when the file sets ``key``, else ``"default"``."""
+        return "manifest" if key in self._explicit else "default"
+
+    def attributes(self, section: str, spec: str | None = None) -> dict[str, str]:
+        """Return the provider attributes that are active in ``section``.
+
+        The prefix of the section model selects the provider, and only the
+        attributes named ``<provider>_<attribute>`` are returned. Attributes of
+        other providers are validated and ignored. ``spec`` replaces the model
+        of the section, for a model overridden by a flag or the environment. A
+        variable that is missing and has no default fails here, naming the
+        variable and the key.
+        """
+        config = getattr(self, section)
+        spec = spec or config.model
+        if spec is None:
+            return {}
+        provider, _ = parse_model_spec(spec)
+        prefix = f"{provider}_"
+        active = {}
+        for name in type(config).model_fields:
+            value = getattr(config, name)
+            if name.startswith(prefix) and value is not None:
+                key = f"{section}.{name}"
+                if key in self._unresolved:
+                    raise ManifestError(
+                        f"{self._path}: {key}: the environment variable "
+                        f"{self._unresolved[key]} is not set"
+                    )
+                active[name[len(prefix) :]] = value
+        return active
+
+    def require_batch(self) -> BatchConfig | None:
+        """Return the ``batch`` section, failing on an unresolved variable."""
+        for key, variable in self._unresolved.items():
+            if key.startswith("batch."):
+                raise ManifestError(
+                    f"{self._path}: {key}: the environment variable "
+                    f"{variable} is not set"
+                )
+        return self.batch
+
+
+def substitute(value: Any, env: Mapping[str, str], where: str, missing: dict) -> Any:
+    """Substitute ``${VAR}`` and ``${VAR:-default}`` in every string of a tree.
+
+    ``$${`` writes a literal ``${``, and the ``$.`` of tag specs is untouched. A
+    variable that is missing and has no default stays as a placeholder, and is
+    recorded in ``missing`` under the key path ``where``.
+    """
+    if isinstance(value, dict):
+        return {
+            key: substitute(item, env, f"{where}.{key}" if where else key, missing)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            substitute(item, env, f"{where}[{index}]", missing)
+            for index, item in enumerate(value)
+        ]
+    if not isinstance(value, str):
+        return value
+
+    def replace(match: re.Match[str]) -> str:
+        if match.group(0) == "$${":
+            return "${"
+        name = match.group("name")
+        if name in env:
+            return env[name]
+        if match.group("default") is not None:
+            return match.group("default")
+        missing[where] = name
+        return match.group(0)
+
+    return _VARIABLE.sub(replace, value)
+
+
+def _raw_secrets(tree: Any, where: str = "") -> None:
+    """Refuse a literal in a key that ends in ``_api_key`` or ``_token``."""
+    if isinstance(tree, dict):
+        for key, item in tree.items():
+            path = f"{where}.{key}" if where else str(key)
+            if str(key).endswith(SECRET_SUFFIXES) and item is not None:
+                if not (isinstance(item, str) and _REFERENCE.fullmatch(item)):
+                    raise ManifestError(
+                        f"{path}: accepts only a ${{VAR}} reference, "
+                        "never a literal secret"
+                    )
+            _raw_secrets(item, path)
+
+
+def _explicit_keys(tree: Any, where: str = "") -> set[str]:
+    keys: set[str] = set()
+    if isinstance(tree, dict):
+        for key, item in tree.items():
+            path = f"{where}.{key}" if where else str(key)
+            keys.add(path)
+            keys |= _explicit_keys(item, path)
+    return keys
+
+
+def _resolve_paths(manifest: Manifest, folder: Path) -> None:
+    for name in ("pages", "database", "work"):
+        setattr(manifest, name, str((folder / getattr(manifest, name)).resolve()))
+
+
+def find_manifest(
+    flag: str | os.PathLike[str] | None = None,
+    env: Mapping[str, str] | None = None,
+    start: Path | None = None,
+) -> Path | None:
+    """Return the manifest file to use, or ``None``.
+
+    The order is the ``flag`` (a file, or a folder that holds the manifest),
+    then ``DUCKDB_VECTORS_MANIFEST``, then a walk up from ``start`` (default:
+    the current folder) to the filesystem root, as git finds ``.git``.
+    """
+    env = os.environ if env is None else env
+    for given in (flag, env.get(MANIFEST_ENV)):
+        if given:
+            path = Path(given).expanduser()
+            path = path / MANIFEST_NAME if path.is_dir() else path
+            if not path.is_file():
+                raise ManifestError(f"{path}: manifest not found")
+            return path.resolve()
+    here = (start or Path.cwd()).resolve()
+    for folder in (here, *here.parents):
+        candidate = folder / MANIFEST_NAME
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _format_errors(error: ValidationError, path: Path) -> str:
+    lines = []
+    for item in error.errors():
+        key = ".".join(str(part) for part in item["loc"]) or "(manifest)"
+        lines.append(f"{path}: {key}: {item['msg']}")
+    return "\n".join(lines)
+
+
+def load_manifest(
+    path: str | os.PathLike[str], env: Mapping[str, str] | None = None
+) -> Manifest:
+    """Load, substitute, validate and resolve the manifest at ``path``.
+
+    ``path`` is a manifest file or a folder that holds one. Raises
+    :class:`ManifestError` with the file path and the key path on any problem.
+    """
+    env = os.environ if env is None else env
+    file = Path(path).expanduser()
+    file = file / MANIFEST_NAME if file.is_dir() else file
+    if not file.is_file():
+        raise ManifestError(f"{file}: manifest not found")
+    try:
+        raw = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as error:
+        raise ManifestError(f"{file}: not valid YAML: {error}") from error
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{file}: the manifest must be a mapping of keys")
+    try:
+        _raw_secrets(raw)
+    except ManifestError as error:
+        raise ManifestError(f"{file}: {error}") from error
+    missing: dict[str, str] = {}
+    tree = substitute(raw, env, "", missing)
+    try:
+        manifest = Manifest.model_validate(tree)
+    except ValidationError as error:
+        raise ManifestError(_format_errors(error, file)) from error
+    explicit = _explicit_keys(raw)
+    if isinstance(raw.get("embeddings"), str):
+        explicit = (explicit - {"embeddings"}) | {"embeddings.model"}
+    manifest._path = file.resolve()
+    manifest._explicit = frozenset(explicit)
+    manifest._unresolved = missing
+    _resolve_paths(manifest, file.resolve().parent)
+    return manifest
+
+
+def json_schema() -> dict[str, Any]:
+    """Return the JSON Schema of the manifest, for editors and ``config --schema``."""
+    schema = Manifest.model_json_schema()
+    embeddings = schema["properties"]["embeddings"]
+    embeddings.pop("default", None)
+    schema["properties"]["embeddings"] = {
+        "anyOf": [{"type": "string"}, embeddings],
+        "description": "A model string, or a section with a model and attributes.",
+    }
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["title"] = "duckdb-vectors manifest"
+    return schema
+
+
+def json_schema_text() -> str:
+    """Return :func:`json_schema` as indented JSON text."""
+    return json.dumps(json_schema(), indent=2) + "\n"

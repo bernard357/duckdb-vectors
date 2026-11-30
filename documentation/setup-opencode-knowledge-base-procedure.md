@@ -53,7 +53,7 @@ Open `~/.config/opencode/opencode.json` and add an entry under `mcp.servers`, ne
           "--index",
           "/Users/you/Public/engineering-brain/documentation",
           "--recursive",
-          "--db",
+          "--database",
           "/Users/you/.config/opencode/knowledge/engineering-brain.duckdb"
         ],
         "cwd": "/Users/you/.config/opencode/knowledge",
@@ -106,7 +106,7 @@ With the default Code Mode, the agent does not call `search` as a separate tool.
 You can also check the index without OpenCode:
 
 ```shell
-$ uvx duckdb-vectors report --db /Users/you/.config/opencode/knowledge/engineering-brain.duckdb
+$ uvx duckdb-vectors status --database /Users/you/.config/opencode/knowledge/engineering-brain.duckdb
 ```
 
 ## First start

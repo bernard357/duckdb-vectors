@@ -16,20 +16,24 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from development.curation import DEFAULT_MODEL, DEFAULT_REGION, Model, load_prompt
 from development.datasets import Dataset, load_anthropic
 from development.paths import BENCHMARK_CACHE
+from duckdb_vectors.generation import Model, load_prompt
 
 BlocksInvoke = Callable[[str, list[dict]], str]
 _CACHE = BENCHMARK_CACHE
 _SPLIT = "Here is the chunk we want to situate"
 
 
+DEFAULT_MODEL = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
+DEFAULT_REGION = "eu-central-1"
+
+
 def make_bedrock_blocks_invoke(
     model_id: str = DEFAULT_MODEL, region: str = DEFAULT_REGION, session=None
 ) -> BlocksInvoke:
     """``invoke(system, content_blocks) -> text`` through the Converse API."""
-    model = Model(model_id, region, session=session)
+    model = Model(f"bedrock:{model_id}", attributes={"region": region}, session=session)
     return lambda system, blocks: model(system, blocks, 300)
 
 

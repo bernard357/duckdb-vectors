@@ -1,0 +1,220 @@
+"""What every command of the command line shares.
+
+The root callback records the ``--manifest`` flag in a :class:`State`; a command
+asks the state for the manifest, which is found and loaded once. Options that
+more than one command takes are declared here, once, and the deprecated
+spellings ``--db`` and ``--backend`` are hidden aliases.
+"""
+
+import json as json_module
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+import typer
+import yaml
+
+from duckdb_vectors.config import Settings, resolve_setting
+from duckdb_vectors.manifest import (
+    Manifest,
+    ManifestError,
+    find_manifest,
+    load_manifest,
+)
+
+
+class OutputFormat(StrEnum):
+    """Structured output formats accepted by ``--output`` (default json)."""
+
+    json = "json"
+    yaml = "yaml"
+
+
+@dataclass
+class State:
+    """The context of one run: the ``--manifest`` flag and the loaded manifest."""
+
+    manifest_flag: str | None = None
+    _manifest: Manifest | None = field(default=None, repr=False)
+    _loaded: bool = False
+
+    def manifest(self) -> Manifest | None:
+        """The manifest in use, found by flag, environment or walk up, or ``None``."""
+        if not self._loaded:
+            path = find_manifest(self.manifest_flag)
+            self._manifest = load_manifest(path) if path else None
+            self._loaded = True
+        return self._manifest
+
+
+OUTPUT_OPTION = typer.Option(
+    OutputFormat.json, "--output", help="Structured output format: json or yaml."
+)
+DATABASE_OPTION = typer.Option(None, "--database", help="DuckDB file path.")
+EMBEDDINGS_OPTION = typer.Option(
+    None, "--embeddings", help="Embeddings model, such as local:BAAI/bge-small-en-v1.5."
+)
+DB_ALIAS = typer.Option(None, "--db", hidden=True, help="Deprecated: --database.")
+BACKEND_ALIAS = typer.Option(
+    None, "--backend", hidden=True, help="Deprecated: --embeddings."
+)
+TAG_FIELDS_OPTION = typer.Option(
+    None,
+    "--tag-field",
+    help=(
+        "Tag to embed with each chunk, as 'label: $.path' read from the "
+        "frontmatter or sidematter file. Repeat for several tags."
+    ),
+)
+TAG_BM25_OPTION = typer.Option(
+    None,
+    "--tag-bm25/--no-tag-bm25",
+    help="Also match the tags in keyword search (default: DUCKDB_VECTORS_TAG_BM25).",
+)
+WORK_OPTION = typer.Option(
+    None, "--work", help="Work folder for caches, questions and results."
+)
+NO_BATCH_OPTION = typer.Option(
+    False, "--no-batch", help="Send the requests online for this run."
+)
+
+
+def state_of(ctx: typer.Context) -> State:
+    """The :class:`State` of the run."""
+    if not isinstance(ctx.obj, State):
+        ctx.obj = State()
+    return ctx.obj
+
+
+def emit(data: object, output: OutputFormat) -> None:
+    """Print ``data`` as JSON (default) or YAML on stdout.
+
+    Both formats serialize the same plain data, so they never diverge.
+    """
+    if output is OutputFormat.yaml:
+        typer.echo(yaml.safe_dump(data, sort_keys=False, allow_unicode=True).rstrip())
+    else:
+        typer.echo(json_module.dumps(data, indent=2, default=str))
+
+
+def say(message: str) -> None:
+    """Print progress or a hint on stderr."""
+    typer.echo(message, err=True)
+
+
+@contextmanager
+def usage_errors() -> Iterator[None]:
+    """Turn the errors a user can fix into a usage error with exit status 2."""
+    from duckdb_vectors.generation import MissingSdkError
+
+    try:
+        yield
+    except (ManifestError, MissingSdkError) as error:
+        raise typer.BadParameter(str(error)) from error
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+def first(*values: Any) -> Any:
+    """The first value that is not ``None``: a flag and its deprecated alias."""
+    return next((value for value in values if value is not None), None)
+
+
+def settings_for(
+    ctx: typer.Context,
+    database: str | None = None,
+    embeddings: str | None = None,
+    tag_fields: list[str] | None = None,
+    tag_bm25: bool | None = None,
+    top_k: int | None = None,
+) -> Settings:
+    """The :class:`Settings` of a command, with the manifest in use."""
+    with usage_errors():
+        return Settings(
+            db_path=database,
+            embeddings=embeddings,
+            tag_fields=tag_fields or None,
+            tag_bm25=tag_bm25,
+            top_k=top_k,
+            manifest=state_of(ctx).manifest(),
+        )
+
+
+def pages_of(ctx: typer.Context, folder: str | None = None) -> Path:
+    """The folder of pages: the argument, the environment or the manifest."""
+    manifest = state_of(ctx).manifest()
+    resolved = resolve_setting("pages", folder, manifest)
+    if resolved.origin == "default" and manifest is None:
+        raise typer.BadParameter(
+            "give the FOLDER of pages, or write a manifest with `duckdb-vectors init`"
+        )
+    return Path(resolved.value).expanduser()
+
+
+def work_of(ctx: typer.Context, work: str | None = None) -> Path:
+    """The work folder: the flag, the environment or the manifest."""
+    manifest = state_of(ctx).manifest()
+    return Path(resolve_setting("work", work, manifest).value).expanduser()
+
+
+def excluded(ctx: typer.Context, settings: Settings | None = None) -> tuple[Path, ...]:
+    """The files that are never indexed nor annotated: manifest, work, database."""
+    manifest = state_of(ctx).manifest()
+    paths = [work_of(ctx)]
+    if manifest is not None and manifest.path is not None:
+        paths.append(manifest.path)
+    database = (
+        settings.db_path
+        if settings is not None
+        else resolve_setting("database", None, manifest).value
+    )
+    paths += [Path(database), Path(f"{database}.wal")]
+    return tuple(path.resolve() for path in paths)
+
+
+def annotation_model(
+    ctx: typer.Context, model: str | None = None
+) -> tuple[str, dict[str, str]]:
+    """The generation model spec and its active provider attributes."""
+    manifest = state_of(ctx).manifest()
+    resolved = resolve_setting("annotation_model", model, manifest)
+    if not resolved.value:
+        raise typer.BadParameter(
+            "no generation model is configured. Set annotation.model in "
+            ".duckdb-vectors.yaml (run `duckdb-vectors init` to write one), for "
+            "example:\n  annotation:\n    model: bedrock:eu.anthropic."
+            "claude-haiku-4-5-20251001-v1:0\nor pass --model, or set "
+            "DUCKDB_VECTORS_ANNOTATION_MODEL. Use `fake` to try the path offline."
+        )
+    spec = str(resolved.value)
+    attributes = manifest.attributes("annotation", spec) if manifest else {}
+    return spec, attributes
+
+
+def batch_queue_for(
+    ctx: typer.Context, spec: str, no_batch: bool, work: Path
+) -> Any | None:
+    """A batch queue when the ``batch`` section is set and ``spec`` is Bedrock."""
+    manifest = state_of(ctx).manifest()
+    if no_batch or manifest is None or manifest.batch is None:
+        return None
+    if not spec.startswith("bedrock:"):
+        return None
+    from duckdb_vectors.batch import BatchQueue
+
+    return BatchQueue(work / "batch")
+
+
+def exit_with(code: int) -> None:
+    """Exit with ``code`` when it is not zero."""
+    if code:
+        raise typer.Exit(code)
+
+
+def environment_hint() -> str | None:
+    """The manifest named by the environment, for messages."""
+    return os.environ.get("DUCKDB_VECTORS_MANIFEST")

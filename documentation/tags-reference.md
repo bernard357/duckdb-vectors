@@ -119,7 +119,7 @@ The names `document` and `section` are reserved: they win over a front matter ke
 
 People write the best tags, because they know the words that searchers use. Use the front matter that already exists, and fill it in where it is sparse.
 
-A language model can derive more tags when pages have little front matter. Keep what it writes under its own key, such as `$.retrieval.product`, so that derived values never mix with tags written by people. The [generation procedure](generate-contextual-tags-procedure#option-derive-page-tags) explains how, and reports that on our pages derived page tags did not help. Agreement between two passes shows that a tag is consistent. It does not show that the tag helps, and only a run on your own questions does.
+A language model can write section contexts when pages have little front matter: `duckdb-vectors annotate` does it, and the [generation procedure](generate-contextual-tags-procedure) explains how. Keep what a model writes under its own key, `$.retrieval`, so that derived values never mix with tags written by people. Page-level tags that a model derived did not help on our pages, and the command was removed. Only a run on your own questions shows that a tag helps.
 
 ## How to control the tag vocabulary?
 

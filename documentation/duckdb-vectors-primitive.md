@@ -54,8 +54,8 @@ flowchart TD
     MCP[MCP server: stdio] --> Store
     Store[VectorStore] --> Chunker[Chunker]
     Store --> Embedder[Embedder registry]
-    Embedder --> Fastembed[fastembed: ONNX]
-    Embedder --> HF[hf: HuggingFace ONNX]
+    Embedder --> Fastembed[local: ONNX]
+    Embedder --> HF[huggingface: HuggingFace ONNX]
     Embedder --> Bedrock[bedrock:titan]
     Embedder --> Hashing[hashing: tests only]
     Store --> DB[(DuckDB file)]
@@ -76,7 +76,7 @@ A few deliberate choices shape how `duckdb-vectors` retrieves, and they are back
 - __No ANN index by default__: the schema is HNSW-ready (a fixed-size ARRAY column), but the default path is brute force, because measurement shows HNSW is not worth the recall and persistence cost at the package's target scale.
 - __Local embedding by default__ (offline, in-process); cloud embedding (Bedrock Titan) is opt-in.
 
-Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk index at the 256-dim default and ~105 ms over 100,000 chunks, fully in-process — versus a network round-trip for a hosted vector database. A first index of a 247-file documentation folder takes ~4 s, and a restart that finds nothing changed ~1 s. Model and dimension are the lever on both latency and storage: the static 256-dim default embeds the query in ~0.3 ms, while a larger `fastembed:` tier or an `hf:` model (the loader now runs real models like Qwen3-Embedding and EmbeddingGemma) trades speed and file size for relevance. Index size, query and indexing times, MCP serving, the per-model ladder, the HNSW comparison, and the network-versus-in-process boundary are answered in the [performance workbook](performance-workbook).
+Measured on a MacBook Pro M1 (2021): ~26 ms p50 retrieval over a 1,000-chunk index at the 256-dim default and ~105 ms over 100,000 chunks, fully in-process — versus a network round-trip for a hosted vector database. A first index of a 247-file documentation folder takes ~4 s, and a restart that finds nothing changed ~1 s. Model and dimension are the lever on both latency and storage: the static 256-dim default embeds the query in ~0.3 ms, while a larger `local:` tier or an `huggingface:` model (the loader now runs real models like Qwen3-Embedding and EmbeddingGemma) trades speed and file size for relevance. Index size, query and indexing times, MCP serving, the per-model ladder, the HNSW comparison, and the network-versus-in-process boundary are answered in the [performance workbook](performance-workbook).
 
 ## What are the building blocks?
 
@@ -87,10 +87,10 @@ Each block is small and replaceable. You can use the defaults or swap any one.
   `delete_vectors`), and the read path (`query`, `query_vectors`). It always
   opens writable, the same mode for building and serving an index.
 - __Embedder registry__ — turns a backend string into an embedder.
-  `fastembed:<model>` (bundled ONNX) is the default — the minimum viable setup
+  `local:<model>` (bundled ONNX) is the default — the minimum viable setup
   for users, defaulting to the 256-dim static multilingual
-  `minishlab/potion-multilingual-128M`; `hf:<repo-id>` loads any Hugging Face
-  ONNX repo (for example `hf:Qwen/Qwen3-Embedding-0.6B`); `bedrock:titan`
+  `minishlab/potion-multilingual-128M`; `huggingface:<repo-id>` loads any Hugging Face
+  ONNX repo (for example `huggingface:Qwen/Qwen3-Embedding-0.6B`); `bedrock:titan`
   embeds in the cloud; `hashing` is a deterministic, dependency-free fixture
   for tests and CI, not for relevance. Contributors add more with
   `register_embedder(name, factory)` without touching the core.

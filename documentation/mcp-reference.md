@@ -16,7 +16,7 @@ $ duckdb-vectors mcp                       # serve over stdio (reads a baked ind
 ```
 
 The server exposes two query-only tools, backed by a `VectorStore`
-resolved from the usual configuration (`--db` / `--backend` or the
+resolved from the usual configuration (`--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
@@ -40,7 +40,7 @@ toolsets:
     command: duckdb-vectors
     args: ["mcp"]
     env:
-      DUCKDB_VECTORS_DB_PATH: /app/vectors.duckdb
+      DUCKDB_VECTORS_DATABASE: /app/vectors.duckdb
 ```
 
 See the [Docker Agent guide](docker-agent-guide.md) for a complete, runnable
@@ -89,7 +89,7 @@ for cross-container use.
 ```json
 {
   "db_path": "vectors.duckdb",
-  "backend": "fastembed:minishlab/potion-multilingual-128M",
+  "backend": "local:minishlab/potion-multilingual-128M",
   "dimensions": 256,
   "chunks": 1204,
   "sources": ["faq/billing.md", "faq/limits.md"]

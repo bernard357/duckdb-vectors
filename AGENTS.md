@@ -49,7 +49,6 @@ duckdb-vectors/
 ├── src/duckdb_vectors/   # the package (src layout)
 │   ├── store.py          # the VectorStore API (hybrid vector + BM25, RRF fusion)
 │   ├── indexer.py        # folder → DuckDB index, with etag reuse
-│   ├── cli.py            # the duckdb-vectors CLI (index / report / search / mcp)
 │   ├── mcp_server.py     # the MCP-over-stdio server
 │   ├── config.py         # Settings / DUCKDB_VECTORS_* env
 │   ├── models.py         # Chunk / SearchResult pydantic models
@@ -57,14 +56,20 @@ duckdb-vectors/
 │   ├── py.typed          # ships type information
 │   ├── chunkers/         # pluggable chunkers (markdown, pdf, composite default)
 │   │                     # and the sidematter reader they share
-│   └── embedders/        # pluggable embedders (fastembed, hf, bedrock, hashing)
+│   ├── embedders/        # pluggable embedders (local, huggingface, bedrock, hashing)
+│   ├── manifest.py       # the .duckdb-vectors.yaml manifest: models, discovery, JSON Schema
+│   ├── cli/              # the flat duckdb-vectors command line, one module per family
+│   ├── generation/       # generation engines (bedrock, anthropic, openai, fake) and prompts
+│   ├── batch/            # Bedrock batch jobs for embeddings and generation
+│   ├── annotation/       # annotate, move-tags-to-*, front matter and sidematter helpers
+│   └── evaluation/       # questions, judging, audit, evaluate-retrieval, metrics
 ├── src/development/      # helpers shared by tests, benchmarks and scripts (not shipped)
 ├── src/<example>/        # runnable example agents: docker-rag-agent, lambda-rag-agent, ...
 ├── tests/                # pytest suite
 ├── documentation/        # the VitePress site
 ├── skills/               # agent skills (e.g. search-duckdb-vectors)
 ├── fixtures/             # passive data only: sample pages, PDFs, prompts, configs
-├── scripts/              # every command: benchmark_*.py, kb_*.py curation, maintenance
+├── scripts/              # benchmark_*.py, docs checks, end-to-end pings, maintenance
 ├── pyproject.toml        # metadata, deps, tag-driven version (hatch-vcs)
 └── Makefile              # the task toolbox
 ```
@@ -73,7 +78,7 @@ The tree names the load-bearing modules an agent routinely edits, not every leaf
 
 ## Retrieval quality
 
-A search that returns the right kind of passage from the wrong document is fixed in four layers, ordered by cost: project the metadata that already exists (`--tag-field`), measure on your own queries (`kb-evaluate`), generate contextual tags with a model (`kb-context`, written to sidematter files), and keep them fresh in continuous integration (`kb-context --check`). Start from `documentation/troubleshoot-retrieval-procedure.md`, which leads to the procedures of each layer. Sidematter and the reserved keys are defined once, in `documentation/tags-reference.md`; link to it and do not define them again.
+A search that returns the right kind of passage from the wrong document is fixed in four layers, ordered by cost: project the metadata that already exists (`--tag-field`), measure on your own queries (`evaluate-retrieval`), generate contextual tags with a model (`annotate`, written to sidematter files), and keep them fresh in continuous integration (`annotate --check`). The settings of a knowledge base live in its `.duckdb-vectors.yaml` manifest, defined once in `documentation/manifest-reference.md`. Start from `documentation/troubleshoot-retrieval-procedure.md`, which leads to the procedures of each layer. Sidematter and the reserved keys are defined once, in `documentation/tags-reference.md`; link to it and do not define them again.
 
 ## Pointers
 

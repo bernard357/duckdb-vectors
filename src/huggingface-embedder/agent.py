@@ -1,6 +1,6 @@
-"""Index and query with the core ``hf:`` Hugging Face ONNX backend.
+"""Index and query with the core ``huggingface:`` Hugging Face ONNX backend.
 
-The ``hf:<repo-id>`` backend loads any Hugging Face repository that ships ONNX
+The ``huggingface:<repo-id>`` backend loads any Hugging Face repository that ships ONNX
 weights and a ``tokenizer.json`` — here ``Qwen/Qwen3-Embedding-0.6B`` — through
 the ONNX runtime fastembed already vendors (no torch, no transformers). The
 loader mean-pools by default and switches to last-token pooling for Qwen3-style
@@ -10,15 +10,15 @@ The first run downloads the model from the Hugging Face Hub; later runs are
 offline from the local cache. Repos that do not publish ONNX weights are not
 loadable by this backend — pick a repo with an exported ``onnx/model.onnx``.
 
-Build-time:  python agent.py --index <docs-folder> --db <file>
-Query-time:  python agent.py --db <file> "your question"
+Build-time:  python agent.py --index <docs-folder> --database <file>
+Query-time:  python agent.py --database <file> "your question"
 """
 
 import argparse
 
 from duckdb_vectors import VectorStore, index_folder
 
-BACKEND = "hf:Qwen/Qwen3-Embedding-0.6B"
+BACKEND = "huggingface:Qwen/Qwen3-Embedding-0.6B"
 
 
 def build_index(docs: str, db_path: str) -> None:
@@ -63,10 +63,12 @@ def _print_hits(hits: list[dict]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="duckdb-vectors hf: backend demo")
+    parser = argparse.ArgumentParser(
+        description="duckdb-vectors huggingface: backend demo"
+    )
     parser.add_argument("question", nargs="?", help="Question to answer.")
     parser.add_argument("--index", help="Folder of markdown to index.")
-    parser.add_argument("--db", default="vectors.duckdb", help="DuckDB file.")
+    parser.add_argument("--database", default="vectors.duckdb", help="DuckDB file.")
     parser.add_argument("--top-k", type=int, default=5)
     args = parser.parse_args()
 

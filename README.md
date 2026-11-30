@@ -29,7 +29,7 @@ Index a folder of Markdown and PDF files into one DuckDB file, then search it:
 
 ```shell
 $ duckdb-vectors index ./docs            # index a folder
-$ duckdb-vectors report                  # report on database content
+$ duckdb-vectors status                  # report on database content
 $ duckdb-vectors search "my question"    # hybrid search
 $ duckdb-vectors mcp                     # serve retrieval as an MCP stdio server
 ```

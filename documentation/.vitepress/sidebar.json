@@ -166,6 +166,10 @@
         "link": "/configuration-reference"
       },
       {
+        "text": "Manifest",
+        "link": "/manifest-reference"
+      },
+      {
         "text": "Embedders",
         "link": "/embedders-reference"
       },

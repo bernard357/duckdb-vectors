@@ -7,7 +7,7 @@ description: "Rerun the tagged retrieval benchmark and compare your numbers with
 This page records measurements. It is not required reading: you can use the package without it.
 :::
 
-This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else.
+This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else. The commands below belong to release v261127 and its `scripts/kb_*.py`. Later releases ship the same steps as `duckdb-vectors annotate`, `generate-questions` and `evaluate-retrieval`, described in the [evaluation procedure](evaluate-retrieval-procedure).
 
 ## What do you need?
 

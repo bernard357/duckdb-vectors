@@ -55,9 +55,9 @@ ENV FASTEMBED_CACHE_PATH=/opt/fastembed_cache
 RUN pip install --no-cache-dir duckdb-vectors
 COPY documentation/ /app/documentation/
 RUN duckdb-vectors index /app/documentation \
-    --db /app/vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
+    --database /app/vectors.duckdb --embeddings local:minishlab/potion-multilingual-128M
 COPY agent.py /app/agent.py
-ENV DUCKDB_VECTORS_DB_PATH=/app/vectors.duckdb
+ENV DUCKDB_VECTORS_DATABASE=/app/vectors.duckdb
 WORKDIR /app
 ```
 
@@ -71,14 +71,14 @@ $ docker push <registry>/duckdb-vectors-sandbox:latest
 ## Step 2: call the SDK in the pod
 
 Inside the pod the agent opens the baked index read-only and retrieves
-in-process. The `DUCKDB_VECTORS_DB_PATH` set in the image means the CLI and SDK
+in-process. The `DUCKDB_VECTORS_DATABASE` set in the image means the CLI and SDK
 resolve the index without an explicit path:
 
 ```python
 from duckdb_vectors import VectorStore
 
 store = VectorStore(
-    db_path="/app/vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
+    db_path="/app/vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
 )
 hits = store.query("how is a search answered?", top_k=5)
 for hit in hits:
@@ -121,7 +121,7 @@ spec, as the Agent Sandbox install guide describes.
 Confirm the baked index resolves read-only inside the running pod:
 
 ```shell
-$ kubectl exec duckdb-vectors-agent -- duckdb-vectors report
+$ kubectl exec duckdb-vectors-agent -- duckdb-vectors status
 ```
 
 The report prints the backend, dimensions, chunk count, and sources — proof the

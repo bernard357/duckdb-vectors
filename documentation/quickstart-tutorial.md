@@ -61,7 +61,7 @@ MD
 
 ```shell
 $ duckdb-vectors index ./kb
-$ duckdb-vectors report
+$ duckdb-vectors status
 ```
 
 The first command splits each page into chunks, embeds them and writes everything into one file, `vectors.duckdb`. The second one tells you what landed in it.
@@ -78,17 +78,19 @@ You should see:
   "pruned": 0
 }
 {
-  "db_path": "vectors.duckdb",
-  "chunks": 3,
-  "sources": [
-    "faq.md",
-    "retention-policy.md",
-    "rotate-keys.md"
-  ]
+  "manifest": null,
+  "database": {
+    "path": "vectors.duckdb",
+    "embeddings": "local:minishlab/potion-multilingual-128M",
+    "dimensions": 256,
+    "chunks": 3,
+    "tag_fields": []
+  },
+  "next": "duckdb-vectors search QUERY"
 }
 ```
 
-The output of `report` has a few more lines, which you can ignore for now.
+The output of `status` has a few more lines, which you can ignore for now. Add `--sources` to list the indexed pages. No manifest exists yet. To write the settings once, run `duckdb-vectors init kb` and see the [manifest reference](manifest-reference).
 
 ## Step 4: search by meaning, then by exact token
 
@@ -154,7 +156,7 @@ Any client of the Model Context Protocol can start `duckdb-vectors mcp` and call
   "mcpServers": {
     "knowledge-base": {
       "command": "duckdb-vectors",
-      "args": ["mcp", "--db", "/absolute/path/to/vectors.duckdb"]
+      "args": ["mcp", "--database", "/absolute/path/to/vectors.duckdb"]
     }
   }
 }
@@ -168,8 +170,8 @@ To try a real set of pages, index the documentation of this project:
 
 ```shell
 $ git clone --depth 1 https://github.com/bernard357/duckdb-vectors.git
-$ duckdb-vectors index ./duckdb-vectors/documentation --db docs.duckdb
-$ duckdb-vectors search "how do I plug a knowledge base into my editor?" --db docs.duckdb --top-k 3
+$ duckdb-vectors index ./duckdb-vectors/documentation --database docs.duckdb
+$ duckdb-vectors search "how do I plug a knowledge base into my editor?" --database docs.duckdb --top-k 3
 ```
 
 ## Next steps

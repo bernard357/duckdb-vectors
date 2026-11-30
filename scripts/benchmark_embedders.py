@@ -6,8 +6,8 @@ cache when determinable), and a small fixed relevance sanity check (a handful
 of query/expected-doc pairs ranked by cosine, reported as hit@1 / hit@3). The
 results are emitted as a markdown pipe table matching the docs house style.
 
-Candidates span the ``fastembed:`` multilingual ladder (256/384/768/1024), the
-English ``BAAI/bge`` tiers (384/1024), and two ``hf:`` models exercising the
+Candidates span the ``local:`` multilingual ladder (256/384/768/1024), the
+English ``BAAI/bge`` tiers (384/1024), and two ``huggingface:`` models exercising the
 core Hugging Face ONNX loader: ``onnx-community/Qwen3-Embedding-0.6B-ONNX`` (a
 decoder-style, external-data export) and ``onnx-community/embeddinggemma-300m-ONNX``
 (a full-pipeline export with a baked-in ``sentence_embedding`` output).
@@ -43,14 +43,14 @@ from duckdb_vectors.embedders.registry import resolve_embedder  # noqa: E402
 HARDWARE = "MacBook Pro M1 (2021)"
 
 CANDIDATES = (
-    "fastembed:minishlab/potion-multilingual-128M",
-    "fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-    "fastembed:sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
-    "fastembed:intfloat/multilingual-e5-large",
-    "fastembed:BAAI/bge-small-en-v1.5",
-    "fastembed:BAAI/bge-large-en-v1.5",
-    "hf:onnx-community/Qwen3-Embedding-0.6B-ONNX",
-    "hf:onnx-community/embeddinggemma-300m-ONNX",
+    "local:minishlab/potion-multilingual-128M",
+    "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    "local:intfloat/multilingual-e5-large",
+    "local:BAAI/bge-small-en-v1.5",
+    "local:BAAI/bge-large-en-v1.5",
+    "huggingface:onnx-community/Qwen3-Embedding-0.6B-ONNX",
+    "huggingface:onnx-community/embeddinggemma-300m-ONNX",
 )
 
 DEFAULT_WARMUP = 2

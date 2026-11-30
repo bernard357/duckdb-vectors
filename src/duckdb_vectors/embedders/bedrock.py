@@ -49,6 +49,11 @@ class BedrockEmbedder:
         self._client = None
         self._dimensions = _MODEL_DIMENSIONS.get(self._model_id)
 
+    @property
+    def model_id(self) -> str:
+        """The Bedrock model id that this embedder calls."""
+        return self._model_id
+
     def _runtime_client(self):
         if self._client is None:
             if self._session is not None:

@@ -1,0 +1,128 @@
+"""The whole life of a knowledge base through the flat command line, offline.
+
+A manifest with ``embeddings: local:hashing`` and ``annotation.model: fake`` is
+the only configuration: no command below takes a flag for the folder, the
+database, the work folder, the model or the embeddings.
+"""
+
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from duckdb_vectors.annotation.documents import (
+    read_front_matter,
+    read_target,
+    write_sidematter,
+)
+from duckdb_vectors.cli import app
+
+runner = CliRunner()
+MANIFEST = """\
+version: 1
+embeddings: local:hashing
+annotation:
+  model: fake
+tags:
+  fields: ["context: $.retrieval.context"]
+  bm25: true
+"""
+
+
+@pytest.fixture
+def base(kb):
+    """The folder of the knowledge base, with its manifest."""
+    (kb / ".duckdb-vectors.yaml").write_text(MANIFEST)
+    return kb
+
+
+def run(base, *args, ok=True):
+    result = runner.invoke(app, ["--manifest", str(base), *args])
+    if ok:
+        assert result.exit_code == 0, (args, result.output)
+    return result
+
+
+def test_the_whole_workflow_runs_offline_from_the_manifest(base):
+    assert run(base, "annotate", "--check", ok=False).exit_code == 1
+    run(base, "annotate")
+    assert run(base, "annotate", "--check").exit_code == 0
+    page = base / "deploy-runbook.md"
+    page.write_text(page.read_text("utf-8") + "\nEdited.\n", "utf-8")
+    assert run(base, "annotate", "--check", ok=False).exit_code == 1
+    run(base, "annotate")
+    indexed = json.loads(run(base, "index").stdout)
+    assert indexed["files"] == 8 and indexed["chunks"] > 0
+    run(base, "generate-questions", "--local", "20", "--min-words", "10")
+    run(base, "generate-questions", "--contextual", "10", "--min-words", "10")
+    run(base, "split-questions")
+    run(base, "pool-passages")
+    run(base, "judge-passages")
+    run(base, "audit-judge", "--size", "6")
+    evaluated = json.loads(
+        run(
+            base,
+            "evaluate-retrieval",
+            "--split",
+            "all",
+            "--tags",
+            "other=title: $.document.title",
+        ).stdout
+    )
+    assert evaluated["queries"] > 0
+    work = base / ".duckdb-vectors"
+    validation = json.loads((work / "validation.json").read_text())
+    assert {item["stratum"] for item in validation["items"]} == {
+        "local",
+        "contextual",
+    }
+    assert (work / "audit.yaml").exists()
+    assert list((work / "results").glob("*.json"))
+    status = json.loads(run(base, "status").stdout)
+    assert status["pages"]["stale_annotations"] == []
+    assert status["pages"]["not_indexed"] == []
+    assert status["database"]["chunks"] > 0
+    assert status["questions"]["judged"] > 0
+    assert status["next"] == "duckdb-vectors evaluate-retrieval"
+    assert read_target(base / "refund-policy.md", "sidematter")["sections"]
+
+
+def test_annotate_without_a_model_explains_how_to_configure_one(base):
+    (base / ".duckdb-vectors.yaml").write_text("version: 1\n")
+    result = run(base, "annotate", ok=False)
+    assert result.exit_code == 2
+    assert "annotation.model" in result.output
+    assert "duckdb-vectors init" in result.output
+
+
+def test_a_command_without_its_input_names_the_command_that_produces_it(base):
+    result = run(base, "split-questions", ok=False)
+    assert result.exit_code == 2 and "generate-questions" in result.output
+    result = run(base, "evaluate-retrieval", ok=False)
+    assert result.exit_code == 2 and "generate-questions" in result.output
+
+
+def test_move_tags_round_trip_and_collision(base):
+    run(base, "annotate", "--write-to", "frontmatter")
+    page = base / "deploy-runbook.md"
+    assert "sections" in read_front_matter(page.read_text("utf-8"))
+    run(base, "move-tags-to-sidematter")
+    assert "sections" not in read_front_matter(page.read_text("utf-8"))
+    assert read_target(page, "sidematter")["sections"]
+    run(base, "move-tags-to-frontmatter")
+    assert "sections" in read_front_matter(page.read_text("utf-8"))
+    assert not (base / "deploy-runbook.md.sidematter.yaml").exists()
+    write_sidematter(page, {"crc": "00000000"})
+    before = page.read_bytes()
+    result = run(base, "move-tags-to-sidematter", ok=False)
+    assert result.exit_code == 1
+    assert page.read_bytes() == before
+
+
+def test_the_manifest_the_work_folder_and_the_database_are_not_indexed(base):
+    (base / ".duckdb-vectors").mkdir()
+    (base / ".duckdb-vectors" / "notes.md").write_text("# Work\n\nNever indexed.\n")
+    run(base, "index")
+    sources = json.loads(run(base, "status", "--sources").stdout)["database"]["sources"]
+    assert not any(name.startswith(".duckdb-vectors") for name in sources)
+    assert "notes.md" not in sources

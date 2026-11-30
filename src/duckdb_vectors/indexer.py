@@ -16,6 +16,7 @@ the database, so the file lock covers only the lookups and the writes. A row's
 
 import datetime
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -42,11 +43,20 @@ class IndexReport(BaseModel):
     pruned: int = 0
 
 
+def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
+    """Whether the file of ``source`` is at or under one of the ``skipped`` paths."""
+    if not skipped:
+        return False
+    path = (folder / source).resolve()
+    return any(path == item or item in path.parents for item in skipped)
+
+
 def index_folder(
     store: VectorStore,
     folder: str | Path,
     chunker: Chunker | None = None,
     recursive: bool = False,
+    exclude: Iterable[str | Path] = (),
 ) -> IndexReport:
     """Index every file ``chunker`` handles under ``folder`` into ``store``.
 
@@ -56,7 +66,9 @@ def index_folder(
 
     An explicit ``chunker`` instance wins. With no explicit ``chunker``,
     indexing uses the composite chunker, which dispatches each file to the
-    registered chunker that claims its MIME type. The chunker owns the folder
+    registered chunker that claims its MIME type. Files at or under a path of
+    ``exclude`` are never indexed, such as the manifest, the work folder and the
+    database file of a knowledge base. The chunker owns the folder
     walk; this function wraps it in the run-level ``begin_indexing`` /
     ``end_indexing`` hook pair and guarantees ``end_indexing`` runs even if
     indexing raises.
@@ -68,9 +80,12 @@ def index_folder(
 
     prepared: list[Chunk] = []
     sources: set[str] = set()
+    skipped = [Path(item).resolve() for item in exclude]
     chunker.begin_indexing()
     try:
         for chunk in chunker.chunk_folder(folder, recursive=recursive):
+            if _is_excluded(folder, chunk.source, skipped):
+                continue
             sources.add(chunk.source)
             prepared.append(chunk)
     finally:

@@ -17,7 +17,7 @@ About __2.4 KB per chunk__ at the default model, so the file stays small next to
 | 100,000 | ~235 MB |
 | 5,172 (the real corpus) | ~17 MB |
 
-The synthetic chunks are ~300 words each, the Markdown chunker's default target. Each chunk stores its text, a `FLOAT[256]` vector (256 × 4 = 1,024 bytes with the default `fastembed:minishlab/potion-multilingual-128M`), an etag, a title, its metadata as JSON, and its entry in the keyword (BM25) index. The vector term grows with the model's dimension: 1,536 bytes at 384 dims, 4,096 bytes at 1,024 dims. Storage grows linearly with chunk count and is never the constraint: even 100,000 chunks fit in a few hundred megabytes, and because the file travels inside the agent's container image there is no separate data tier to provision, secure, or pay for.
+The synthetic chunks are ~300 words each, the Markdown chunker's default target. Each chunk stores its text, a `FLOAT[256]` vector (256 × 4 = 1,024 bytes with the default `local:minishlab/potion-multilingual-128M`), an etag, a title, its metadata as JSON, and its entry in the keyword (BM25) index. The vector term grows with the model's dimension: 1,536 bytes at 384 dims, 4,096 bytes at 1,024 dims. Storage grows linearly with chunk count and is never the constraint: even 100,000 chunks fit in a few hundred megabytes, and because the file travels inside the agent's container image there is no separate data tier to provision, secure, or pay for.
 
 ## How fast is a query?
 
@@ -121,22 +121,22 @@ Run the benchmark scripts from the repository root with the project venv. Each p
 
 ```shell
 $ .venv/bin/python scripts/benchmark_queries.py                    # query latency and file size at 1k, 10k, 50k, 100k chunks
-$ .venv/bin/python scripts/benchmark_queries.py --backend hashing  # the scan curve alone
+$ .venv/bin/python scripts/benchmark_queries.py --embeddings hashing  # the scan curve alone
 $ .venv/bin/python scripts/benchmark_indexing.py                   # first index, restart, one-file edit on a synthetic folder
 $ .venv/bin/python scripts/benchmark_indexing.py --folder /path/to/your/docs
 $ .venv/bin/python scripts/benchmark_embedders.py                  # the model comparison
 $ make bench-tagged BENCH_ARGS="--dataset multihop --sample-queries 500 --ablate --suffix"  # tagged retrieval
 $ .venv/bin/python -m scripts.benchmark_kb_datasets legalbench \
     --folder tmp/kb/legalbench/pages --work tmp/kb/legalbench       # a public set as Markdown pages
-$ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench  # contexts (see the generation procedure)
-$ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
-    KB_ARGS="--from-pack fixtures/benchmarks/legalbench-contexts.json.gz"  # or our contexts, no model
-$ make kb-evaluate KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
-    TAGS="context=context: \$.retrieval.context"                           # one test run
+$ duckdb-vectors --manifest tmp/kb/legalbench annotate  # contexts (see the generation procedure)
+$ duckdb-vectors --manifest tmp/kb/legalbench annotate \
+    --from-pack fixtures/benchmarks/legalbench-contexts.json.gz  # or our contexts, no model
+$ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
+    --tags 'context=context: $.retrieval.context'  # one test run
 $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json  # tables and decision
 ```
 
-`kb-context`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [generation procedure](generate-contextual-tags-procedure) and the [evaluation procedure](evaluate-retrieval-procedure) explain each `kb-` step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
+`annotate`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [generation procedure](generate-contextual-tags-procedure) and the [evaluation procedure](evaluate-retrieval-procedure) explain each step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
 
 ## Next steps
 

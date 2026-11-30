@@ -1,0 +1,189 @@
+"""The manifest: loading, validation, variables, discovery and the JSON Schema."""
+
+from pathlib import Path
+
+import jsonschema
+import pytest
+import yaml
+
+from duckdb_vectors.manifest import (
+    MANIFEST_NAME,
+    ManifestError,
+    find_manifest,
+    json_schema,
+    load_manifest,
+    parse_model_spec,
+)
+
+MANIFESTS = Path(__file__).parent.parent / "fixtures" / "manifests"
+
+
+def test_minimal_manifest_has_every_default():
+    manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
+    assert manifest.version == 1
+    assert manifest.recursive is True
+    assert manifest.top_k == 20
+    assert manifest.embeddings.model == "local:minishlab/potion-multilingual-128M"
+    assert manifest.explicit == frozenset({"version"})
+    assert manifest.origin("top_k") == "default"
+
+
+def test_full_manifest_loads_and_resolves_paths(tmp_path):
+    manifest = load_manifest(
+        MANIFESTS / "full.yaml",
+        env={"ANTHROPIC_API_KEY": "k", "BATCH_BUCKET": "b", "BATCH_ROLE_ARN": "r"},
+    )
+    folder = MANIFESTS.resolve()
+    assert manifest.pages == str(folder / "pages")
+    assert manifest.database == str(folder / "data" / "vectors.duckdb")
+    assert manifest.work == str(folder / ".work")
+    assert manifest.top_k == 7
+    assert manifest.tags.fields[0] == "context: $.retrieval.context"
+    assert manifest.annotation.write_to == "frontmatter"
+    assert manifest.origin("tags.fields") == "manifest"
+
+
+@pytest.mark.parametrize(
+    ("name", "key", "message"),
+    [
+        ("unknown-key.yaml", "tags.field", "Extra inputs"),
+        ("bad-version.yaml", "version", "Input should be 1"),
+        ("literal-api-key.yaml", "annotation.anthropic_api_key", "${VAR}"),
+    ],
+)
+def test_invalid_manifest_names_key_path_and_file(name, key, message):
+    with pytest.raises(ManifestError) as error:
+        load_manifest(MANIFESTS / name, env={})
+    text = str(error.value)
+    assert name in text
+    assert key in text
+    assert message in text
+
+
+def test_wrong_type_is_rejected_with_the_key(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text("top_k: many\n")
+    with pytest.raises(ManifestError, match="top_k"):
+        load_manifest(file, env={})
+
+
+def test_bad_tag_spec_and_unknown_provider_are_rejected(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text("tags:\n  fields: ['no path']\n")
+    with pytest.raises(ManifestError, match="tags.fields"):
+        load_manifest(file, env={})
+    file.write_text("annotation:\n  model: mistral:large\n")
+    with pytest.raises(ManifestError, match="annotation.model"):
+        load_manifest(file, env={})
+
+
+def test_embeddings_string_shorthand(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text("embeddings: local:hashing\n")
+    manifest = load_manifest(file, env={})
+    assert manifest.embeddings.model == "local:hashing"
+    assert "embeddings.model" in manifest.explicit
+
+
+def test_variables_default_and_escape(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text(
+        "pages: ${WHERE}\n"
+        "database: ${DB:-fallback.duckdb}\n"
+        "work: $${literal}\n"
+        "tags:\n  fields: ['context: $.retrieval.context']\n"
+    )
+    manifest = load_manifest(file, env={"WHERE": "docs"})
+    assert manifest.pages.endswith("/docs")
+    assert manifest.database.endswith("/fallback.duckdb")
+    assert manifest.work.endswith("/${literal}")
+    assert manifest.tags.fields == ["context: $.retrieval.context"]
+
+
+def test_missing_variable_fails_only_when_its_backend_is_active(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text(
+        "annotation:\n"
+        "  model: bedrock:eu.model\n"
+        "  bedrock_region: eu-west-3\n"
+        "  anthropic_api_key: ${ANTHROPIC_API_KEY}\n"
+    )
+    manifest = load_manifest(file, env={})
+    assert manifest.attributes("annotation") == {"region": "eu-west-3"}
+    file.write_text(
+        "annotation:\n  model: anthropic:m\n  anthropic_api_key: ${ANTHROPIC_API_KEY}\n"
+    )
+    manifest = load_manifest(file, env={})
+    with pytest.raises(ManifestError) as error:
+        manifest.attributes("annotation")
+    assert "ANTHROPIC_API_KEY" in str(error.value)
+    assert "annotation.anthropic_api_key" in str(error.value)
+
+
+def test_batch_variables_fail_when_required(tmp_path):
+    file = tmp_path / MANIFEST_NAME
+    file.write_text("batch:\n  bedrock_bucket: ${BATCH_BUCKET}\n")
+    manifest = load_manifest(file, env={})
+    with pytest.raises(ManifestError, match="BATCH_BUCKET"):
+        manifest.require_batch()
+    assert load_manifest(file, env={"BATCH_BUCKET": "b"}).require_batch().bedrock_bucket
+
+
+def test_paths_resolve_against_the_manifest_folder(tmp_path):
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    (folder / MANIFEST_NAME).write_text("pages: pages\n")
+    manifest = load_manifest(folder, env={})
+    assert manifest.pages == str((folder / "pages").resolve())
+    assert manifest.database == str((folder / "vectors.duckdb").resolve())
+
+
+def test_discovery_order(tmp_path, monkeypatch):
+    flagged = tmp_path / "flagged"
+    flagged.mkdir()
+    (flagged / MANIFEST_NAME).write_text("version: 1\n")
+    from_env = tmp_path / "env.yaml"
+    from_env.write_text("version: 1\n")
+    root = tmp_path / "root"
+    sub = root / "a" / "b"
+    sub.mkdir(parents=True)
+    (root / MANIFEST_NAME).write_text("version: 1\n")
+    monkeypatch.chdir(sub)
+    assert find_manifest(None, env={}) == (root / MANIFEST_NAME).resolve()
+    assert find_manifest(None, env={"DUCKDB_VECTORS_MANIFEST": str(from_env)}) == (
+        from_env.resolve()
+    )
+    assert find_manifest(flagged, env={"DUCKDB_VECTORS_MANIFEST": str(from_env)}) == (
+        (flagged / MANIFEST_NAME).resolve()
+    )
+    assert (
+        find_manifest(flagged / MANIFEST_NAME, env={})
+        == (flagged / MANIFEST_NAME).resolve()
+    )
+
+
+def test_discovery_finds_nothing_without_a_manifest(tmp_path, monkeypatch):
+    lonely = tmp_path / "lonely"
+    lonely.mkdir()
+    monkeypatch.chdir(lonely)
+    assert find_manifest(None, env={}, start=lonely) is None
+
+
+def test_missing_flagged_manifest_is_an_error(tmp_path):
+    with pytest.raises(ManifestError, match="not found"):
+        find_manifest(tmp_path / "nope.yaml", env={})
+
+
+def test_parse_model_spec():
+    assert parse_model_spec("bedrock:eu.x:0") == ("bedrock", "eu.x:0")
+    assert parse_model_spec("fake") == ("fake", "")
+    with pytest.raises(ValueError):
+        parse_model_spec(":model")
+
+
+def test_json_schema_validates_full_manifest():
+    raw = yaml.safe_load((MANIFESTS / "full.yaml").read_text())
+    jsonschema.validate(raw, json_schema())
+    jsonschema.validate({"embeddings": "local:hashing"}, json_schema())
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({"unknown": 1}, json_schema())

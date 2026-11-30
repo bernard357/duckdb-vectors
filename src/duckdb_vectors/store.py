@@ -23,6 +23,7 @@ from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.tagging import (
     parse_tag_fields,
@@ -87,10 +88,10 @@ class DatabaseLockedError(TimeoutError):
 class VectorStore:
     """A DuckDB-backed vector index with hybrid search.
 
-    Open with a backend spec (``"fastembed"``, ``"hashing"``, ``"bedrock:titan"``)
-    or an explicit :class:`Embedder`. The store always opens writable and ensures
-    its schema, so the same file serves reads and accepts updates (indexing and
-    re-indexing) in one mode.
+    Open with an embeddings spec (``"local"``, ``"hashing"``, ``"bedrock:titan"``)
+    and an optional manifest, or an explicit :class:`Embedder`. The store always
+    opens writable and ensures its schema, so the same file serves reads and
+    accepts updates (indexing and re-indexing) in one mode.
 
     The connection is opened lazily, on first database use, so building a store
     and preparing work that needs no database (such as chunking a folder) holds
@@ -105,9 +106,20 @@ class VectorStore:
         backend: str | None = None,
         embedder: Embedder | None = None,
         settings: Settings | None = None,
+        embeddings: str | None = None,
+        manifest: Manifest | str | os.PathLike[str] | None = None,
     ) -> None:
-        self.settings = settings or Settings(db_path=db_path, backend=backend)
-        self.embedder = embedder or resolve_embedder(self.settings.backend)
+        self.settings = settings or Settings(
+            db_path=db_path, backend=backend, embeddings=embeddings, manifest=manifest
+        )
+        if embedder is None:
+            attributes = self.settings.embedder_attributes
+            embedder = (
+                resolve_embedder(self.settings.backend, attributes)
+                if attributes
+                else resolve_embedder(self.settings.backend)
+            )
+        self.embedder = embedder
         self._dimensions = self.embedder.dimensions
         self._vector_sql = self.settings.vector_sql
         self._text_sql = self.settings.text_sql

@@ -9,7 +9,7 @@ A search returns a passage that looks right and is wrong: the rollback procedure
 ## What do you need?
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.
-- The same `--backend` as the one used for indexing, for every verb below. A different backend embeds the question in a different space and returns noise.
+- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A different model embeds the question in a different space and returns noise.
 - Five to ten real questions that fail. Take them from a log or from your users, and write down the document that should have answered each one.
 
 ## Step 1: collect the failing questions
@@ -28,14 +28,14 @@ Run each question with a top-K of 20, which is the default, and read more than t
 
 ```shell
 $ duckdb-vectors search "what is the refund window for the enterprise plan?" \
-    --db knowledge.duckdb --top-k 20
+    --database knowledge.duckdb --top-k 20
 ```
 
 Each hit carries the `source` of its page, the `title` of its section, the `text` of the chunk, and the `metadata` of the page, which includes `document.title` and `section.headings`. Two other attributes help to read the ranking: `vector_rank` and `text_rank` say where the embedding and the keyword search put the chunk. A `score` is an RRF value, higher is better, and it is not a probability.
 
 For each question, answer these checks, in this order:
 
-1. Is the expected document in the `sources` of the `report`? If the answer is 'No', then the content is not indexed. Go to [when tags are not the answer](#when-tags-are-not-the-answer).
+1. Is the expected document in the `sources` of `status --sources`? If the answer is 'No', then the content is not indexed. Go to [when tags are not the answer](#when-tags-are-not-the-answer).
 2. Does the expected text exist in some chunk? Search for a sentence that you copy from the page. If you do not get that chunk at rank 1, then the index does not hold what you think.
 3. Where is the expected chunk in the 20 hits? Note its rank, or "absent".
 
@@ -52,13 +52,13 @@ The first symptom is the common one. Chunking removes the context of a passage: 
 
 For the second symptom, the document is found, but its sections look alike. The title of a section and the chain of its headings are already in the metadata of every chunk, so they cost nothing to project. Where the headings are too thin, a model can write a sentence that situates each section in its page.
 
-Results that change after a rebuild have an explanation that you can check with the `report`: the `backend`, the declared `tag_fields` and the number of `chunks`. Changing the backend, the tags, or the setting `--tag-bm25` changes the vectors or the keyword index, hence the ranking. A search follows whatever index the file holds. Index again with the same settings, and the hits should be the same.
+Results that change after a rebuild have an explanation that you can check with `status`: the `embeddings` model, the declared `tag_fields` and the number of `chunks`. Changing the embeddings model, the tags, or the setting `--tag-bm25` changes the vectors or the keyword index, hence the ranking. A search follows whatever index the file holds. Index again with the same settings, and the hits should be the same.
 
 ## When tags are not the answer
 
 A tag moves chunks that exist and are already near the top. It cannot do more than that. Check these causes first, because each of them looks like a tagging problem:
 
-- __The content is missing.__ The page was not transcoded, it sits outside the folder that you indexed, or its text is in an image. Compare the `sources` of the `report` with your list of pages. The [inspection procedure](inspect-knowledge-base-procedure#step-1-check-the-content) does this check. A scanned PDF page needs the OCR fallback of the PDF chunker.
+- __The content is missing.__ The page was not transcoded, it sits outside the folder that you indexed, or its text is in an image. Compare the `sources` of `status --sources` with your list of pages. The [inspection procedure](inspect-knowledge-base-procedure#step-1-check-the-content) does this check. A scanned PDF page needs the OCR fallback of the PDF chunker.
 - __The top-K is too small.__ If the expected chunk is at rank 12 and your agent reads 5 hits, then the search works and the client cuts too early. Raise `top_k` for this client, and accept the cost in prompt tokens.
 - __The chunk does not fit the input window.__ Embedding models cut their input, 512 tokens for every fastembed model that we measured. A very long chunk, or a long tag prefix, pushes the end of the text out of the window. The `tags` report warns about the prefix, as the [projection procedure](project-tags-in-embeddings-procedure#how-to-read-the-tags-report) explains.
 - __The question needs a reranker.__ If the right chunk is in the 20 hits but never at the top, and no tag separates it from its neighbours, then a model that reads the question and each hit together may do better. `duckdb-vectors` has no reranker. This is a decision for your client, and we have not measured it.

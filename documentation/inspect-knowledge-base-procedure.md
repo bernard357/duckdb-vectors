@@ -8,17 +8,17 @@ This sub-procedure details [step 5 of the build procedure](build-knowledge-base-
 ## What do you need?
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.
-- The same `--backend` as the one used for indexing, for every verb below. A different backend embeds queries in a different space and returns noise.
+- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A different model embeds queries in a different space and returns noise.
 - For the SQL steps, the `duckdb` Python package, which `duckdb-vectors` already installs. Open the file read-only, and not while another process is indexing it.
 - A file of real questions, one per line, for steps 4 and 6. Questions taken from a log or from your users are the best. Do not write them after looking at the tags.
 
 ## Step 1: check the content
 
-The `report` verb counts the chunks and lists the sources. Declare the tags in the environment to see what the current settings expect:
+The `status` verb counts the chunks and, with `--sources`, lists the sources. Declare the tags in the environment to see what the current settings expect:
 
 ```shell
 $ DUCKDB_VECTORS_TAG_FIELDS="product: $.product.name; audience: $.audience[*]" \
-    duckdb-vectors report --db knowledge.duckdb
+    duckdb-vectors status --database knowledge.duckdb
 ```
 
 Check that every page you expect is among the `sources`, that the number of `chunks` is plausible for the volume of text, and that `tag_fields` shows the tags you meant. A page that is missing was not transcoded, or sits outside the folder that you indexed.
@@ -81,7 +81,7 @@ Do the same for derived tags, under `$.retrieval`. For section contexts, which d
 The `tags` verb computes the figures of every declared tag over the whole index, and gives a verdict for each: `effective` or `decorative`. Run it with your questions, because the verdict relies on them:
 
 ```shell
-$ duckdb-vectors tags --db knowledge.duckdb \
+$ duckdb-vectors tags --database knowledge.duckdb \
     --tag-field "product: $.product.name" \
     --tag-field "kind: $.kind" \
     --queries my-queries.txt
@@ -108,7 +108,7 @@ Run the questions of your file, one by one, and read the hits:
 
 ```shell
 $ duckdb-vectors search "how do we roll back a release?" \
-    --db knowledge.duckdb --top-k 5
+    --database knowledge.duckdb --top-k 5
 ```
 
 Each hit carries the raw chunk, its metadata, a `score`, and its rank in the vector search (`vector_rank`) and in the keyword search (`text_rank`). Check three things:
@@ -120,11 +120,11 @@ Each hit carries the raw chunk, its metadata, a `score`, and its rank in the vec
 To compare two tag sets on the same pages, index each in its own file, and run the same questions on both:
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --db plain.duckdb
-$ duckdb-vectors index ./pages --recursive --db tagged.duckdb \
+$ duckdb-vectors index ./pages --recursive --database plain.duckdb
+$ duckdb-vectors index ./pages --recursive --database tagged.duckdb \
     --tag-field "product: $.product.name" --tag-bm25
-$ duckdb-vectors search "refund window for the enterprise plan" --db plain.duckdb --top-k 3
-$ duckdb-vectors search "refund window for the enterprise plan" --db tagged.duckdb --top-k 3
+$ duckdb-vectors search "refund window for the enterprise plan" --database plain.duckdb --top-k 3
+$ duckdb-vectors search "refund window for the enterprise plan" --database tagged.duckdb --top-k 3
 ```
 
 A handful of questions shows a problem. It does not measure a gain: for that, use the questions and the measure of the [evaluation procedure](evaluate-retrieval-procedure).

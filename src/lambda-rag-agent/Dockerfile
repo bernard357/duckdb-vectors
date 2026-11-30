@@ -19,5 +19,5 @@ RUN pip install --no-cache-dir "$(echo ${LAMBDA_TASK_ROOT}/dist/*.whl)[bedrock]"
 # Bake the pre-built index (host-indexed with Titan — no credentials in build).
 COPY vectors.duckdb ${LAMBDA_TASK_ROOT}/vectors.duckdb
 COPY src/lambda-rag-agent/handler.py ${LAMBDA_TASK_ROOT}/
-ENV DUCKDB_VECTORS_DB_PATH=${LAMBDA_TASK_ROOT}/vectors.duckdb
+ENV DUCKDB_VECTORS_DATABASE=${LAMBDA_TASK_ROOT}/vectors.duckdb
 CMD ["handler.lambda_handler"]

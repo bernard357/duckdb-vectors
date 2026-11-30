@@ -68,7 +68,7 @@ from duckdb_vectors import VectorStore
 
 app = BedrockAgentCoreApp()
 agent = Agent()
-store = VectorStore(db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M")
+store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 
 @app.entrypoint
 def invoke(payload):

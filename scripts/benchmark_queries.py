@@ -11,7 +11,7 @@ mirrors the model's decomposition.
 
 Backends:
 
-- ``fastembed:minishlab/potion-multilingual-128M`` (default) — fastembed ONNX,
+- ``local:minishlab/potion-multilingual-128M`` (default) — fastembed ONNX,
   256-dim multilingual, no network. The realistic serving path for the embed
   timing.
 - ``hashing`` — deterministic, dependency-free, no network. Use it to isolate the
@@ -25,8 +25,8 @@ Run it from the repository root with the project venv:
     $ .venv/bin/python scripts/benchmark_queries.py
     $ .venv/bin/python scripts/benchmark_queries.py --sizes 1000 10000 50000
     $ .venv/bin/python scripts/benchmark_queries.py --json results.json
-    $ .venv/bin/python scripts/benchmark_queries.py --backend bedrock:titan
-    $ .venv/bin/python scripts/benchmark_queries.py --backend hashing
+    $ .venv/bin/python scripts/benchmark_queries.py --embeddings bedrock:titan
+    $ .venv/bin/python scripts/benchmark_queries.py --embeddings hashing
 
 Nothing here is wired into the test suite: it builds large indexes and (for the
 bedrock backend) makes billable calls, so it is a manual utility, not a test.
@@ -221,11 +221,11 @@ def main(argv: list[str] | None = None) -> int:
         help="chunk counts to benchmark (default: 1000 10000 50000 100000)",
     )
     parser.add_argument(
-        "--backend",
-        default="fastembed:minishlab/potion-multilingual-128M",
+        "--embeddings",
+        default="local:minishlab/potion-multilingual-128M",
         help=(
-            "embedding backend: fastembed:<model> (default), hashing, "
-            "hf:<repo>, bedrock[:titan]"
+            "embedding backend: local:<model> (default), hashing, "
+            "huggingface:<repo>, bedrock[:titan]"
         ),
     )
     parser.add_argument(

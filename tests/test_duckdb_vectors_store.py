@@ -123,8 +123,8 @@ def test_hybrid_fusion_beats_single_signal(db_path):
 
 
 def test_default_backend_is_fastembed_potion_multilingual():
-    assert DEFAULT_BACKEND == "fastembed:minishlab/potion-multilingual-128M"
-    assert Settings().backend == "fastembed:minishlab/potion-multilingual-128M"
+    assert DEFAULT_BACKEND == "local:minishlab/potion-multilingual-128M"
+    assert Settings().backend == "local:minishlab/potion-multilingual-128M"
 
 
 def test_cli_app_imports_without_extras():

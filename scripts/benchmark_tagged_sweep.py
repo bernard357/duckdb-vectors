@@ -18,11 +18,11 @@ import time
 
 from scripts import benchmark_tagged as run
 
-POTION = "fastembed:minishlab/potion-multilingual-128M"
-MINILM = "fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-BGE_SMALL = "fastembed:BAAI/bge-small-en-v1.5"
-E5_LARGE = "fastembed:intfloat/multilingual-e5-large"
-BGE_LARGE = "fastembed:BAAI/bge-large-en-v1.5"
+POTION = "local:minishlab/potion-multilingual-128M"
+MINILM = "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+BGE_SMALL = "local:BAAI/bge-small-en-v1.5"
+E5_LARGE = "local:intfloat/multilingual-e5-large"
+BGE_LARGE = "local:BAAI/bge-large-en-v1.5"
 SAMPLE = 500
 # Datasets whose queries are sampled to bound run time.
 SAMPLED = {"multihop"}
@@ -45,7 +45,7 @@ def jobs() -> list[tuple[str, str, bool]]:
 
 
 def arguments(dataset: str, backend: str, ablate: bool) -> list[str]:
-    args = ["--dataset", dataset, "--backend", backend]
+    args = ["--dataset", dataset, "--embeddings", backend]
     if dataset in SAMPLED:
         args += ["--sample-queries", str(SAMPLE)]
     if ablate:

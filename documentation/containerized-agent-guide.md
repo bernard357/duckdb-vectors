@@ -43,7 +43,7 @@ an LLM to generate prose answers.
 ```python
 from duckdb_vectors import VectorStore, index_folder
 
-BACKEND = "fastembed:minishlab/potion-multilingual-128M"
+BACKEND = "local:minishlab/potion-multilingual-128M"
 
 
 def build_index(docs: str, db_path: str) -> None:
@@ -70,7 +70,7 @@ the full module with a small CLI.
 Point the agent at the documentation folder to build the index:
 
 ```shell
-$ python src/containerized-agent/agent.py --index ./documentation --db vectors.duckdb
+$ python src/containerized-agent/agent.py --index ./documentation --database vectors.duckdb
 indexed 12 files, 94 chunks (94 embedded)
 ```
 
@@ -81,7 +81,7 @@ model; later runs reuse the cached model.
 ## Step 3: ask a question locally
 
 ```shell
-$ python src/containerized-agent/agent.py --db vectors.duckdb "how is a search answered?"
+$ python src/containerized-agent/agent.py --database vectors.duckdb "how is a search answered?"
 0.0320  duckdb-vectors-primitive.md  1. The query string is embedded once ...
 0.0315  duckdb-workbook.md           Opening read-only is the serving mode ...
 ...
@@ -109,7 +109,7 @@ COPY src/containerized-agent/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY src/containerized-agent/agent.py .
 COPY documentation/ ./documentation/
-RUN python agent.py --index ./documentation --db /build/vectors.duckdb
+RUN python agent.py --index ./documentation --database /build/vectors.duckdb
 
 FROM python:3.12-slim AS runtime
 WORKDIR /app
@@ -119,8 +119,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/containerized-agent/agent.py .
 COPY --from=builder /build/vectors.duckdb /app/vectors.duckdb
 COPY --from=builder /opt/fastembed_cache /opt/fastembed_cache
-ENV DUCKDB_VECTORS_DB_PATH=/app/vectors.duckdb
-ENTRYPOINT ["python", "agent.py", "--db", "/app/vectors.duckdb"]
+ENV DUCKDB_VECTORS_DATABASE=/app/vectors.duckdb
+ENTRYPOINT ["python", "agent.py", "--database", "/app/vectors.duckdb"]
 CMD ["what is duckdb-vectors?"]
 ```
 

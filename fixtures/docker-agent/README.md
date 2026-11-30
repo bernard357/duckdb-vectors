@@ -21,8 +21,8 @@ Build an index, then point the agent at it:
 
 ```shell
 $ pip install duckdb-vectors
-$ duckdb-vectors index ./documentation --db vectors.duckdb
-$ export DUCKDB_VECTORS_DB_PATH="$PWD/vectors.duckdb"
+$ duckdb-vectors index ./documentation --database vectors.duckdb
+$ export DUCKDB_VECTORS_DATABASE="$PWD/vectors.duckdb"
 $ docker agent run fixtures/docker-agent/agent.yaml "how is a search answered?"
 ```
 
@@ -35,4 +35,4 @@ ranked chunks; the model grounds its answer in them.
 
 - `command: duckdb-vectors` and `args: ["mcp"]` start the stdio server.
 - `tools: ["search", "report"]` whitelists the exposed tools.
-- `env:` points the server at the index via `DUCKDB_VECTORS_DB_PATH`.
+- `env:` points the server at the index via `DUCKDB_VECTORS_DATABASE`.

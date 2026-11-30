@@ -19,10 +19,10 @@ import json
 import tempfile
 from pathlib import Path
 
-from development import metrics
 from development.datasets import LOADERS
 from development.paths import BENCHMARK_CACHE, BENCHMARK_RESULTS
 from duckdb_vectors.config import Settings
+from duckdb_vectors.evaluation import metrics
 from duckdb_vectors.store import VectorStore
 from duckdb_vectors.tag_stats import compute_tag_report
 
@@ -308,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\n## Ablations\n")
     print(ablation_table(results))
     if args.h5:
-        backend = "fastembed:minishlab/potion-multilingual-128M"
+        backend = "local:minishlab/potion-multilingual-128M"
         cache = BENCHMARK_CACHE
         print("\n## H5\n")
         print(h5_table(h5_rows(results, cache, backend)))

@@ -58,7 +58,7 @@ FROM public.ecr.aws/lambda/python:3.12
 RUN pip install duckdb-vectors
 COPY documentation/ ${LAMBDA_TASK_ROOT}/documentation/
 RUN duckdb-vectors index ${LAMBDA_TASK_ROOT}/documentation \
-    --db ${LAMBDA_TASK_ROOT}/vectors.duckdb --backend fastembed:minishlab/potion-multilingual-128M
+    --database ${LAMBDA_TASK_ROOT}/vectors.duckdb --embeddings local:minishlab/potion-multilingual-128M
 COPY handler.py ${LAMBDA_TASK_ROOT}/
 CMD ["handler.lambda_handler"]
 ```
@@ -76,7 +76,7 @@ import boto3
 from duckdb_vectors import VectorStore
 
 store = VectorStore(
-    db_path="vectors.duckdb", backend="fastembed:minishlab/potion-multilingual-128M"
+    db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
 )
 bedrock = boto3.client("bedrock-runtime")
 MODEL_ID = "anthropic.claude-3-5-sonnet-20240620-v1:0"
