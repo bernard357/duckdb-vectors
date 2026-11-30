@@ -3,7 +3,8 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
-## Unreleased
+## v261130
+The command line becomes one flat set of commands driven by a `.duckdb-vectors.yaml` manifest, with Bedrock batch jobs and Anthropic and OpenAI engines. The documentation site is restructured around tasks, one home per fact, and automated guards.
 ### Added
 - __Manifest.__ An optional `.duckdb-vectors.yaml` at the root of a knowledge base holds its settings, validated by pydantic models, with `${VAR}` substitution, a refusal of literal secrets in `_api_key` and `_token` keys, and a published JSON Schema. `--manifest`, `DUCKDB_VECTORS_MANIFEST` or a walk up from the current folder find it.
 - __New commands.__ `init`, `config` (origins of every value, `--schema`), `status`, `annotate`, `move-tags-to-sidematter`, `move-tags-to-frontmatter`, and the question workflow `generate-questions`, `import-questions`, `split-questions`, `pool-passages`, `judge-passages`, `audit-judge`, `score-audit`, then `evaluate-retrieval`. They replace the `make kb-*` targets.
