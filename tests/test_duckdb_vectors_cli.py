@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
 
-runner = CliRunner()
+# Plain, wide output: on CI Rich colours and wraps errors, which splits "--force".
+runner = CliRunner(env={"NO_COLOR": "1", "COLUMNS": "200", "TERM": "dumb"})
 
 DOC = "# Title\n\nDuckDB is an in-process analytical database.\n"
 
