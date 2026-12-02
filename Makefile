@@ -38,7 +38,7 @@ PYTHONPATH ?= .
 # source locations for static analysis
 PYTHON_PATHS := src/ tests/ scripts/
 # markdown files for static analysis
-MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts src/duckdb_vectors/generation/prompts -name '*.md') $(shell find documentation -name '*.md')
+MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts src/duckdb_vectors/generation/prompts -name '*.md') $(shell find documentation -name '*.md') $(shell find specs -name '*.md' 2>/dev/null)
 # Dockerfiles for static analysis
 DOCKERFILES := $(shell find . -name 'Dockerfile' -not -path './.venv/*')
 

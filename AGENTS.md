@@ -23,6 +23,10 @@ Requirements: Python 3.12+ and [`uv`](https://docs.astral.sh/uv/); Node.js for t
 
 Prefer implementing single-file or single-module changes inline — edit the files directly against the existing `.venv`, run `make lint` and `make test` to verify, and commit. Reserve a full multi-step workflow (worktree, planner, implement-and-review loop) for multi-file or genuinely high-risk work (new architecture, cross-cutting refactors, schema or embedder/chunker-registry changes). The verification gate is non-negotiable either way: never claim a change works without running the lint/test gate, and for a behavioral change run an end-to-end check (index a folder, then `search`/`report`, or exercise the affected code path). When UI-facing or user-facing text changes, rebuild the docs with `make build-documentation`. Flag when a task looks borderline so a reviewed workflow can be chosen deliberately.
 
+## The feature trail (Spec Kit)
+
+Feature work runs the Spec Kit loop on `main`: `/speckit.specify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.implement`, with `/speckit.converge` to reconcile drift and the constitution (`.specify/memory/constitution.md`) as the phase gate. Past features are retrofitted under `specs/` as `specs/<issue-or-9NN>-<slug>/spec.md`; every closed issue and documentation page maps to a unit in `.specify/memory/retrofit-map.md`. Accepted specs can be drafted to Gherkin with `/speckit.gherkin.draft`. The trail supplements the guidance above — it does not replace the verification gate.
+
 ## Git workflow
 
 - Never auto-commit or auto-stage — stage specific files only.

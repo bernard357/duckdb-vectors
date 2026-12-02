@@ -4,6 +4,8 @@ All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
+### Added
+- __Spec Kit process layer.__ The repository runs features on GitHub Spec Kit: the `/speckit.*` commands under `.opencode/commands/`, a constitution in `.specify/memory/constitution.md`, and the `gherkin` extension from pytest-agent-bdd. Every past feature is retrofitted as a spec under `specs/<issue-or-9NN>-<slug>/spec.md`, and `.specify/memory/retrofit-map.md` maps every closed issue and documentation page to its unit. `make lint-markdown` now covers `specs/`. (#100)
 ### Fixed
 - __Sidematter section keys.__ Keys are matched to chunk slugs after reducing both to letters and digits, so `skill-md-only` finds `skill.md-only`, `duckdb-s3` finds `duckdbs3`, and `destroy-retain` finds `destroyretain`. Their tags now reach both the embedding and the keyword index. Keys that still match no section are reported once per document with a count, instead of one warning each.
 
