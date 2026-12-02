@@ -1,0 +1,20 @@
+{
+  "version": "1.4.6",
+  "integration_state_schema": 1,
+  "installed_integrations": [
+    "opencode"
+  ],
+  "integration_settings": {
+    "opencode": {
+      "script": "sh",
+      "raw_options": "--events=true --configure-ignore-file",
+      "parsed_options": {
+        "events": "true",
+        "configure_ignore_file": true
+      },
+      "invoke_separator": "."
+    }
+  },
+  "integration": "opencode",
+  "default_integration": "opencode"
+}

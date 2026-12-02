@@ -1,0 +1,1 @@
+../../.specify/extensions/gherkin/.specify-dev/agent-commands/opencode/speckit.gherkin.scaffold.md

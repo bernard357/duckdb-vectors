@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "extensions": {
+    "gherkin": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:783aa828224fccbcf0d87113a94b095a8dc29ea96f98be86151abaadb6be84f8",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "opencode": [
+          "speckit.gherkin.draft",
+          "speckit.gherkin.scaffold"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-02T14:04:01.902366+00:00"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+installed:
+- gherkin
+settings:
+  auto_execute_hooks: true
+hooks:
+  after_plan:
+  - extension: gherkin
+    command: speckit.gherkin.draft
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Draft feature files from the spec?
+    description: Turn the spec's acceptance scenarios into Gherkin drafts once a plan
+      exists; optional, since a human gate is the point of the extraction.
+    condition: null
