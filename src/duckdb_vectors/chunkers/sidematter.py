@@ -13,6 +13,7 @@ the key path.
 """
 
 import logging
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,44 @@ def read_sidematter(document: Path) -> dict:
         logger.warning("%s: sidematter is not a mapping and is ignored", path)
         return {}
     return parsed
+
+
+def normalize_slug(path: str) -> str:
+    """Reduce a section path to its letters and digits, folded to lower case.
+
+    The chunker writes slugs such as ``skill.md-only`` and ``duckdbs3``, while
+    sidematter producers write ``skill-md-only`` and ``duckdb-s3``. Comparing
+    the normalized forms lets both conventions name the same section.
+    """
+    return "".join(char for char in path.lower() if char.isalnum())
+
+
+def resolve_sections(
+    entries: dict[str, dict], paths: Iterable[str]
+) -> tuple[dict[str, dict], list[str]]:
+    """Map section entries onto real section paths.
+
+    Exact keys win. A key that differs only in punctuation is matched when its
+    normalized form names exactly one section; an exact entry wins over such
+    a match where both write the same value. Keys that match no section, or
+    that match several after normalization, are returned as ``unknown`` and
+    their metadata is not applied.
+    """
+    available = set(paths)
+    by_slug: dict[str, list[str]] = {}
+    for path in available:
+        by_slug.setdefault(normalize_slug(path), []).append(path)
+    resolved = {key: entries[key] for key in entries if key in available}
+    unknown: list[str] = []
+    for key in sorted(set(entries) - available):
+        slug = normalize_slug(key)
+        candidates = by_slug.get(slug, []) if slug else []
+        if len(candidates) != 1:
+            unknown.append(key)
+            continue
+        target = candidates[0]
+        resolved[target] = deep_merge(entries[key], resolved.get(target, {}))
+    return resolved, sorted(unknown)
 
 
 def deep_merge(base: dict, extra: dict) -> dict:

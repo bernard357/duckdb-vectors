@@ -34,7 +34,11 @@ from duckdb_vectors.chunkers.filesystem import (
     FilesystemChunker,
     reserve,
 )
-from duckdb_vectors.chunkers.sidematter import merge_native, read_sidematter
+from duckdb_vectors.chunkers.sidematter import (
+    merge_native,
+    read_sidematter,
+    resolve_sections,
+)
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
 
@@ -265,13 +269,13 @@ class MarkdownChunker(FilesystemChunker):
         page, per_section = _split_sections(frontmatter, source)
         parsed, titles = self._parse(body_text)
         document_title = _document_title(page, titles, source)
+        section_paths = [path for path, _, body in parsed if body]
+        per_section, unknown = resolve_sections(per_section, section_paths)
         chunks: list[Chunk] = []
         position = 0
-        seen: set[str] = set()
         for section_path, title, body in parsed:
             if not body:
                 continue
-            seen.add(section_path)
             base = _deep_merge(page, per_section.get(section_path, {}))
             for window in self._windows(body):
                 metadata = {**base, "section_path": section_path}
@@ -292,10 +296,12 @@ class MarkdownChunker(FilesystemChunker):
                     )
                 )
                 position += 1
-        unknown = sorted(set(per_section) - seen)
         if unknown:
             logger.warning(
-                "%s: sections entries match no section: %s", source, ", ".join(unknown)
+                "%s: %d sections entries match no section: %s",
+                source,
+                len(unknown),
+                ", ".join(unknown),
             )
         return chunks
 

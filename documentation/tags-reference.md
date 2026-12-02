@@ -81,7 +81,7 @@ $ duckdb-vectors index ./docs --recursive \
     --tag-field "context: $.retrieval.context" --tag-bm25
 ```
 
-An entry whose path matches no section is logged as a warning, so a renamed heading does not fail silently. Writing a context like this for every section, with a language model that reads each page once, is Anthropic's Contextual Retrieval moved upstream of indexing. The [generation procedure](generate-contextual-tags-procedure) does it, and the [evaluation procedure](evaluate-retrieval-procedure) measures the result on your own questions.
+A key is matched to a section after both are reduced to their letters and digits: `skill-md-only` finds `skill.md-only`, `duckdb-s3` finds `duckdbs3`, and `destroy-retain` finds `destroyretain`. This lets the sidematter producer keep its dashed spelling and the chunker keep its own slugs, without rewriting either. When both spellings are present, the exact key wins. A key that still matches no section is reported once per document, with a count of such keys, so a renamed heading does not fail silently. Writing a context like this for every section, with a language model that reads each page once, is Anthropic's Contextual Retrieval moved upstream of indexing. The [generation procedure](generate-contextual-tags-procedure) does it, and the [evaluation procedure](evaluate-retrieval-procedure) measures the result on your own questions.
 
 ## Where can tags live besides the front matter?
 

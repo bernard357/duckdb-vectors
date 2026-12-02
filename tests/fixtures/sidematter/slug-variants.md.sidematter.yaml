@@ -1,0 +1,19 @@
+sections:
+  slug-variants/how-are-skills-loaded-skills/skill-md-only:
+    retrieval:
+      context: Qzxwv context for SKILL.md and progressive loading.
+  slug-variants/duckdb-s3-design:
+    retrieval:
+      context: Context for the DuckDB and S3 design.
+  slug-variants/destroy-retain:
+    retrieval:
+      context: Context for the destroy or retain policy.
+  slug-variants/destroy-retain/settings-yaml:
+    retrieval:
+      context: Context for the settings.yaml file.
+  slug-variants/gone-section-renamed:
+    retrieval:
+      context: Stale tag for a heading that was renamed.
+  slug-variants/another-missing:
+    retrieval:
+      context: Another stale tag with no section.

@@ -3,6 +3,10 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
+## Unreleased
+### Fixed
+- __Sidematter section keys.__ Keys are matched to chunk slugs after reducing both to letters and digits, so `skill-md-only` finds `skill.md-only`, `duckdb-s3` finds `duckdbs3`, and `destroy-retain` finds `destroyretain`. Their tags now reach both the embedding and the keyword index. Keys that still match no section are reported once per document with a count, instead of one warning each.
+
 ## v261130
 The command line becomes one flat set of commands driven by a `.duckdb-vectors.yaml` manifest, with Bedrock batch jobs and Anthropic and OpenAI engines. The documentation site is restructured around tasks, one home per fact, and automated guards.
 ### Added
