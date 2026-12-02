@@ -30,13 +30,6 @@ export default withMermaid(
     },
     themeConfig: {
       // https://vitepress.dev/reference/default-theme-config
-      nav: [
-        { text: 'PyPI', link: 'https://pypi.org/project/duckdb-vectors/' },
-        {
-          text: 'GitHub',
-          link: 'https://github.com/bernard357/duckdb-vectors',
-        },
-      ],
       editLink: {
         pattern:
           'https://github.com/bernard357/duckdb-vectors/edit/main/documentation/:path',
@@ -49,8 +42,14 @@ export default withMermaid(
       },
       socialLinks: [
         {
+          icon: 'pypi',
+          link: 'https://pypi.org/project/duckdb-vectors/',
+          ariaLabel: 'PyPI project',
+        },
+        {
           icon: 'github',
           link: 'https://github.com/bernard357/duckdb-vectors',
+          ariaLabel: 'GitHub repository',
         },
       ],
     },

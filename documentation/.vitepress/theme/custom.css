@@ -243,3 +243,35 @@
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--vp-c-divider);
 }
+
+/* Social icons: aria-label speaks to screen readers but is not a native
+   tooltip, so mirror it in a small label on hover and keyboard focus. */
+.VPSocialLink {
+  position: relative;
+}
+
+.VPSocialLink::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  padding: 4px 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: var(--vp-border-radius);
+  background: var(--vp-c-bg-alt);
+  color: var(--vp-c-text-1);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.VPSocialLink:hover::after,
+.VPSocialLink:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
