@@ -2,7 +2,9 @@
   "version": "1.4.6",
   "integration_state_schema": 1,
   "installed_integrations": [
-    "opencode"
+    "opencode",
+    "claude",
+    "pi"
   ],
   "integration_settings": {
     "opencode": {
@@ -12,6 +14,14 @@
         "events": "true",
         "configure_ignore_file": true
       },
+      "invoke_separator": "."
+    },
+    "claude": {
+      "script": "sh",
+      "invoke_separator": "-"
+    },
+    "pi": {
+      "script": "sh",
       "invoke_separator": "."
     }
   },

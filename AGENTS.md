@@ -25,7 +25,7 @@ Prefer implementing single-file or single-module changes inline — edit the fil
 
 ## The feature trail (Spec Kit)
 
-Feature work runs the Spec Kit loop on `main`: `/speckit.specify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.implement`, with `/speckit.converge` to reconcile drift and the constitution (`.specify/memory/constitution.md`) as the phase gate. Past features are retrofitted under `specs/` as `specs/<issue-or-9NN>-<slug>/spec.md`; every closed issue and documentation page maps to a unit in `.specify/memory/retrofit-map.md`. Accepted specs can be drafted to Gherkin with `/speckit.gherkin.draft`. The trail supplements the guidance above — it does not replace the verification gate.
+Feature work runs the Spec Kit loop on `main`: `/speckit.specify` → `/speckit.plan` → `/speckit.tasks` → `/speckit.implement`, with `/speckit.converge` to reconcile drift and the constitution (`.specify/memory/constitution.md`) as the phase gate. Past features are retrofitted under `specs/` as `specs/<issue-or-9NN>-<slug>/spec.md`; every closed issue and documentation page maps to a unit in `.specify/memory/retrofit-map.md`. Accepted specs can be drafted to Gherkin with `/speckit.gherkin.draft`. Claude Code and pi run the same loop through `.claude/skills/speckit-*/` and `.pi/prompts/speckit.*.md`; OpenCode also discovers the Claude skills, so its list shows both `/speckit.*` and the `speckit-*` skills. The generated command files are never hand-edited and sit outside `MARKDOWN_FILES`; refresh them with `specify integration upgrade` instead. The trail supplements the guidance above — it does not replace the verification gate.
 
 ## Git workflow
 

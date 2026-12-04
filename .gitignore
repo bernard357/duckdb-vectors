@@ -39,6 +39,9 @@ documentation/.vitepress/cache/
 .agents/
 .worktrees/
 
+# Spec Kit integration catalog cache, regenerated on install
+.specify/integrations/.cache/
+
 # Local scratch: temporary scripts and private drafts, never committed
 tmp/
 
