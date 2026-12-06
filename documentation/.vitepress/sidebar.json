@@ -232,6 +232,10 @@
       {
         "text": "Free tags results",
         "link": "/metainformation-results-workbook"
+      },
+      {
+        "text": "Chunking results",
+        "link": "/chunking-results-workbook"
       }
     ]
   },

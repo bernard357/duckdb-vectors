@@ -72,6 +72,7 @@
 - [Reproduce the tagged benchmark](https://bernard357.github.io/duckdb-vectors/reproduce-tagged-retrieval-procedure): Rerun the tagged retrieval benchmark and compare your numbers with the published ones.
 - [Free tags experiment](https://bernard357.github.io/duckdb-vectors/metainformation-evaluation-procedure): Run the free tags experiment: tags written by a model compared with projected metadata.
 - [Free tags results](https://bernard357.github.io/duckdb-vectors/metainformation-results-workbook): The measured results of the free tags experiment.
+- [Chunking results](https://bernard357.github.io/duckdb-vectors/chunking-results-workbook): Semantic chunking strategies for books transcoded to Markdown, and how they are measured.
 
 ## Join the community
 
