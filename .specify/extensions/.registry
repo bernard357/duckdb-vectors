@@ -2,9 +2,9 @@
   "schema_version": "1.0",
   "extensions": {
     "agent-bdd": {
-      "version": "0.dev0",
+      "version": "26.12.5",
       "source": "local",
-      "manifest_hash": "sha256:d23db42b116d65ab2ae6790d901f8b392b804be3e35b5ff8e429e3a19d33a053",
+      "manifest_hash": "sha256:763a08403877a4213d3f3e06209fb92fa4c281a279b3b177f664d2744dcee8e7",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
@@ -15,7 +15,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-05T20:10:15.614825+00:00"
+      "installed_at": "2026-12-06T16:03:54.758749+00:00"
     }
   }
 }

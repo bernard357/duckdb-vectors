@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: "agent-bdd"
   name: "Agent BDD"
-  version: "0.dev0"
+  version: "26.12.5"
   description: >-
     Turn Spec Kit specs into Gherkin acceptance tests for AI agents: draft feature
     files, bind them to pytest-agent-bdd steps on outputs, tool calls and judges, and
