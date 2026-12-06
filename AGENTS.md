@@ -1,8 +1,88 @@
-# duckdb-vectors
+# AGENTS.md — developing duckdb-vectors
 
-Dec-05: v261205 tag pushed (Spec Kit adoption, spec retrofit, AGENTS.md CHANGES.md). pytest-agent-bdd#36 shipped `agent-bdd` extension as release asset `agent-bdd-26.12.05.zip` at `https://github.com/bernard357/pytest-agent-bdd/releases/download/agent-bdd-v26.12.05/agent-bdd-26.12.05.zip`; install with `specify extension add agent-bdd --from <url>` or `specify extension add --dev /path/to/pytest-agent-bdd/extension` (local clone, for contributors). The extension provides `speckit.agent-bdd.draft`, `speckit.agent-bdd.scaffold`, `speckit.agent-bdd.verify` (renamed from `gherkin` commands). Remaining #100 todo: the first real feature runs the Spec Kit loop through `/speckit.*` — that's a new feature, not a migration task.
+`duckdb-vectors` is a frugal, embeddable semantic-search building block for
+agents: hybrid vector + exact-token search over a local DuckDB file, with no
+external vector database. This file is for an agent working **in this
+repository**. To learn how to **use** the package, read the
+[quickstart](documentation/quickstart-tutorial.md) and the
+[user guide](documentation/duckdb-vectors-guide.md). Link to them and don't
+restate them here. The binding principles are in the
+[constitution](.specify/memory/constitution.md). The developer reference is the
+[developer workbook](documentation/developer-workbook.md).
 
 ## Git workflow
 
-- Stay on the current branch: never create or switch branches unless asked. Run `make rebase` to resync with the trunk at any time.
+- Stay on the current branch: never create or switch branches unless asked.
+  Run `make rebase` to resync with the trunk at any time.
 - Do not push until the user asks; then publish with `make push`.
+- Never stage everything: stage specific files only.
+- Load the `write-git-commit` skill before committing. It drafts a conventional
+  commit (`type(scope): subject`, then `refs #N`, `fixes #N` or `closes #N`),
+  shows it, and waits for approval.
+
+## Verification gate
+
+- Drive tasks through `make` (run `make` alone to list targets). Call venv
+  binaries directly (`.venv/bin/pytest`, `.venv/bin/ruff`), never
+  `source .venv/bin/activate`.
+- Never claim a change is done before `make lint` and `make test` pass.
+- For a behavioural change, also run an end-to-end check: index a folder, then
+  `search` or `status`, or exercise the affected code path.
+- When user-facing text changes, run `make build-documentation`.
+- Record user-visible changes in `CHANGES.md` under `## Unreleased`.
+
+## Tests
+
+- Test first. Mark the tests you work on with `pytestmark = pytest.mark.wip`
+  (module) or `@pytest.mark.wip` (one test) and iterate with `make test-wip`.
+  Remove every mark before committing: CI fails on a `wip` mark left in
+  `tests/`.
+- Name a test module after the code it tests: `src/duckdb_vectors/config.py`
+  is tested in `tests/test_duckdb_vectors_config.py`.
+- Tests use the `hashing` embedder: no network, no model download. The `model`
+  marker is excluded from `make test`.
+
+## Feature work (Spec Kit)
+
+- Run a feature through `/speckit.specify` → `/speckit.plan` →
+  `/speckit.tasks` → `/speckit.implement`, with `/speckit.converge` to
+  reconcile drift. Specs live in `specs/<issue>-<slug>/`. Never create a git
+  branch for a feature.
+- Acceptance scenarios: `/speckit.agent-bdd.draft` writes one feature file
+  per user story to `features/`, tagged `@FR-xxx`;
+  `/speckit.agent-bdd.scaffold` stubs the unbound steps in
+  `tests/test_features_*.py` and registers the tags;
+  `/speckit.agent-bdd.verify` reports requirements without a scenario.
+  Leave an unclear step as a `# TODO`, never a guessed step.
+- Small, single-module changes don't need the loop: edit, pass the gate,
+  commit.
+
+## House conventions
+
+- Keep the `src/duckdb_vectors/` layout; don't "fix" it.
+- Pydantic v2 `BaseModel` for data classes, never `@dataclass`.
+- `X | None`, never `Optional[X]`. 88-character lines; ruff and mypy clean.
+- Give boto-dependent code an optional, injectable boto3 `session`.
+- Prefer the stdlib and existing dependencies. A new runtime dependency goes
+  behind an optional extra in `pyproject.toml` and is justified in
+  `CHANGES.md`.
+- The version comes from the `vYYMMDD` git tag (hatch-vcs). Never write a
+  version string. Pushing a tag publishes to PyPI: tag only when asked.
+
+## Where files go
+
+- `src/duckdb_vectors/` is the only shipped code. `src/development/` holds
+  helpers for tests and scripts. `src/<example>/` holds example agents.
+- `scripts/` holds every runnable command; run with `python -m scripts.<name>`.
+- `fixtures/` holds passive data only, never `.py` or `.sh`.
+- `tmp/` holds local outputs (datasets, benchmark results); git ignores it.
+- `notes/` holds session retrospectives.
+- Documentation pages are flat `documentation/{topic}-{genre}.md` files; follow
+  the [documentation conventions](documentation/developer-workbook.md#what-are-the-documentation-conventions).
+
+## Generated files: never edit by hand
+
+- `documentation/public/llms.txt`
+- `.claude/skills/speckit-*`, `.opencode/commands/`, `.pi/prompts/`
+  (regenerate with `specify integration upgrade`)
+- `.specify/extensions/agent-bdd/` (install with `specify extension add`)

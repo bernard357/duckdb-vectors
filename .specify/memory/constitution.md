@@ -1,6 +1,6 @@
 # duckdb-vectors Constitution
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-02
+**Version**: 1.0.1 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-06
 
 ## Core Principles
 
@@ -47,9 +47,10 @@ restating. `documentation/public/llms.txt` is never hand-edited.
 
 - `specs/NNN-<short-name>/` hold working documents; the tests and `documentation/`
   pages stay the durable truth.
-- Acceptance scenarios drafted by `speckit.gherkin.draft` (bernard357/pytest-agent-bdd#36)
-  become feature files that run under `make test`; a spec area left unclear stays a
-  `# TODO`, never a guessed step.
+- Acceptance scenarios drafted by `speckit.agent-bdd.draft` (bernard357/pytest-agent-bdd#36)
+  become feature files in `features/` that run under `make test`; a spec area left
+  unclear stays a `# TODO`, never a guessed step. `speckit.agent-bdd.scaffold` binds
+  their steps and `speckit.agent-bdd.verify` reports requirements no scenario covers.
 
 ## Governance
 
