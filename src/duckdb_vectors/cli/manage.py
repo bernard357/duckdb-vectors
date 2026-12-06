@@ -38,6 +38,7 @@ embeddings:
 # chunking:
 #   footnotes: keep               # or attach
 #   note_words: 60
+#   max_depth: 3                  # deepest heading that opens a section
 
 # A generation model turns on `annotate`, `generate-questions` and
 # `judge-passages`. The attributes of one provider are ignored while the model

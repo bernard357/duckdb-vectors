@@ -213,3 +213,35 @@ def test_the_chunking_section_rejects_bad_values(tmp_path, body, key):
 
 def test_the_chunking_section_is_in_the_json_schema():
     assert "chunking" in json_schema()["properties"]
+
+
+def test_a_home_path_in_the_manifest_is_not_joined_to_its_folder(tmp_path):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text("version: 1\nwork: ~/questions/book\n", encoding="utf-8")
+    manifest = load_manifest(path, env={})
+    assert manifest.work == str(Path("~/questions/book").expanduser().resolve())
+
+
+@pytest.mark.parametrize(
+    ("body", "spec"),
+    [
+        ("max_depth: 3", "composite"),
+        ("max_depth: 5", "composite:max_depth=5"),
+        (
+            "footnotes: attach\n  max_depth: 5",
+            "composite:footnotes=attach,note_words=60,max_depth=5",
+        ),
+    ],
+)
+def test_the_chunking_section_sets_the_heading_depth(tmp_path, body, spec):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(f"version: 1\nchunking:\n  {body}\n", encoding="utf-8")
+    assert load_manifest(path, env={}).chunking.spec() == spec
+
+
+@pytest.mark.parametrize("depth", [0, 7])
+def test_the_heading_depth_is_between_one_and_six(tmp_path, depth):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(f"version: 1\nchunking:\n  max_depth: {depth}\n", encoding="utf-8")
+    with pytest.raises(ManifestError, match="chunking.max_depth"):
+        load_manifest(path, env={})

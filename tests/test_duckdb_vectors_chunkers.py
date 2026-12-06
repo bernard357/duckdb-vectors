@@ -626,3 +626,11 @@ def test_the_composite_passes_footnote_options_to_the_markdown_chunker(tmp_path)
     assert not any("\n\nNotes:\n" in c.text for c in keep)
     assert any("\n\nNotes:\n[^shared]: notealpha quia eum" in c.text for c in attach)
     assert len(attach) == len(keep) - 1
+
+
+def test_the_markdown_variant_sets_the_heading_depth():
+    text = "# A\n\nalpha.\n\n## B\n\nbeta.\n\n### C\n\ngamma.\n\n#### D\n\ndelta.\n"
+    shallow = resolve_chunker("markdown").chunk(text, "x")
+    deep = resolve_chunker("markdown:max_depth=4").chunk(text, "x")
+    assert len(deep) == len(shallow) + 1
+    assert deep[-1].metadata["section_path"].endswith("/d")

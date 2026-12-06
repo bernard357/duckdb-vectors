@@ -97,6 +97,7 @@ class ChunkingConfig(_Strict):
 
     footnotes: Literal["keep", "attach"] = "keep"
     note_words: int = 60
+    max_depth: int = 3
 
     @field_validator("note_words")
     @classmethod
@@ -105,15 +106,33 @@ class ChunkingConfig(_Strict):
             raise ValueError("must be at least 1")
         return value
 
+    @field_validator("max_depth")
+    @classmethod
+    def _max_depth(cls, value: int) -> int:
+        if not 1 <= value <= 6:
+            raise ValueError("must be between 1 and 6")
+        return value
+
     def spec(self) -> str:
-        """The chunker spec that cuts pages this way, for ``resolve_chunker``."""
-        if self.footnotes == "keep":
-            return "composite"
-        return f"composite:footnotes={self.footnotes},note_words={self.note_words}"
+        """The chunker spec that cuts pages this way, for ``resolve_chunker``.
+
+        Only the options that differ from the defaults are written, so the
+        default section gives the plain ``composite`` spec.
+        """
+        options = []
+        if self.footnotes != "keep":
+            options.append(f"footnotes={self.footnotes},note_words={self.note_words}")
+        if self.max_depth != 3:
+            options.append(f"max_depth={self.max_depth}")
+        return "composite:" + ",".join(options) if options else "composite"
 
     def options(self) -> dict:
         """The keyword arguments of ``MarkdownChunker`` for this section."""
-        return {"footnotes": self.footnotes, "note_words": self.note_words}
+        return {
+            "footnotes": self.footnotes,
+            "note_words": self.note_words,
+            "max_depth": self.max_depth,
+        }
 
 
 class AnnotationConfig(_Strict):
@@ -301,7 +320,8 @@ def _explicit_keys(tree: Any, where: str = "") -> set[str]:
 
 def _resolve_paths(manifest: Manifest, folder: Path) -> None:
     for name in ("pages", "database", "work"):
-        setattr(manifest, name, str((folder / getattr(manifest, name)).resolve()))
+        value = Path(getattr(manifest, name)).expanduser()
+        setattr(manifest, name, str((folder / value).resolve()))
 
 
 def find_manifest(

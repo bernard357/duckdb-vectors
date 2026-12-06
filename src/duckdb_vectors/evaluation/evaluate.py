@@ -368,7 +368,13 @@ def run_evaluation(
 
 
 def summary(report: dict, k: str = "20") -> str:
-    """Failure@k and its reduction per condition, hybrid and vector-only."""
+    """Failure@k and its reduction per condition, hybrid and vector-only.
+
+    When the run did not score ``k``, the largest k of the run is shown.
+    """
+    first = next(iter(report["conditions"].values()), None)
+    if first is not None and k not in first["vector"]["k"]:
+        k = max(first["vector"]["k"], key=int)
     lines = [f"{'condition':24} {'mode':7} {'failure@' + k:>11} {'reduction':>10}"]
     for condition, outcome in report["conditions"].items():
         for mode in ("vector", "hybrid"):

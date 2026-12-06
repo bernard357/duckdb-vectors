@@ -222,3 +222,13 @@ def test_compare_results_needs_shared_items():
     empty = {"items": ["a"], "conditions": {}}
     with pytest.raises(ValueError, match="share no item"):
         kb_evaluate.compare_results(empty, {"items": ["b"], "conditions": {}})
+
+
+def test_summary_falls_back_to_the_largest_k_of_the_run():
+    k = {"10": {"failure": 0.25}}
+    report = {
+        "conditions": {"baseline": {"vector": {"k": k}, "hybrid": {"k": k}}},
+        "versus_baseline": {},
+    }
+    text = kb_evaluate.summary(report)
+    assert "failure@10" in text and "0.250" in text

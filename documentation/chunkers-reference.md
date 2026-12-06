@@ -33,6 +33,17 @@ The markdown chunker copies a page's front matter into each chunk's metadata, ex
 
 The chunkers also add the reserved keys `document.title`, `document.path` and `section.headings` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
 
+## Heading depth
+
+The markdown chunker opens a section at each heading of level 1 to `max_depth`, 3 by default. The text under a deeper heading goes into its nearest enclosing section. A book with long chapters and many `####` and `#####` headings gets few, very long sections at the default depth, and a contextual tag written for each section has to situate a whole chapter. Set a deeper level in the `chunking` section of the [manifest](manifest-reference):
+
+```yaml
+chunking:
+  max_depth: 5   # 1 to 6
+```
+
+Rebuild the index and generate the contextual tags again after a change: section paths, chunk texts and chunk ids change.
+
 ## Footnotes
 
 A footnote qualifies the sentence that calls it, but its definition is often written far from the call, at the end of a section or of the page. By default, the markdown chunker indexes the definition where it is written, so the call and the note can end up in different chunks. With `footnotes: attach` in the `chunking` section of the [manifest](manifest-reference), the text of each note goes into every chunk that calls it:

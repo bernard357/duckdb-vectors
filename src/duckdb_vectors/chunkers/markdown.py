@@ -204,6 +204,8 @@ class MarkdownChunker(FilesystemChunker):
             raise ValueError(f"footnotes is keep or attach, not {footnotes!r}")
         if note_words < 1:
             raise ValueError(f"note_words must be positive, not {note_words}")
+        if not 1 <= max_depth <= 6:
+            raise ValueError(f"max_depth is between 1 and 6, not {max_depth}")
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._max_depth = max_depth
@@ -213,7 +215,7 @@ class MarkdownChunker(FilesystemChunker):
 
     @classmethod
     def from_variant(cls, variant: str | None) -> "MarkdownChunker":
-        """A chunker from a variant such as ``footnotes=attach,note_words=40``.
+        """A chunker from a variant such as ``footnotes=attach,max_depth=5``.
 
         Raises ``ValueError`` for an unknown key or a bad value.
         """
@@ -223,7 +225,7 @@ class MarkdownChunker(FilesystemChunker):
             key = key.strip()
             if key == "footnotes":
                 options[key] = value.strip()
-            elif key == "note_words":
+            elif key in ("note_words", "max_depth"):
                 options[key] = int(value)
             else:
                 raise ValueError(f"unknown markdown chunker option {key!r}")

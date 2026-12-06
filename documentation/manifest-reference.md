@@ -25,6 +25,7 @@ tags:
 chunking:
   footnotes: attach             # keep or attach; see the chunkers reference
   note_words: 60
+  max_depth: 3                  # deepest heading that opens a section
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
   bedrock_region: ${AWS_REGION:-eu-central-1}
@@ -53,6 +54,7 @@ batch:
 | `tags.bm25` | boolean | `false` | `DUCKDB_VECTORS_TAG_BM25` | `--tag-bm25` |
 | `chunking.footnotes` | `keep` or `attach` | `keep` | none | none |
 | `chunking.note_words` | integer | `60` | none | none |
+| `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
