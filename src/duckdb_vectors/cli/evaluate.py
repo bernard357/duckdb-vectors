@@ -10,6 +10,7 @@ from duckdb_vectors.cli._common import (
     OUTPUT_OPTION,
     WORK_OPTION,
     OutputFormat,
+    chunking_of,
     emit,
     pages_of,
     say,
@@ -84,6 +85,7 @@ def evaluate_retrieval(
             time_embedding=time_embedding,
             results=results,
             manifest_fields=settings.tag_fields,
+            chunker_spec=chunking_of(ctx).spec(),
         )
     say(ev.summary(report))
     emit(
@@ -95,3 +97,38 @@ def evaluate_retrieval(
         },
         output,
     )
+
+
+@app.command("compare-results")
+def compare_results(
+    base: Path = typer.Argument(..., help="Result file of the reference run."),
+    other: Path = typer.Argument(..., help="Result file of the other run."),
+    k: str = typer.Option("10", "--k", help="The k of the summary."),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Compare two result files of evaluate-retrieval on the questions they share.
+
+    Run evaluate-retrieval in two work folders that hold the same questions, for
+    instance one per chunking, then compare the second with the first, per
+    condition, mode, k and stratum, with a 95% paired bootstrap interval.
+    """
+    from duckdb_vectors.evaluation import evaluate as ev
+    from duckdb_vectors.evaluation.support import read_json
+
+    for path in (base, other):
+        if not path.is_file():
+            raise typer.BadParameter(f"{path}: not a file")
+    with usage_errors():
+        report = ev.compare_results(read_json(base), read_json(other))
+    header = f"{'condition':24} {'mode':7} {'group':11} {'queries':>7}"
+    lines = [f"{header} {'pass diff':>10}  95% interval"]
+    for condition, modes in report["comparisons"].items():
+        for mode, ks in modes.items():
+            for group, row in ks.get(k, {}).items():
+                low, high = row["pass"]["ci95"]
+                lines.append(
+                    f"{condition:24} {mode:7} {group:11} {row['queries']:7d} "
+                    f"{row['pass']['difference']:10.3f}  [{low:.3f}, {high:.3f}]"
+                )
+    say("\n".join(lines))
+    emit(report, output)

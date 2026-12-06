@@ -64,9 +64,16 @@ def read_sheet(path: Path) -> list[dict]:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or []
 
 
-def chunk_folder(folder: Path) -> list[Chunk]:
-    """The folder's chunks, exactly as ``duckdb-vectors index`` cuts them."""
-    return list(resolve_chunker("composite").chunk_folder(folder, recursive=True))
+def chunk_folder(folder: Path, spec: str = "composite") -> list[Chunk]:
+    """The folder's chunks, exactly as ``duckdb-vectors index`` cuts them.
+
+    ``spec`` is the chunker spec of the manifest's ``chunking`` section.
+    """
+    chunker = resolve_chunker(spec)
+    try:
+        return list(chunker.chunk_folder(folder, recursive=True))
+    finally:
+        chunker.end_indexing()
 
 
 def write_json(path: Path, value: Any) -> None:

@@ -187,3 +187,29 @@ def test_json_schema_validates_full_manifest():
     jsonschema.validate({"embeddings": "local:hashing"}, json_schema())
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({"unknown": 1}, json_schema())
+
+
+def test_the_chunking_section_defaults_to_keep(tmp_path):
+    manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
+    assert manifest.chunking.footnotes == "keep"
+    assert manifest.chunking.note_words == 60
+    assert manifest.chunking.spec() == "composite"
+
+
+@pytest.mark.parametrize(
+    ("body", "key"),
+    [
+        ("footnotes: inline", "chunking.footnotes"),
+        ("note_words: 0", "chunking.note_words"),
+        ("colour: blue", "chunking.colour"),
+    ],
+)
+def test_the_chunking_section_rejects_bad_values(tmp_path, body, key):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(f"version: 1\nchunking:\n  {body}\n", encoding="utf-8")
+    with pytest.raises(ManifestError, match=key):
+        load_manifest(path, env={})
+
+
+def test_the_chunking_section_is_in_the_json_schema():
+    assert "chunking" in json_schema()["properties"]

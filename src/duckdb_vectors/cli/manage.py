@@ -33,6 +33,12 @@ top_k: 20
 embeddings:
   model: local:minishlab/potion-multilingual-128M
 {tags}
+# With footnotes: attach, the text of each Markdown footnote goes into every
+# chunk that calls it. Rebuild the index after a change.
+# chunking:
+#   footnotes: keep               # or attach
+#   note_words: 60
+
 # A generation model turns on `annotate`, `generate-questions` and
 # `judge-passages`. The attributes of one provider are ignored while the model
 # names another, so switching provider is a one-line change. A key or a token is

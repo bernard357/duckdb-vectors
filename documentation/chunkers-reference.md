@@ -33,6 +33,26 @@ The markdown chunker copies a page's front matter into each chunk's metadata, ex
 
 The chunkers also add the reserved keys `document.title`, `document.path` and `section.headings` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
 
+## Footnotes
+
+A footnote qualifies the sentence that calls it, but its definition is often written far from the call, at the end of a section or of the page. By default, the markdown chunker indexes the definition where it is written, so the call and the note can end up in different chunks. With `footnotes: attach` in the `chunking` section of the [manifest](manifest-reference), the text of each note goes into every chunk that calls it:
+
+```yaml
+chunking:
+  footnotes: attach   # keep (default) or attach
+  note_words: 60      # the most words of one note added to a chunk
+```
+
+The chunker reads the GFM footnotes of the page: `[^label]` calls and `[^label]:` definitions, with their indented continuation lines and paragraphs. It works on the raw markdown, before the sections are parsed:
+
+- The definition of every called note is taken out of the body. A section that held only definitions is no longer indexed on its own.
+- After a section is cut into word windows, each window gets a `Notes:` trailer with the notes of the labels it calls, in the order of their first call. The body keeps its `[^label]` calls, and each trailer line starts with its label, so a reader can match a note to its call.
+- A note called from several windows is added to each of them. A note that calls another note brings that note too. A call in a heading adds its note to every window of the section.
+- Each note is cut to `note_words` words, so a long note does not hide the body in the embedding. Notes do not count in the word budget of a window.
+- A call with no definition is left as it is. A definition that nothing calls stays where it is written. A `[^label]` in fenced code is not a call.
+
+Attaching notes changes the text, the positions and the ids of the chunks, so rebuild the index after you change `footnotes`, and generate the contextual tags again, since a removed notes section no longer has a context.
+
 ## Indexing a mixed folder in one pass
 
 A real folder often mixes formats — some `.md`, some `.pdf`. The composite chunker is the default indexing path, so `index_folder` handles a mixed folder in a single pass with no selector: it dispatches each file to the first registered chunker that claims its MIME type, so markdown files go to the markdown chunker and PDFs go to the PDF chunker, with ids byte-identical to what each chunker would produce on its own.

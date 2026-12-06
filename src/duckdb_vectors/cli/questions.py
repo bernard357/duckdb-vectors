@@ -17,6 +17,7 @@ from duckdb_vectors.cli._common import (
     OutputFormat,
     annotation_model,
     batch_queue_for,
+    chunking_of,
     emit,
     exit_with,
     pages_of,
@@ -64,6 +65,11 @@ def generate_questions(
         "--contextual",
         help="Questions from near-identical passages of different pages.",
     ),
+    footnote: int = typer.Option(
+        0,
+        "--footnote",
+        help="Questions from a passage and the footnote that it calls.",
+    ),
     min_words: int = typer.Option(
         60, "--min-words", help="Shortest passage to write a question from."
     ),
@@ -80,21 +86,23 @@ def generate_questions(
 
     --local N writes questions from single passages; --contextual N from
     near-identical passages of different pages, so that only the page context
-    tells them apart. Build the questions before you write any tag or context.
+    tells them apart; --footnote N from a passage and the footnote that it calls,
+    cut with `footnotes: keep` whatever the manifest says. Build the questions
+    before you write any tag or context.
     """
     from duckdb_vectors.evaluation import validation as v
     from duckdb_vectors.evaluation.support import chunk_folder
     from duckdb_vectors.generation import AnswerCache, Model
 
-    if not local and not contextual:
-        raise typer.BadParameter("give --local N and/or --contextual N")
+    if not local and not contextual and not footnote:
+        raise typer.BadParameter("give --local N, --contextual N or --footnote N")
     spec, attributes = annotation_model(ctx, model)
     settings = settings_for(ctx, embeddings=embeddings)
     folder, validation = _load(ctx, work)
     pages = pages_of(ctx)
     v.set_min_words(min_words)
     with usage_errors():
-        chunks = chunk_folder(pages)
+        chunks = chunk_folder(pages, chunking_of(ctx).spec())
         generator = Model(spec, attributes=attributes)
         cache = AnswerCache(folder / "cache" / "validation", generator.usage)
         reports = {}
@@ -113,6 +121,16 @@ def generate_questions(
                 settings.backend,
                 seed,
             )
+        if footnote:
+            reports["footnote"] = v.generate_footnote(
+                validation,
+                pages,
+                chunk_folder(pages),
+                generator,
+                cache,
+                footnote,
+                seed,
+            )
         reports["usage"] = generator.report()
         v.save_set(folder, validation)
     emit(reports, output)
@@ -121,14 +139,37 @@ def generate_questions(
 @app.command("import-questions")
 def import_questions(
     ctx: typer.Context,
-    file: Path = typer.Argument(..., help="Text file with one question per line."),
+    file: Path | None = typer.Argument(
+        None, help="Text file with one question per line."
+    ),
+    source: Path | None = typer.Option(
+        None,
+        "--from",
+        help="Work folder whose questions and split are copied, for another chunking.",
+    ),
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
-    """Add real questions, one per line, from a text file."""
+    """Add real questions, one per line, from a text file.
+
+    With --from WORK, copy instead the questions and the frozen split of another
+    work folder into an empty one, without their pool, grades or golden passages,
+    so that they are pooled and judged again for another chunking.
+    """
     from duckdb_vectors.evaluation import validation as v
 
     folder, validation = _load(ctx, work)
+    if (file is None) == (source is None):
+        raise typer.BadParameter("give a FILE of questions or --from WORK")
+    if source is not None:
+        if not (source / "validation.json").is_file():
+            raise typer.BadParameter(f"{source}: no validation.json")
+        with usage_errors():
+            report = v.import_set(validation, v.load_set(source))
+        v.save_set(folder, validation)
+        emit(report, output)
+        return
+    assert file is not None
     if not file.is_file():
         raise typer.BadParameter(f"{file}: not a file")
     lines = file.read_text(encoding="utf-8").splitlines()
@@ -183,7 +224,7 @@ def pool_passages(
         [settings.backend] if state_of(ctx).manifest() else list(v.DEFAULT_BACKENDS)
     )
     with usage_errors():
-        chunks = chunk_folder(pages_of(ctx))
+        chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
         report = v.pool(validation, chunks, systems, settings.tag_fields, depth)
     v.save_set(folder, validation)
     emit(report, output)
@@ -211,7 +252,7 @@ def judge_passages(
 
     spec, attributes = annotation_model(ctx, model)
     folder, validation = _load(ctx, work, "pooled")
-    chunks = chunk_folder(pages_of(ctx))
+    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
     queue = batch_queue_for(ctx, spec, no_batch, folder)
 
     def run(active) -> dict:
@@ -263,7 +304,8 @@ def audit_judge(
     folder, validation = _load(ctx, work, "judged")
     path = sheet or folder / "audit.yaml"
     key_file = path.with_name(path.stem + "-judge.yaml")
-    rows = v.audit_rows(validation, chunk_folder(pages_of(ctx)), size, seed=seed)
+    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
+    rows = v.audit_rows(validation, chunks, size, seed=seed)
     write_sheet(path, v.audit_sheet(rows), v.AUDIT_HEADER, v.AUDIT_HINTS)
     write_sheet(
         key_file,

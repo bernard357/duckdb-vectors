@@ -225,6 +225,7 @@ def contextualize_folder(
     force: bool = False,
     target: str = "sidematter",
     exclude: tuple[Path, ...] = (),
+    chunking: dict | None = None,
 ) -> dict[str, dict[str, str]]:
     """``{document: {section_path or page: context}}`` for the folder.
 
@@ -232,7 +233,9 @@ def contextualize_folder(
     its text (the file bytes for a PDF) and that already has all its contexts is
     left out, unless ``force``: it was tagged for this text already. The ``crc``
     and the contexts are read from ``target``, the file the contexts are written
-    to; a PDF always uses its sidematter.
+    to; a PDF always uses its sidematter. ``chunking`` holds the options of the
+    Markdown chunker, as the manifest's ``chunking`` section gives them, so that
+    contexts are written for the sections that the index has.
     """
     files = documents(folder, exclude)
 
@@ -242,7 +245,7 @@ def contextualize_folder(
                 return None
             return contexts_for_pdf(path, model, cache, max_document_chars)
         text = path.read_text(encoding="utf-8")
-        chunker = MarkdownChunker()
+        chunker = MarkdownChunker(**(chunking or {}))
         try:
             if not force and page_is_current(path, text, chunker, target):
                 return None
@@ -389,6 +392,7 @@ def apply_pack(
     pack_path: Path,
     dry_run: bool,
     target: str = "sidematter",
+    chunking: dict | None = None,
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
@@ -397,7 +401,7 @@ def apply_pack(
     """
     pack = load_pack(pack_path)
     contexts: dict[str, dict[str, str]] = pack["contexts"]
-    chunker = MarkdownChunker()
+    chunker = MarkdownChunker(**(chunking or {}))
     missing = []
     for name, page_contexts in contexts.items():
         path = folder / name
@@ -438,6 +442,7 @@ def annotate(
     write_to: str = "sidematter",
     dry_run: bool = False,
     exclude: tuple[Path, ...] = (),
+    chunking: dict | None = None,
 ) -> dict:
     """Write the contexts of every document of ``folder``; returns a report.
 
@@ -448,7 +453,15 @@ def annotate(
     """
     cache = AnswerCache(work / "cache" / "context", model.usage)
     contexts = contextualize_folder(
-        folder, model, cache, workers, max_document_chars, force, write_to, exclude
+        folder,
+        model,
+        cache,
+        workers,
+        max_document_chars,
+        force,
+        write_to,
+        exclude,
+        chunking,
     )
     if model.batch is not None and model.batch.deferred:
         raise Deferred("annotate")

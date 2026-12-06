@@ -22,6 +22,9 @@ tags:
   fields:
     - "context: $.retrieval.context"
   bm25: true
+chunking:
+  footnotes: attach             # keep or attach; see the chunkers reference
+  note_words: 60
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
   bedrock_region: ${AWS_REGION:-eu-central-1}
@@ -48,6 +51,8 @@ batch:
 | `embeddings.model` | model | `local:minishlab/potion-multilingual-128M` | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
 | `tags.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_TAG_FIELDS` | `--tag-field` |
 | `tags.bm25` | boolean | `false` | `DUCKDB_VECTORS_TAG_BM25` | `--tag-bm25` |
+| `chunking.footnotes` | `keep` or `attach` | `keep` | none | none |
+| `chunking.note_words` | integer | `60` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
@@ -55,6 +60,7 @@ batch:
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
+`chunking` applies to Markdown pages, wherever pages are cut: `index`, `annotate` and the question commands. The [chunkers reference](chunkers-reference#footnotes) explains footnotes.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.
 

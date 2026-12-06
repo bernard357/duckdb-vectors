@@ -2,9 +2,10 @@
 
 A chunker string is either a bare name (``"markdown"``) or a ``name:variant``
 pair. Factories are registered by name; the variant (the part after the first
-colon) is passed through to the factory. The variant is accepted but unused for
-now — the mechanism is kept so variant semantics can be added later without
-changing the public shape.
+colon) is passed through to the factory. The markdown chunker reads options
+from it, such as ``markdown:footnotes=attach,note_words=40``, and the composite
+passes its own variant to the markdown chunker, so
+``composite:footnotes=attach`` attaches footnotes in a mixed folder.
 
 Contributors add their own splitters by calling :func:`register_chunker` with a
 factory, keeping the core free of heavy dependencies.
@@ -45,10 +46,10 @@ def resolve_chunker(spec: str) -> Chunker:
 def _markdown_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.markdown import MarkdownChunker
 
-    return MarkdownChunker()
+    return MarkdownChunker.from_variant(variant)
 
 
-def _pdf_factory(variant: str | None) -> Chunker:
+def _pdf_factory(variant: str | None) -> Chunker:  # variant: markdown options
     from duckdb_vectors.chunkers.pdf import PdfChunker
 
     return PdfChunker()
@@ -71,7 +72,7 @@ def _composite_factory(variant: str | None) -> Chunker:
     for name in sorted(_REGISTRY):
         if name == "composite":
             continue
-        chunker = resolve_chunker(name)
+        chunker = resolve_chunker(f"{name}:{variant}" if variant else name)
         if isinstance(chunker, FilesystemChunker):
             members.append(chunker)
     return CompositeChunker(members)

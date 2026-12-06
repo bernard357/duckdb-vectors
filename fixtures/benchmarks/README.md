@@ -47,4 +47,21 @@ under their terms. The source texts themselves are not included.
 FinanceBench (CC BY-NC 4.0) and the private engineering pages have no pack:
 their results are published, their contexts are not.
 
+## Footnote corpus
+
+The footnote benchmark of [issue #103](https://github.com/bernard357/duckdb-vectors/issues/103)
+runs on *Homo sapiens var. hortus*, by Stéphane Champely, version 3.0.2: a book
+of reading notes on academic papers about vegetable gardens, in French, 868
+pages in PDF, 268,000 words and 665 footnotes. The Markdown transcription groups
+the definitions of the notes at the end of each section.
+
+The book is published under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Its
+non-commercial and share-alike terms do not fit the MIT licence of this
+repository, so neither the book nor a part of it is committed here. The script
+`scripts/benchmark_footnotes_corpus.py` reads a local copy of the transcription
+and writes one page per chapter, each with the title, the author and the
+licence of the book in its front matter. The unit-test fixture
+`fixtures/markdown/footnotes.md` is lorem ipsum.
+
 These files are not part of the Python package or of its source distribution.

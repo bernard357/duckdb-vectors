@@ -17,6 +17,11 @@ context string, to one part of a page instead of the whole page.
 A sidematter file next to the page (``page.md.sidematter.yaml``) is merged into
 the frontmatter before the sections are split, ``sections`` included. The
 frontmatter wins on a collision, with a warning.
+
+With ``footnotes="attach"``, the definition of every called footnote is taken
+out of the body before the sections are split, and each chunk ends with the
+notes of the labels it calls (see :mod:`duckdb_vectors.chunkers.footnotes`).
+The default, ``"keep"``, indexes definitions where they are written.
 """
 
 import logging
@@ -34,6 +39,11 @@ from duckdb_vectors.chunkers.filesystem import (
     FilesystemChunker,
     reserve,
 )
+from duckdb_vectors.chunkers.footnotes import (
+    Footnotes,
+    extract_footnotes,
+    notes_trailer,
+)
 from duckdb_vectors.chunkers.sidematter import (
     merge_native,
     read_sidematter,
@@ -47,6 +57,8 @@ DEFAULT_OVERLAP_WORDS = 40
 MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
 SECTIONS_KEY = "sections"
+FOOTNOTE_MODES = ("keep", "attach")
+DEFAULT_NOTE_WORDS = 60
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +180,9 @@ class MarkdownChunker(FilesystemChunker):
 
     ``target_words`` is the soft upper bound per chunk; longer sections are
     windowed with ``overlap_words`` of overlap. ``max_depth`` bounds the
-    heading level that opens a new section.
+    heading level that opens a new section. ``footnotes`` is ``"keep"`` or
+    ``"attach"``; with ``"attach"``, each note in a chunk is cut to
+    ``note_words`` words.
 
     As a :class:`~duckdb_vectors.chunkers.filesystem.FilesystemChunker`, it
     claims ``text/markdown`` files during a folder walk and reads each one in
@@ -183,11 +197,43 @@ class MarkdownChunker(FilesystemChunker):
         target_words: int = DEFAULT_TARGET_WORDS,
         overlap_words: int = DEFAULT_OVERLAP_WORDS,
         max_depth: int = 3,
+        footnotes: str = "keep",
+        note_words: int = DEFAULT_NOTE_WORDS,
     ) -> None:
+        if footnotes not in FOOTNOTE_MODES:
+            raise ValueError(f"footnotes is keep or attach, not {footnotes!r}")
+        if note_words < 1:
+            raise ValueError(f"note_words must be positive, not {note_words}")
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._max_depth = max_depth
+        self._footnotes = footnotes
+        self._note_words = note_words
         self._connection: duckdb.DuckDBPyConnection | None = None
+
+    @classmethod
+    def from_variant(cls, variant: str | None) -> "MarkdownChunker":
+        """A chunker from a variant such as ``footnotes=attach,note_words=40``.
+
+        Raises ``ValueError`` for an unknown key or a bad value.
+        """
+        options: dict = {}
+        for item in filter(None, (variant or "").split(",")):
+            key, _, value = item.partition("=")
+            key = key.strip()
+            if key == "footnotes":
+                options[key] = value.strip()
+            elif key == "note_words":
+                options[key] = int(value)
+            else:
+                raise ValueError(f"unknown markdown chunker option {key!r}")
+        return cls(**options)
+
+    def _take_footnotes(self, body: str) -> tuple[str, Footnotes]:
+        """The body and its notes, the notes taken out when attaching."""
+        if self._footnotes != "attach":
+            return body, Footnotes()
+        return extract_footnotes(body)
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
         """Return the pooled in-memory connection, loading the extension once.
@@ -260,6 +306,7 @@ class MarkdownChunker(FilesystemChunker):
         of the frontmatter must use. Sections with an empty body are skipped.
         """
         _, body_text = _split_frontmatter(text)
+        body_text, _ = self._take_footnotes(body_text)
         return [item for item in self._sections(body_text) if item[2]]
 
     def _windows(self, body: str) -> list[str]:
@@ -284,6 +331,7 @@ class MarkdownChunker(FilesystemChunker):
         if sidematter:
             frontmatter = merge_native(frontmatter, sidematter, source)
         page, per_section = _split_sections(frontmatter, source)
+        body_text, footnotes = self._take_footnotes(body_text)
         parsed, titles = self._parse(body_text)
         document_title = _document_title(page, titles, source)
         section_paths = [path for path, _, body in parsed if body]
@@ -295,6 +343,8 @@ class MarkdownChunker(FilesystemChunker):
                 continue
             base = _deep_merge(page, per_section.get(section_path, {}))
             for window in self._windows(body):
+                if footnotes:
+                    window += notes_trailer(window, title, footnotes, self._note_words)
                 metadata = {**base, "section_path": section_path}
                 reserve(metadata, DOCUMENT_KEY, {"title": document_title})
                 reserve(

@@ -92,6 +92,30 @@ class TagsConfig(_Strict):
         return value
 
 
+class ChunkingConfig(_Strict):
+    """The ``chunking`` section: how Markdown pages are cut into chunks."""
+
+    footnotes: Literal["keep", "attach"] = "keep"
+    note_words: int = 60
+
+    @field_validator("note_words")
+    @classmethod
+    def _note_words(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("must be at least 1")
+        return value
+
+    def spec(self) -> str:
+        """The chunker spec that cuts pages this way, for ``resolve_chunker``."""
+        if self.footnotes == "keep":
+            return "composite"
+        return f"composite:footnotes={self.footnotes},note_words={self.note_words}"
+
+    def options(self) -> dict:
+        """The keyword arguments of ``MarkdownChunker`` for this section."""
+        return {"footnotes": self.footnotes, "note_words": self.note_words}
+
+
 class AnnotationConfig(_Strict):
     """The ``annotation`` section: the generation model and its provider."""
 
@@ -136,6 +160,7 @@ class Manifest(_Strict):
     top_k: int = 20
     embeddings: EmbeddingsConfig = EmbeddingsConfig()
     tags: TagsConfig = TagsConfig()
+    chunking: ChunkingConfig = ChunkingConfig()
     annotation: AnnotationConfig = AnnotationConfig()
     batch: BatchConfig | None = None
 

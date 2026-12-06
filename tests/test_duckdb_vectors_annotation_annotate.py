@@ -349,3 +349,28 @@ def test_annotate_pdf_pack_is_applied_without_crc_and_checks_pages(kb_pdf, tmp_p
     contexts[PDF]["9"] = "no such page"
     pack.write_text(json.dumps({"contexts": contexts}))
     assert cli(kb_pdf, work, *args).exit_code == 1
+
+
+FOOTNOTES = FIXTURES.parent / "markdown" / "footnotes.md"
+
+
+@pytest.mark.parametrize(("mode", "has_notes"), [("keep", True), ("attach", False)])
+def test_annotate_writes_contexts_for_the_sections_of_the_index(
+    tmp_path, mode, has_notes
+):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "footnotes.md").write_text(
+        FOOTNOTES.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    model = fake_model()
+    cache = AnswerCache(tmp_path / "cache", model.usage)
+    contexts = kb_context.contextualize_folder(
+        pages, model, cache, workers=1, chunking={"footnotes": mode, "note_words": 60}
+    )
+    sections = set(contexts["footnotes.md"])
+    assert ("footnote-edge-cases/notes" in sections) is has_notes
+    chunks = chunk_folder(
+        pages, "composite" if mode == "keep" else "composite:footnotes=attach"
+    )
+    assert sections == {c.metadata["section_path"] for c in chunks}

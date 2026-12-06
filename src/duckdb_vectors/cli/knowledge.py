@@ -16,6 +16,7 @@ from duckdb_vectors.cli._common import (
     TAG_BM25_OPTION,
     TAG_FIELDS_OPTION,
     OutputFormat,
+    chunking_of,
     emit,
     excluded,
     exit_with,
@@ -202,12 +203,14 @@ def index(
     a bedrock: embeddings model, the embeddings run as Bedrock batch jobs, and
     the command exits with status 3 until they are done.
     """
+    from duckdb_vectors.chunkers.registry import resolve_chunker
     from duckdb_vectors.indexer import index_folder
     from duckdb_vectors.store import VectorStore
 
     settings = settings_for(
         ctx, first(database, db), first(embeddings, backend), tag_fields, tag_bm25
     )
+    chunker = resolve_chunker(chunking_of(ctx).spec())
     manifest = state_of(ctx).manifest()
     pages = pages_of(ctx, folder)
     if recursive is None:
@@ -218,10 +221,14 @@ def index(
     try:
         batched = _batched_embedder(ctx, store, settings, no_batch)
         if batched is None:
-            report = index_folder(store, pages, recursive=recursive, exclude=skip)
+            report = index_folder(
+                store, pages, chunker=chunker, recursive=recursive, exclude=skip
+            )
         else:
             report, code = batched(
-                lambda: index_folder(store, pages, recursive=recursive, exclude=skip)
+                lambda: index_folder(
+                    store, pages, chunker=chunker, recursive=recursive, exclude=skip
+                )
             )
             if report is None:
                 exit_with(code)

@@ -11,6 +11,12 @@ folder:
 * ``generate-questions --contextual``: pairs of near-identical passages from
   different pages are mined from a baseline index, and a model writes, from the
   page of one of them, the question that only that one answers.
+* ``generate-questions --footnote``: a model writes, from a passage that calls a
+  footnote and from the text of that note, a question that needs both. The
+  passages are cut with ``footnotes: keep``, so the questions do not depend on
+  the footnotes option that they measure.
+* ``import-questions --from``: the questions and the split of another work
+  folder, to pool and judge them again for another chunking.
 * ``import-questions``: real queries, one per line, from a text file.
 * ``split-questions``: freeze a dev/test split by page (about 30% dev), with a
   digest.
@@ -39,6 +45,7 @@ from pydantic import BaseModel
 
 from duckdb_vectors.annotation.documents import split_front_matter
 from duckdb_vectors.batch.queue import Deferred
+from duckdb_vectors.chunkers.footnotes import CALL, extract_footnotes
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.evaluation.support import (
     CachedEmbedder,
@@ -189,7 +196,7 @@ def generate_local(
     workers: int = 8,
 ) -> dict:
     """Add local questions written from a seeded sample of passages."""
-    prompt = load_prompt("query-local")
+    prompt = load_prompt("query-local", 2)
     pool = eligible(chunks)
     sample = random.Random(seed).sample(pool, min(size, len(pool)))
 
@@ -302,7 +309,7 @@ def generate_contextual(
     workers: int = 8,
 ) -> dict:
     """Add context-dependent questions written from mined look-alike pairs."""
-    prompt = load_prompt("query-contextual")
+    prompt = load_prompt("query-contextual", 2)
     pairs = mine_pairs(chunks, backend, size, seed)
     openings: dict[str, str] = {}
 
@@ -367,6 +374,135 @@ def generate_contextual(
         backend=backend,
         **report,
     )
+    return report
+
+
+def footnote_calls(
+    folder: Path, chunks: list[Chunk]
+) -> list[tuple[Chunk, Chunk, str, str]]:
+    """``(calling chunk, defining chunk, label, note)`` for every called note.
+
+    ``chunks`` are cut with ``footnotes: keep``, so the definition of a note is
+    in a chunk of its own page. A label is taken once per page, from its first
+    calling chunk; a note with no defining chunk is left out.
+    """
+    by_source: dict[str, list[Chunk]] = {}
+    for chunk in chunks:
+        by_source.setdefault(chunk.source, []).append(chunk)
+    found = []
+    for source, page_chunks in sorted(by_source.items()):
+        path = folder / source
+        if path.suffix.lower() not in (".md", ".markdown"):
+            continue
+        _, body = split_front_matter(path.read_text(encoding="utf-8"))
+        _, footnotes = extract_footnotes(body)
+        seen: set[str] = set()
+        for chunk in page_chunks:
+            for label in CALL.findall(chunk.text):
+                if label in seen or label not in footnotes.notes:
+                    continue
+                marker = f"[^{label}]:"
+                where = next((c for c in page_chunks if marker in c.text), None)
+                if where is None:
+                    continue
+                seen.add(label)
+                found.append((chunk, where, label, footnotes.notes[label]))
+    return found
+
+
+def generate_footnote(
+    validation: ValidationSet,
+    folder: Path,
+    chunks: list[Chunk],
+    model: Model,
+    cache: AnswerCache,
+    size: int,
+    seed: int = 0,
+    workers: int = 8,
+) -> dict:
+    """Add footnote questions, each from a calling passage and its note.
+
+    The origin of an item is the chunk of the call and the chunk of the
+    definition, one chunk when they are the same, so the judge keeps the item
+    when either answers it. Notes are sampled whether or not the call and the
+    definition share a chunk, so the stratum is not biased towards the cases
+    that the footnotes option changes.
+    """
+    prompt = load_prompt("query-footnote")
+    calls = footnote_calls(folder, chunks)
+    sample = random.Random(seed).sample(calls, min(size, len(calls)))
+    openings: dict[str, str] = {}
+    for chunk, _, _, _ in sample:
+        if chunk.source not in openings:
+            openings[chunk.source] = opening(folder, chunk.source)
+
+    def one(call: tuple[Chunk, Chunk, str, str]) -> dict:
+        chunk, _, label, note = call
+        values = {
+            "page": openings[chunk.source],
+            "passage": chunk.text,
+            "label": label,
+            "note": note,
+        }
+        key = cache.key(prompt.name, prompt.version, model.model_id, *values.values())
+        answer = cache.get(key)
+        if answer is None:
+            raw = model.text(prompt.system, prompt.render(**values), 600)
+            answer = cache.put(key, parse_json_answer(raw))
+        return answer
+
+    with ThreadPoolExecutor(workers) as executor:
+        answers = list(executor.map(one, sample))
+    keeper = Keeper(validation)
+    declined = 0
+    for (chunk, where, _, note), entry in zip(sample, answers, strict=True):
+        question = str(entry.get("question") or "").strip()
+        if not question or question.lower() == "null":
+            declined += 1
+            continue
+        if not keeper.accept(question, chunk.text + "\n" + note):
+            continue
+        validation.items.append(
+            Item(
+                id=item_id("footnote", question),
+                text=question,
+                stratum="footnote",
+                answer=str(entry.get("answer") or ""),
+                source=chunk.source,
+                origin=list(dict.fromkeys([chunk.chunk_id, where.chunk_id])),
+            )
+        )
+    report = {"calls": len(calls), "sampled": len(sample), "declined": declined}
+    report.update(keeper.report)
+    validation.log("footnote", prompt=f"{prompt.name}.v{prompt.version}", **report)
+    return report
+
+
+def import_set(validation: ValidationSet, other: ValidationSet) -> dict:
+    """Copy the items and the frozen split of ``other`` into an empty set.
+
+    Pool, grades, golden chunks and origin are reset: they name the chunks of
+    another chunking. Raises ``ValueError`` when ``validation`` has items.
+    """
+    if validation.items:
+        raise ValueError("the work folder already has questions")
+    for item in other.items:
+        validation.items.append(
+            item.model_copy(
+                update={
+                    "origin": [],
+                    "confuser": "",
+                    "golden": [],
+                    "alternatives": [],
+                    "pooled": [],
+                    "grades": {},
+                    "valid": True,
+                }
+            )
+        )
+    validation.split = dict(other.split)
+    report = {"items": len(validation.items), "split": validation.split.get("digest")}
+    validation.log("import-set", corpus=other.corpus, **report)
     return report
 
 

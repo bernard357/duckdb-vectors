@@ -23,6 +23,12 @@ all-found, MRR and graded nDCG@k. Every condition is compared with the baseline
 by a paired bootstrap interval and a sign-flip test, over all queries and per
 stratum. The run writes one JSON file keyed by the git SHA of the knowledge
 base, when it is in a git work tree.
+
+Every condition cuts the pages with the same chunker spec, the ``chunking``
+section of the manifest. Two chunkings are compared from two work folders, one
+per chunking, judged on the same questions (``import-questions --from``):
+:func:`compare_results` pairs the scores of two result files on the items they
+share.
 """
 
 import subprocess
@@ -30,6 +36,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.evaluation import metrics
@@ -268,6 +275,7 @@ def open_index(
     fields: list[str],
     tag_bm25: bool,
     embedder,
+    chunker_spec: str = "composite",
 ):
     """Index ``folder`` as ``duckdb-vectors index`` does, and return the store.
 
@@ -278,7 +286,7 @@ def open_index(
         db_path=str(db_path), backend=backend, tag_fields=fields, tag_bm25=tag_bm25
     )
     store = VectorStore(settings=settings, embedder=embedder)
-    index_folder(store, folder, recursive=True)
+    index_folder(store, folder, chunker=resolve_chunker(chunker_spec), recursive=True)
     return store
 
 
@@ -292,6 +300,7 @@ def run_evaluation(
     placements: tuple[str, ...] = PLACEMENTS,
     time_embedding: bool = False,
     index_dir: Path | None = None,
+    chunker_spec: str = "composite",
 ) -> dict:
     """Index and search every condition; returns the report without metadata.
 
@@ -302,7 +311,7 @@ def run_evaluation(
     keyword index only (``bm25``) is the one case the indexer does not cover, and
     uses ``build_index`` on a temporary file.
     """
-    chunks = chunk_folder(folder)
+    chunks = chunk_folder(folder, chunker_spec)
     plain = embedder or resolve_embedder(backend)
     embedder = embedder or CachedEmbedder(plain)
     if time_embedding:
@@ -333,7 +342,13 @@ def run_evaluation(
                 )
             else:
                 store = open_index(
-                    folder, path, backend, fields, placement == "both", embedder
+                    folder,
+                    path,
+                    backend,
+                    fields,
+                    placement == "both",
+                    embedder,
+                    chunker_spec,
                 )
             results[condition] = {
                 "index_seconds": time.perf_counter() - started,
@@ -379,6 +394,7 @@ def evaluate_retrieval(
     time_embedding: bool = False,
     results: Path | None = None,
     manifest_fields: list[str] | None = None,
+    chunker_spec: str = "composite",
 ) -> tuple[dict, Path]:
     """Score retrieval with and without tags on the judged questions of ``work``.
 
@@ -406,12 +422,14 @@ def evaluate_retrieval(
         placements=tuple(placements),
         time_embedding=time_embedding,
         index_dir=index_dir,
+        chunker_spec=chunker_spec,
     )
     git = git_state(folder)
     report = {
         "git": git,
         "corpus": validation.corpus,
         "backend": embeddings,
+        "chunker": chunker_spec,
         "split": split,
         "split_digest": validation.split.get("digest"),
         "strata": sorted({item.stratum for item in items}),
@@ -428,3 +446,54 @@ def evaluate_retrieval(
     )
     write_json(path, report)
     return report, path
+
+
+def compare_results(base: dict, other: dict) -> dict:
+    """Compare two result files of ``evaluate-retrieval`` on their shared items.
+
+    Typically the same questions judged and scored under two chunkings. Every
+    condition present in both is compared, ``other`` against ``base``, per mode,
+    k and stratum, with a paired bootstrap interval and a sign-flip test. Raises
+    ``ValueError`` when the files share no item.
+    """
+    base_index = {item: i for i, item in enumerate(base["items"])}
+    other_index = {item: i for i, item in enumerate(other["items"])}
+    shared = [item for item in base["items"] if item in other_index]
+    if not shared:
+        raise ValueError("the two result files share no item")
+    strata = dict(zip(base["items"], base.get("item_strata", []), strict=False))
+    groups: dict[str, list[str]] = {"all": shared}
+    for item in shared:
+        if item in strata:
+            groups.setdefault(strata[item], []).append(item)
+    out: dict = {}
+    for condition in base["conditions"]:
+        if condition not in other["conditions"]:
+            continue
+        out[condition] = {}
+        for mode in ("vector", "hybrid"):
+            out[condition][mode] = {}
+            for k, values in base["conditions"][condition][mode]["k"].items():
+                theirs = other["conditions"][condition][mode]["k"].get(k)
+                if theirs is None:
+                    continue
+                out[condition][mode][k] = {}
+                for group, items in groups.items():
+                    ref = [values["scores"][base_index[i]] for i in items]
+                    pick = [theirs["scores"][other_index[i]] for i in items]
+                    out[condition][mode][k][group] = {
+                        "queries": len(items),
+                        "base_failure": 1 - metrics.mean(ref),
+                        "failure": 1 - metrics.mean(pick),
+                        "pass": compare(ref, pick),
+                        "ndcg": compare(
+                            [values["ndcg_scores"][base_index[i]] for i in items],
+                            [theirs["ndcg_scores"][other_index[i]] for i in items],
+                        ),
+                    }
+    return {
+        "base": {"chunker": base.get("chunker"), "split": base.get("split")},
+        "other": {"chunker": other.get("chunker"), "split": other.get("split")},
+        "shared_items": len(shared),
+        "comparisons": out,
+    }

@@ -16,6 +16,7 @@ Real questions come first. Take them from the log of your search or of your supp
 When you have no log, or too few queries, generate two strata of questions with the model:
 - __Local questions__ are written from one passage, and a passage alone can answer them. They are a control: page context should not matter for them.
 - __Contextual questions__ are written for one of two near-identical passages from different pages, so that only the page context tells them apart.
+- __Footnote questions__ are written from a passage that calls a footnote and from the text of that note, so that the answer needs both. Use them when your pages have footnotes, to measure the [footnotes option](chunkers-reference#footnotes) of the chunking.
 Why two strata? A set of questions written from one passage cannot show the effect of a tag. The passage already holds the words of the question, so the baseline is at 0.87 to 0.96 and there is no room to gain. Our first benchmark made this mistake, and its figures should not be cited. The contextual stratum is the one where a tag can help, and it is where you read your result.
 Build the questions before you write any tag or context, so that the design of the tags cannot shape the test.
 ## Step 1: build the questions
@@ -25,6 +26,7 @@ $ duckdb-vectors generate-questions --local 200 --contextual 150
 $ duckdb-vectors import-questions real-queries.txt
 ```
 
+With `--footnote N`, the command also writes N footnote questions, from passages cut with `footnotes: keep`, whatever the manifest says, so that the questions do not depend on the option under test. Questions are written in the language of their passage.
 `import-questions` adds real questions, one per line. Questions are only written from passages of at least 60 words. For a knowledge base of short sections, lower the limit with `--min-words 30`.
 ## Step 2: freeze the split
 

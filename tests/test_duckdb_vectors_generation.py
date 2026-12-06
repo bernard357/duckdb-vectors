@@ -22,7 +22,10 @@ from duckdb_vectors.manifest import parse_model_spec
 ALL_PROMPTS = [
     ("contextual-header", 1),
     ("query-local", 1),
+    ("query-local", 2),
     ("query-contextual", 1),
+    ("query-contextual", 2),
+    ("query-footnote", 1),
     ("query-generation", 1),
     ("relevance-judge", 1),
 ]
@@ -207,3 +210,29 @@ def test_model_counts_calls_and_defers_to_the_batch_queue(tmp_path):
     with pytest.raises(Deferred):
         queued.text("sys", "user")
     assert queued.batch.deferred == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "version"),
+    [("query-local", 2), ("query-contextual", 2), ("query-footnote", 1)],
+)
+def test_question_prompts_ask_for_the_language_of_the_passage(name, version):
+    prompt = load_prompt(name, version)
+    assert "in the language of the passage" in prompt.user
+    assert prompt.sees_tags is False
+
+
+def test_the_footnote_prompt_gets_a_question_from_the_fake_model():
+    import json
+
+    from duckdb_vectors.generation.fake import fake_invoke
+
+    prompt = load_prompt("query-footnote")
+    text = prompt.render(
+        page="Opening",
+        passage="Revenue grew[^rev] in Europe.",
+        label="rev",
+        note="Lyon",
+    )
+    answer = json.loads(fake_invoke(prompt.system, [{"text": text}], 600))
+    assert answer["question"] and "Lyon" in answer["question"]

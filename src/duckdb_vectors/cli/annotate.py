@@ -12,6 +12,7 @@ from duckdb_vectors.cli._common import (
     OutputFormat,
     annotation_model,
     batch_queue_for,
+    chunking_of,
     emit,
     excluded,
     exit_with,
@@ -91,7 +92,12 @@ def annotate(
     if from_pack is not None:
         with usage_errors():
             code = annotation.apply_pack(
-                folder, work_folder, from_pack, dry_run, target
+                folder,
+                work_folder,
+                from_pack,
+                dry_run,
+                target,
+                chunking=chunking_of(ctx).options(),
             )
         exit_with(code)
         return
@@ -112,6 +118,7 @@ def annotate(
                 write_to=target,
                 dry_run=dry_run,
                 exclude=skip,
+                chunking=chunking_of(ctx).options(),
             )
 
     if queue is None:

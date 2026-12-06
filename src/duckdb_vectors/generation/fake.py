@@ -63,6 +63,15 @@ def fake_invoke(system: str, blocks: list[dict], max_tokens: int) -> str:
                 "answer": " ".join(words),
             }
         )
+    if "needs both the claim of the passage and the" in text:
+        words = _words(_between(text, "Passage:", "Footnote [^"))[:2] or ["it"]
+        note = _words(_between(text, "Footnote [^"))[:3] or ["it"]
+        return json.dumps(
+            {
+                "question": f"What about {' '.join(words)} and {' '.join(note)}?",
+                "answer": " ".join(note),
+            }
+        )
     if "Grade the passage" in text:
         question = set(
             w.lower() for w in _words(_between(text, "Question:", "Reference answer"))

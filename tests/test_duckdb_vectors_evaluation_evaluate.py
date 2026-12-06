@@ -165,3 +165,60 @@ def test_evaluate_kept_indexes_are_reused_by_a_second_run(tmp_path):
     assert embedder.texts - embedded == len(items) * 5 * 2
     assert len(list((tmp_path / "index").glob("*.duckdb"))) == 5
     assert first["conditions"].keys() == second["conditions"].keys()
+
+
+FOOTNOTES = Path(__file__).parent.parent / "fixtures" / "markdown" / "footnotes.md"
+ATTACH = "composite:footnotes=attach,note_words=60"
+
+
+def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
+    from duckdb_vectors.generation import Model
+
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "footnotes.md").write_text(
+        FOOTNOTES.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    model = Model("fake")
+    cache = AnswerCache(tmp_path / "cache", model.usage)
+    kb_validation.set_min_words(20)
+    try:
+        keep = kb_validation.ValidationSet(corpus="pages")
+        kb_validation.generate_footnote(
+            keep, pages, chunk_folder(pages), model, cache, 10
+        )
+        kb_validation.generate_local(keep, chunk_folder(pages), model, cache, 3)
+    finally:
+        kb_validation.set_min_words(60)
+    kb_validation.freeze_split(keep, dev_share=0.0)
+    attach = kb_validation.ValidationSet(corpus="pages")
+    kb_validation.import_set(attach, keep)
+    reports = []
+    for validation, spec in ((keep, "composite"), (attach, ATTACH)):
+        chunks = chunk_folder(pages, spec)
+        kb_validation.pool(validation, chunks, [HASHING], depth=5)
+        kb_validation.judge(validation, chunks, model, cache, workers=1)
+        items = kb_evaluate.select_items(validation, "test", None)
+        report = kb_evaluate.run_evaluation(
+            pages, items, HASHING, {}, ks=(5,), chunker_spec=spec
+        )
+        report["items"] = [item.id for item in items]
+        report["item_strata"] = [item.stratum for item in items]
+        reports.append(report)
+    assert len(chunk_folder(pages, ATTACH)) < len(chunk_folder(pages))
+    compared = kb_evaluate.compare_results(*reports)
+    shared = set(reports[0]["items"]) & set(reports[1]["items"])
+    assert compared["shared_items"] == len(shared) > 0
+    row = compared["comparisons"]["baseline"]["hybrid"]["5"]["all"]
+    assert row["queries"] == len(shared)
+    assert set(compared["comparisons"]["baseline"]["hybrid"]["5"]) <= {
+        "all",
+        "footnote",
+        "local",
+    }
+
+
+def test_compare_results_needs_shared_items():
+    empty = {"items": ["a"], "conditions": {}}
+    with pytest.raises(ValueError, match="share no item"):
+        kb_evaluate.compare_results(empty, {"items": ["b"], "conditions": {}})

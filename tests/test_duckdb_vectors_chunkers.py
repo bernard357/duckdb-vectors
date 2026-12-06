@@ -569,3 +569,60 @@ def test_a_sidematter_without_a_document_is_reported_and_never_indexed(
     assert {c.source for c in chunks} == {"a.md"}
     assert "gone.md.sidematter.yaml: sidematter has no document" in caplog.text
     assert not chunker.handles(tmp_path / "gone.md.sidematter.yaml")
+
+
+FOOTNOTES = Path(__file__).parent.parent / "fixtures" / "markdown" / "footnotes.md"
+
+
+def test_extract_footnotes_takes_continuations_and_skips_fences():
+    from duckdb_vectors.chunkers.footnotes import extract_footnotes
+
+    body = (
+        "A call[^a] and[^b].\n\n"
+        "~~~\n[^c] in code\n[^c]: not a definition\n~~~\n\n"
+        "[^a]: First\n    second line.\n\n    Second paragraph[^b].\n"
+        "[^b]: Bee.\n"
+        "[^u]: Unused.\n"
+        "After.\n"
+    )
+    kept, footnotes = extract_footnotes(body)
+    assert footnotes.notes == {
+        "a": "First second line. Second paragraph[^b].",
+        "b": "Bee.",
+    }
+    assert "[^u]: Unused." in kept
+    assert "[^c]: not a definition" in kept
+    assert "[^a]:" not in kept and "After." in kept
+
+
+def test_notes_trailer_follows_nested_calls_once_and_caps_words():
+    from duckdb_vectors.chunkers.footnotes import Footnotes, notes_trailer
+
+    footnotes = Footnotes(notes={"a": "one two three[^b]", "b": "bee", "h": "head"})
+    trailer = notes_trailer("x[^a] y[^a] z[^missing]", "Title[^h]", footnotes, 2)
+    assert trailer == "\n\nNotes:\n[^h]: head\n[^a]: one two\n[^b]: bee"
+    assert notes_trailer("no call", "", footnotes, 2) == ""
+
+
+def test_the_markdown_chunker_rejects_bad_footnote_options():
+    with pytest.raises(ValueError, match="keep or attach"):
+        MarkdownChunker(footnotes="inline")
+    with pytest.raises(ValueError, match="positive"):
+        MarkdownChunker(note_words=0)
+    with pytest.raises(ValueError, match="unknown markdown chunker option"):
+        resolve_chunker("markdown:colour=blue")
+
+
+def test_the_composite_passes_footnote_options_to_the_markdown_chunker(tmp_path):
+    (tmp_path / "page.md").write_text(
+        FOOTNOTES.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    keep = list(resolve_chunker("composite").chunk_folder(tmp_path))
+    attach = list(
+        resolve_chunker("composite:footnotes=attach,note_words=3").chunk_folder(
+            tmp_path
+        )
+    )
+    assert not any("\n\nNotes:\n" in c.text for c in keep)
+    assert any("\n\nNotes:\n[^shared]: notealpha quia eum" in c.text for c in attach)
+    assert len(attach) == len(keep) - 1

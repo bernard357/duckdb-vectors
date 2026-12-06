@@ -20,6 +20,7 @@ import yaml
 
 from duckdb_vectors.config import Settings, resolve_setting
 from duckdb_vectors.manifest import (
+    ChunkingConfig,
     Manifest,
     ManifestError,
     find_manifest,
@@ -142,6 +143,12 @@ def settings_for(
             top_k=top_k,
             manifest=state_of(ctx).manifest(),
         )
+
+
+def chunking_of(ctx: typer.Context) -> ChunkingConfig:
+    """The ``chunking`` section of the manifest in use, or its defaults."""
+    manifest = state_of(ctx).manifest()
+    return manifest.chunking if manifest else ChunkingConfig()
 
 
 def pages_of(ctx: typer.Context, folder: str | None = None) -> Path:
