@@ -4,4 +4,5 @@ Dec-05: v261205 tag pushed (Spec Kit adoption, spec retrofit, AGENTS.md CHANGES.
 
 ## Git workflow
 
-- Stay on the current branch: never create or switch branches unless asked. Run `make rebase` to resync with the trunk at any time, and `make push` to publish.
+- Stay on the current branch: never create or switch branches unless asked. Run `make rebase` to resync with the trunk at any time.
+- Do not push until the user asks; then publish with `make push`.
