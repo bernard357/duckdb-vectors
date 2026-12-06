@@ -311,3 +311,186 @@ def test_profile_follows_commonmark_for_heading_lines():
 
     assert [s.title for s in result.sections] == ["Real"]
     assert result.sections[0].own_words == 4
+
+
+# LLM-driven strategy
+
+
+class RecordingEngine:
+    """Answers with fixed starts and records the prompts it is given."""
+
+    usage = None
+
+    def __init__(self, answer: str = '{"starts": [0, 3]}') -> None:
+        self.answer = answer
+        self.prompts: list[str] = []
+
+    def invoke(self, system: str, blocks: list[dict], max_tokens: int) -> str:
+        self.prompts.append(blocks[0]["text"])
+        return self.answer
+
+
+def _llm(spec: str, engine, cache: Path):
+    from duckdb_vectors.generation.model import Model
+
+    chunker = strategies.chunker_from_spec(f"{spec},cache={cache}")
+    chunker._model = Model("fake", engine=engine)
+    return chunker
+
+
+def test_llm_cuts_where_the_model_says(page, tmp_path):
+    engine = RecordingEngine('{"starts": [0, 4, 9]}')
+    chunker = _llm("llm:budget=200,min_words=10", engine, tmp_path)
+
+    chunks = chunker.chunk(page, "deep-headings.md")
+
+    long_parts = [
+        c for c in chunks if c.metadata["section_path"] == "long-chapter/long-section"
+    ]
+    assert len(engine.prompts) == 1
+    assert "<units>" in engine.prompts[0] and "[4] " in engine.prompts[0]
+    assert len(long_parts) >= 3
+    assert all(len(c.text.split()) <= 200 for c in long_parts)
+    assert _words(c.text for c in chunks) == _words(
+        body for _, _, body in chunker.sections(page)
+    )
+
+
+def test_llm_answers_are_cached_on_disk(page, tmp_path):
+    first = RecordingEngine('{"starts": [0, 4, 9]}')
+    before = _llm("llm:budget=200,min_words=10", first, tmp_path).chunk(page, "x.md")
+    second = RecordingEngine("not json")
+    after = _llm("llm:budget=200,min_words=10", second, tmp_path).chunk(page, "x.md")
+
+    assert second.prompts == []
+    assert [c.text for c in after] == [c.text for c in before]
+
+
+def test_llm_asks_only_for_listed_pages_and_falls_back_on_bad_answers(page, tmp_path):
+    engine = RecordingEngine("no boundaries here")
+    spec = "llm:budget=200,min_words=10,pages=other.md|deep-headings.md"
+    chunker = _llm(spec, engine, tmp_path)
+
+    skipped = chunker.chunk(page, "pages/elsewhere.md")
+    assert engine.prompts == []
+    fallback = chunker.chunk(page, "pages/deep-headings.md")
+    assert len(engine.prompts) == 1
+    paragraph = strategies.chunker_from_spec("paragraph:budget=200")
+    expected = [c.text for c in paragraph.chunk(page, "x.md")]
+    assert [c.text for c in skipped] == expected
+    assert [c.text for c in fallback] == expected
+
+
+def test_llm_runs_offline_with_the_stub_model(page, tmp_path):
+    chunker = strategies.chunker_from_spec(f"llm:budget=200,cache={tmp_path}")
+
+    chunks = chunker.chunk(page, "deep-headings.md")
+
+    assert {c.metadata[strategies.CHUNKING_KEY]["strategy"] for c in chunks} == {"llm"}
+    assert all(len(c.text.split()) <= 200 for c in chunks)
+    assert list(tmp_path.glob("*.json"))
+
+
+# Scoring strategy E
+
+
+def test_parent_keys_map_children_to_their_section(page):
+    chunks = _chunks("parent:child_words=80", page)
+    keys = strategies.parent_keys(chunks)
+
+    long_parts = [
+        c.chunk_id
+        for c in chunks
+        if c.metadata["section_path"] == "long-chapter/long-section"
+    ]
+    assert len(long_parts) > 1
+    assert {keys[chunk_id] for chunk_id in long_parts} == {
+        "deep-headings.md#long-chapter/long-section"
+    }
+
+
+def test_parent_item_and_store_rank_parents_once():
+    from duckdb_vectors.evaluation.validation import Item
+    from duckdb_vectors.models import Chunk, SearchResult
+
+    keys = {"a1": "p#a", "a2": "p#a", "b1": "p#b", "c1": "p#c"}
+    item = Item(
+        id="q",
+        text="q",
+        stratum="local",
+        golden=["a1", "a2"],
+        alternatives=[["b1", "a2"]],
+        grades={"a1": 1, "a2": 2, "c1": 0},
+    )
+
+    mapped = strategies.parent_item(item, keys)
+    assert mapped.golden == ["p#a"]
+    assert mapped.alternatives == [["p#b", "p#a"]]
+    assert mapped.grades == {"p#a": 2, "p#c": 0}
+
+    class Store:
+        def query(self, text, top_k=None, hybrid=True):
+            ids = ["a1", "a2", "b1", "a1", "c1"][:top_k]
+            return [
+                SearchResult(chunk=Chunk(chunk_id=i, text=i), score=1.0) for i in ids
+            ]
+
+    hits = strategies.ParentStore(Store(), keys).query("q", top_k=2)
+    assert [hit.chunk.chunk_id for hit in hits] == ["p#a", "p#b"]
+
+
+def test_parent_strategy_scores_parents_in_evaluate_retrieval(tmp_path):
+    from duckdb_vectors.evaluation import evaluate as ev
+    from duckdb_vectors.evaluation.validation import Item
+
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    shutil.copy(DEEP, pages / DEEP.name)
+    spec = "parent:child_words=80"
+    with strategies.use_strategy(spec):
+        chunks = chunk_folder(pages)
+        golden = next(
+            c for c in chunks if c.metadata["section_path"].endswith("long-section")
+        )
+        item = Item(id="q", text=golden.text, stratum="local", golden=[golden.chunk_id])
+        report = ev.run_evaluation(pages, [item], "hashing", {}, ks=(5,))
+    restored = ev.run_evaluation(pages, [item], "hashing", {}, ks=(5,))
+
+    assert report["conditions"]["baseline"]["vector"]["k"]["5"]["pass"] == 1.0
+    assert report["parents"] < report["chunks"]
+    assert "parents" not in restored
+    assert ev.evaluate is strategies._EVALUATE
+
+
+# Manifests
+
+
+def test_runner_reads_the_strategy_from_the_manifest(tmp_path):
+    manifest = tmp_path / "m.yaml"
+    manifest.write_text("# strategy: paragraph:budget=99\nversion: 1\n")
+
+    assert strategies.manifest_strategy(["pool-passages", "--manifest", str(manifest)])
+    assert (
+        strategies.manifest_strategy(["x", f"--manifest={manifest}"])
+        == "paragraph:budget=99"
+    )
+    assert strategies.manifest_strategy(["--help"]) is None
+
+
+def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
+    from scripts import make_chunking_manifests as manifests
+
+    written = manifests.write_manifests(tmp_path, work_root=tmp_path / "work")
+
+    names = {path.stem for path in written}
+    assert {"baseline-none", "baseline-as-is", "parent-prefixed", "llm-none"} <= names
+    assert len(written) == len(manifests.STRATEGY_SPECS) * len(strategies.HEADINGS)
+    text = (tmp_path / "adaptive-prefixed.yaml").read_text()
+    spec = strategies.manifest_strategy(
+        ["--manifest", str(tmp_path / "adaptive-prefixed.yaml")]
+    )
+    assert spec.endswith("headings=prefixed")
+    strategies.chunker_from_spec(spec)
+    assert "footnotes: keep" in text
+    assert "potion-multilingual-128M" in text
+    assert f"work: {tmp_path / 'work' / 'chunking-adaptive-prefixed'}" in text

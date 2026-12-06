@@ -1,0 +1,113 @@
+"""Write one manifest per chunking strategy and heading variant (#104).
+
+Every manifest indexes the chapter pages of the footnote measure (#103) with
+the same embedder and ``chunking.footnotes: keep``, and has its own database
+and work folder, so each strategy is pooled, judged and scored apart. The
+strategy is on the first line, ``# strategy: <spec>``, where the runner of
+``scripts/benchmark_chunking_strategies.py`` reads it:
+
+    $ .venv/bin/python -m scripts.make_chunking_manifests
+    $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
+        -- pool-passages --manifest tmp/footnotes/chunking/adaptive-prefixed.yaml
+
+A spec given with ``--strategy`` wins over the manifest line: use it for the
+sweep of a size limit on dev.
+"""
+
+import argparse
+from pathlib import Path
+
+from scripts.benchmark_chunking_strategies import HEADINGS, chunker_from_spec
+
+FOLDER = Path("tmp/footnotes/chunking")
+WORK_ROOT = Path("~/Public/pot42/fixtures/questions/HSVH-3.0.2")
+EMBEDDER = "local:minishlab/potion-multilingual-128M"
+JUDGE = "bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0"
+LLM_PAGES = "05-4-vent.md|17-16-legumes-dete.md"
+
+# Name of the strategy in file names, and its spec before the headings option.
+STRATEGY_SPECS = {
+    "baseline": "baseline",
+    "depth4": "depth:max_depth=4",
+    "depth3": "depth:max_depth=3",
+    "adaptive": "adaptive:budget=400,min_words=80",
+    "paragraph": "paragraph:budget=300",
+    "breakpoint": f"breakpoint:budget=400,min_words=80,embedder={EMBEDDER}",
+    "parent": "parent:child_words=120",
+    "llm": f"llm:budget=400,min_words=80,model={JUDGE},pages={LLM_PAGES}",
+}
+
+TEMPLATE = """\
+# strategy: {spec}
+# yaml-language-server: $schema=https://bernard357.github.io/duckdb-vectors/manifest.schema.json
+# Chunking benchmark of issue #104: {name}, headings {headings}.
+# Written by scripts/make_chunking_manifests.py; run every command through
+# scripts/benchmark_chunking_strategies.py, which reads the strategy above.
+version: 1
+pages: {pages}
+recursive: false
+database: {name}.duckdb
+work: {work}
+top_k: 20
+embeddings:
+  model: {embedder}
+chunking:
+  footnotes: keep
+  note_words: 60
+  max_depth: 5
+annotation:
+  model: {judge}
+  bedrock_region: ${{AWS_REGION:-eu-central-1}}
+  write_to: sidematter
+  workers: 8
+"""
+
+
+def spec_of(strategy: str, headings: str) -> str:
+    """The full spec of a strategy and heading variant."""
+    base = STRATEGY_SPECS[strategy]
+    return f"{base}{',' if ':' in base else ':'}headings={headings}"
+
+
+def write_manifests(
+    folder: Path = FOLDER,
+    work_root: Path = WORK_ROOT,
+    pages: str = "../pages",
+) -> list[Path]:
+    """Write every manifest into ``folder`` and return their paths."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for strategy in STRATEGY_SPECS:
+        for headings in HEADINGS:
+            spec = spec_of(strategy, headings)
+            chunker_from_spec(spec)  # fail fast on a bad spec
+            name = f"{strategy}-{headings}"
+            path = folder / f"{name}.yaml"
+            path.write_text(
+                TEMPLATE.format(
+                    spec=spec,
+                    name=name,
+                    headings=headings,
+                    pages=pages,
+                    work=work_root / f"chunking-{name}",
+                    embedder=EMBEDDER,
+                    judge=JUDGE,
+                ),
+                encoding="utf-8",
+            )
+            written.append(path)
+    return written
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--folder", type=Path, default=FOLDER)
+    parser.add_argument("--work-root", type=Path, default=WORK_ROOT)
+    args = parser.parse_args(argv)
+    for path in write_manifests(args.folder, args.work_root):
+        print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

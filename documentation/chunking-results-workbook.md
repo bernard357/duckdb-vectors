@@ -61,10 +61,11 @@ Fixed-size chunking is out of scope: every strategy cuts on the structure of the
 | C, paragraphs | `paragraph` | one section per heading up to `max_depth`, packed paragraph by paragraph up to a budget; a paragraph over the budget is cut between sentences | `max_depth`, `budget` |
 | D, breakpoints | `breakpoint` | inside each section, embeds the sentences and cuts where the distance between two neighbours is above a percentile of the section's distances (Kamradt's semantic chunker), then packs the pieces up to a budget | `max_depth`, `budget`, `min_words`, `percentile`, `embedder` |
 | E, parent-child | `parent` | small children of whole paragraphs for matching, each carrying its parent section in `chunking.parent_text` and `chunking.parent_section` | `max_depth`, `child_words` |
+| F, model boundaries | `llm` | sections up to `max_depth`; a section over the budget is numbered sentence by sentence and a model returns the units that start a passage, then pieces under `min_words` are merged and pieces over the budget are packed | `max_depth`, `budget`, `min_words`, `model`, `pages`, `cache` |
 
 No strategy cuts inside a sentence or inside fenced code. A chunk that merges sections lists them in `chunking.merged_sections`, so that a golden passage keyed on a section can be mapped to it.
 
-LLM-driven chunking (propositions, or a model that places the boundaries) is documented but not prototyped yet: it costs a model call per passage on every re-index, which does not fit a book of 268,000 words. It is measured on two chapters only, once the other strategies have results.
+LLM-driven chunking costs a model call per long section, which does not fit a book of 268,000 words on every re-index. Strategy F sends only the pages listed in `pages` to the model, two dev chapters (`05-4-vent.md` and `17-16-legumes-dete.md`, 21,000 words and 46 questions); every other page is packed as strategy C does, so a difference with C comes from those two chapters only. Answers are kept on disk under the hash of the prompt (`cache`, `tmp/chunking/llm-cache` by default), so pooling, judging and scoring the same pages ask the model once. An answer that is not usable JSON falls back to packing. The default `fake` model starts a passage at each paragraph and costs nothing: use it to check the path end to end. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
 
 ## Does the heading belong in the chunk?
 
@@ -86,7 +87,17 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
     -- evaluate-retrieval --manifest adaptive-prefixed.yaml --split dev
 ```
 
-Options of the manifest's `chunking` section, such as `max_depth`, still reach the prototype. Strategy E needs one more step: a child hit stands for its parent section, and the evaluation commands do not expand hits yet, so E is scored once that expansion exists.
+Options of the manifest's `chunking` section, such as `max_depth`, still reach the prototype.
+
+`scripts/make_chunking_manifests.py` writes one manifest per strategy and heading variant in `tmp/footnotes/chunking/`, 24 in all. Each one indexes the chapter pages with `local:minishlab/potion-multilingual-128M` and `chunking.footnotes: keep`, in its own database and work folder under `~/Public/pot42/fixtures/questions/HSVH-3.0.2/`. The strategy is on the first line of the manifest, as `# strategy: <spec>`, and the runner reads it when `--strategy` is not given; a `--strategy` given on the command line wins, for the sweep of a size limit:
+
+```shell
+$ .venv/bin/python -m scripts.make_chunking_manifests
+$ .venv/bin/python -m scripts.benchmark_chunking_strategies \
+    -- --manifest tmp/footnotes/chunking/parent-none.yaml pool-passages
+```
+
+Strategy E is matched on its children and returns their parent. While E is in place, the runner maps every hit and every golden chunk of `evaluate-retrieval` to `source#parent_section`: a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is, with the best grade of them. The search goes five times deeper than `k` so that `k` distinct parents are usually found. The judge grades children, the passages that were pooled; the words per returned passage are those of the parent. The result file adds `parents`, the count of parent sections, next to `chunks`.
 
 ## How is a strategy scored?
 

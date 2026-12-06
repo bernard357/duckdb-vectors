@@ -20,7 +20,17 @@ A strategy spec is a name and options, such as
   neighbouring sentences is above the ``percentile`` of the section, then
   packed between ``min_words`` and ``budget`` with ``embedder`` (strategy D).
 - ``parent``: children of ``child_words`` words, each carrying its parent
-  section in metadata (strategy E).
+  section in metadata (strategy E). The runner scores a child hit as its
+  parent section: see :func:`parent_scoring`.
+- ``llm``: sections up to ``max_depth``; a section over ``budget`` words is
+  cut where a ``model`` says, then packed between ``min_words`` and
+  ``budget``. Only the ``pages`` listed (``a.md|b.md``) are sent to the model,
+  other pages are packed as ``paragraph`` does. Answers are kept in ``cache``,
+  so a page is asked once whatever the number of commands run on it. The
+  ``fake`` model, the default, cuts at paragraphs, offline.
+
+A manifest can name its strategy on a comment line, ``# strategy: <spec>``;
+the runner reads it when ``--strategy`` is not given.
 
 Every strategy takes ``headings``: ``none`` (the body only, as today),
 ``as-is`` (the chunk starts with its own heading) or ``prefixed`` (the chunk
@@ -31,9 +41,12 @@ starts with the headings that contain it, from the top down).
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
         --strategy adaptive:budget=400,headings=as-is \\
         -- evaluate-retrieval --manifest adaptive.yaml --split dev
+    $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
+        -- pool-passages --manifest tmp/footnotes/chunking/parent-none.yaml
 """
 
 import argparse
+import json
 import math
 import os
 import re
@@ -42,6 +55,8 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -52,15 +67,48 @@ from duckdb_vectors.chunkers.markdown import (
     _split_frontmatter,
 )
 from duckdb_vectors.chunkers.registry import _REGISTRY, register_chunker
+from duckdb_vectors.evaluation import evaluate as _ev
+from duckdb_vectors.evaluation.validation import Item as QuestionItem
 from duckdb_vectors.models import Chunk
 
-STRATEGIES = ("baseline", "depth", "adaptive", "paragraph", "breakpoint", "parent")
+STRATEGIES = (
+    "baseline",
+    "depth",
+    "adaptive",
+    "paragraph",
+    "breakpoint",
+    "parent",
+    "llm",
+)
 HEADINGS = ("none", "as-is", "prefixed")
 CHUNKING_KEY = "chunking"
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
 _INT_OPTIONS = ("max_depth", "budget", "min_words", "child_words", "note_words")
+_MANIFEST_STRATEGY = re.compile(r"^#\s*strategy:\s*(\S+)\s*$", re.MULTILINE)
+_UNIT = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
+_EVALUATE = _ev.evaluate
+_RUN_EVALUATION = _ev.run_evaluation
+PARENT_OVERFETCH = 5
+LLM_CACHE = "tmp/chunking/llm-cache"
+LLM_SYSTEM = (
+    "You cut a section of a book into passages for a search engine. "
+    "Answer with JSON only."
+)
+LLM_PROMPT = """The section below is cut into numbered units: sentences, or \
+whole code listings. A blank line separates paragraphs.
+
+<units>
+{units}
+</units>
+
+Choose where a new passage starts. Each passage holds one idea or one step \
+of the text, so that it answers a question on its own, and holds between \
+{min_words} and {budget} words. Unit 0 always starts a passage.
+
+Answer with JSON: {{"starts": [0, ...]}}, the numbers of the units that start \
+a passage, in increasing order."""
 
 
 class Node(BaseModel):
@@ -169,6 +217,9 @@ class StrategyChunker(MarkdownChunker):
         embedder: str = "hashing",
         footnotes: str = "keep",
         note_words: int = 60,
+        model: str = "fake",
+        pages: str = "",
+        cache: str = LLM_CACHE,
     ) -> None:
         if strategy not in STRATEGIES:
             raise ValueError(f"strategy is one of {STRATEGIES}, not {strategy!r}")
@@ -189,6 +240,11 @@ class StrategyChunker(MarkdownChunker):
         self._child_words = child_words
         self._embedder_spec = embedder
         self._embedder = None
+        self._model_spec = model
+        self._model: Any = None
+        self._pages = {page for page in pages.split("|") if page}
+        self._cache_dir = Path(cache).expanduser()
+        self._source = ""
         self._titles: dict[str, tuple[int, str]] = {}
         self._atomic: set[str] = set()
         self._merged: dict[str, list[str]] = {}
@@ -351,6 +407,8 @@ class StrategyChunker(MarkdownChunker):
             return super()._windows(body)
         if self.strategy == "breakpoint":
             return self._breakpoints(body)
+        if self.strategy == "llm" and self._asks_model():
+            return self._model_cuts(body)
         limit = self._child_words if self.strategy == "parent" else self._budget
         return self._pack(self._units(body, split_all=False, limit=limit), limit)
 
@@ -402,9 +460,14 @@ class StrategyChunker(MarkdownChunker):
             _cosine_distance(vectors[i], vectors[i + 1]) for i in range(len(units) - 1)
         ]
         threshold = _percentile(distances, self._percentile)
+        starts = {i + 1 for i, d in enumerate(distances) if d > threshold}
+        return self._cut(units, starts)
+
+    def _cut(self, units: list[tuple[int, str]], starts: set[int]) -> list[str]:
+        """Cut units at ``starts``, merge pieces under ``min_words``, pack."""
         groups: list[list[tuple[int, str]]] = [[units[0]]]
-        for unit, distance in zip(units[1:], distances, strict=True):
-            if distance > threshold:
+        for index, unit in enumerate(units[1:], start=1):
+            if index in starts:
                 groups.append([unit])
             else:
                 groups[-1].append(unit)
@@ -421,6 +484,46 @@ class StrategyChunker(MarkdownChunker):
         if len(sized) > 1 and size(sized[-1]) < self._min_words:
             sized[-2].extend(sized.pop())
         return [piece for group in sized for piece in self._pack(group, self._budget)]
+
+    # Boundaries placed by a model
+
+    def _asks_model(self) -> bool:
+        if not self._pages:
+            return True
+        return self._source in self._pages or Path(self._source).name in self._pages
+
+    def _ask(self, prompt: str) -> str:
+        """The model's answer to ``prompt``, from the disk cache when known."""
+        from duckdb_vectors.generation.model import AnswerCache, Model
+
+        if self._model is None:
+            engine = _StubEngine() if self._model_spec == "fake" else None
+            self._model = Model(self._model_spec, engine=engine)
+        cache = AnswerCache(self._cache_dir, self._model.usage)
+        key = cache.key(self._model_spec, LLM_SYSTEM, prompt)
+        answer = cache.get(key)
+        if answer is None:
+            answer = cache.put(key, self._model.text(LLM_SYSTEM, prompt, 1000))
+        return str(answer)
+
+    def _model_cuts(self, body: str) -> list[str]:
+        """Cut a section where the model says; pack it when the answer is unusable."""
+        if len(body.split()) <= self._budget:
+            return self._pack(self._units(body, False, self._budget), self._budget)
+        units = self._units(body, split_all=True, limit=self._budget)
+        lines, previous = [], None
+        for number, (block, text) in enumerate(units):
+            if previous is not None and block != previous:
+                lines.append("")
+            lines.append(f"[{number}] {text}")
+            previous = block
+        prompt = LLM_PROMPT.format(
+            units="\n".join(lines), min_words=self._min_words, budget=self._budget
+        )
+        starts = parse_starts(self._ask(prompt), len(units))
+        if not starts:
+            return self._pack(self._units(body, False, self._budget), self._budget)
+        return self._cut(units, starts)
 
     # Headings and metadata
 
@@ -445,6 +548,7 @@ class StrategyChunker(MarkdownChunker):
         self, text: str, source: str, sidematter: dict | None = None
     ) -> list[Chunk]:
         self._atomic = set()
+        self._source = source
         chunks = super().chunk(text, source, sidematter)
         page, _ = _split_frontmatter(text)
         document_title = _document_title(page, self._titles, source)
@@ -461,6 +565,32 @@ class StrategyChunker(MarkdownChunker):
             if lines:
                 chunk.text = f"{lines}\n\n{chunk.text}"
         return chunks
+
+
+class _StubEngine:
+    """The ``fake`` model of the ``llm`` strategy: a passage per paragraph."""
+
+    usage = None
+
+    def invoke(self, system: str, blocks: list[dict], max_tokens: int) -> str:
+        text = blocks[0]["text"].split("<units>", 1)[1].split("</units>", 1)[0]
+        starts = [0]
+        for paragraph in text.strip().split("\n\n")[1:]:
+            found = _UNIT.search(paragraph)
+            if found:
+                starts.append(int(found.group(1)))
+        return json.dumps({"starts": starts})
+
+
+def parse_starts(answer: str, count: int) -> set[int]:
+    """Unit numbers from ``{"starts": [...]}``, or an empty set if unusable."""
+    found = re.search(r"\{.*\}", answer, re.DOTALL)
+    try:
+        values = json.loads(found.group(0))["starts"] if found else []
+        starts = {int(value) for value in values}
+    except (ValueError, KeyError, TypeError):
+        return set()
+    return {start for start in starts if 0 < start < count}
 
 
 def parse_options(text: str | None) -> dict:
@@ -491,16 +621,130 @@ def chunker_from_spec(spec: str, variant: str | None = None) -> StrategyChunker:
     )
 
 
+def parent_keys(chunks: list[Chunk]) -> dict[str, str]:
+    """Chunk id to ``source#parent_section``, for the children of strategy E."""
+    keys = {}
+    for chunk in chunks:
+        info = chunk.metadata.get(CHUNKING_KEY, {})
+        section = info.get("parent_section", chunk.metadata.get("section_path", ""))
+        keys[chunk.chunk_id] = f"{chunk.source}#{section}"
+    return keys
+
+
+def _unique(values: list[str]) -> list[str]:
+    return list(dict.fromkeys(values))
+
+
+def parent_item(item: QuestionItem, keys: dict[str, str]) -> QuestionItem:
+    """A question whose golden chunks are the parents of its golden children.
+
+    A parent is relevant when one of its children is; its grade is the best
+    grade of its children.
+    """
+    grades: dict[str, int] = {}
+    for chunk_id, grade in item.grades.items():
+        key = keys.get(chunk_id, chunk_id)
+        grades[key] = max(grade, grades.get(key, grade))
+    return item.model_copy(
+        update={
+            "golden": _unique([keys.get(c, c) for c in item.golden]),
+            "alternatives": [
+                _unique([keys.get(c, c) for c in group]) for group in item.alternatives
+            ],
+            "grades": grades,
+        }
+    )
+
+
+class ParentStore:
+    """A store whose hits are parent sections, each ranked once.
+
+    It searches ``PARENT_OVERFETCH`` times deeper than asked, so that ``top_k``
+    distinct parents are usually found.
+    """
+
+    def __init__(self, store: Any, keys: dict[str, str]) -> None:
+        self._store = store
+        self._keys = keys
+
+    def query(self, text: str, top_k: int | None = None, hybrid: bool = True):
+        deep = (top_k or 10) * PARENT_OVERFETCH
+        hits = self._store.query(text, top_k=deep, hybrid=hybrid)
+        ranked = _unique(
+            [self._keys.get(h.chunk.chunk_id, h.chunk.chunk_id) for h in hits]
+        )
+        return [
+            SimpleNamespace(chunk=SimpleNamespace(chunk_id=key))
+            for key in ranked[:top_k]
+        ]
+
+
 @contextmanager
-def use_strategy(spec: str) -> Iterator[None]:
-    """Make the ``markdown`` chunker cut with ``spec`` until the block exits."""
-    chunker_from_spec(spec)  # fail fast on a bad spec
-    saved = _REGISTRY["markdown"]
-    register_chunker("markdown", lambda variant: chunker_from_spec(spec, variant))
+def parent_scoring() -> Iterator[None]:
+    """Score parents, not children, in ``evaluate-retrieval`` until the exit.
+
+    The evaluation module searches children and compares their ids with the
+    golden ids of each question. Here both sides are mapped to the parent
+    section, so a hit counts once per parent, and a parent is relevant when a
+    judged child of it is. The words per returned passage are the parent's.
+    """
+
+    def run_evaluation(folder, items, *args, **kwargs):
+        from duckdb_vectors.evaluation.support import chunk_folder
+
+        keys = parent_keys(
+            chunk_folder(folder, kwargs.get("chunker_spec", "composite"))
+        )
+        mapped = [parent_item(item, keys) for item in items]
+        _ev.evaluate = lambda store, items, ks, hybrid: _EVALUATE(
+            ParentStore(store, keys), items, ks, hybrid
+        )
+        try:
+            report = _RUN_EVALUATION(folder, mapped, *args, **kwargs)
+        finally:
+            _ev.evaluate = _EVALUATE
+        report["parents"] = len(set(keys.values()))
+        return report
+
+    _ev.run_evaluation = run_evaluation
     try:
         yield
     finally:
+        _ev.run_evaluation = _RUN_EVALUATION
+        _ev.evaluate = _EVALUATE
+
+
+@contextmanager
+def use_strategy(spec: str) -> Iterator[None]:
+    """Make the ``markdown`` chunker cut with ``spec`` until the block exits.
+
+    Strategy E is also scored on its parents: see :func:`parent_scoring`.
+    """
+    chunker = chunker_from_spec(spec)  # fail fast on a bad spec
+    saved = _REGISTRY["markdown"]
+    register_chunker("markdown", lambda variant: chunker_from_spec(spec, variant))
+    try:
+        if chunker.strategy == "parent":
+            with parent_scoring():
+                yield
+        else:
+            yield
+    finally:
         register_chunker("markdown", saved)
+
+
+def manifest_strategy(argv: list[str]) -> str | None:
+    """The ``# strategy: <spec>`` line of the manifest that ``argv`` names."""
+    path = None
+    for index, arg in enumerate(argv):
+        if arg == "--manifest" and index + 1 < len(argv):
+            path = argv[index + 1]
+        elif arg.startswith("--manifest="):
+            path = arg.partition("=")[2]
+    if path is None:
+        return None
+    found = _MANIFEST_STRATEGY.search(Path(path).expanduser().read_text())
+    return found.group(1) if found else None
 
 
 def run(spec: str, argv: list[str]) -> int:
@@ -534,7 +778,8 @@ def describe(spec: str, folder: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
-        "--strategy", required=True, help="such as paragraph:budget=300"
+        "--strategy",
+        help="such as paragraph:budget=300; default: the manifest's strategy line",
     )
     parser.add_argument(
         "--folder", type=Path, help="print chunk statistics of a folder"
@@ -542,10 +787,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    spec = args.strategy or manifest_strategy(command)
+    if spec is None:
+        parser.error("give --strategy, or a manifest with a '# strategy:' line")
     if args.folder is not None:
-        print(describe(args.strategy, args.folder))
+        print(describe(spec, args.folder))
     if command:
-        return run(args.strategy, command)
+        return run(spec, command)
     return 0
 
 
