@@ -69,6 +69,7 @@ MIN_WORDS = 60  # shorter passages make poor questions; set_min_words changes it
 MAX_COPIED_RUN = 4
 OPENING_CHARS = 800
 POOL_DEPTH = 20
+JUDGE_TOKENS = 400  # room for a reason in a wordy language
 DEV_SHARE = 0.3
 _WORD = re.compile(r"\w+", re.UNICODE)
 
@@ -89,6 +90,8 @@ class Item(BaseModel):
     grades: dict[str, int] = {}
     split: str = ""
     valid: bool = True
+    note: str = ""  # footnote: the text of the note the question was written from
+    source_grade: int | None = None  # footnote: its call and note, judged together
 
 
 class ValidationSet(BaseModel):
@@ -455,7 +458,7 @@ def generate_footnote(
         answers = list(executor.map(one, sample))
     keeper = Keeper(validation)
     declined = 0
-    for (chunk, where, _, note), entry in zip(sample, answers, strict=True):
+    for (chunk, where, label, note), entry in zip(sample, answers, strict=True):
         question = str(entry.get("question") or "").strip()
         if not question or question.lower() == "null":
             declined += 1
@@ -470,6 +473,7 @@ def generate_footnote(
                 answer=str(entry.get("answer") or ""),
                 source=chunk.source,
                 origin=list(dict.fromkeys([chunk.chunk_id, where.chunk_id])),
+                note=f"[^{label}]: {note}",
             )
         )
     report = {"calls": len(calls), "sampled": len(sample), "declined": declined}
@@ -611,6 +615,25 @@ def pool(
     return report
 
 
+_GRADE = re.compile(r'"grade"\s*:\s*([0-2])')
+
+
+def judge_answer(raw: str) -> dict:
+    """The judge's answer as a mapping, even when it was cut off.
+
+    A long reason, as in French, can run past the token limit and leave the
+    JSON unclosed. The grade comes first, so it is read on its own then, with
+    an empty reason. Raises ``ValueError`` when there is no grade at all.
+    """
+    try:
+        return parse_json_answer(raw)
+    except ValueError:
+        match = _GRADE.search(raw)
+        if match is None:
+            raise
+        return {"grade": int(match.group(1)), "reason": ""}
+
+
 def judge(
     validation: ValidationSet,
     chunks: list[Chunk],
@@ -622,7 +645,13 @@ def judge(
     """Grade every pooled passage and derive golden chunks.
 
     Golden chunks are those graded 1 or 2. A generated item whose origin passage
-    is graded 0 is marked invalid, since its own passage does not answer it. An
+    is graded 0 is marked invalid, since its own passage does not answer it. A
+    footnote item is written from two passages, a call and its note, that by
+    design do not answer it alone: the calling passage and the full note are
+    judged together once, as ``source_grade``, and the item is valid when that
+    grade is 1 or more. The note is taken from the item, since a window can cut
+    it off in the chunk that defines it.
+    Validity is derived again from the grades on every run. An
     item with native golden chunks (from a public dataset) keeps them when
     ``keep_native``; the judged ones are recorded in ``grades`` for a
     sensitivity analysis.
@@ -636,47 +665,75 @@ def judge(
         if chunk_id not in item.grades and chunk_id in by_id
     ]
 
-    def one(task: tuple[Item, str]) -> int | None:
-        item, chunk_id = task
-        chunk = by_id[chunk_id]
+    def grade(item: Item, page: str, passage: str) -> int | None:
         values = {
             "question": item.text,
             "answer": item.answer,
-            "page": chunk.source,
-            "passage": chunk.text,
+            "page": page,
+            "passage": passage,
         }
         key = cache.key(prompt.name, prompt.version, model.model_id, *values.values())
         answer = cache.get(key)
         if answer is None:
             try:
-                raw = model.text(prompt.system, prompt.render(**values), 200)
+                raw = model.text(prompt.system, prompt.render(**values), JUDGE_TOKENS)
             except Deferred:
                 return None  # queued for a batch job
-            answer = cache.put(key, parse_json_answer(raw))
-        grade = int(answer.get("grade", 0))
-        return grade if grade in (0, 1, 2) else 0
+            answer = cache.put(key, judge_answer(raw))
+        value = int(answer.get("grade", 0))
+        return value if value in (0, 1, 2) else 0
 
+    def one(task: tuple[Item, str]) -> int | None:
+        item, chunk_id = task
+        chunk = by_id[chunk_id]
+        return grade(item, chunk.source, chunk.text)
+
+    def together(item: Item) -> int | None:
+        call = by_id[item.origin[0]]
+        texts = [by_id[c].text for c in item.origin]
+        if item.note:
+            texts = [call.text, item.note]
+        return grade(item, call.source, "\n\n".join(texts))
+
+    pairs = [
+        item
+        for item in validation.items
+        if item.stratum == "footnote"
+        and item.origin
+        and (len(item.origin) > 1 or item.note)
+        and item.source_grade is None
+        and all(c in by_id for c in item.origin)
+    ]
     with ThreadPoolExecutor(workers) as executor:
         grades = list(executor.map(one, tasks))
-    deferred = sum(grade is None for grade in grades)
+        sources = list(executor.map(together, pairs))
+    deferred = sum(g is None for g in grades) + sum(g is None for g in sources)
     if deferred:
         return {"judged": len(tasks) - deferred, "deferred": deferred}
-    for (item, chunk_id), grade in zip(tasks, grades, strict=True):
-        assert grade is not None  # deferred grades returned above
-        item.grades[chunk_id] = grade
+    for item, value in zip(pairs, sources, strict=True):
+        item.source_grade = value
+    for (item, chunk_id), graded in zip(tasks, grades, strict=True):
+        assert graded is not None  # deferred grades returned above
+        item.grades[chunk_id] = graded
     invalid = 0
     for item in validation.items:
         judged = [cid for cid in item.pooled if item.grades.get(cid, 0) >= 1]
         if item.stratum == "native" and keep_native:
             continue
-        if item.origin and not any(item.grades.get(c, 0) >= 1 for c in item.origin):
-            item.valid = False
+        if item.source_grade is not None:
+            answered = item.source_grade >= 1
+        else:
+            answered = not item.origin or any(
+                item.grades.get(c, 0) >= 1 for c in item.origin
+            )
+        if not answered:
             invalid += 1
         item.golden = judged
-        item.valid = item.valid and bool(judged)
+        item.valid = answered and bool(judged)
     golden_sizes = sorted(len(item.golden) for item in validation.items if item.valid)
     report = {
         "judged": len(tasks),
+        "judged_together": len(pairs),
         "graded": dict(Counter(grades)),
         "invalid_items": invalid,
         "items_without_golden": sum(1 for i in validation.items if not i.golden),

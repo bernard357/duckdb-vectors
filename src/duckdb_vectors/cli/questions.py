@@ -102,7 +102,9 @@ def generate_questions(
     pages = pages_of(ctx)
     v.set_min_words(min_words)
     with usage_errors():
-        chunks = chunk_folder(pages, chunking_of(ctx).spec())
+        chunking = chunking_of(ctx)
+        keep_notes = chunking.model_copy(update={"footnotes": "keep"})
+        chunks = chunk_folder(pages, chunking.spec())
         generator = Model(spec, attributes=attributes)
         cache = AnswerCache(folder / "cache" / "validation", generator.usage)
         reports = {}
@@ -125,7 +127,7 @@ def generate_questions(
             reports["footnote"] = v.generate_footnote(
                 validation,
                 pages,
-                chunk_folder(pages),
+                chunk_folder(pages, keep_notes.spec()),
                 generator,
                 cache,
                 footnote,

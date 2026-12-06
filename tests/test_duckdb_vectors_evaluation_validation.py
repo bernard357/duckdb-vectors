@@ -85,3 +85,79 @@ def test_validation_pool_judge_audit_and_kappa(kb, tmp_path):
 def test_cohen_kappa():
     assert kb_validation.cohen_kappa([0, 1, 2, 2], [0, 1, 2, 2]) == 1.0
     assert kb_validation.cohen_kappa([0, 0, 1, 1], [0, 1, 0, 1]) == 0.0
+
+
+def test_the_grade_is_read_from_a_truncated_judge_answer():
+    from duckdb_vectors.evaluation.validation import judge_answer
+
+    cut = '```json\n{"grade": 1, "reason": "Le passage mentionne que \'un arbre'
+    assert judge_answer(cut) == {"grade": 1, "reason": ""}
+    assert judge_answer('{"grade": 2, "reason": "ok"}') == {"grade": 2, "reason": "ok"}
+    with pytest.raises(ValueError):
+        judge_answer("no grade here")
+
+
+class _GradeByText:
+    """A judge that grades 2 only a passage holding both of its words."""
+
+    usage = None
+
+    def invoke(self, system, blocks, max_tokens):
+        import json
+
+        text = "\n".join(block.get("text", "") for block in blocks)
+        passage = text.split("Candidate passage", 1)[-1]
+        grade = 2 if "claimword" in passage and "noteword" in passage else 0
+        return json.dumps({"grade": grade, "reason": ""})
+
+
+def test_a_footnote_item_is_valid_when_its_call_and_note_answer_it_together(tmp_path):
+    from duckdb_vectors.evaluation import validation as v
+    from duckdb_vectors.generation import AnswerCache, Model
+    from duckdb_vectors.models import Chunk
+
+    call = Chunk(
+        chunk_id="p.md:0", text="claimword here[^n]", source="p.md", position=0
+    )
+    note = Chunk(chunk_id="p.md:1", text="[^n]: noteword", source="p.md", position=1)
+    both = Chunk(
+        chunk_id="p.md:2", text="claimword noteword", source="p.md", position=2
+    )
+    item = v.Item(
+        id="footnote-1",
+        text="question",
+        stratum="footnote",
+        origin=[call.chunk_id, note.chunk_id],
+        pooled=[call.chunk_id, note.chunk_id, both.chunk_id],
+        valid=False,
+    )
+    validation = v.ValidationSet(corpus="c", items=[item])
+    model = Model("fake", engine=_GradeByText())
+    v.judge(validation, [call, note, both], model, AnswerCache(tmp_path, model.usage))
+    assert item.source_grade == 2
+    assert item.valid is True
+    assert item.golden == [both.chunk_id]
+
+
+def test_a_footnote_item_is_judged_with_its_whole_note(tmp_path):
+    from duckdb_vectors.evaluation import validation as v
+    from duckdb_vectors.generation import AnswerCache, Model
+    from duckdb_vectors.models import Chunk
+
+    call = Chunk(
+        chunk_id="p.md:0", text="claimword here[^n]", source="p.md", position=0
+    )
+    cut = Chunk(chunk_id="p.md:1", text="[^n]: the start", source="p.md", position=1)
+    item = v.Item(
+        id="footnote-1",
+        text="question",
+        stratum="footnote",
+        origin=[call.chunk_id, cut.chunk_id],
+        note="[^n]: the start, then noteword",
+        pooled=[call.chunk_id, cut.chunk_id],
+        valid=False,
+    )
+    validation = v.ValidationSet(corpus="c", items=[item])
+    model = Model("fake", engine=_GradeByText())
+    v.judge(validation, [call, cut], model, AnswerCache(tmp_path, model.usage))
+    assert item.source_grade == 2
