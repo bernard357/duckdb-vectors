@@ -36,6 +36,7 @@ import datetime
 import hashlib
 import random
 import re
+import shutil
 import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -508,6 +509,27 @@ def import_set(validation: ValidationSet, other: ValidationSet) -> dict:
     report = {"items": len(validation.items), "split": validation.split.get("digest")}
     validation.log("import-set", corpus=other.corpus, **report)
     return report
+
+
+def copy_cache(source: Path, folder: Path) -> int:
+    """Copy the answers cached in work folder ``source`` into ``folder``.
+
+    The cache is keyed on the prompt, the model and the texts, so a passage
+    that two chunkings share is judged once. Entries already in ``folder`` are
+    kept. Returns the number of entries copied.
+    """
+    origin = source / "cache" / "validation"
+    if not origin.is_dir():
+        return 0
+    target = folder / "cache" / "validation"
+    target.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for entry in origin.glob("*.json"):
+        destination = target / entry.name
+        if not destination.exists():
+            shutil.copyfile(entry, destination)
+            copied += 1
+    return copied
 
 
 def import_queries(validation: ValidationSet, lines: list[str]) -> dict:

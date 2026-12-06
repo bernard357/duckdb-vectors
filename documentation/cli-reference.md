@@ -83,9 +83,9 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### move-tags-to-frontmatter
 `duckdb-vectors move-tags-to-frontmatter` moves the same keys back from the sidematter file of each page into its front matter, with the same options and exit codes.
 ### generate-questions
-`duckdb-vectors generate-questions` writes test questions with reference answers, from single passages (`--local N`) and from near-identical passages of different pages (`--contextual N`). Other options: `--min-words` (shortest passage, default 60), `--per-chunk`, `--seed`, `--embeddings` (the model that mines near-identical passages). It needs `annotation.model`.
+`duckdb-vectors generate-questions` writes test questions with reference answers, from single passages (`--local N`) from near-identical passages of different pages (`--contextual N`), and from a passage and the footnote that it calls (`--footnote N`). Other options: `--min-words` (shortest passage, default 60), `--per-chunk`, `--seed`, `--embeddings` (the model that mines near-identical passages). It needs `annotation.model`.
 ### import-questions
-`duckdb-vectors import-questions FILE` adds real questions, one per line.
+`duckdb-vectors import-questions FILE` adds real questions, one per line. With `--from WORK` instead of a file, it copies into an empty work folder the questions, the frozen split and the cached judge answers of another work folder, to judge them again for another chunking.
 ### split-questions
 `duckdb-vectors split-questions` freezes a dev/test split by page, with a digest. Options: `--dev-share` (default 0.3), `--seed`, and `--force`, which voids earlier test results.
 ### pool-passages
@@ -98,6 +98,8 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors score-audit` measures the agreement of the person with the judge, as Cohen's kappa. Option: `--sheet`.
 ### evaluate-retrieval
 `duckdb-vectors evaluate-retrieval` scores retrieval with and without the tags of the manifest, on the judged questions, and writes the results to `results/` in the work folder. When the knowledge base is in a git work tree, it records the git state.
+### compare-results
+`duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
 
 | Option | Meaning |
 | --- | --- |

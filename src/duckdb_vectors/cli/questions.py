@@ -156,7 +156,8 @@ def import_questions(
 
     With --from WORK, copy instead the questions and the frozen split of another
     work folder into an empty one, without their pool, grades or golden passages,
-    so that they are pooled and judged again for another chunking.
+    so that they are pooled and judged again for another chunking. Its cached
+    answers are copied too, so a passage shared by both chunkings is judged once.
     """
     from duckdb_vectors.evaluation import validation as v
 
@@ -168,6 +169,7 @@ def import_questions(
             raise typer.BadParameter(f"{source}: no validation.json")
         with usage_errors():
             report = v.import_set(validation, v.load_set(source))
+        report["cached_answers"] = v.copy_cache(source, folder)
         v.save_set(folder, validation)
         emit(report, output)
         return

@@ -161,3 +161,21 @@ def test_a_footnote_item_is_judged_with_its_whole_note(tmp_path):
     model = Model("fake", engine=_GradeByText())
     v.judge(validation, [call, cut], model, AnswerCache(tmp_path, model.usage))
     assert item.source_grade == 2
+
+
+def test_the_judge_cache_of_another_work_folder_is_copied_without_overwriting(
+    tmp_path,
+):
+    from duckdb_vectors.evaluation import validation as v
+
+    source = tmp_path / "keep" / "cache" / "validation"
+    target = tmp_path / "attach" / "cache" / "validation"
+    source.mkdir(parents=True)
+    target.mkdir(parents=True)
+    (source / "a.json").write_text('{"grade": 2}')
+    (source / "b.json").write_text('{"grade": 1}')
+    (target / "b.json").write_text('{"grade": 0}')
+    assert v.copy_cache(tmp_path / "keep", tmp_path / "attach") == 1
+    assert (target / "a.json").read_text() == '{"grade": 2}'
+    assert (target / "b.json").read_text() == '{"grade": 0}'
+    assert v.copy_cache(tmp_path / "none", tmp_path / "attach") == 0

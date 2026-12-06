@@ -75,6 +75,17 @@ $ duckdb-vectors evaluate-retrieval --split dev --tags 'context=context: $.retri
 ```
 
 Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then set `tags` in the manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
+To compare two chunkings, such as the [footnotes option](chunkers-reference#footnotes), give each its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
+
+```shell
+$ duckdb-vectors --manifest attach.yaml import-questions --from questions/keep
+$ duckdb-vectors --manifest attach.yaml pool-passages
+$ duckdb-vectors --manifest attach.yaml judge-passages
+$ duckdb-vectors compare-results questions/keep/results/dev.json questions/attach/results/dev.json
+```
+
+`import-questions --from` copies the questions, the frozen split and the cached answers of the judge, so a passage that both chunkings share is judged once. `compare-results` pairs the two result files on the questions they share, per mode, k and stratum.
+
 A gain counts when its interval excludes zero. If you test several sets at once, then correct for the number of tests, as the [evaluation of the tags that cost nothing](metainformation-evaluation-procedure#what-is-registered-before-the-test) does with a Holm correction. When the knowledge base is in a git work tree, the results record its git state.
 ## How many questions are needed?
 There is no magic number, and the width of the interval is what to read. In our runs the test splits had 110 to 374 questions in the contextual stratum. With 110 and 162 questions, the intervals were too wide for most gains to count after the correction, even when every estimate was positive. With 180 and 374 questions, gains of 0.03 to 0.15 counted.
