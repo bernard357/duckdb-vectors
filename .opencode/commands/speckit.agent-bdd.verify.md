@@ -1,0 +1,1 @@
+../../.specify/extensions/agent-bdd/.specify-dev/agent-commands/opencode/speckit.agent-bdd.verify.md

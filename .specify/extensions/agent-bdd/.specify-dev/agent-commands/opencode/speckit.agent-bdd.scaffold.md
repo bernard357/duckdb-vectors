@@ -1,8 +1,11 @@
 ---
-description: "Report unbound Gherkin steps, scaffold failing stubs, register @FR tags"
+description: Report unbound Gherkin steps, scaffold failing stubs, register @FR tags
 ---
 
-<!-- Generated from skills/gherkin-scaffold-steps/SKILL.md by the pytest-agent-bdd extension build (v1.0.0). Do not edit: regenerate. -->
+
+<!-- Extension: agent-bdd -->
+<!-- Config: .specify/extensions/agent-bdd/ -->
+<!-- Generated from skills/gherkin-scaffold-steps/SKILL.md by the pytest-agent-bdd extension build. Do not edit: regenerate. -->
 
 ## User Input
 
@@ -11,7 +14,7 @@ $ARGUMENTS
 ```
 
 $ARGUMENTS lists the feature files to bind. When empty, take the files drafted
-most recently by the `speckit.gherkin.draft` command.
+most recently by the `speckit.agent-bdd.draft` command.
 
 # Scaffold Gherkin steps
 
@@ -21,7 +24,7 @@ bound to a definition or reported as missing. A stub never passes silently.
 ## Steps
 
 1. Collect the feature files to bind (argument, or the ones drafted most recently by
-   `speckit.gherkin.draft` command).
+   `speckit.agent-bdd.draft` command).
 2. Extract each step's keyword and text from every scenario.
 3. Resolve each step against, in order:
    - the project's own definitions: grep `@given(`, `@when(`, `@then(` and match the text

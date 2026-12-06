@@ -1,20 +1,21 @@
 {
   "schema_version": "1.0",
   "extensions": {
-    "gherkin": {
-      "version": "1.0.0",
+    "agent-bdd": {
+      "version": "0.dev0",
       "source": "local",
-      "manifest_hash": "sha256:783aa828224fccbcf0d87113a94b095a8dc29ea96f98be86151abaadb6be84f8",
+      "manifest_hash": "sha256:d23db42b116d65ab2ae6790d901f8b392b804be3e35b5ff8e429e3a19d33a053",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
         "opencode": [
-          "speckit.gherkin.draft",
-          "speckit.gherkin.scaffold"
+          "speckit.agent-bdd.draft",
+          "speckit.agent-bdd.scaffold",
+          "speckit.agent-bdd.verify"
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-05T10:18:54.568082+00:00"
+      "installed_at": "2026-12-05T20:10:15.614825+00:00"
     }
   }
 }

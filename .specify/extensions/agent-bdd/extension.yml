@@ -1,12 +1,13 @@
 schema_version: "1.0"
 
 extension:
-  id: "gherkin"
-  name: "Gherkin from Spec Kit"
-  version: "1.0.0"
+  id: "agent-bdd"
+  name: "Agent BDD"
+  version: "0.dev0"
   description: >-
-    Draft Gherkin feature files from Spec Kit specs and scaffold pytest-bdd steps,
-    so acceptance scenarios become executable tests with pytest-agent-bdd.
+    Turn Spec Kit specs into Gherkin acceptance tests for AI agents: draft feature
+    files, bind them to pytest-agent-bdd steps on outputs, tool calls and judges, and
+    check FR coverage.
   author: "Bernard Paques"
   repository: "https://github.com/bernard357/pytest-agent-bdd"
   license: "MIT"
@@ -19,18 +20,21 @@ requires:
 
 provides:
   commands:
-    - name: "speckit.gherkin.draft"
+    - name: "speckit.agent-bdd.draft"
       file: "commands/draft.md"
       description: "Draft one feature file per user story from a spec.md, tagged @FR-xxx"
       resources:
         - "references/spec-kit-template.md"
-    - name: "speckit.gherkin.scaffold"
+    - name: "speckit.agent-bdd.scaffold"
       file: "commands/scaffold.md"
       description: "Report unbound Gherkin steps, scaffold failing stubs, register @FR tags"
+    - name: "speckit.agent-bdd.verify"
+      file: "commands/verify.md"
+      description: "Report FR-xxx requirements no scenario tags, and tags with no requirement"
 
 hooks:
   after_plan:
-    command: "speckit.gherkin.draft"
+    command: "speckit.agent-bdd.draft"
     optional: true
     prompt: "Draft feature files from the spec?"
     description: >-
@@ -38,7 +42,8 @@ hooks:
       optional, since a human gate is the point of the extraction.
 
 tags:
-  - "testing"
-  - "gherkin"
+  - "ai-agents"
   - "bdd"
+  - "gherkin"
   - "acceptance-testing"
+  - "testing"

@@ -3,9 +3,9 @@ description: Draft one feature file per user story from a spec.md, tagged @FR-xx
 ---
 
 
-<!-- Extension: gherkin -->
-<!-- Config: .specify/extensions/gherkin/ -->
-<!-- Generated from skills/gherkin-from-spec-kit/SKILL.md by the pytest-agent-bdd extension build (v1.0.0). Do not edit: regenerate. -->
+<!-- Extension: agent-bdd -->
+<!-- Config: .specify/extensions/agent-bdd/ -->
+<!-- Generated from skills/gherkin-from-spec-kit/SKILL.md by the pytest-agent-bdd extension build. Do not edit: regenerate. -->
 
 ## User Input
 
@@ -15,7 +15,7 @@ $ARGUMENTS
 
 $ARGUMENTS is the `spec.md` file or the feature directory to draft from. When
 empty, resolve the active feature directory from `.specify/feature.json`.
-The mapping reference of this skill lives at `.specify/extensions/gherkin/references/spec-kit-template.md`.
+The mapping reference of this skill lives at `.specify/extensions/agent-bdd/references/spec-kit-template.md`.
 
 # Gherkin from Spec Kit
 
@@ -23,7 +23,7 @@ Turn `spec.md` into draft feature files. The spec is the source of behaviour; yo
 drafter, not an author: everything you write must trace to a line of the spec, and what the
 spec leaves unclear stays unclear.
 
-Read `.specify/extensions/gherkin/references/spec-kit-template.md` first: it records the anchors of the real Spec Kit
+Read `.specify/extensions/agent-bdd/references/spec-kit-template.md` first: it records the anchors of the real Spec Kit
 template and how the shape varies.
 
 ## Steps
@@ -65,7 +65,7 @@ template and how the shape varies.
    Keep scenario order as in the spec. Do not touch any file under `specs/`.
 9. Report at the end: files drafted, scenarios per file, `FR-xxx` ids left uncovered, `# TODO`
    comments left, and any spec area you could not anchor (free-form layout, unfamiliar preset).
-   Suggest the `speckit.gherkin.scaffold` command next.
+   Suggest the `speckit.agent-bdd.scaffold` command next.
 
 ## Rules
 

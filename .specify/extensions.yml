@@ -1,11 +1,11 @@
 installed:
-- gherkin
+- agent-bdd
 settings:
   auto_execute_hooks: true
 hooks:
   after_plan:
-  - extension: gherkin
-    command: speckit.gherkin.draft
+  - extension: agent-bdd
+    command: speckit.agent-bdd.draft
     enabled: true
     optional: true
     priority: 10
