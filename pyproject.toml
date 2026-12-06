@@ -70,6 +70,7 @@ dev = [
     "openai>=1.40",
     "faker>=40.69.0",
     "pytest-bdd>=9.0.1",
+    "pytest-agent-bdd>=261205",
 ]
 
 [project.scripts]
