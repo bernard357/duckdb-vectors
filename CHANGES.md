@@ -3,6 +3,10 @@
 All notable changes to `duckdb-vectors` are recorded here. Versions are
 tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
+## Unreleased
+### Fixed
+- __Markdown: text under deep headings is indexed.__ The markdown chunker dropped every section whose heading is deeper than `max_depth` (3 by default), so a book with `####` and `#####` headings lost most of its text. That text is now appended to the nearest enclosing section, after a line with its heading, and `annotate` sees the same sections. Pages without deep headings keep the same chunks and ids. Re-index the pages that have deep headings: their chunk texts change, and so do the positions in their chunk ids. Fixes #105.
+
 ## v261130
 The command line becomes one flat set of commands driven by a `.duckdb-vectors.yaml` manifest, with Bedrock batch jobs and Anthropic and OpenAI engines. The documentation site is restructured around tasks, one home per fact, and automated guards.
 ### Added

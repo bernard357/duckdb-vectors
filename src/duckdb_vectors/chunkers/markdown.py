@@ -121,6 +121,33 @@ def _headings(section_path: str, titles: dict[str, tuple[int, str]]) -> str:
     return " > ".join(texts)
 
 
+def _fold_deep_sections(
+    rows: list[tuple[str, int, str, str]], max_depth: int
+) -> list[tuple[str, str, str]]:
+    """Fold sections deeper than ``max_depth`` into their nearest open ancestor.
+
+    ``rows`` are ``(section_path, level, title, body)`` in document order, where
+    each body stops at the next heading of any level. A section of level at most
+    ``max_depth`` opens a section of its own; a deeper one is appended to the
+    last open section whose path is a prefix of its own, as its title line then
+    its body, so the text under deep headings is indexed and stays readable. A
+    deep section with no such ancestor (a page that starts at ``####``) opens a
+    section of its own rather than being lost. Sections whose merged body is
+    shorter than ``MIN_CHARS`` once stripped are left out.
+    """
+    sections: list[tuple[str, str, list[str]]] = []
+    for section_path, level, title, body in rows:
+        text = body.strip()
+        if level > max_depth and sections:
+            open_path, _, parts = sections[-1]
+            if section_path.startswith(f"{open_path}/"):
+                parts.extend(part for part in (title.strip(), text) if part)
+                continue
+        sections.append((section_path, title, [text] if text else []))
+    merged = [(path, title, "\n\n".join(parts)) for path, title, parts in sections]
+    return [item for item in merged if len(item[2]) >= MIN_CHARS]
+
+
 def _document_title(page: dict, titles: dict[str, tuple[int, str]], source: str) -> str:
     """The page title: front matter ``title``, else the first H1, else file name."""
     declared = page.get("title")
@@ -201,19 +228,9 @@ class MarkdownChunker(FilesystemChunker):
             rows = con.execute(
                 """
                 SELECT COALESCE(section_path, '') AS section_path,
+                       level,
                        COALESCE(title, '') AS title,
-                       md_to_text(content) AS body
-                FROM read_markdown_sections(?)
-                WHERE level >= 1
-                  AND level <= ?
-                  AND length(md_to_text(content)) >= ?
-                ORDER BY start_line
-                """,
-                [path, self._max_depth, MIN_CHARS],
-            ).fetchall()
-            headings = con.execute(
-                """
-                SELECT COALESCE(section_path, ''), level, COALESCE(title, '')
+                       COALESCE(md_to_text(content), '') AS body
                 FROM read_markdown_sections(?)
                 WHERE level >= 1
                 ORDER BY start_line
@@ -227,9 +244,9 @@ class MarkdownChunker(FilesystemChunker):
             except OSError:
                 pass
         titles: dict[str, tuple[int, str]] = {}
-        for section_path, level, title in headings:
+        for section_path, level, title, _ in rows:
             titles.setdefault(section_path, (level, title))
-        return [(row[0], row[1], row[2].strip()) for row in rows], titles
+        return _fold_deep_sections(rows, self._max_depth), titles
 
     def sections(self, text: str) -> list[tuple[str, str, str]]:
         """Return ``(section_path, title, body)`` of a page, frontmatter removed.

@@ -397,6 +397,91 @@ def test_sections_lists_the_keys_a_curator_must_use():
     assert paths == ["title", "title/section-a", "title/section-b"]
 
 
+DEEP = """# A
+
+alpha.
+
+## B
+
+beta.
+
+### C
+
+gamma.
+
+#### D
+
+delta is here.
+
+##### E
+
+epsilon is here.
+
+#### F
+
+phi is here.
+
+## G
+
+eta.
+"""
+
+
+def test_deeper_sections_are_merged_into_their_ancestor():
+    chunks = MarkdownChunker().chunk(DEEP, "doc.md")
+    by_path = {c.metadata["section_path"]: c.text for c in chunks}
+    assert list(by_path) == ["a", "a/b", "a/b/c", "a/g"]
+    assert by_path["a/b/c"] == (
+        "gamma.\n\nD\n\ndelta is here.\n\nE\n\nepsilon is here.\n\nF\n\nphi is here."
+    )
+    assert [c.chunk_id for c in chunks] == [f"doc.md:{i}" for i in range(4)]
+
+
+def test_ids_and_paths_are_unchanged_without_deep_headings():
+    shallow = DEEP.split("#### D")[0] + "## G\n\neta.\n"
+    chunks = MarkdownChunker().chunk(shallow, "doc.md")
+    assert [(c.chunk_id, c.metadata["section_path"], c.text) for c in chunks] == [
+        ("doc.md:0", "a", "alpha."),
+        ("doc.md:1", "a/b", "beta."),
+        ("doc.md:2", "a/b/c", "gamma."),
+        ("doc.md:3", "a/g", "eta."),
+    ]
+
+
+def test_empty_parent_with_deep_children_is_kept():
+    text = "# A\n\nalpha.\n\n### C\n\n#### D\n\ndelta is here.\n"
+    chunks = MarkdownChunker().chunk(text, "doc.md")
+    assert [(c.metadata["section_path"], c.text) for c in chunks] == [
+        ("a", "alpha."),
+        ("a/c", "D\n\ndelta is here."),
+    ]
+    assert chunks[1].title == "C"
+
+
+def test_page_that_starts_below_max_depth_is_not_lost():
+    text = "#### D\n\ndelta is here.\n\n##### E\n\nepsilon is here.\n"
+    chunks = MarkdownChunker().chunk(text, "doc.md")
+    assert [(c.metadata["section_path"], c.text) for c in chunks] == [
+        ("d", "delta is here.\n\nE\n\nepsilon is here."),
+    ]
+
+
+def test_max_depth_bounds_the_merge():
+    chunks = MarkdownChunker(max_depth=1).chunk(DEEP, "doc.md")
+    assert len(chunks) == 1
+    assert chunks[0].metadata["section_path"] == "a"
+    for word in ("alpha", "beta", "gamma", "delta", "epsilon", "phi", "eta"):
+        assert word in chunks[0].text
+
+
+def test_sections_returns_the_merged_bodies():
+    sections = MarkdownChunker().sections(DEEP)
+    assert [path for path, _, _ in sections] == ["a", "a/b", "a/b/c", "a/g"]
+    body = dict((path, body) for path, _, body in sections)["a/b/c"]
+    assert body.index("delta") < body.index("epsilon") < body.index("phi")
+    assert body.split("\n\n")[:2] == ["gamma.", "D"]
+
+
 SIDEMATTER_FIXTURES = FIXTURES / "sidematter"
 
 
