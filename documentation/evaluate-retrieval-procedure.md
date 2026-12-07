@@ -60,15 +60,20 @@ $ duckdb-vectors score-audit
 `score-audit` reports Cohen's κ between you and the judge, on the 0 to 2 grades and on golden or not. Golden or not is what Pass@k uses. A passage of the sheet that the judge has not graded, for example because the questions were pooled again after `audit-judge`, is left out and counted in `unjudged`. If its κ is below 0.6, then revise the judge prompt, `relevance-judge`, and judge again. On our engineering pages, κ on golden or not was 0.736.
 ## Step 5: measure the variants
 `evaluate-retrieval` scores one scenario against a baseline, per stratum, with a 95% paired bootstrap interval. A scenario is the projection that `index` would use: `prefix.fields`, `suffix.fields` and `bm25`. The baseline projects nothing. Both index the same chunks, with the embeddings of the manifest.
-Write each scenario as a small manifest next to the main one, with the same keys as for `index`. For example, `breadcrumbs.yaml` puts the title and the breadcrumbs of the [first layer](project-tags-in-embeddings-procedure) before the text, and the notes after it:
+Write each scenario as a small manifest next to the main one, with the same keys as for `index`. The repository has three ready-made scenarios for the metadata of the [first layer](project-tags-in-embeddings-procedure), in [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios):
+
+| Scenario | Before the text | After the text | Needs |
+| --- | --- | --- | --- |
+| `title.yaml` | `title: $.document.title` | none | nothing |
+| `breadcrumbs.yaml` | `breadcrumbs: $.breadcrumbs` | `notes: $.notes` | `duckdb-vectors annotate` |
+| `path.yaml` | `path: $.document.path` | none | nothing |
+
+All three set `bm25: true`. For example, `breadcrumbs.yaml` reads:
 
 ```yaml
-pages: .
-embeddings: local:minishlab/potion-multilingual-128M
-work: .duckdb-vectors
+version: 1
 prefix:
   fields:
-    - "title: $.document.title"
     - "breadcrumbs: $.breadcrumbs"
 suffix:
   fields:
@@ -76,16 +81,17 @@ suffix:
 bm25: true
 ```
 
-To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces, write `context.yaml` with `prefix.fields: ["context: $.retrieval.context"]`. Then run each scenario, and compare the two result files:
+Copy them into the folder of the knowledge base, and add the keys that your main manifest sets, such as `pages`, `work` and `embeddings`, so that every scenario reads the same pages and questions. A key left out takes its default, not the value of the main manifest. To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces, write `context.yaml` the same way, with `prefix.fields: ["context: $.retrieval.context"]`. Then run each scenario, and compare two result files:
 
 ```shell
+$ duckdb-vectors --manifest title.yaml evaluate-retrieval --split dev
 $ duckdb-vectors --manifest breadcrumbs.yaml evaluate-retrieval --split dev
-$ duckdb-vectors --manifest context.yaml evaluate-retrieval --split dev
-$ duckdb-vectors compare-results .duckdb-vectors/results/*-breadcrumbs-*-dev.json \
-    .duckdb-vectors/results/*-context-*-dev.json
+$ duckdb-vectors --manifest path.yaml evaluate-retrieval --split dev
+$ duckdb-vectors compare-results .duckdb-vectors/results/*-title-*-dev.json \
+    .duckdb-vectors/results/*-breadcrumbs-*-dev.json
 ```
 
-The result file is named after the stem of the manifest, so the two runs do not overwrite each other. The same flags as `index`, `--prefix-field`, `--suffix-field` and `--bm25`, override a scenario for one run, and its name then gains `+flags`. `--index-dir` keeps one index per projection, so the baseline is embedded once for every scenario.
+The result file is named after the stem of the manifest, so the runs do not overwrite each other. The same flags as `index`, `--prefix-field`, `--suffix-field` and `--bm25`, override a scenario for one run, and its name then gains `+flags`. `--index-dir` keeps one index per projection, so the baseline is embedded once for every scenario.
 
 Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then copy the projection of the scenario into the main manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
 To compare two chunkings, such as two values of `chunking.max_depth`, give each its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:

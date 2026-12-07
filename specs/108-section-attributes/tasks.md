@@ -77,3 +77,5 @@
 - [x] T024 Record the breaking change in `CHANGES.md`
 - [x] T025 Pass `make lint`, `make test` and `make build-documentation`
 - [x] T026 Run the end-to-end check: annotate, index and search the fixture page, then `annotate --check` after a change of `max_depth`
+- [x] T027 [P] [US4] Add the ready-made scenarios `fixtures/scenarios/title.yaml`, `breadcrumbs.yaml` and `path.yaml`, and document them in `documentation/evaluate-retrieval-procedure.md`
+- [x] T028 [US4] Drive `scripts/benchmark_tagged.py` by scenario manifests with `--scenario`, drop the `tags_bm25` condition and `--tag-field`, and test it in `tests/test_scripts_benchmark_tagged.py`

@@ -1,0 +1,9 @@
+# Scenario: the path of the file, without extension, before each chunk.
+# Copy next to the manifest of a knowledge base, add the keys that the main
+# manifest sets (pages, work, embeddings), then run:
+#   duckdb-vectors --manifest path.yaml evaluate-retrieval --split dev
+version: 1
+prefix:
+  fields:
+    - "path: $.document.path"
+bm25: true

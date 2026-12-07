@@ -10,6 +10,7 @@ the hypotheses H1 to H5 are in
 ```shell
 $ make bench-tagged
 $ make bench-tagged BENCH_ARGS="--conditions baseline --embeddings hashing --limit-queries 20"
+$ make bench-tagged BENCH_ARGS="--scenario fixtures/scenarios/title.yaml --scenario my-tags.yaml"
 ```
 
 The script is `scripts/benchmark_tagged.py`. The first run downloads the
@@ -21,12 +22,24 @@ ignored by git.
 
 ## Conditions
 
+Every condition is a scenario: the projection that `index` would use, with
+`prefix.fields`, `suffix.fields` and `bm25`. `--scenario FILE` adds the scenario
+manifest `FILE` as one condition, named after its stem, and can be repeated; the
+ready-made ones are in `fixtures/scenarios/`. The baseline is always run.
+Without `--scenario`, the conditions come from the tag preset of the dataset:
+
 | Condition | Embedded text | Keyword index |
 | --- | --- | --- |
 | `baseline` | raw chunk | text and title |
 | `tags_embedding` | tags and chunk | text and title |
-| `tags_bm25` | raw chunk | text, title and tags |
 | `tags_both` | tags and chunk | text, title and tags |
+| `tags_suffix` (`--suffix`) | chunk and tags | text and title |
+| `without:<label>` (`--ablate`) | `tags_both` without one tag | text, title and the other tags |
+
+`--conditions` keeps only the conditions it names, besides the baseline. The
+`tags_bm25` condition, raw embeddings with the tags in the keyword index only,
+was dropped in #108, since `index` cannot build it; the results recorded before
+keep it.
 
 Each condition is searched vector-only and hybrid at `--top-k` 5, 10 and 20.
 Pass@k is the mean share of a query's golden chunks found in the top k, as in
@@ -44,8 +57,8 @@ interval and an exact McNemar test on "every golden chunk found".
 | Anthropic set with LLM-written contexts | reference run for the hypothesis H4 (`--dataset anthropic-context`) |
 
 Tags default to a preset per dataset (`repo`, `directory` and `extension` for the
-cookbook set; `company`, `year` and `section` for RAGMATE-10K), and
-`--tag-field` replaces it. MultiHop-RAG uses `title`, `source`, `category` and
+cookbook set; `company`, `year` and `section` for RAGMATE-10K), and a scenario
+manifest replaces it. MultiHop-RAG uses `title`, `source`, `category` and
 `published`.
 
 ### RAGMATE-10K data quality

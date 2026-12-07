@@ -1,17 +1,23 @@
 """The tagged-retrieval benchmark harness, offline on a tiny synthetic set."""
 
 import json
+from pathlib import Path
 
 import pytest
 
 from development.datasets import parse_anthropic
 from duckdb_vectors.evaluation import metrics
+from duckdb_vectors.evaluation.evaluate import Scenario
 from scripts.benchmark_tagged import (
     CONDITIONS,
     build_store,
+    preset_scenarios,
     run_benchmark,
+    scenario_from_manifest,
     summarize,
 )
+
+ROOT = Path(__file__).parent.parent
 
 
 def test_score_query_is_the_share_of_golden_chunks_found():
@@ -117,34 +123,55 @@ def test_parse_rejects_a_golden_chunk_missing_from_the_corpus():
         parse_anthropic(json.dumps(CHUNKS), evaluation)
 
 
-def test_bm25_only_condition_keeps_raw_embeddings(tmp_path, dataset):
+def test_each_preset_condition_projects_the_tags_where_it_says(tmp_path, dataset):
     fields = ["repo: $.repo_name"]
-    stores = {
-        name: build_store(dataset, tmp_path / f"{name}.duckdb", "hashing", name, fields)
-        for name in CONDITIONS
-    }
+    scenarios = [Scenario(name="baseline"), *preset_scenarios(fields, suffix=True)]
     vectors = {}
-    for name, store in stores.items():
+    for scenario in scenarios:
+        store = build_store(
+            dataset, tmp_path / f"{scenario.name}.duckdb", "hashing", scenario
+        )
         rows = store._con.execute(
             "SELECT chunk_id, embedding, tags FROM chunks ORDER BY chunk_id"
         ).fetchall()
-        vectors[name] = {row[0]: (list(row[1]), row[2]) for row in rows}
+        vectors[scenario.name] = {row[0]: (list(row[1]), row[2]) for row in rows}
         store.close()
-    assert vectors["tags_bm25"]["u1:0"][0] == vectors["baseline"]["u1:0"][0]
+    assert [s.name for s in scenarios] == list(CONDITIONS) + ["tags_suffix"]
     assert vectors["tags_embedding"]["u1:0"][0] != vectors["baseline"]["u1:0"][0]
-    assert vectors["tags_bm25"]["u1:0"][1] == "repo: org/repo1"
+    assert vectors["tags_both"]["u1:0"][0] == vectors["tags_embedding"]["u1:0"][0]
+    assert vectors["tags_suffix"]["u1:0"][1] == "repo: org/repo1"
+    assert vectors["tags_both"]["u1:0"][1] == "repo: org/repo1"
     assert vectors["baseline"]["u1:0"][1] == ""
 
 
 def test_run_benchmark_reports_every_condition_and_comparison(dataset):
-    report = run_benchmark(dataset, "hashing", ["repo: $.repo_name"], ks=(1, 3))
+    scenarios = preset_scenarios(["repo: $.repo_name"])
+    report = run_benchmark(dataset, "hashing", scenarios, ks=(1, 3))
     assert set(report["conditions"]) == set(CONDITIONS)
     baseline = report["conditions"]["baseline"]
     assert baseline["hybrid"]["3"]["pass"] == 1.0
     compared = report["conditions"]["tags_both"]["versus_baseline"]["hybrid"]["3"]
     assert {"pass_difference", "ci95", "mcnemar_p"} <= set(compared)
     assert report["dataset"]["sources"] == {"commit": "test"}
-    assert "tags_bm25" in summarize(report)
+    assert report["scenarios"]["tags_both"]["bm25"] is True
+    assert report["tag_fields"] == ["repo: $.repo_name"]
+    assert "tags_both" in summarize(report)
+
+
+@pytest.mark.parametrize("name", ["title", "breadcrumbs", "path"])
+def test_a_ready_made_scenario_manifest_is_one_condition(dataset, name):
+    scenario = scenario_from_manifest(ROOT / "fixtures" / "scenarios" / f"{name}.yaml")
+    assert scenario.name == name
+    assert scenario.prefix_fields and scenario.bm25
+    report = run_benchmark(dataset, "hashing", [scenario], ks=(3,))
+    assert set(report["conditions"]) == {"baseline", name}
+    assert report["conditions"][name]["versus_baseline"]["against"] == "baseline"
+
+
+def test_two_scenarios_with_one_name_are_refused(dataset):
+    twice = [Scenario(name="same"), Scenario(name="same", bm25=True)]
+    with pytest.raises(ValueError, match="share a name"):
+        run_benchmark(dataset, "hashing", twice, ks=(3,))
 
 
 @pytest.fixture
@@ -267,30 +294,32 @@ def test_multihop_maps_facts_to_every_chunk_that_holds_them():
     }
 
 
-def test_plan_condition_covers_ablation_and_suffix():
-    from scripts.benchmark_tagged import label_of, plan_condition, reference_of
+def test_presets_cover_ablation_and_suffix():
+    from scripts.benchmark_tagged import label_of, reference_of
 
     fields = ["repo: $.repo_name", "ext: $.extension"]
     assert label_of(fields[0]) == "repo"
-    plan = plan_condition("without:repo", fields)
-    assert plan.tag_fields == ["ext: $.extension"]
-    assert (plan.embed, plan.bm25) == ("prefix", True)
-    assert plan_condition("tags_suffix", fields).embed == "suffix"
-    assert plan_condition("baseline", fields).tag_fields == []
+    by_name = {s.name: s for s in preset_scenarios(fields, suffix=True, ablate=True)}
+    assert set(by_name) == {
+        "tags_embedding",
+        "tags_both",
+        "tags_suffix",
+        "without:repo",
+        "without:ext",
+    }
+    assert by_name["without:repo"].prefix_fields == ["ext: $.extension"]
+    assert by_name["without:repo"].bm25 is True
+    assert by_name["tags_suffix"].suffix_fields == fields
+    assert by_name["tags_suffix"].prefix_fields == []
     assert reference_of("without:repo") == "tags_both"
     assert reference_of("tags_suffix") == "tags_embedding"
     assert reference_of("tags_both") is None
-    with pytest.raises(ValueError, match="no tag labelled"):
-        plan_condition("without:nope", fields)
-    with pytest.raises(ValueError, match="unknown condition"):
-        plan_condition("mystery", fields)
 
 
 def test_ablation_and_suffix_runs_compare_against_their_references(dataset):
     fields = ["repo: $.repo_name", "ext: $.extension"]
-    conditions = ("baseline", "tags_embedding", "tags_both", "tags_suffix")
-    conditions += ("without:repo", "without:ext")
-    report = run_benchmark(dataset, "hashing", fields, conditions, ks=(3,))
+    scenarios = preset_scenarios(fields, suffix=True, ablate=True)
+    report = run_benchmark(dataset, "hashing", scenarios, ks=(3,))
     suffix = report["conditions"]["tags_suffix"]
     assert suffix["versus_reference"]["against"] == "tags_embedding"
     assert suffix["versus_baseline"]["against"] == "baseline"
@@ -301,17 +330,33 @@ def test_ablation_and_suffix_runs_compare_against_their_references(dataset):
 
 
 def test_suffix_embeds_the_tags_after_the_chunk(tmp_path, dataset):
-    from scripts.benchmark_tagged import build_store
-
-    store = build_store(
-        dataset, tmp_path / "s.duckdb", "hashing", "tags_suffix", ["repo: $.repo_name"]
-    )
+    scenario = Scenario(name="tags_suffix", suffix_fields=["repo: $.repo_name"])
+    store = build_store(dataset, tmp_path / "s.duckdb", "hashing", scenario)
     row = store._con.execute(
         "SELECT embedding FROM chunks WHERE chunk_id = 'u1:0'"
     ).fetchone()
     expected = store.embedder.embed(["alpha needle one\n\nrepo: org/repo1"])[0]
     assert list(row[0]) == pytest.approx(expected)
     store.close()
+
+
+def test_main_runs_scenario_manifests_and_names_the_file(
+    tmp_path, monkeypatch, dataset
+):
+    from scripts import benchmark_tagged as run
+
+    monkeypatch.setattr(run, "LOADERS", {"tiny": lambda cache: dataset})
+    monkeypatch.setattr(run, "_RESULTS", tmp_path)
+    title = ROOT / "fixtures" / "scenarios" / "title.yaml"
+    scenario = tmp_path / "repo.yaml"
+    scenario.write_text('prefix:\n  fields: ["repo: $.repo_name"]\n')
+    argv = ["--dataset", "tiny", "--embeddings", "hashing", "--top-k", "3"]
+    argv += ["--scenario", str(title), "--scenario", str(scenario)]
+    assert run.main(argv) == 0
+    (output,) = tmp_path.glob("*-hashing-title-repo.json")
+    report = json.loads(output.read_text())
+    assert list(report["conditions"]) == ["baseline", "title", "repo"]
+    assert report["scenarios"]["repo"]["prefix_fields"] == ["repo: $.repo_name"]
 
 
 def test_sweep_matrix_runs_large_embedders_on_the_codebase_set_only():

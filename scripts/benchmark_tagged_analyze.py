@@ -94,6 +94,7 @@ def gains_table(results: dict, mode: str = MODE, k: str = K) -> str:
             continue
         base = report["conditions"]["baseline"][mode][k]["pass"]
         cells = []
+        # tags_bm25 was dropped in #108; earlier result files still hold it.
         for condition in ("tags_embedding", "tags_bm25", "tags_both"):
             if condition in report["conditions"]:
                 cells.append(fmt(*delta(report, condition, "baseline", mode, k)))

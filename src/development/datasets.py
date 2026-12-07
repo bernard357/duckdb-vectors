@@ -439,8 +439,8 @@ def load_anthropic_context(cache: Path) -> Dataset:
     """The Anthropic set with each chunk's LLM-written context as a ``context`` tag.
 
     Run ``python -m scripts.benchmark_tagged_contexts`` first. The
-    conditions then read as Contextual Embeddings (``tags_embedding``),
-    Contextual BM25 (``tags_bm25``) and both (``tags_both``).
+    conditions then read as Contextual Embeddings (``tags_embedding``) and
+    Contextual Embeddings with Contextual BM25 (``tags_both``).
     """
     dataset = load_anthropic(cache)
     path = cache / "anthropic-contexts.json"

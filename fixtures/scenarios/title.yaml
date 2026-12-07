@@ -1,0 +1,9 @@
+# Scenario: the title of the page before each chunk, matched by keyword too.
+# Copy next to the manifest of a knowledge base, add the keys that the main
+# manifest sets (pages, work, embeddings), then run:
+#   duckdb-vectors --manifest title.yaml evaluate-retrieval --split dev
+version: 1
+prefix:
+  fields:
+    - "title: $.document.title"
+bm25: true

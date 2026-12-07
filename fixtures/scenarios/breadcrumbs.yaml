@@ -1,0 +1,13 @@
+# Scenario: the headings above each section before its chunks, and the notes
+# that the section calls after them. Run annotate first: it writes both to the
+# sidematter. Copy next to the manifest of a knowledge base, add the keys that
+# the main manifest sets (pages, work, embeddings), then run:
+#   duckdb-vectors --manifest breadcrumbs.yaml evaluate-retrieval --split dev
+version: 1
+prefix:
+  fields:
+    - "breadcrumbs: $.breadcrumbs"
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true

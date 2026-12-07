@@ -1,11 +1,15 @@
-"""Run tagged-retrieval conditions over a dataset and write a JSON result.
+"""Run tagged-retrieval scenarios over a dataset and write a JSON result.
 
-Conditions, all over the same chunks and queries:
+Every condition is a scenario: the projection that ``index`` would use,
+``prefix.fields``, ``suffix.fields`` and ``bm25``. A scenario manifest given with
+``--scenario FILE`` is one condition, named after the stem of the file. Without
+one, the conditions are built from the tag preset of the dataset:
 
-* ``baseline``: no tags anywhere.
-* ``tags_embedding``: tags in front of the embedded text only.
-* ``tags_bm25``: raw embeddings, tags matched by the keyword index only.
-* ``tags_both``: tags in the embedding and in the keyword index.
+* ``baseline``: no projection.
+* ``tags_embedding``: the tags before the embedded text only.
+* ``tags_both``: the tags before the embedded text and in the keyword index.
+* ``tags_suffix`` (with ``--suffix``): the tags after the embedded text.
+* ``without:<label>`` (with ``--ablate``): ``tags_both`` without one tag.
 
 Each condition is searched vector-only and hybrid, at several ``top_k``. Scores
 follow the Anthropic cookbook (see :mod:`.metrics`). Every other condition is
@@ -15,7 +19,7 @@ exact McNemar test on "all golden chunks found".
 Run from the repository root:
 
     $ .venv/bin/python -m scripts.benchmark_tagged \\
-        --tag-field "repo: $.repo_name" --tag-field "directory: $.directory"
+        --scenario fixtures/scenarios/title.yaml --scenario my-tags.yaml
 """
 
 import argparse
@@ -28,20 +32,20 @@ import tempfile
 import time
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from development.datasets import LOADERS, Dataset
 from development.paths import BENCHMARK_CACHE, BENCHMARK_RESULTS, REPO_ROOT
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.evaluation import metrics
+from duckdb_vectors.evaluation.evaluate import BASELINE, Scenario
+from duckdb_vectors.manifest import load_manifest
 from duckdb_vectors.store import VectorStore
 
 DEFAULT_BACKEND = "local:minishlab/potion-multilingual-128M"
 DEFAULT_KS = (5, 10, 20)
 COST_SAMPLE = 100
-CONDITIONS = ("baseline", "tags_embedding", "tags_bm25", "tags_both")
+CONDITIONS = (BASELINE, "tags_embedding", "tags_both")
 _REPO = REPO_ROOT
 _CACHE = BENCHMARK_CACHE
 _RESULTS = BENCHMARK_RESULTS
@@ -50,8 +54,8 @@ _RESULTS = BENCHMARK_RESULTS
 class CachedEmbedder:
     """Embeds each distinct text once per run and shares it across conditions.
 
-    Conditions overlap heavily: the baseline and the keyword-only condition
-    embed the same raw text, and every search repeats its query for each ``k``.
+    Conditions overlap heavily: several embed the same text, and every search
+    repeats its query for each ``k``.
     The vectors are exactly the ones the wrapped embedder returns.
     """
 
@@ -77,42 +81,46 @@ class CachedEmbedder:
         return [self._cache[text] for text in texts]
 
 
-class Plan(BaseModel):
-    """How one condition indexes the chunks."""
-
-    tag_fields: list[str]
-    embed: str  # "raw", "prefix" or "suffix"
-    bm25: bool
-
-
 def label_of(spec: str) -> str:
     """The label of a ``label: $.path`` tag spec."""
     return spec.partition(":")[0].strip()
 
 
-def plan_condition(condition: str, tag_fields: list[str]) -> Plan:
-    """Translate a condition name into an indexing plan.
+def scenario_from_manifest(path: Path) -> Scenario:
+    """The projection of a scenario manifest, named after its stem."""
+    manifest = load_manifest(path)
+    return Scenario(
+        name=path.stem.lstrip("."),
+        prefix_fields=manifest.prefix.fields,
+        suffix_fields=manifest.suffix.fields,
+        bm25=manifest.bm25,
+    )
 
-    ``without:<label>`` is ``tags_both`` with one tag removed, the
-    leave-one-tag-out ablation. ``tags_suffix`` puts the tags after the chunk
-    text in the embedded string (a benchmark-only ablation of placement).
+
+def preset_scenarios(
+    tag_fields: list[str], suffix: bool = False, ablate: bool = False
+) -> list[Scenario]:
+    """The conditions built from a tag preset, after the baseline.
+
+    ``tags_suffix`` puts the tags after the chunk text, an ablation of
+    placement. ``without:<label>`` is ``tags_both`` with one tag removed, the
+    leave-one-tag-out ablation.
     """
-    if condition.startswith("without:"):
-        label = condition.partition(":")[2]
-        if label not in {label_of(spec) for spec in tag_fields}:
-            raise ValueError(f"no tag labelled {label!r} to leave out")
-        kept = [spec for spec in tag_fields if label_of(spec) != label]
-        return Plan(tag_fields=kept, embed="prefix", bm25=True)
-    plans = {
-        "baseline": Plan(tag_fields=[], embed="raw", bm25=False),
-        "tags_embedding": Plan(tag_fields=tag_fields, embed="prefix", bm25=False),
-        "tags_bm25": Plan(tag_fields=tag_fields, embed="raw", bm25=True),
-        "tags_both": Plan(tag_fields=tag_fields, embed="prefix", bm25=True),
-        "tags_suffix": Plan(tag_fields=tag_fields, embed="suffix", bm25=False),
-    }
-    if condition not in plans:
-        raise ValueError(f"unknown condition {condition!r}")
-    return plans[condition]
+    scenarios = [
+        Scenario(name="tags_embedding", prefix_fields=tag_fields),
+        Scenario(name="tags_both", prefix_fields=tag_fields, bm25=True),
+    ]
+    if suffix:
+        scenarios.append(Scenario(name="tags_suffix", suffix_fields=tag_fields))
+    if ablate:
+        for spec in tag_fields:
+            kept = [other for other in tag_fields if other != spec]
+            scenarios.append(
+                Scenario(
+                    name=f"without:{label_of(spec)}", prefix_fields=kept, bm25=True
+                )
+            )
+    return scenarios
 
 
 def reference_of(condition: str) -> str | None:
@@ -122,21 +130,14 @@ def reference_of(condition: str) -> str | None:
     return {"tags_suffix": "tags_embedding"}.get(condition)
 
 
-def embedded_texts(store: VectorStore, chunks: list, plan: Plan) -> list[str]:
-    """The text each chunk is embedded as under ``plan``."""
-    if plan.embed == "raw":
-        return [chunk.text for chunk in chunks]
-    return store.embedded_texts(chunks)
-
-
-def cold_embed_ms(store: VectorStore, chunks: list, plan: Plan, backend: str) -> float:
+def cold_embed_ms(store: VectorStore, chunks: list, backend: str) -> float:
     """Milliseconds per chunk to embed a sample of this condition's texts.
 
     Measured with a fresh embedder, because the run shares vectors between
     conditions and so cannot time them. Longer prefixes cost more tokens.
     """
     sample = chunks[:: max(1, len(chunks) // COST_SAMPLE)][:COST_SAMPLE]
-    texts = embedded_texts(store, sample, plan)
+    texts = store.embedded_texts(sample)
     fresh = resolve_embedder(backend)
     fresh.embed(texts[:1])  # load the model before timing
     started = time.perf_counter()
@@ -163,22 +164,20 @@ def build_store(
     dataset: Dataset,
     db_path: Path,
     backend: str,
-    condition: str,
-    tag_fields: list[str],
+    scenario: Scenario,
     embedder=None,
 ) -> VectorStore:
-    """Index the dataset's chunks under one condition."""
-    plan = plan_condition(condition, tag_fields)
+    """Index the dataset's chunks under one scenario."""
     settings = Settings(
         db_path=str(db_path),
         backend=backend,
-        prefix_fields=plan.tag_fields if plan.embed != "suffix" else [],
-        suffix_fields=plan.tag_fields if plan.embed == "suffix" else [],
-        bm25=plan.bm25,
+        prefix_fields=scenario.prefix_fields,
+        suffix_fields=scenario.suffix_fields,
+        bm25=scenario.bm25,
     )
     store = VectorStore(settings=settings, embedder=embedder)
     chunks = dataset.chunks
-    texts = embedded_texts(store, chunks, plan)
+    texts = store.embedded_texts(chunks)
     vectors = store.embedder.embed(texts)
     rows = [
         (
@@ -256,27 +255,27 @@ def _git_state() -> dict:
 def run_benchmark(
     dataset: Dataset,
     backend: str,
-    tag_fields: list[str],
-    conditions: tuple[str, ...] = CONDITIONS,
+    scenarios: list[Scenario],
     ks: tuple[int, ...] = DEFAULT_KS,
     sample: dict | None = None,
 ) -> dict:
-    """Run every condition in vector-only and hybrid mode."""
+    """Run the baseline and every scenario in vector-only and hybrid mode."""
+    conditions = [Scenario(name=BASELINE), *scenarios]
+    names = [scenario.name for scenario in conditions]
+    if len(set(names)) != len(names):
+        raise ValueError(f"two scenarios share a name: {names}")
     results: dict = {}
     embedder = CachedEmbedder(resolve_embedder(backend))
     with tempfile.TemporaryDirectory() as directory:
-        for condition in conditions:
+        for number, scenario in enumerate(conditions):
             started = time.perf_counter()
-            db = Path(directory) / f"{condition}.duckdb"
-            store = build_store(dataset, db, backend, condition, tag_fields, embedder)
+            db = Path(directory) / f"{number}.duckdb"
+            store = build_store(dataset, db, backend, scenario, embedder)
             index_seconds = time.perf_counter() - started
             store = VectorStore(settings=store.settings, embedder=embedder)
-            plan = plan_condition(condition, tag_fields)
-            results[condition] = {
+            results[scenario.name] = {
                 "index_seconds": index_seconds,
-                "embed_ms_per_chunk": cold_embed_ms(
-                    store, dataset.chunks, plan, backend
-                ),
+                "embed_ms_per_chunk": cold_embed_ms(store, dataset.chunks, backend),
                 "db_bytes": db.stat().st_size,
                 "vector": evaluate(store, dataset, ks, hybrid=False),
                 "hybrid": evaluate(store, dataset, ks, hybrid=True),
@@ -305,10 +304,20 @@ def run_benchmark(
         },
         "backend": backend,
         "query_embed_ms": cold_query_embed_ms(dataset, backend),
-        "tag_fields": tag_fields,
+        "scenarios": {
+            scenario.name: scenario.model_dump(exclude={"name"})
+            for scenario in conditions
+        },
+        "tag_fields": _fields_of(scenarios),
         "ks": list(ks),
         "conditions": results,
     }
+
+
+def _fields_of(scenarios: list[Scenario]) -> list[str]:
+    """Every field the scenarios project, once, in order: the tags analysed."""
+    fields = [f for s in scenarios for f in s.prefix_fields + s.suffix_fields]
+    return list(dict.fromkeys(fields))
 
 
 def summarize(report: dict) -> str:
@@ -330,8 +339,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dataset", choices=sorted(LOADERS), default="anthropic")
     parser.add_argument("--embeddings", default=DEFAULT_BACKEND)
-    parser.add_argument("--tag-field", dest="tag_fields", action="append", default=[])
-    parser.add_argument("--conditions", nargs="+", default=list(CONDITIONS))
+    parser.add_argument(
+        "--scenario",
+        dest="scenarios",
+        type=Path,
+        action="append",
+        default=[],
+        help="a scenario manifest, one condition named after its stem; repeat",
+    )
+    parser.add_argument(
+        "--conditions",
+        nargs="+",
+        default=None,
+        help="run only these conditions, besides the baseline",
+    )
     parser.add_argument("--top-k", nargs="+", type=int, default=list(DEFAULT_KS))
     parser.add_argument("--limit-queries", type=int, default=None)
     parser.add_argument(
@@ -344,17 +365,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ablate",
         action="store_true",
-        help="add a without:<label> condition per tag (leave one tag out)",
+        help="add a without:<label> condition per preset tag (leave one tag out)",
     )
     parser.add_argument(
         "--suffix",
         action="store_true",
-        help="add the tags_suffix condition (tags after the chunk text)",
+        help="add the tags_suffix condition (preset tags after the chunk text)",
     )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
     dataset = LOADERS[args.dataset](_CACHE)
-    tag_fields = args.tag_fields or dataset.default_tag_fields
+    scenarios = [scenario_from_manifest(path) for path in args.scenarios] or (
+        preset_scenarios(dataset.default_tag_fields, args.suffix, args.ablate)
+    )
+    if args.conditions is not None:
+        scenarios = [s for s in scenarios if s.name in args.conditions]
     sample = None
     if args.limit_queries:
         dataset.queries = dataset.queries[: args.limit_queries]
@@ -365,25 +390,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         dataset.queries = [dataset.queries[i] for i in picked]
         sample = {"size": args.sample_queries, "of": total, "seed": args.seed}
-    conditions = list(args.conditions)
-    if args.suffix:
-        conditions.append("tags_suffix")
-    if args.ablate:
-        conditions += [f"without:{label_of(spec)}" for spec in tag_fields]
     report = run_benchmark(
-        dataset,
-        args.backend,
-        tag_fields,
-        tuple(conditions),
-        tuple(args.top_k),
-        sample,
+        dataset, args.embeddings, scenarios, tuple(args.top_k), sample
     )
     _RESULTS.mkdir(parents=True, exist_ok=True)
-    name = args.backend.replace(":", "_").replace("/", "_")
+    name = args.embeddings.replace(":", "_").replace("/", "_")
     stem = f"{report['git']['sha'][:8]}-{dataset.name}-{name}"
     if sample:
         stem += f"-q{sample['size']}"
-    if args.ablate or args.suffix:
+    if args.scenarios:
+        stem += "-" + "-".join(path.stem.lstrip(".") for path in args.scenarios)
+    elif args.ablate or args.suffix:
         stem += "-ablation"
     output = args.output or _RESULTS / f"{stem}.json"
     output.write_text(json.dumps(report, indent=1))
