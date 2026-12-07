@@ -1,34 +1,30 @@
 """Evaluate tagged retrieval on a prepared knowledge base.
 
-The knowledge base is a folder of pages, possibly carrying section contexts
-(``annotate``), and a validation set (the question commands, or a benchmark
-loader). Every condition indexes the same chunks:
+The knowledge base is a folder of pages, possibly carrying section contexts,
+breadcrumbs and notes (``annotate``), and a validation set (the question
+commands, or a benchmark loader). A run scores one scenario: the projection
+that ``index`` would use, ``prefix.fields``, ``suffix.fields`` and ``bm25``, as
+the manifest given with ``--manifest`` and the flags resolve it. Every
+condition indexes the same chunks:
 
-* ``baseline``: no tags.
-* ``<set>:embedding``: the tag set in front of the embedded text.
-* ``<set>:bm25``: the tag set in the keyword index only.
-* ``<set>:both``: the tag set in the embedding and the keyword index.
+* ``baseline``: no projection.
+* ``scenario``: the prefix and suffix fields in the embedded text, and in the
+  keyword index too when ``bm25`` is set, exactly as ``index`` builds it.
 
-A tag set is ``NAME=label: $.path;label: $.path``, for example
-``context=context: $.retrieval.context``. ``free_tags`` adds the tag sets that
-cost nothing to produce, from the reserved metadata keys: ``T`` (title), ``H``
-(section headings), ``P`` (file path) and ``TH``; and for each tag set you name,
-``TH<NAME>``, the title and headings with that set. Name your sets ``F`` for
-existing front matter and ``C`` for section tags written by a model to get the
-conditions ``THF`` and ``THC``. ``placements=("both",)`` keeps one condition per
-set, as pre-registered. Each condition is searched vector-only and hybrid; one
-search at the largest ``k`` gives every smaller ``k``. Scores per query: Pass@k
-(share of golden chunks found, as in the Anthropic cookbook), failure@k,
-all-found, MRR and graded nDCG@k. Every condition is compared with the baseline
-by a paired bootstrap interval and a sign-flip test, over all queries and per
-stratum. The run writes one JSON file keyed by the git SHA of the knowledge
-base, when it is in a git work tree.
+Two scenarios are two runs, typically two manifests that share ``pages`` and
+``work`` and so the questions and their grades; their result files carry the
+scenario name and are compared with :func:`compare_results`. Each condition is
+searched vector-only and hybrid; one search at the largest ``k`` gives every
+smaller ``k``. Scores per query: Pass@k (share of golden chunks found, as in
+the Anthropic cookbook), failure@k, all-found, MRR and graded nDCG@k. The
+scenario is compared with the baseline by a paired bootstrap interval and a
+sign-flip test, over all queries and per stratum. The run writes one JSON file
+keyed by the git SHA of the knowledge base, when it is in a git work tree.
 
 Every condition cuts the pages with the same chunker spec, the ``chunking``
 section of the manifest. Two chunkings are compared from two work folders, one
-per chunking, judged on the same questions (``import-questions --from``):
-:func:`compare_results` pairs the scores of two result files on the items they
-share.
+per chunking, judged on the same questions (``import-questions --from``), with
+:func:`compare_results` as well.
 """
 
 import subprocess
@@ -36,13 +32,14 @@ import tempfile
 import time
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.evaluation import metrics
 from duckdb_vectors.evaluation.support import (
     CachedEmbedder,
-    build_index,
     chunk_folder,
     read_json,
     write_json,
@@ -51,45 +48,30 @@ from duckdb_vectors.evaluation.validation import Item, ValidationSet
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
-from duckdb_vectors.tagging import parse_tag_fields, project_many, tagged_text
+from duckdb_vectors.tagging import parse_tag_fields, project_placed, projected_text
 
 DEFAULT_KS = (5, 10, 20)
-PLACEMENTS = ("embedding", "bm25", "both")
 TIMING_REPEATS = 3
-FREE_TAGS = {
-    "T": ["title: $.document.title"],
-    "H": ["headings: $.section.headings"],
-    "P": ["path: $.document.path"],
-    "TH": ["title: $.document.title", "headings: $.section.headings"],
-}
+BASELINE = "baseline"
+SCENARIO = "scenario"
 
 
-def parse_tag_set(spec: str) -> tuple[str, list[str]]:
-    """``NAME=spec;spec`` into ``(NAME, [spec, ...])``."""
-    name, equals, fields = spec.partition("=")
-    items = [item.strip() for item in fields.split(";") if item.strip()]
-    if not equals or not name.strip() or not items:
-        raise ValueError(f"expected NAME=label: $.path[;...], got {spec!r}")
-    return name.strip(), items
+class Scenario(BaseModel):
+    """The projection of one run: what ``index`` would embed and match.
+
+    ``name`` goes into the result file name, so that several scenarios can be
+    scored in one work folder: the stem of the manifest, or ``flags``.
+    """
+
+    name: str = "flags"
+    prefix_fields: list[str] = []
+    suffix_fields: list[str] = []
+    bm25: bool = False
 
 
-def with_free_tags(tag_sets: dict[str, list[str]]) -> dict[str, list[str]]:
-    """The free tag sets, the given ones, and ``TH`` plus each given one."""
-    combined = {**FREE_TAGS, **tag_sets}
-    for name, fields in tag_sets.items():
-        combined[f"TH{name}"] = [*FREE_TAGS["TH"], *fields]
-    return combined
-
-
-def conditions_for(
-    tag_sets: dict[str, list[str]], placements: tuple[str, ...] = PLACEMENTS
-) -> dict[str, tuple[list[str], str]]:
-    """Condition name to ``(tag_fields, placement)``, baseline first."""
-    conditions: dict[str, tuple[list[str], str]] = {"baseline": ([], "none")}
-    for name, fields in tag_sets.items():
-        for placement in placements:
-            conditions[f"{name}:{placement}"] = (fields, placement)
-    return conditions
+def conditions_for(scenario: Scenario) -> dict[str, Scenario]:
+    """Condition name to its projection: the baseline, then the scenario."""
+    return {BASELINE: Scenario(name=BASELINE), SCENARIO: scenario}
 
 
 def select_items(
@@ -239,25 +221,29 @@ def git_state(folder: Path) -> dict | None:
     }
 
 
-def index_path(index_dir: Path, model_name: str, condition: str) -> Path:
-    """The kept index of one condition: ``<model>-<condition>.duckdb``."""
-    safe = condition.replace(":", "-").replace("+", "_")
+def index_path(index_dir: Path, model_name: str, name: str) -> Path:
+    """The kept index of one projection: ``<model>-<name>.duckdb``."""
+    safe = name.replace(":", "-").replace("+", "_")
     return index_dir / f"{model_name}-{safe}.duckdb"
 
 
-def embed_seconds(
-    embedder, chunks: list[Chunk], fields: list[str], placement: str
-) -> float:
+def embed_seconds(embedder, chunks: list[Chunk], scenario: Scenario) -> float:
     """Seconds the embedder takes for the texts of one condition, uncached.
 
     The evaluation shares one caching embedder between conditions, so its own
     index time hides the cost of the longer texts. The texts are rebuilt here the
     way the store builds them and embedded once by the wrapped model.
     """
-    parsed = parse_tag_fields(fields)
-    if parsed and placement in ("embedding", "both"):
-        tags = project_many([chunk.metadata for chunk in chunks], parsed)
-        texts = [tagged_text(c.text, t) for c, t in zip(chunks, tags, strict=True)]
+    prefix = parse_tag_fields(scenario.prefix_fields)
+    suffix = parse_tag_fields(scenario.suffix_fields)
+    if prefix or suffix:
+        heads, tails = project_placed(
+            [chunk.metadata for chunk in chunks], prefix, suffix
+        )
+        texts = [
+            projected_text(c.text, h, t)
+            for c, h, t in zip(chunks, heads, tails, strict=True)
+        ]
     else:
         texts = [chunk.text for chunk in chunks]
     best = float("inf")
@@ -272,8 +258,7 @@ def open_index(
     folder: Path,
     db_path: Path,
     backend: str,
-    fields: list[str],
-    tag_bm25: bool,
+    scenario: Scenario,
     embedder,
     chunker_spec: str = "composite",
 ):
@@ -283,7 +268,11 @@ def open_index(
     vector whose etag it already holds.
     """
     settings = Settings(
-        db_path=str(db_path), backend=backend, tag_fields=fields, tag_bm25=tag_bm25
+        db_path=str(db_path),
+        backend=backend,
+        prefix_fields=scenario.prefix_fields,
+        suffix_fields=scenario.suffix_fields,
+        bm25=scenario.bm25,
     )
     store = VectorStore(settings=settings, embedder=embedder)
     index_folder(store, folder, chunker=resolve_chunker(chunker_spec), recursive=True)
@@ -294,22 +283,21 @@ def run_evaluation(
     folder: Path,
     items: list[Item],
     backend: str,
-    tag_sets: dict[str, list[str]],
+    scenario: Scenario,
     ks: tuple[int, ...] = DEFAULT_KS,
     embedder=None,
-    placements: tuple[str, ...] = PLACEMENTS,
     time_embedding: bool = False,
     index_dir: Path | None = None,
     chunker_spec: str = "composite",
 ) -> dict:
-    """Index and search every condition; returns the report without metadata.
+    """Index and search the baseline and the scenario; returns the report
+    without metadata.
 
     Each condition is one index of ``folder`` built by the indexer. With
-    ``index_dir``, the index is kept there, one file per model and condition, and
-    a later run, on another split for instance, embeds only the chunks whose etag
-    is not in it. Without it, indexes are temporary. A tag set placed in the
-    keyword index only (``bm25``) is the one case the indexer does not cover, and
-    uses ``build_index`` on a temporary file.
+    ``index_dir``, the index is kept there, one file per model and projection,
+    named after the scenario, and a later run, on another split or another
+    scenario, embeds only the chunks whose etag is not in it. Without it,
+    indexes are temporary.
     """
     chunks = chunk_folder(folder, chunker_spec)
     plain = embedder or resolve_embedder(backend)
@@ -321,35 +309,17 @@ def run_evaluation(
     if index_dir:
         index_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
-        for index, (condition, (fields, placement)) in enumerate(
-            conditions_for(tag_sets, placements).items()
+        for index, (condition, projection) in enumerate(
+            conditions_for(scenario).items()
         ):
             started = time.perf_counter()
-            temporary = Path(directory) / f"{index}.duckdb"
-            if placement == "bm25" or not index_dir:
-                path = temporary
+            if index_dir:
+                path = index_path(index_dir, model_name, projection.name)
             else:
-                path = index_path(index_dir, model_name, condition)
-            if placement == "bm25":
-                store = build_index(
-                    chunks,
-                    path,
-                    backend,
-                    tag_fields=fields,
-                    tag_bm25=True,
-                    embedder=embedder,
-                    embed_tags=False,
-                )
-            else:
-                store = open_index(
-                    folder,
-                    path,
-                    backend,
-                    fields,
-                    placement == "both",
-                    embedder,
-                    chunker_spec,
-                )
+                path = Path(directory) / f"{index}.duckdb"
+            store = open_index(
+                folder, path, backend, projection, embedder, chunker_spec
+            )
             results[condition] = {
                 "index_seconds": time.perf_counter() - started,
                 "vector": evaluate(store, items, ks, hybrid=False),
@@ -357,7 +327,7 @@ def run_evaluation(
             }
             if time_embedding:
                 results[condition]["embed_seconds"] = embed_seconds(
-                    plain, chunks, fields, placement
+                    plain, chunks, projection
                 )
             store.close()
     return {
@@ -390,42 +360,32 @@ def evaluate_retrieval(
     folder: Path,
     work: Path,
     embeddings: str,
-    tag_specs: list[str] | None = None,
-    free_tags: bool = False,
+    scenario: Scenario | None = None,
     split: str = "test",
     strata: list[str] | None = None,
     top_k: tuple[int, ...] = DEFAULT_KS,
-    placements: tuple[str, ...] = PLACEMENTS,
     index_dir: Path | None = None,
     time_embedding: bool = False,
     results: Path | None = None,
-    manifest_fields: list[str] | None = None,
     chunker_spec: str = "composite",
 ) -> tuple[dict, Path]:
-    """Score retrieval with and without tags on the judged questions of ``work``.
+    """Score one scenario against the baseline on the judged questions of ``work``.
 
-    ``tag_specs`` are ``NAME=spec;spec`` sets; ``manifest_fields`` are the
-    ``tags.fields`` of the manifest, measured as the set ``manifest``. Returns
-    the report and the path of the result file, in ``work/results/`` unless
-    ``results`` is given. Raises ``ValueError`` when no valid item with golden
-    chunks is in the split.
+    Returns the report and the path of the result file, in ``work/results/``
+    unless ``results`` is given; its name carries the scenario name. Raises
+    ``ValueError`` when no valid item with golden chunks is in the split.
     """
+    scenario = scenario or Scenario()
     validation = ValidationSet.model_validate(read_json(work / "validation.json"))
     items = select_items(validation, split, strata)
     if not items:
         raise ValueError("no valid items with golden chunks in that split")
-    tag_sets = dict(parse_tag_set(spec) for spec in tag_specs or [])
-    if manifest_fields:
-        tag_sets = {"manifest": list(manifest_fields), **tag_sets}
-    if free_tags:
-        tag_sets = with_free_tags(tag_sets)
     report = run_evaluation(
         folder,
         items,
         embeddings,
-        tag_sets,
+        scenario,
         tuple(top_k),
-        placements=tuple(placements),
         time_embedding=time_embedding,
         index_dir=index_dir,
         chunker_spec=chunker_spec,
@@ -440,15 +400,16 @@ def evaluate_retrieval(
         "split_digest": validation.split.get("digest"),
         "strata": sorted({item.stratum for item in items}),
         "queries": len(items),
-        "tag_sets": tag_sets,
+        "scenario": scenario.model_dump(),
         "items": [item.id for item in items],
         "item_strata": [item.stratum for item in items],
         **report,
     }
     name = embeddings.replace(":", "_").replace("/", "_")
     stamp = git["sha"][:8] if git else "nogit"
+    label = scenario.name.replace("/", "_")
     path = results or (
-        work / "results" / f"{stamp}-{validation.corpus}-{name}-{split}.json"
+        work / "results" / f"{stamp}-{validation.corpus}-{label}-{name}-{split}.json"
     )
     write_json(path, report)
     return report, path
@@ -468,9 +429,9 @@ def compare_results(base: dict, other: dict) -> dict:
     if not shared:
         raise ValueError("the two result files share no item")
     strata = dict(zip(base["items"], base.get("item_strata", []), strict=False))
-    groups: dict[str, list[str]] = {"all": shared}
+    groups: dict[str, list[str]] = {"all": list(shared)}
     for item in shared:
-        if item in strata:
+        if strata.get(item, "all") != "all":
             groups.setdefault(strata[item], []).append(item)
     out: dict = {}
     for condition in base["conditions"]:
@@ -498,8 +459,16 @@ def compare_results(base: dict, other: dict) -> dict:
                         ),
                     }
     return {
-        "base": {"chunker": base.get("chunker"), "split": base.get("split")},
-        "other": {"chunker": other.get("chunker"), "split": other.get("split")},
+        "base": {
+            "chunker": base.get("chunker"),
+            "split": base.get("split"),
+            "scenario": (base.get("scenario") or {}).get("name"),
+        },
+        "other": {
+            "chunker": other.get("chunker"),
+            "split": other.get("split"),
+            "scenario": (other.get("scenario") or {}).get("name"),
+        },
         "shared_items": len(shared),
         "comparisons": out,
     }

@@ -19,7 +19,7 @@ from duckdb_vectors.annotation.documents import (
     write_sidematter,
 )
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
-from duckdb_vectors.chunkers.sidematter import read_sidematter
+from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 from duckdb_vectors.cli import app
 from duckdb_vectors.evaluation.support import chunk_folder
 from duckdb_vectors.generation import AnswerCache, Model
@@ -241,7 +241,7 @@ def test_annotate_check_lists_pages_without_a_current_crc(kb, tmp_path, target):
     result = cli(kb, work, *argv)
     assert result.exit_code == 1
     assert "deploy-runbook.md" in result.stdout
-    _run(kb, tmp_path, "one", target)
+    assert cli(kb, work, "annotate", "--write-to", target).exit_code == 0
     assert cli(kb, work, *argv).exit_code == 0
     page = kb / "deploy-runbook.md"
     page.write_text(page.read_text("utf-8") + "\nEdited.\n", "utf-8")
@@ -354,10 +354,7 @@ def test_annotate_pdf_pack_is_applied_without_crc_and_checks_pages(kb_pdf, tmp_p
 FOOTNOTES = FIXTURES.parent / "markdown" / "footnotes.md"
 
 
-@pytest.mark.parametrize(("mode", "has_notes"), [("keep", True), ("attach", False)])
-def test_annotate_writes_contexts_for_the_sections_of_the_index(
-    tmp_path, mode, has_notes
-):
+def test_annotate_writes_contexts_for_the_sections_of_the_index(tmp_path):
     pages = tmp_path / "pages"
     pages.mkdir()
     (pages / "footnotes.md").write_text(
@@ -366,11 +363,35 @@ def test_annotate_writes_contexts_for_the_sections_of_the_index(
     model = fake_model()
     cache = AnswerCache(tmp_path / "cache", model.usage)
     contexts = kb_context.contextualize_folder(
-        pages, model, cache, workers=1, chunking={"footnotes": mode, "note_words": 60}
+        pages, model, cache, workers=1, chunking={"max_depth": 3}
     )
     sections = set(contexts["footnotes.md"])
-    assert ("footnote-edge-cases/notes" in sections) is has_notes
-    chunks = chunk_folder(
-        pages, "composite:footnotes=keep" if mode == "keep" else "composite"
-    )
+    assert "footnote-edge-cases/notes" in sections
+    chunks = chunk_folder(pages, "composite")
     assert sections == {c.metadata["section_path"] for c in chunks}
+
+
+def _drop_attributes(page):
+    side = read_sidematter(page)
+    for entry in side.get("sections", {}).values():
+        entry.pop("breadcrumbs", None)
+        entry.pop("notes", None)
+    sidematter_path(page).write_text(yaml.safe_dump(side), encoding="utf-8")
+
+
+def test_annotate_refreshes_breadcrumbs_with_current_contexts_and_a_pack(kb, tmp_path):
+    work = tmp_path / "w"
+    page = kb / "deploy-runbook.md"
+    assert cli(kb, work, "annotate").exit_code == 0
+    sections = read_sidematter(page)["sections"]
+    assert all(entry.get("breadcrumbs") for entry in sections.values())
+    _drop_attributes(page)
+    result = cli(kb, work, "annotate", "--check")
+    assert result.exit_code == 1 and "deploy-runbook.md" in result.stdout
+    assert cli(kb, work, "annotate").exit_code == 0
+    assert read_sidematter(page)["sections"] == sections
+    assert cli(kb, work, "annotate", "--check").exit_code == 0
+    _drop_attributes(page)
+    pack = work / "contexts.json"
+    assert cli(kb, work, "annotate", "--from-pack", str(pack)).exit_code == 0
+    assert read_sidematter(page)["sections"] == sections

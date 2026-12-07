@@ -18,8 +18,9 @@ Each setting resolves with the precedence flag or explicit argument > `DUCKDB_VE
 | Embeddings model | `embeddings` (`backend` too) | `DUCKDB_VECTORS_EMBEDDINGS` | `embeddings.model` | `local:minishlab/potion-multilingual-128M` |
 | Generation model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `annotation.model` | none |
 | Lock wait (seconds) | `lock_timeout` | `DUCKDB_VECTORS_LOCK_TIMEOUT` | none | `10` |
-| Tags to embed with each chunk | `tag_fields` | `DUCKDB_VECTORS_TAG_FIELDS` | `tags.fields` | none (off) |
-| Match tags in keyword search | `tag_bm25` | `DUCKDB_VECTORS_TAG_BM25` | `tags.bm25` | `false` |
+| Fields embedded before each chunk | `prefix_fields` | `DUCKDB_VECTORS_PREFIX_FIELDS` | `prefix.fields` | none (off) |
+| Fields embedded after each chunk | `suffix_fields` | `DUCKDB_VECTORS_SUFFIX_FIELDS` | `suffix.fields` | none (off) |
+| Match projected fields in keyword search | `bm25` | `DUCKDB_VECTORS_BM25` | `bm25` | `false` |
 | Results returned per search | `top_k` | `DUCKDB_VECTORS_TOP_K` | `top_k` | `20` |
 | Ranking SQL of the vector signal | `vector_sql` | `DUCKDB_VECTORS_VECTOR_SQL` | none | none (built-in) |
 | Ranking SQL of the text signal | `text_sql` | `DUCKDB_VECTORS_TEXT_SQL` | none | none (built-in) |
@@ -30,7 +31,7 @@ Each setting resolves with the precedence flag or explicit argument > `DUCKDB_VE
 
 `DUCKDB_VECTORS_DB_PATH` is an alias of `DUCKDB_VECTORS_DATABASE`, and `DUCKDB_VECTORS_BACKEND` of `DUCKDB_VECTORS_EMBEDDINGS`. The flags `--db` and `--backend` are aliases of `--database` and `--embeddings`, and the prefixes `fastembed:` and `hf:` are aliases of `local:` and `huggingface:`. They stay one release.
 
-`top_k` is the number of results a search returns. It is 20 for the SDK, the CLI and the MCP `search` tool, and any call can pass its own value. A client that pays prompt tokens for every returned chunk, such as an agent harness, may lower it per call. `tag_fields` and `tag_bm25` control [tagged retrieval](tags-reference): `tag_fields` is an ordered list of `label: $.path` pairs read from each document's frontmatter, and `tag_bm25` also matches those tags in keyword search.
+`top_k` is the number of results a search returns. It is 20 for the SDK, the CLI and the MCP `search` tool, and any call can pass its own value. A client that pays prompt tokens for every returned chunk, such as an agent harness, may lower it per call. `prefix_fields`, `suffix_fields` and `bm25` control [tagged retrieval](tags-reference): each field list is an ordered list of `label: $.path` pairs read from each chunk's metadata, embedded before or after the chunk text, and `bm25` also matches those values in keyword search. The environment variables take a `;`-separated list. `tag_fields`, `tag_bm25`, `DUCKDB_VECTORS_TAG_FIELDS` and `DUCKDB_VECTORS_TAG_BM25` were removed without an alias.
 
 Several processes can share one database file, for example one MCP server per editor window. DuckDB lets one process hold the file at a time, so the store connects lazily, on first use, and when another process holds the file it retries for up to `lock_timeout` seconds before raising `DatabaseLockedError`. Each search holds the file only for the call, and re-indexing an unchanged folder holds it for a moment, so in practice sessions wait milliseconds rather than fail.
 
@@ -41,4 +42,4 @@ Several processes can share one database file, for example one MCP server per ed
 - [Python API reference](python-api-reference): the `VectorStore` arguments.
 - [Manifest reference](manifest-reference): the file that holds these settings.
 - [Embedders reference](embedders-reference): the values of `embeddings`.
-- [Tags reference](tags-reference): the values of `tag_fields`.
+- [Tags reference](tags-reference): the values of `prefix_fields` and `suffix_fields`.

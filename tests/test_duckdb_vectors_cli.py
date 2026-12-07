@@ -3,6 +3,7 @@
 import importlib.metadata
 import json
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -101,28 +102,44 @@ def test_index_with_tag_fields_shows_the_projection_in_the_report(tmp_path):
     db = str(tmp_path / "idx.duckdb")
     base = ["--db", db, "--backend", "hashing"]
     indexed = runner.invoke(
-        app, ["index", str(docs), *base, "--tag-field", "product: $.product"]
+        app, ["index", str(docs), *base, "--prefix-field", "product: $.product"]
     )
     assert indexed.exit_code == 0, indexed.output
     plain = json.loads(runner.invoke(app, ["report", *base]).output)
-    assert plain["tag_fields"] == []
-    env = {"DUCKDB_VECTORS_TAG_FIELDS": "product: $.product"}
+    assert plain["prefix_fields"] == []
+    env = {"DUCKDB_VECTORS_PREFIX_FIELDS": "product: $.product"}
     tagged = runner.invoke(app, ["report", *base], env=env)
-    assert json.loads(tagged.output)["tag_fields"] == ["product: $.product"]
-    bad = runner.invoke(app, ["index", str(docs), *base, "--tag-field", "nonsense"])
+    assert json.loads(tagged.output)["prefix_fields"] == ["product: $.product"]
+    bad = runner.invoke(app, ["index", str(docs), *base, "--prefix-field", "nonsense"])
     assert bad.exit_code != 0
 
 
-def test_index_tag_bm25_flag_makes_tags_searchable_by_keyword(tmp_path):
+def test_index_bm25_flag_makes_tags_searchable_by_keyword(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "a.md").write_text("---\nproduct: Zyxwv\n---\n# A\n\nplain words here\n")
     base = ["--db", str(tmp_path / "idx.duckdb"), "--backend", "hashing"]
-    tag = ["--tag-field", "product: $.product"]
-    done = runner.invoke(app, ["index", str(docs), *base, *tag, "--tag-bm25"])
+    tag = ["--prefix-field", "product: $.product"]
+    done = runner.invoke(app, ["index", str(docs), *base, *tag, "--bm25"])
     assert done.exit_code == 0, done.output
     hits = json.loads(runner.invoke(app, ["search", "zyxwv", *base]).output)
     assert hits[0]["text_rank"] == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--tag-field", "product: $.product"],
+        ["--tag-bm25"],
+    ],
+)
+def test_the_old_tag_flags_are_unknown(tmp_path, args):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    base = ["--db", str(tmp_path / "idx.duckdb"), "--backend", "hashing"]
+    result = runner.invoke(app, ["index", str(docs), *base, *args])
+    assert result.exit_code == 2
+    assert "No such option" in result.output
 
 
 def _knowledge_base(tmp_path, extra=""):
@@ -185,9 +202,15 @@ def test_config_schema_prints_the_json_schema():
     assert result.exit_code == 0
     schema = json.loads(result.output)
     assert schema["additionalProperties"] is False
-    assert {"pages", "embeddings", "tags", "annotation", "batch"} <= set(
-        schema["properties"]
-    )
+    assert {
+        "pages",
+        "embeddings",
+        "prefix",
+        "suffix",
+        "bm25",
+        "annotation",
+        "batch",
+    } <= set(schema["properties"])
 
 
 def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
@@ -205,7 +228,8 @@ def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
     assert block["path"] == old["db_path"] and block["embeddings"] == old["backend"]
     assert block["dimensions"] == old["dimensions"] and block["chunks"] == old["chunks"]
     assert (
-        block["tag_fields"] == old["tag_fields"] and block["sources"] == old["sources"]
+        block["prefix_fields"] == old["prefix_fields"]
+        and block["sources"] == old["sources"]
     )
     assert status["next"] == "duckdb-vectors search QUERY"
 

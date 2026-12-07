@@ -28,6 +28,25 @@ TARGETS = ("sidematter", "frontmatter")
 _FRONT_MATTER = re.compile(r"\A---\n(.*?\n)?---\n", re.S)
 
 
+class _Dumper(yaml.SafeDumper):
+    """Write a string of several lines as a literal block, one line per line."""
+
+
+def _represent_str(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    style = "|" if "\n" in value else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+_Dumper.add_representer(str, _represent_str)
+
+
+def dump_yaml(data: Any) -> str:
+    """The YAML of ``data``, in the order given, with multi-line literal blocks."""
+    return yaml.dump(
+        data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=88
+    )
+
+
 def _kept(paths: list[Path], exclude: tuple[Path, ...]) -> list[Path]:
     skipped = [item.resolve() for item in exclude]
     return [
@@ -126,9 +145,7 @@ def set_front_matter_key(text: str, key: str, value: Any) -> str:
         skipping = False
         kept.append(line)
     if value is not None:
-        dumped = yaml.safe_dump(
-            {key: value}, sort_keys=False, allow_unicode=True, width=88
-        )
+        dumped = dump_yaml({key: value})
         kept.extend(dumped.rstrip("\n").splitlines())
     if not kept:
         return body
@@ -195,7 +212,7 @@ def write_sidematter(path: Path, values: dict[str, Any]) -> bool:
     if updated == current:
         return False
     if updated:
-        dumped = yaml.safe_dump(updated, sort_keys=False, allow_unicode=True, width=88)
+        dumped = dump_yaml(updated)
         side.write_text(dumped, encoding="utf-8")
     else:
         side.unlink(missing_ok=True)

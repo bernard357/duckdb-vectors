@@ -14,9 +14,10 @@ own front matter, under the reserved ``sections`` mapping keyed by
           context: The retry settings of the Cedar deployment runbook ...
 
 The Markdown chunker merges each entry into that section's chunks, so the
-context is indexed like any other tag, with ``tags.fields`` of the manifest. No
-model runs at chunking or indexing time. The page is sent once as a cached
-prompt prefix and then read from the cache for its other sections. Answers are
+context is indexed like any other attribute, with ``prefix.fields`` or
+``suffix.fields`` of the manifest. No model runs at chunking or indexing time.
+The page is sent once as a cached prompt prefix and then read from the cache for
+its other sections. Answers are
 cached on disk by content, so a re-run costs nothing and an edited page costs
 one page.
 
@@ -25,6 +26,10 @@ context per page under ``pages.<n>.retrieval.context`` of its sidematter file,
 keyed by the 1-based page number. A PDF has no front matter, so its contexts go
 to the sidematter even with ``write_to="frontmatter"``. Its ``crc`` is the CRC32
 of the file bytes. The PDF itself is never modified.
+
+Every run that writes also refreshes, with no model call, the ``breadcrumbs``
+and ``notes`` of every section of every Markdown page in its sidematter (see
+:mod:`duckdb_vectors.annotation.sections`).
 
 The commands rewrite the ``sections``, ``pages`` and ``crc`` keys of the file
 they write to and nothing else; they never commit.
@@ -56,6 +61,7 @@ from duckdb_vectors.annotation.documents import (
     target_for,
     write_sidematter,
 )
+from duckdb_vectors.annotation.sections import apply_attributes
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries
@@ -393,6 +399,7 @@ def apply_pack(
     dry_run: bool,
     target: str = "sidematter",
     chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
@@ -427,6 +434,7 @@ def apply_pack(
         report["pages_changed"] = apply_contexts(
             folder, contexts, stamp=False, target=target
         )
+        report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -480,5 +488,6 @@ def annotate(
     write_json(work / "contexts.json", {**report, "contexts": contexts})
     if not dry_run:
         report["pages_changed"] = apply_contexts(folder, contexts, target=write_to)
+        report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
     write_json(work / "context-report.json", report)
     return report

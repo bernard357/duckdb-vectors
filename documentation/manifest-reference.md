@@ -18,13 +18,15 @@ work: .duckdb-vectors           # caches, questions, results, batch queue
 top_k: 20
 embeddings:
   model: local:minishlab/potion-multilingual-128M
-tags:
+prefix:                         # embedded before the chunk text
   fields:
+    - "breadcrumbs: $.breadcrumbs"
     - "context: $.retrieval.context"
-  bm25: true
+suffix:                         # embedded after the chunk text
+  fields:
+    - "notes: $.notes"
+bm25: true                      # match the projected words in keyword search
 chunking:
-  footnotes: attach             # attach or keep; see the chunkers reference
-  note_words: 60
   max_depth: 3                  # deepest heading that opens a section
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
@@ -50,10 +52,9 @@ batch:
 | `work` | folder | `.duckdb-vectors` | `DUCKDB_VECTORS_WORK` | `--work` |
 | `top_k` | integer | `20` | `DUCKDB_VECTORS_TOP_K` | `--top-k` |
 | `embeddings.model` | model | `local:minishlab/potion-multilingual-128M` | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
-| `tags.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_TAG_FIELDS` | `--tag-field` |
-| `tags.bm25` | boolean | `false` | `DUCKDB_VECTORS_TAG_BM25` | `--tag-bm25` |
-| `chunking.footnotes` | `attach` or `keep` | `attach` | none | none |
-| `chunking.note_words` | integer | `60` | none | none |
+| `prefix.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_PREFIX_FIELDS` | `--prefix-field` |
+| `suffix.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_SUFFIX_FIELDS` | `--suffix-field` |
+| `bm25` | boolean | `false` | `DUCKDB_VECTORS_BM25` | `--bm25/--no-bm25` |
 | `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
@@ -62,7 +63,8 @@ batch:
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
-`chunking` applies to Markdown pages, wherever pages are cut: `index`, `annotate` and the question commands. The [chunkers reference](chunkers-reference#footnotes) explains footnotes.
+`chunking` applies to Markdown pages, wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes.
+`prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.
 
@@ -102,4 +104,4 @@ A value resolves with the precedence flag > `DUCKDB_VECTORS_*` variable > manife
 - [Configuration reference](configuration-reference): the environment variables and the precedence rule.
 - [CLI reference](cli-reference): the commands that read the manifest.
 - [Embedders reference](embedders-reference): the values of `embeddings.model`.
-- [Tags reference](tags-reference): the values of `tags.fields`.
+- [Tags reference](tags-reference): the values of `prefix.fields` and `suffix.fields`.

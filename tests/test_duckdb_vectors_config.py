@@ -74,28 +74,28 @@ def test_top_k_precedence_argument_over_environment(monkeypatch):
 
 
 def test_tagging_is_off_by_default(monkeypatch):
-    monkeypatch.delenv("DUCKDB_VECTORS_TAG_FIELDS", raising=False)
-    monkeypatch.delenv("DUCKDB_VECTORS_TAG_BM25", raising=False)
+    monkeypatch.delenv("DUCKDB_VECTORS_PREFIX_FIELDS", raising=False)
+    monkeypatch.delenv("DUCKDB_VECTORS_BM25", raising=False)
     settings = Settings()
-    assert settings.tag_fields == []
-    assert settings.tag_bm25 is False
+    assert settings.prefix_fields == []
+    assert settings.bm25 is False
 
 
 def test_tag_fields_from_environment_and_argument(monkeypatch):
-    monkeypatch.setenv("DUCKDB_VECTORS_TAG_FIELDS", "a: $.a; b: $.b.c")
-    assert Settings().tag_fields == ["a: $.a", "b: $.b.c"]
-    assert Settings(tag_fields=["x: $.x"]).tag_fields == ["x: $.x"]
+    monkeypatch.setenv("DUCKDB_VECTORS_PREFIX_FIELDS", "a: $.a; b: $.b.c")
+    assert Settings().prefix_fields == ["a: $.a", "b: $.b.c"]
+    assert Settings(prefix_fields=["x: $.x"]).prefix_fields == ["x: $.x"]
 
 
 def test_malformed_tag_field_fails_when_settings_are_built():
     with pytest.raises(ValueError, match="expected 'label: \\$.path'"):
-        Settings(tag_fields=["no path here"])
+        Settings(prefix_fields=["no path here"])
 
 
-def test_tag_bm25_from_environment_and_argument(monkeypatch):
-    monkeypatch.setenv("DUCKDB_VECTORS_TAG_BM25", "true")
-    assert Settings().tag_bm25 is True
-    assert Settings(tag_bm25=False).tag_bm25 is False
+def test_bm25_from_environment_and_argument(monkeypatch):
+    monkeypatch.setenv("DUCKDB_VECTORS_BM25", "true")
+    assert Settings().bm25 is True
+    assert Settings(bm25=False).bm25 is False
 
 
 MANIFEST_TEXT = """\
@@ -104,9 +104,11 @@ database: kb.duckdb
 work: scratch
 top_k: 5
 embeddings: local:hashing
-tags:
+prefix:
   fields: ["context: $.retrieval.context"]
-  bm25: true
+suffix:
+  fields: ["notes: $.notes"]
+bm25: true
 annotation:
   model: bedrock:model
   bedrock_region: eu-west-3
@@ -127,8 +129,9 @@ def test_manifest_fills_what_nothing_else_sets(manifest_file):
     assert settings.db_path == str(manifest_file.parent / "kb.duckdb")
     assert settings.backend == "local:hashing"
     assert settings.top_k == 5
-    assert settings.tag_fields == ["context: $.retrieval.context"]
-    assert settings.tag_bm25 is True
+    assert settings.prefix_fields == ["context: $.retrieval.context"]
+    assert settings.suffix_fields == ["notes: $.notes"]
+    assert settings.bm25 is True
     assert settings.work == manifest_file.parent / "scratch"
 
 
@@ -138,14 +141,20 @@ def test_manifest_fills_what_nothing_else_sets(manifest_file):
         ("database", "DUCKDB_VECTORS_DATABASE", "/env.duckdb", "/env.duckdb"),
         ("embeddings", "DUCKDB_VECTORS_EMBEDDINGS", "hashing:64", "hashing:64"),
         ("top_k", "DUCKDB_VECTORS_TOP_K", "9", 9),
-        ("tag_bm25", "DUCKDB_VECTORS_TAG_BM25", "false", False),
+        ("bm25", "DUCKDB_VECTORS_BM25", "false", False),
         ("work", "DUCKDB_VECTORS_WORK", "/env-work", "/env-work"),
         ("pages", "DUCKDB_VECTORS_PAGES", "/env-pages", "/env-pages"),
         (
-            "tag_fields",
-            "DUCKDB_VECTORS_TAG_FIELDS",
+            "prefix_fields",
+            "DUCKDB_VECTORS_PREFIX_FIELDS",
             "a: $.a;b: $.b",
             ["a: $.a", "b: $.b"],
+        ),
+        (
+            "suffix_fields",
+            "DUCKDB_VECTORS_SUFFIX_FIELDS",
+            "n: $.notes",
+            ["n: $.notes"],
         ),
         (
             "annotation_model",

@@ -1,4 +1,8 @@
-"""Steps of the footnote chunking scenarios in ``features/`` (issue #103)."""
+"""Steps of the chunking and footnote measure scenarios in ``features/`` (#103).
+
+The notes of a section are derived by ``annotate`` since #108: their scenarios
+are bound in ``test_features_section_attributes.py``.
+"""
 
 import json
 from pathlib import Path
@@ -17,7 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 FEATURES = ROOT / "features"
 
 scenarios(
-    str(FEATURES / "a-footnote-travels-with-its-call.feature"),
     str(FEATURES / "one-chunking-setting-everywhere.feature"),
     str(FEATURES / "measure-footnotes.feature"),
 )
@@ -31,126 +34,6 @@ def world() -> dict:
 @given(parsers.parse('the page "{path}"'))
 def the_page(world: dict, path: str) -> None:
     world["text"] = (ROOT / path).read_text(encoding="utf-8")
-
-
-def _chunk(world: dict, mode: str, **options) -> None:
-    chunker = MarkdownChunker(footnotes=mode, **options)
-    try:
-        world["chunks"] = chunker.chunk(world["text"], "footnotes.md")
-    finally:
-        chunker.end_indexing()
-
-
-@when(parsers.parse('the page is chunked with footnotes "{mode}"'))
-def chunked(world: dict, mode: str) -> None:
-    _chunk(world, mode)
-
-
-@when(
-    parsers.parse(
-        'the page is chunked with footnotes "{mode}" and {count:d} words per chunk'
-    )
-)
-def chunked_small(world: dict, mode: str, count: int) -> None:
-    _chunk(world, mode, target_words=count, overlap_words=5)
-
-
-@when(
-    parsers.parse(
-        'the page is chunked with footnotes "{mode}" and notes of {count:d} words'
-    )
-)
-def chunked_short_notes(world: dict, mode: str, count: int) -> None:
-    _chunk(world, mode, note_words=count)
-
-
-def _body(text: str) -> str:
-    return text.split("\n\nNotes:\n", 1)[0]
-
-
-def _trailer(text: str) -> str:
-    parts = text.split("\n\nNotes:\n", 1)
-    return parts[1] if len(parts) == 2 else ""
-
-
-def _callers(world: dict, call: str) -> list:
-    return [c for c in world["chunks"] if call in _body(c.text)]
-
-
-@then(
-    parsers.parse(
-        'the chunk that calls "{call}" ends with a "{marker}" trailer holding "{token}"'
-    )
-)
-def ends_with_trailer(world: dict, call: str, marker: str, token: str) -> None:
-    chunk = _callers(world, call)[0]
-    assert f"\n\n{marker}\n" in chunk.text
-    assert token in _trailer(chunk.text)
-
-
-@then(parsers.parse('{count:d} chunks hold "{token}"'))
-def chunks_hold(world: dict, count: int, token: str) -> None:
-    assert sum(token in c.text for c in world["chunks"]) == count
-
-
-@then(parsers.parse('the chunk that calls "{call}" holds "{token}" once'))
-def holds_once(world: dict, call: str, token: str) -> None:
-    assert _callers(world, call)[0].text.count(token) == 1
-
-
-@then(parsers.parse('the chunk that calls "{call}" holds "{first}" and "{second}"'))
-def holds_both(world: dict, call: str, first: str, second: str) -> None:
-    text = _callers(world, call)[0].text
-    assert first in text and second in text
-
-
-@then(parsers.parse('every chunk of the section "{title}" holds "{token}"'))
-def section_holds(world: dict, title: str, token: str) -> None:
-    chunks = [c for c in world["chunks"] if c.title == title]
-    assert len(chunks) > 1
-    assert all(token in c.text for c in chunks)
-
-
-@then(parsers.parse('no chunk has the title "{title}"'))
-def no_title(world: dict, title: str) -> None:
-    assert all(c.title != title for c in world["chunks"])
-
-
-@then(parsers.parse('a chunk still holds "{text}"'))
-def still_holds(world: dict, text: str) -> None:
-    assert any(text in _body(c.text) for c in world["chunks"])
-
-
-@then(parsers.parse('no chunk has a trailer holding "{token}"'))
-def no_trailer(world: dict, token: str) -> None:
-    assert all(token not in _trailer(c.text) for c in world["chunks"])
-
-
-@then(parsers.parse('the trailer line of "{call}" has {count:d} words of note'))
-def trailer_words(world: dict, call: str, count: int) -> None:
-    trailer = _trailer(_callers(world, call)[0].text)
-    line = next(ln for ln in trailer.splitlines() if ln.startswith(call + ":"))
-    assert len(line[len(call) + 1 :].split()) == count
-
-
-@then("every definition stays in the chunks and no chunk has a Notes trailer")
-def kept_in_place(world: dict) -> None:
-    text = "\n".join(c.text for c in world["chunks"])
-    for label in ("shared", "twice", "orphan", "long", "outer", "code", "head"):
-        assert f"[^{label}]:" in text
-    assert all("\nNotes:\n" not in c.text for c in world["chunks"])
-
-
-@given(
-    parsers.parse('a manifest with footnotes "{mode}" and note_words {count:d}'),
-)
-def manifest_with(world: dict, tmp_path: Path, mode: str, count: int) -> None:
-    path = tmp_path / ".duckdb-vectors.yaml"
-    path.write_text(
-        f"version: 1\nchunking:\n  footnotes: {mode}\n  note_words: {count}\n",
-        encoding="utf-8",
-    )
-    world["manifest"] = path
 
 
 @given(parsers.parse('a manifest with the chunking key "{key}" set to "{value}"'))
@@ -178,19 +61,27 @@ def loading_fails(world: dict, key: str) -> None:
     assert key in world["error"]
 
 
-@when(parsers.parse('the sections are listed with footnotes "{mode}"'))
-def list_sections(world: dict, mode: str) -> None:
-    chunker = MarkdownChunker(footnotes=mode)
+@when("the sections are listed")
+def list_sections(world: dict) -> None:
+    chunker = MarkdownChunker()
     try:
         world["sections"] = [path for path, _, _ in chunker.sections(world["text"])]
+        world["chunk_paths"] = {
+            c.metadata["section_path"]
+            for c in chunker.chunk(world["text"], "footnotes.md")
+        }
     finally:
         chunker.end_indexing()
 
 
-@then(parsers.parse('no section has the path "{path}"'))
-def no_section(world: dict, path: str) -> None:
-    assert world["sections"]
-    assert path not in world["sections"]
+@then("the sections are those of the chunks")
+def sections_of_chunks(world: dict) -> None:
+    assert set(world["sections"]) == world["chunk_paths"]
+
+
+@then(parsers.parse('a section has the path "{path}"'))
+def has_section(world: dict, path: str) -> None:
+    assert path in world["sections"]
 
 
 @given(parsers.parse('the page "{path}" in a knowledge base'))

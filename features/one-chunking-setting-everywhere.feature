@@ -1,11 +1,5 @@
-# Source: specs/103-footnote-chunking/spec.md
+# Source: specs/103-footnote-chunking/spec.md, revised by specs/108-section-attributes/spec.md
 Feature: One chunking setting everywhere
-
-  @FR-007
-  Scenario: The manifest accepts a chunking section
-    Given a manifest with footnotes "attach" and note_words 30
-    When the manifest is loaded
-    Then the chunker spec is "composite:note_words=30"
 
   @FR-007
   Scenario: An unknown chunking key fails with its path
@@ -25,8 +19,9 @@ Feature: One chunking setting everywhere
     When the manifest is loaded
     Then loading fails and names "chunking.max_depth"
 
-  @FR-008
+  @FR-001
   Scenario: Annotate sees the sections of the index
     Given the page "fixtures/markdown/footnotes.md"
-    When the sections are listed with footnotes "attach"
-    Then no section has the path "footnote-edge-cases/notes"
+    When the sections are listed
+    Then the sections are those of the chunks
+    And a section has the path "footnote-edge-cases/notes"

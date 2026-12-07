@@ -28,7 +28,6 @@ from pydantic import (
     model_validator,
 )
 
-from duckdb_vectors.chunkers.footnotes import DEFAULT_NOTE_WORDS
 from duckdb_vectors.tagging import parse_tag_fields
 
 MANIFEST_NAME = ".duckdb-vectors.yaml"
@@ -40,6 +39,20 @@ _VARIABLE = re.compile(
     r"\$\$\{|\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<default>[^}]*))?\}"
 )
 _REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
+REMOVED_KEYS = {
+    "tags": (
+        "removed: list the fields under prefix.fields (before the chunk) or "
+        "suffix.fields (after it), and set the top-level bm25"
+    ),
+    "chunking.footnotes": (
+        "removed: annotate writes the notes of each section to the notes "
+        "attribute; project them with suffix.fields, such as 'notes: $.notes'"
+    ),
+    "chunking.note_words": (
+        "removed: the notes attribute is not capped; project it with "
+        "suffix.fields, such as 'notes: $.notes'"
+    ),
+}
 
 
 class ManifestError(ValueError):
@@ -80,11 +93,10 @@ class EmbeddingsConfig(_Strict):
         return value
 
 
-class TagsConfig(_Strict):
-    """The ``tags`` section: tags embedded with each chunk."""
+class FieldsConfig(_Strict):
+    """The ``prefix`` or ``suffix`` section: fields projected with each chunk."""
 
     fields: list[str] = []
-    bm25: bool = False
 
     @field_validator("fields")
     @classmethod
@@ -96,16 +108,7 @@ class TagsConfig(_Strict):
 class ChunkingConfig(_Strict):
     """The ``chunking`` section: how Markdown pages are cut into chunks."""
 
-    footnotes: Literal["keep", "attach"] = "attach"
-    note_words: int = DEFAULT_NOTE_WORDS
     max_depth: int = 3
-
-    @field_validator("note_words")
-    @classmethod
-    def _note_words(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError("must be at least 1")
-        return value
 
     @field_validator("max_depth")
     @classmethod
@@ -120,22 +123,13 @@ class ChunkingConfig(_Strict):
         Only the options that differ from the defaults are written, so the
         default section gives the plain ``composite`` spec.
         """
-        options = []
-        if self.footnotes != "attach":
-            options.append(f"footnotes={self.footnotes}")
-        elif self.note_words != DEFAULT_NOTE_WORDS:
-            options.append(f"note_words={self.note_words}")
         if self.max_depth != 3:
-            options.append(f"max_depth={self.max_depth}")
-        return "composite:" + ",".join(options) if options else "composite"
+            return f"composite:max_depth={self.max_depth}"
+        return "composite"
 
     def options(self) -> dict:
         """The keyword arguments of ``MarkdownChunker`` for this section."""
-        return {
-            "footnotes": self.footnotes,
-            "note_words": self.note_words,
-            "max_depth": self.max_depth,
-        }
+        return {"max_depth": self.max_depth}
 
 
 class AnnotationConfig(_Strict):
@@ -181,7 +175,9 @@ class Manifest(_Strict):
     work: str = ".duckdb-vectors"
     top_k: int = 20
     embeddings: EmbeddingsConfig = EmbeddingsConfig()
-    tags: TagsConfig = TagsConfig()
+    prefix: FieldsConfig = FieldsConfig()
+    suffix: FieldsConfig = FieldsConfig()
+    bm25: bool = False
     chunking: ChunkingConfig = ChunkingConfig()
     annotation: AnnotationConfig = AnnotationConfig()
     batch: BatchConfig | None = None
@@ -193,6 +189,8 @@ class Manifest(_Strict):
     @model_validator(mode="before")
     @classmethod
     def _shorthand(cls, data: Any) -> Any:
+        for key, message in _removed(data):
+            raise ValueError(f"{key}: {message}")
         if isinstance(data, dict) and isinstance(data.get("embeddings"), str):
             data = {**data, "embeddings": {"model": data["embeddings"]}}
         return data
@@ -216,7 +214,7 @@ class Manifest(_Strict):
 
     @property
     def explicit(self) -> frozenset[str]:
-        """The dotted key paths that the file sets, such as ``tags.fields``."""
+        """The dotted key paths that the file sets, such as ``prefix.fields``."""
         return self._explicit
 
     def origin(self, key: str) -> str:
@@ -295,6 +293,19 @@ def substitute(value: Any, env: Mapping[str, str], where: str, missing: dict) ->
         return match.group(0)
 
     return _VARIABLE.sub(replace, value)
+
+
+def _removed(tree: Any) -> list[tuple[str, str]]:
+    """The removed keys that ``tree`` sets, each with its replacement."""
+    if not isinstance(tree, dict):
+        return []
+    found = []
+    for key, message in REMOVED_KEYS.items():
+        head, _, tail = key.partition(".")
+        value = tree.get(head) if tail else tree
+        if isinstance(value, dict) and (tail or head) in value:
+            found.append((key, message))
+    return found
 
 
 def _raw_secrets(tree: Any, where: str = "") -> None:
@@ -385,6 +396,11 @@ def load_manifest(
         _raw_secrets(raw)
     except ManifestError as error:
         raise ManifestError(f"{file}: {error}") from error
+    removed = _removed(raw)
+    if removed:
+        raise ManifestError(
+            "\n".join(f"{file}: {key}: {message}" for key, message in removed)
+        )
     missing: dict[str, str] = {}
     tree = substitute(raw, env, "", missing)
     try:

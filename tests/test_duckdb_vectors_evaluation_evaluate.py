@@ -1,4 +1,4 @@
-"""Tag set evaluation (``duckdb-vectors evaluate-retrieval``)."""
+"""Scenario evaluation (``duckdb-vectors evaluate-retrieval``)."""
 
 from pathlib import Path
 
@@ -36,7 +36,31 @@ class _CountingEmbedder:
         return self._embedder.embed(texts)
 
 
-def test_evaluate_runs_every_condition_per_stratum(kb, tmp_path):
+CONTEXT = kb_evaluate.Scenario(
+    name="context", prefix_fields=["context: $.retrieval.context"], bm25=True
+)
+FREE = kb_evaluate.Scenario(
+    name="free",
+    prefix_fields=["title: $.document.title"],
+    suffix_fields=["path: $.document.path"],
+)
+
+
+def _items(chunks, count, strata=("all",)):
+    return [
+        kb_validation.Item(
+            id=f"q{i}",
+            text=chunk.text[:60],
+            stratum=strata[i % len(strata)],
+            golden=[chunk.chunk_id],
+            grades={chunk.chunk_id: 2},
+            split="test",
+        )
+        for i, chunk in enumerate(chunks[:count])
+    ]
+
+
+def test_evaluate_runs_the_scenario_against_the_baseline_per_stratum(kb, tmp_path):
     model = fake_model()
     kb_context.apply_contexts(
         kb,
@@ -44,117 +68,44 @@ def test_evaluate_runs_every_condition_per_stratum(kb, tmp_path):
             kb, model, AnswerCache(tmp_path / "c", model.usage), workers=2
         ),
     )
-    chunks = chunk_folder(kb)
-    items = [
-        kb_validation.Item(
-            id=f"q{i}",
-            text=chunk.text[:60],
-            stratum="local" if i % 2 else "contextual",
-            golden=[chunk.chunk_id],
-            grades={chunk.chunk_id: 2},
-            split="test",
-        )
-        for i, chunk in enumerate(chunks[:6])
-    ]
-    report = kb_evaluate.run_evaluation(
-        kb,
-        items,
-        HASHING,
-        {"context": ["context: $.retrieval.context"]},
-        ks=(5, 10),
-    )
-    assert list(report["conditions"]) == [
-        "baseline",
-        "context:embedding",
-        "context:bm25",
-        "context:both",
-    ]
-    hybrid = report["versus_baseline"]["context:both"]["hybrid"]["10"]
+    items = _items(chunk_folder(kb), 6, ("contextual", "local"))
+    report = kb_evaluate.run_evaluation(kb, items, HASHING, CONTEXT, ks=(5, 10))
+    assert list(report["conditions"]) == ["baseline", "scenario"]
+    hybrid = report["versus_baseline"]["scenario"]["hybrid"]["10"]
     assert set(hybrid) == {"all", "contextual", "local"}
     assert hybrid["all"]["queries"] == 6
     assert "failure_reduction" in hybrid["all"]
-    # Tags in the keyword index only leave the vectors as in the baseline.
-    base = report["conditions"]["baseline"]["vector"]["k"]["10"]["scores"]
-    bm25 = report["conditions"]["context:bm25"]["vector"]["k"]["10"]["scores"]
-    assert base == bm25
     assert "failure" in kb_evaluate.summary(report, "10")
 
 
-def test_evaluate_parse_tag_set():
-    assert kb_evaluate.parse_tag_set("ctx=context: $.retrieval.context;p: $.p") == (
-        "ctx",
-        ["context: $.retrieval.context", "p: $.p"],
-    )
-    with pytest.raises(ValueError):
-        kb_evaluate.parse_tag_set("no-equals")
+def test_the_conditions_are_the_baseline_then_the_scenario():
+    conditions = kb_evaluate.conditions_for(CONTEXT)
+    assert list(conditions) == ["baseline", "scenario"]
+    assert conditions["baseline"].prefix_fields == []
+    assert conditions["baseline"].bm25 is False
+    assert conditions["scenario"] == CONTEXT
 
 
-def test_evaluate_free_tags_add_the_conditions_of_the_issue():
-    tag_sets = kb_evaluate.with_free_tags(
-        {"F": ["topic: $.topic"], "C": ["context: $.retrieval.context"]}
-    )
-    assert list(tag_sets) == ["T", "H", "P", "TH", "F", "C", "THF", "THC"]
-    assert tag_sets["THF"] == [*tag_sets["TH"], "topic: $.topic"]
-    conditions = kb_evaluate.conditions_for(tag_sets, ("both",))
-    assert list(conditions) == ["baseline"] + [f"{n}:both" for n in tag_sets]
-
-
-def test_evaluate_free_tags_run_on_a_folder_and_time_the_embedding(tmp_path):
-
-    chunks = chunk_folder(FREE_TAGS)
-    items = [
-        kb_validation.Item(
-            id=f"q{i}",
-            text=chunk.text[:60],
-            stratum="all",
-            golden=[chunk.chunk_id],
-            grades={chunk.chunk_id: 2},
-            split="test",
-        )
-        for i, chunk in enumerate(chunks[:4])
-    ]
+def test_evaluate_runs_on_a_folder_and_times_the_embedding():
+    items = _items(chunk_folder(FREE_TAGS), 4)
     report = kb_evaluate.run_evaluation(
-        FREE_TAGS,
-        items,
-        HASHING,
-        kb_evaluate.with_free_tags({}),
-        ks=(5,),
-        placements=("both",),
-        time_embedding=True,
+        FREE_TAGS, items, HASHING, FREE, ks=(5,), time_embedding=True
     )
-    assert list(report["conditions"]) == [
-        "baseline",
-        "T:both",
-        "H:both",
-        "P:both",
-        "TH:both",
-    ]
+    assert list(report["conditions"]) == ["baseline", "scenario"]
     for outcome in report["conditions"].values():
         assert outcome["embed_seconds"] >= 0
 
 
 def test_evaluate_kept_indexes_are_reused_by_a_second_run(tmp_path):
-
-    chunks = chunk_folder(FREE_TAGS)
-    items = [
-        kb_validation.Item(
-            id="q0",
-            text=chunks[0].text[:60],
-            stratum="all",
-            golden=[chunks[0].chunk_id],
-            grades={chunks[0].chunk_id: 2},
-            split="test",
-        )
-    ]
+    items = _items(chunk_folder(FREE_TAGS), 1)
     embedder = _CountingEmbedder()
     run = {
         "folder": FREE_TAGS,
         "items": items,
         "backend": HASHING,
-        "tag_sets": kb_evaluate.with_free_tags({}),
+        "scenario": FREE,
         "ks": (5,),
         "embedder": embedder,
-        "placements": ("both",),
         "index_dir": tmp_path / "index",
     }
     first = kb_evaluate.run_evaluation(**run)
@@ -162,14 +113,42 @@ def test_evaluate_kept_indexes_are_reused_by_a_second_run(tmp_path):
     assert embedded > 0
     second = kb_evaluate.run_evaluation(**run)
     # Only the searches embed: one query per item, condition and mode.
-    assert embedder.texts - embedded == len(items) * 5 * 2
-    assert len(list((tmp_path / "index").glob("*.duckdb"))) == 5
+    assert embedder.texts - embedded == len(items) * 2 * 2
+    assert sorted(p.stem for p in (tmp_path / "index").glob("*.duckdb")) == [
+        "hashing-baseline",
+        "hashing-free",
+    ]
     assert first["conditions"].keys() == second["conditions"].keys()
+    kb_evaluate.run_evaluation(**{**run, "scenario": CONTEXT})
+    assert len(list((tmp_path / "index").glob("*.duckdb"))) == 3
+
+
+def test_two_scenarios_write_two_result_files_that_compare(tmp_path):
+    work = tmp_path / "work"
+    validation = kb_validation.ValidationSet(corpus="free")
+    validation.items = _items(chunk_folder(FREE_TAGS), 4)
+    kb_validation.save_set(work, validation)
+    paths = []
+    for scenario in (FREE, CONTEXT):
+        report, path = kb_evaluate.evaluate_retrieval(
+            FREE_TAGS, work, HASHING, scenario, top_k=(5,)
+        )
+        assert report["scenario"]["name"] == scenario.name
+        assert f"-{scenario.name}-" in path.name
+        paths.append(path)
+    assert paths[0] != paths[1] and all(path.is_file() for path in paths)
+    reports = [kb_evaluate.read_json(path) for path in paths]
+    compared = kb_evaluate.compare_results(*reports)
+    assert compared["base"]["scenario"] == "free"
+    assert compared["other"]["scenario"] == "context"
+    assert set(compared["comparisons"]) == {"baseline", "scenario"}
+    row = compared["comparisons"]["scenario"]["hybrid"]["5"]
+    assert set(row) == {"all"} and row["all"]["queries"] == 4
 
 
 FOOTNOTES = Path(__file__).parent.parent / "fixtures" / "markdown" / "footnotes.md"
-ATTACH = "composite"
-KEEP = "composite:footnotes=keep"
+DEEP = "composite"
+SHALLOW = "composite:max_depth=1"
 
 
 def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
@@ -184,29 +163,29 @@ def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
     cache = AnswerCache(tmp_path / "cache", model.usage)
     kb_validation.set_min_words(20)
     try:
-        keep = kb_validation.ValidationSet(corpus="pages")
+        deep = kb_validation.ValidationSet(corpus="pages")
         kb_validation.generate_footnote(
-            keep, pages, chunk_folder(pages, KEEP), model, cache, 10
+            deep, pages, chunk_folder(pages, DEEP), model, cache, 10
         )
-        kb_validation.generate_local(keep, chunk_folder(pages, KEEP), model, cache, 3)
+        kb_validation.generate_local(deep, chunk_folder(pages, DEEP), model, cache, 3)
     finally:
         kb_validation.set_min_words(60)
-    kb_validation.freeze_split(keep, dev_share=0.0)
-    attach = kb_validation.ValidationSet(corpus="pages")
-    kb_validation.import_set(attach, keep)
+    kb_validation.freeze_split(deep, dev_share=0.0)
+    shallow = kb_validation.ValidationSet(corpus="pages")
+    kb_validation.import_set(shallow, deep)
     reports = []
-    for validation, spec in ((keep, KEEP), (attach, ATTACH)):
+    for validation, spec in ((deep, DEEP), (shallow, SHALLOW)):
         chunks = chunk_folder(pages, spec)
         kb_validation.pool(validation, chunks, [HASHING], depth=5)
         kb_validation.judge(validation, chunks, model, cache, workers=1)
         items = kb_evaluate.select_items(validation, "test", None)
         report = kb_evaluate.run_evaluation(
-            pages, items, HASHING, {}, ks=(5,), chunker_spec=spec
+            pages, items, HASHING, kb_evaluate.Scenario(), ks=(5,), chunker_spec=spec
         )
         report["items"] = [item.id for item in items]
         report["item_strata"] = [item.stratum for item in items]
         reports.append(report)
-    assert len(chunk_folder(pages, ATTACH)) < len(chunk_folder(pages, KEEP))
+    assert len(chunk_folder(pages, SHALLOW)) < len(chunk_folder(pages, DEEP))
     compared = kb_evaluate.compare_results(*reports)
     shared = set(reports[0]["items"]) & set(reports[1]["items"])
     assert compared["shared_items"] == len(shared) > 0

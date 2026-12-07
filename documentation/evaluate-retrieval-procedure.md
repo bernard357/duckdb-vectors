@@ -16,7 +16,7 @@ Real questions come first. Take them from the log of your search or of your supp
 When you have no log, or too few queries, generate two strata of questions with the model:
 - __Local questions__ are written from one passage, and a passage alone can answer them. They are a control: page context should not matter for them.
 - __Contextual questions__ are written for one of two near-identical passages from different pages, so that only the page context tells them apart.
-- __Footnote questions__ are written from a passage that calls a footnote and from the text of that note, so that the answer needs both. Use them when your pages have footnotes, to measure the [footnotes option](chunkers-reference#footnotes) of the chunking.
+- __Footnote questions__ are written from a passage that calls a footnote and from the text of that note, so that the answer needs both. Use them when your pages have footnotes, to measure the [notes](chunkers-reference#footnotes) projected after each chunk.
 Why two strata? A set of questions written from one passage cannot show the effect of a tag. The passage already holds the words of the question, so the baseline is at 0.87 to 0.96 and there is no room to gain. Our first benchmark made this mistake, and its figures should not be cited. The contextual stratum is the one where a tag can help, and it is where you read your result.
 Build the questions before you write any tag or context, so that the design of the tags cannot shape the test.
 ## Step 1: build the questions
@@ -26,7 +26,7 @@ $ duckdb-vectors generate-questions --local 200 --contextual 150
 $ duckdb-vectors import-questions real-queries.txt
 ```
 
-With `--footnote N`, the command also writes N footnote questions, from passages cut with `footnotes: keep`, whatever the manifest says, so that the questions do not depend on the option under test. Questions are written in the language of their passage.
+With `--footnote N`, the command also writes N footnote questions. The chunk text keeps its notes where they are written, whatever the manifest projects, so the questions do not depend on the projection under test. Questions are written in the language of their passage.
 `import-questions` adds real questions, one per line. Questions are only written from passages of at least 60 words. For a knowledge base of short sections, lower the limit with `--min-words 30`.
 ## Step 2: freeze the split
 
@@ -59,34 +59,47 @@ $ duckdb-vectors score-audit
 
 `score-audit` reports Cohen's κ between you and the judge, on the 0 to 2 grades and on golden or not. Golden or not is what Pass@k uses. A passage of the sheet that the judge has not graded, for example because the questions were pooled again after `audit-judge`, is left out and counted in `unjudged`. If its κ is below 0.6, then revise the judge prompt, `relevance-judge`, and judge again. On our engineering pages, κ on golden or not was 0.736.
 ## Step 5: measure the variants
-`evaluate-retrieval` indexes the same chunks once per condition and compares each with the baseline, per stratum, with a 95% paired bootstrap interval. The baseline has no tags. Each tag set is measured in the embedding, in the keyword index, and in both. The embeddings come from the manifest, and `tags.fields` is one of the tag sets.
-A tag set is `NAME=label: $.path;label: $.path`. To measure the projected metadata of the [first layer](project-tags-in-embeddings-procedure):
+`evaluate-retrieval` scores one scenario against a baseline, per stratum, with a 95% paired bootstrap interval. A scenario is the projection that `index` would use: `prefix.fields`, `suffix.fields` and `bm25`. The baseline projects nothing. Both index the same chunks, with the embeddings of the manifest.
+Write each scenario as a small manifest next to the main one, with the same keys as for `index`. For example, `breadcrumbs.yaml` puts the title and the breadcrumbs of the [first layer](project-tags-in-embeddings-procedure) before the text, and the notes after it:
 
-```shell
-$ duckdb-vectors evaluate-retrieval --split dev \
-    --tags 'title=title: $.document.title' \
-    --tags 'headings=where: $.section.headings'
+```yaml
+pages: .
+embeddings: local:minishlab/potion-multilingual-128M
+work: .duckdb-vectors
+prefix:
+  fields:
+    - "title: $.document.title"
+    - "breadcrumbs: $.breadcrumbs"
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true
 ```
 
-To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces:
+To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces, write `context.yaml` with `prefix.fields: ["context: $.retrieval.context"]`. Then run each scenario, and compare the two result files:
 
 ```shell
-$ duckdb-vectors evaluate-retrieval --split dev --tags 'context=context: $.retrieval.context'
+$ duckdb-vectors --manifest breadcrumbs.yaml evaluate-retrieval --split dev
+$ duckdb-vectors --manifest context.yaml evaluate-retrieval --split dev
+$ duckdb-vectors compare-results .duckdb-vectors/results/*-breadcrumbs-*-dev.json \
+    .duckdb-vectors/results/*-context-*-dev.json
 ```
 
-Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then set `tags` in the manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
-To compare two chunkings, such as the [footnotes option](chunkers-reference#footnotes), give each its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
+The result file is named after the stem of the manifest, so the two runs do not overwrite each other. The same flags as `index`, `--prefix-field`, `--suffix-field` and `--bm25`, override a scenario for one run, and its name then gains `+flags`. `--index-dir` keeps one index per projection, so the baseline is embedded once for every scenario.
+
+Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then copy the projection of the scenario into the main manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
+To compare two chunkings, such as two values of `chunking.max_depth`, give each its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
 
 ```shell
-$ duckdb-vectors --manifest attach.yaml import-questions --from questions/keep
-$ duckdb-vectors --manifest attach.yaml pool-passages
-$ duckdb-vectors --manifest attach.yaml judge-passages
-$ duckdb-vectors compare-results questions/keep/results/dev.json questions/attach/results/dev.json
+$ duckdb-vectors --manifest deep.yaml import-questions --from questions/shallow
+$ duckdb-vectors --manifest deep.yaml pool-passages
+$ duckdb-vectors --manifest deep.yaml judge-passages
+$ duckdb-vectors compare-results questions/shallow/results/dev.json questions/deep/results/dev.json
 ```
 
 `import-questions --from` copies the questions, the frozen split and the cached answers of the judge, so a passage that both chunkings share is judged once. `compare-results` pairs the two result files on the questions they share, per mode, k and stratum.
 
-A gain counts when its interval excludes zero. If you test several sets at once, then correct for the number of tests, as the [evaluation of the tags that cost nothing](metainformation-evaluation-procedure#what-is-registered-before-the-test) does with a Holm correction. When the knowledge base is in a git work tree, the results record its git state.
+A gain counts when its interval excludes zero. If you test several scenarios at once, then correct for the number of tests, as the [evaluation of the tags that cost nothing](metainformation-evaluation-procedure#what-is-registered-before-the-test) does with a Holm correction. When the knowledge base is in a git work tree, the results record its git state.
 ## How many questions are needed?
 There is no magic number, and the width of the interval is what to read. In our runs the test splits had 110 to 374 questions in the contextual stratum. With 110 and 162 questions, the intervals were too wide for most gains to count after the correction, even when every estimate was positive. With 180 and 374 questions, gains of 0.03 to 0.15 counted.
 As a rule of thumb, which is our judgement and not a measured threshold, start with 150 contextual questions, and add more if the interval of the gain that you care about still spans zero. A small gain needs more questions than a large one. If you cannot afford them, then say so in your report and treat the result as a hint. The measures and costs that we observed are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).

@@ -87,22 +87,24 @@ $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb
 
 Optionally, write the settings once in the folder of the knowledge base, so that no command needs a flag. `duckdb-vectors init ./pages` writes a commented `.duckdb-vectors.yaml`, the [manifest](manifest-reference). Then `duckdb-vectors index`, `search` and `status` find it from any sub-folder.
 
-Two options control how tags reach the embeddings:
+Three options control how tags reach the embeddings:
 
-- `--tag-field "label: $.path"` declares one tag. The path is a JSONPath expression evaluated on the front matter of each page. Repeat the option for several tags. The order of the options is the order of the lines in the prefix.
-- `--tag-bm25` also matches the tags in the exact-token search, so that a query that names a product finds chunks whose text never says it.
+- `--prefix-field "label: $.path"` declares one tag embedded before the chunk text. The path is a JSONPath expression evaluated on the front matter and the sidematter of each page. Repeat the option for several tags. The order of the options is the order of the lines in the prefix.
+- `--suffix-field "label: $.path"` declares one tag embedded after the chunk text, such as the footnotes that `annotate` writes to `notes`.
+- `--bm25` also matches the tags in the exact-token search, so that a query that names a product finds chunks whose text never says it.
 
 For example:
 
 ```shell
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
-    --tag-field "product: $.product.name" \
-    --tag-field "audience: $.audience[*]" \
-    --tag-field "context: $.retrieval.context" \
-    --tag-bm25
+    --prefix-field "product: $.product.name" \
+    --prefix-field "audience: $.audience[*]" \
+    --prefix-field "context: $.retrieval.context" \
+    --suffix-field "notes: $.notes" \
+    --bm25
 ```
 
-The path `$.audience[*]` takes every item of a list, and `$.retrieval.context` takes the section context written by `duckdb-vectors annotate`. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
+The path `$.audience[*]` takes every item of a list, `$.retrieval.context` takes the section context written by `duckdb-vectors annotate`, and `$.notes` the footnotes that each section calls. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
 
 ## Step 5: check the knowledge base
 
@@ -124,7 +126,7 @@ To find out which tags help and which only add noise, measure them against a fil
 
 ```shell
 $ duckdb-vectors tags --database knowledge.duckdb \
-    --tag-field "product: $.product.name" --queries my-queries.txt
+    --prefix-field "product: $.product.name" --queries my-queries.txt
 ```
 
 Use the same embeddings model for `index`, `status` and `search`: set it in the manifest, or pass the same `--embeddings` each time. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.

@@ -38,15 +38,17 @@ def test_full_manifest_loads_and_resolves_paths(tmp_path):
     assert manifest.database == str(folder / "data" / "vectors.duckdb")
     assert manifest.work == str(folder / ".work")
     assert manifest.top_k == 7
-    assert manifest.tags.fields[0] == "context: $.retrieval.context"
+    assert manifest.prefix.fields[0] == "context: $.retrieval.context"
+    assert manifest.suffix.fields == ["notes: $.notes"]
+    assert manifest.bm25 is True
     assert manifest.annotation.write_to == "frontmatter"
-    assert manifest.origin("tags.fields") == "manifest"
+    assert manifest.origin("prefix.fields") == "manifest"
 
 
 @pytest.mark.parametrize(
     ("name", "key", "message"),
     [
-        ("unknown-key.yaml", "tags.field", "Extra inputs"),
+        ("unknown-key.yaml", "prefix.field", "Extra inputs"),
         ("bad-version.yaml", "version", "Input should be 1"),
         ("literal-api-key.yaml", "annotation.anthropic_api_key", "${VAR}"),
     ],
@@ -69,8 +71,8 @@ def test_wrong_type_is_rejected_with_the_key(tmp_path):
 
 def test_bad_tag_spec_and_unknown_provider_are_rejected(tmp_path):
     file = tmp_path / MANIFEST_NAME
-    file.write_text("tags:\n  fields: ['no path']\n")
-    with pytest.raises(ManifestError, match="tags.fields"):
+    file.write_text("suffix:\n  fields: ['no path']\n")
+    with pytest.raises(ManifestError, match="suffix.fields"):
         load_manifest(file, env={})
     file.write_text("annotation:\n  model: mistral:large\n")
     with pytest.raises(ManifestError, match="annotation.model"):
@@ -91,13 +93,13 @@ def test_variables_default_and_escape(tmp_path):
         "pages: ${WHERE}\n"
         "database: ${DB:-fallback.duckdb}\n"
         "work: $${literal}\n"
-        "tags:\n  fields: ['context: $.retrieval.context']\n"
+        "prefix:\n  fields: ['context: $.retrieval.context']\n"
     )
     manifest = load_manifest(file, env={"WHERE": "docs"})
     assert manifest.pages.endswith("/docs")
     assert manifest.database.endswith("/fallback.duckdb")
     assert manifest.work.endswith("/${literal}")
-    assert manifest.tags.fields == ["context: $.retrieval.context"]
+    assert manifest.prefix.fields == ["context: $.retrieval.context"]
 
 
 def test_missing_variable_fails_only_when_its_backend_is_active(tmp_path):
@@ -189,18 +191,39 @@ def test_json_schema_validates_full_manifest():
         jsonschema.validate({"unknown": 1}, json_schema())
 
 
-def test_the_chunking_section_defaults_to_attach(tmp_path):
+def test_the_chunking_section_defaults_to_the_plain_composite(tmp_path):
     manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
-    assert manifest.chunking.footnotes == "attach"
-    assert manifest.chunking.note_words == 60
     assert manifest.chunking.spec() == "composite"
+    assert manifest.chunking.options() == {"max_depth": 3}
+
+
+def test_the_projection_defaults_to_nothing():
+    manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
+    assert manifest.prefix.fields == []
+    assert manifest.suffix.fields == []
+    assert manifest.bm25 is False
+
+
+@pytest.mark.parametrize(
+    ("body", "key", "replacement"),
+    [
+        ("tags:\n  fields: ['c: $.c']\n", "tags", "prefix.fields"),
+        ("tags:\n  bm25: true\n", "tags", "bm25"),
+        ("chunking:\n  footnotes: keep\n", "chunking.footnotes", "suffix.fields"),
+        ("chunking:\n  note_words: 40\n", "chunking.note_words", "suffix.fields"),
+    ],
+)
+def test_a_removed_key_fails_with_its_replacement(tmp_path, body, key, replacement):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(f"version: 1\n{body}", encoding="utf-8")
+    with pytest.raises(ManifestError, match=key) as error:
+        load_manifest(path, env={})
+    assert replacement in str(error.value)
 
 
 @pytest.mark.parametrize(
     ("body", "key"),
     [
-        ("footnotes: inline", "chunking.footnotes"),
-        ("note_words: 0", "chunking.note_words"),
         ("colour: blue", "chunking.colour"),
     ],
 )
@@ -227,12 +250,6 @@ def test_a_home_path_in_the_manifest_is_not_joined_to_its_folder(tmp_path):
     [
         ("max_depth: 3", "composite"),
         ("max_depth: 5", "composite:max_depth=5"),
-        ("footnotes: attach\n  max_depth: 5", "composite:max_depth=5"),
-        ("note_words: 40", "composite:note_words=40"),
-        (
-            "footnotes: keep\n  max_depth: 5",
-            "composite:footnotes=keep,max_depth=5",
-        ),
     ],
 )
 def test_the_chunking_section_sets_the_heading_depth(tmp_path, body, spec):

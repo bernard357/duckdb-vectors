@@ -8,7 +8,7 @@ between ``none`` and ``prefixed``: their prototypes stay in
 ``scripts/benchmark_chunking_strategies.py``, unmeasured.
 
 Every manifest indexes the chapter pages of the footnote measure (#103) with
-the same embedder and ``chunking.footnotes: keep``, and has its own database
+the same embedder, footnotes kept where they are written, and its own database
 and work folder, so each strategy is pooled, judged and scored apart. The
 strategy is set in the ``chunking`` section, next to ``max_depth``, with the
 keys that the runner of ``scripts/benchmark_chunking_strategies.py`` reads:
@@ -57,9 +57,7 @@ top_k: 20
 embeddings:
   model: {embedder}
 chunking:
-{keys}  footnotes: keep
-  note_words: 60
-  max_depth: 5
+{keys}  max_depth: 5
 annotation:
   model: {judge}
   bedrock_region: ${{AWS_REGION:-eu-central-1}}

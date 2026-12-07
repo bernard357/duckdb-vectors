@@ -63,18 +63,27 @@ DB_ALIAS = typer.Option(None, "--db", hidden=True, help="Deprecated: --database.
 BACKEND_ALIAS = typer.Option(
     None, "--backend", hidden=True, help="Deprecated: --embeddings."
 )
-TAG_FIELDS_OPTION = typer.Option(
+PREFIX_FIELDS_OPTION = typer.Option(
     None,
-    "--tag-field",
+    "--prefix-field",
     help=(
-        "Tag to embed with each chunk, as 'label: $.path' read from the "
-        "frontmatter or sidematter file. Repeat for several tags."
+        "Field to embed before each chunk, as 'label: $.path' read from the "
+        "front matter or sidematter file. Repeat for several fields."
     ),
 )
-TAG_BM25_OPTION = typer.Option(
+SUFFIX_FIELDS_OPTION = typer.Option(
     None,
-    "--tag-bm25/--no-tag-bm25",
-    help="Also match the tags in keyword search (default: DUCKDB_VECTORS_TAG_BM25).",
+    "--suffix-field",
+    help=(
+        "Field to embed after each chunk, as 'label: $.path', such as "
+        "'notes: $.notes'. Repeat for several fields."
+    ),
+)
+BM25_OPTION = typer.Option(
+    None,
+    "--bm25/--no-bm25",
+    help="Also match the projected fields in keyword search "
+    "(default: DUCKDB_VECTORS_BM25, then the manifest).",
 )
 WORK_OPTION = typer.Option(
     None, "--work", help="Work folder for caches, questions and results."
@@ -129,8 +138,9 @@ def settings_for(
     ctx: typer.Context,
     database: str | None = None,
     embeddings: str | None = None,
-    tag_fields: list[str] | None = None,
-    tag_bm25: bool | None = None,
+    prefix_fields: list[str] | None = None,
+    suffix_fields: list[str] | None = None,
+    bm25: bool | None = None,
     top_k: int | None = None,
 ) -> Settings:
     """The :class:`Settings` of a command, with the manifest in use."""
@@ -138,8 +148,9 @@ def settings_for(
         return Settings(
             db_path=database,
             embeddings=embeddings,
-            tag_fields=tag_fields or None,
-            tag_bm25=tag_bm25,
+            prefix_fields=prefix_fields or None,
+            suffix_fields=suffix_fields or None,
+            bm25=bm25,
             top_k=top_k,
             manifest=state_of(ctx).manifest(),
         )

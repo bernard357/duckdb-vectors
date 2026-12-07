@@ -59,8 +59,8 @@ Open `~/.config/opencode/opencode.json` and add an entry under `mcp.servers`, ne
         "cwd": "/Users/you/.config/opencode/knowledge",
         "pool": true,
         "environment": {
-          "DUCKDB_VECTORS_TAG_FIELDS": "context: $.retrieval.context",
-          "DUCKDB_VECTORS_TAG_BM25": "true"
+          "DUCKDB_VECTORS_PREFIX_FIELDS": "context: $.retrieval.context",
+          "DUCKDB_VECTORS_BM25": "true"
         }
       }
     }

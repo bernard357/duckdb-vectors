@@ -32,13 +32,11 @@ work: .duckdb-vectors           # caches, questions, results, batch queue
 top_k: 20
 embeddings:
   model: local:minishlab/potion-multilingual-128M
-{tags}
-# By default, the text of each Markdown footnote goes into every chunk that
-# calls it; footnotes: keep indexes notes where they are written. Rebuild the
-# index after a change.
+{projection}
+
+# `annotate` writes the breadcrumbs and the notes of every Markdown section to
+# the sidematter, from these sections. Rebuild the index after a change.
 # chunking:
-#   footnotes: attach             # or keep
-#   note_words: 60
 #   max_depth: 3                  # deepest heading that opens a section
 
 # A generation model turns on `annotate`, `generate-questions` and
@@ -66,46 +64,61 @@ embeddings:
 """
 
 
-def reserved_tag_fields(folder: Path) -> list[str]:
-    """The tags that the sidematter files of ``folder`` already make available.
+def reserved_fields(folder: Path) -> tuple[list[str], list[str]]:
+    """The prefix and suffix fields that the sidematter files of ``folder``
+    already make available.
 
-    A sidematter file that holds a context under ``retrieval`` yields the tag
-    ``context: $.retrieval.context``.
+    A context under ``retrieval`` yields ``context: $.retrieval.context`` and
+    breadcrumbs yield ``breadcrumbs: $.breadcrumbs``, both in the prefix; notes
+    yield ``notes: $.notes`` in the suffix.
     """
+    found: set[str] = set()
     for side in sorted(folder.rglob("*.sidematter.yaml")):
         try:
             data = yaml.safe_load(side.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             continue
-        entries = [
-            entry
-            for key in ("sections", "pages")
-            for entry in (data.get(key) or {}).values()
-            if isinstance(entry, dict)
-        ]
-        if any(
-            isinstance(entry.get("retrieval"), dict)
-            and entry["retrieval"].get("context")
-            for entry in entries
-        ):
-            return ["context: $.retrieval.context"]
-    return []
+        if not isinstance(data, dict):
+            continue
+        for key in ("sections", "pages"):
+            for entry in (data.get(key) or {}).values():
+                if not isinstance(entry, dict):
+                    continue
+                retrieval = entry.get("retrieval")
+                if isinstance(retrieval, dict) and retrieval.get("context"):
+                    found.add("context")
+                found.update(
+                    name for name in ("breadcrumbs", "notes") if entry.get(name)
+                )
+    prefix = [
+        spec
+        for name, spec in (
+            ("breadcrumbs", "breadcrumbs: $.breadcrumbs"),
+            ("context", "context: $.retrieval.context"),
+        )
+        if name in found
+    ]
+    suffix = ["notes: $.notes"] if "notes" in found else []
+    return prefix, suffix
+
+
+def _block(name: str, fields: list[str], example: str) -> list[str]:
+    if fields:
+        return [f"{name}:", "  fields:", *[f'    - "{field}"' for field in fields]]
+    return [f"# {name}:", "#   fields:", f'#     - "{example}"']
 
 
 def render_manifest(folder: Path) -> str:
-    """The commented manifest of ``init``, with the tags found in ``folder``."""
-    fields = reserved_tag_fields(folder)
-    if fields:
-        lines = ["tags:", "  fields:", *[f'    - "{field}"' for field in fields]]
-        lines.append("  bm25: true")
-    else:
-        lines = [
-            "# tags:",
-            "#   fields:",
-            '#     - "context: $.retrieval.context"',
-            "#   bm25: true",
-        ]
-    return TEMPLATE.format(tags="\n".join(lines))
+    """The commented manifest of ``init``, with the fields found in ``folder``."""
+    prefix, suffix = reserved_fields(folder)
+    lines = [
+        "# Fields embedded before (prefix) and after (suffix) each chunk, read",
+        "# from the front matter or the sidematter. Rebuild the index after a change.",
+        *_block("prefix", prefix, "breadcrumbs: $.breadcrumbs"),
+        *_block("suffix", suffix, "notes: $.notes"),
+        "bm25: true" if prefix or suffix else "# bm25: true",
+    ]
+    return TEMPLATE.format(projection="\n".join(lines))
 
 
 @app.command()

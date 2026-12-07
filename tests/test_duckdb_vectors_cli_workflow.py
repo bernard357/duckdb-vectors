@@ -23,9 +23,11 @@ version: 1
 embeddings: local:hashing
 annotation:
   model: fake
-tags:
-  fields: ["context: $.retrieval.context"]
-  bm25: true
+prefix:
+  fields: ["breadcrumbs: $.breadcrumbs", "context: $.retrieval.context"]
+suffix:
+  fields: ["notes: $.notes"]
+bm25: true
 """
 
 
@@ -65,11 +67,12 @@ def test_the_whole_workflow_runs_offline_from_the_manifest(base):
             "evaluate-retrieval",
             "--split",
             "all",
-            "--tags",
-            "other=title: $.document.title",
+            "--suffix-field",
+            "title: $.document.title",
         ).stdout
     )
     assert evaluated["queries"] > 0
+    assert evaluated["scenario"] == "duckdb-vectors+flags"
     work = base / ".duckdb-vectors"
     validation = json.loads((work / "validation.json").read_text())
     assert {item["stratum"] for item in validation["items"]} == {
@@ -77,7 +80,10 @@ def test_the_whole_workflow_runs_offline_from_the_manifest(base):
         "contextual",
     }
     assert (work / "audit.yaml").exists()
-    assert list((work / "results").glob("*.json"))
+    (result,) = (work / "results").glob("*-duckdb-vectors+flags-*-all.json")
+    scenario = json.loads(result.read_text())["scenario"]
+    assert scenario["suffix_fields"] == ["title: $.document.title"]
+    assert scenario["prefix_fields"][0] == "breadcrumbs: $.breadcrumbs"
     status = json.loads(run(base, "status").stdout)
     assert status["pages"]["stale_annotations"] == []
     assert status["pages"]["not_indexed"] == []

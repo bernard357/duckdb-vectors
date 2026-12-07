@@ -35,7 +35,7 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 
 ## Commands
 ### init
-`duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `tags.fields` filled with the reserved keys found in existing sidematter files, a commented `annotation` block with the attributes of each provider, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
+`duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `prefix.fields` and `suffix.fields` filled with the reserved keys found in existing sidematter files (`breadcrumbs` and `retrieval.context` before the text, `notes` after it) and `bm25: true` when any is found, a commented `annotation` block with the attributes of each provider, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
 ### config
 `duckdb-vectors config` prints the resolved settings, the origin of each value (flag, environment, manifest or default) and the provider attributes that are active. `--schema` prints the JSON Schema of the manifest.
 ### status
@@ -53,8 +53,9 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 | --- | --- |
 | `--database`, `--embeddings` | The database file and the embeddings model. |
 | `--recursive` / `--no-recursive` | Recurse into sub-folders. |
-| `--tag-field` | Tag to embed with each chunk, as `label: $.path`, read from the front matter or the sidematter file. Repeat for several tags. |
-| `--tag-bm25` / `--no-tag-bm25` | Also match the tags in keyword search. |
+| `--prefix-field` | Field to embed before each chunk, as `label: $.path`, read from the front matter or the sidematter file. Repeat for several fields. |
+| `--suffix-field` | Field to embed after each chunk, in the same form. Repeat for several fields. |
+| `--bm25` / `--no-bm25` | Also match the projected fields in keyword search. |
 | `--no-batch` | Embed online for one run, even with a `batch` section. |
 
 With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
@@ -62,15 +63,15 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### search
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits. Options: `--database`, `--embeddings`, `--top-k` (default 20) and `--output`.
 ### tags
-`duckdb-vectors tags` measures which front matter tags help search and which only add noise. For each tag it reports the coverage, the cardinality, the entropy, the documents per value and the embedding separation, with an effective or decorative verdict. With `--queries FILE`, the verdict also checks that queries use the values of the tag. Tags come from `--tag-field` or `tags.fields`.
+`duckdb-vectors tags` measures which front matter tags help search and which only add noise. For each tag it reports the coverage, the cardinality, the entropy, the documents per value and the embedding separation, with an effective or decorative verdict. With `--queries FILE`, the verdict also checks that queries use the values of the tag. Tags come from `--prefix-field` and `--suffix-field`, or from `prefix.fields` and `suffix.fields`.
 ### mcp
 `duckdb-vectors mcp` serves retrieval as an MCP server over stdio; see the [MCP reference](mcp-reference). With `--manifest`, the server takes its database, embeddings model and tags from the manifest. With `--index FOLDER`, it indexes that folder into the database before serving, so a client can launch a self-contained server. Indexing is incremental, and the database file is locked only for the brief lookup and writes. Options: `--database`, `--embeddings`, `--index`, `--recursive`.
 ### annotate
-`duckdb-vectors annotate` writes the context of every section of each Markdown page and of every page of each PDF file, in one run. It needs `annotation.model`; see the [generation procedure](generate-contextual-tags-procedure).
+`duckdb-vectors annotate` writes the context of every section of each Markdown page and of every page of each PDF file, in one run. It also writes the `breadcrumbs` and the `notes` of every section, without a model, on every run; the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains them. It needs `annotation.model`; see the [generation procedure](generate-contextual-tags-procedure).
 
 | Option | Meaning |
 | --- | --- |
-| `--check` | List the pages whose `crc` is missing or stale, with no model call. Exit 1 if there are any. |
+| `--check` | List the pages whose `crc`, breadcrumbs or notes are missing or stale, with no model call. Exit 1 if there are any. |
 | `--from-pack PACK` | Apply the contexts of an earlier run, a `contexts.json` that may be gzipped, instead of calling the model. |
 | `--dry-run` | Write the contexts to `contexts.json` in the work folder only. |
 | `--force` | Ignore the page `crc` and write every page again. |
@@ -89,7 +90,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### split-questions
 `duckdb-vectors split-questions` freezes a dev/test split by page, with a digest. Options: `--dev-share` (default 0.3), `--seed`, and `--force`, which voids earlier test results.
 ### pool-passages
-`duckdb-vectors pool-passages` collects the top passages of several search systems for every question. Options: `--system` (an embeddings model, repeat for several; default: the manifest's, else two local models), `--tag-field`, `--depth` (default 20).
+`duckdb-vectors pool-passages` collects the top passages of several search systems for every question. Options: `--system` (an embeddings model, repeat for several; default: the manifest's, else two local models), `--prefix-field`, `--suffix-field`, `--depth` (default 20).
 ### judge-passages
 `duckdb-vectors judge-passages` has the generation model grade every pooled passage 0, 1 or 2. Options: `--workers`, `--no-batch`. It exits with status 3 while batch jobs run.
 ### audit-judge
@@ -97,16 +98,14 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### score-audit
 `duckdb-vectors score-audit` measures the agreement of the person with the judge, as Cohen's kappa. Option: `--sheet`.
 ### evaluate-retrieval
-`duckdb-vectors evaluate-retrieval` scores retrieval with and without the tags of the manifest, on the judged questions, and writes the results to `results/` in the work folder. When the knowledge base is in a git work tree, it records the git state.
+`duckdb-vectors evaluate-retrieval` scores one scenario against a baseline, on the judged questions, and writes the results to `results/` in the work folder. A scenario is the projection that `index` would use: `prefix.fields`, `suffix.fields` and `bm25`, from the manifest given with `--manifest`, overridden by the same flags as `index`. The baseline projects nothing. The result file is named after the stem of the manifest, with `+flags` when a flag changed it, so two scenario manifests give two files that `compare-results` pairs. When the knowledge base is in a git work tree, it records the git state.
 ### compare-results
-`duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
+`duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
 
 | Option | Meaning |
 | --- | --- |
 | `--split` | `dev`, `test` (default) or `all`. |
-| `--tags NAME=spec;spec` | An extra tag set. Repeat for several. |
-| `--free-tags` | Add the tag sets T, H, P, TH and TH`NAME` from the reserved keys. |
-| `--placements` | `embedding`, `bm25` or `both`; default: all three. |
+| `--prefix-field`, `--suffix-field`, `--bm25` | Override the projection of the scenario, as for `index`. |
 | `--index-dir` | Keep one index per model and condition here, and reuse it by etag. |
 | `--time-embedding` | Record the uncached time to embed the texts of each condition. |
 | `--strata`, `--top-k` | Strata to score, and the values of k. |

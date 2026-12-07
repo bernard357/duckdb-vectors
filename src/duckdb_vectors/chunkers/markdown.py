@@ -18,11 +18,9 @@ A sidematter file next to the page (``page.md.sidematter.yaml``) is merged into
 the frontmatter before the sections are split, ``sections`` included. The
 frontmatter wins on a collision, with a warning.
 
-With ``footnotes="attach"``, the default, the definition of every called
-footnote is taken out of the body before the sections are split, and each chunk
-ends with the notes of the labels it calls (see
-:mod:`duckdb_vectors.chunkers.footnotes`). ``"keep"`` indexes definitions where
-they are written.
+Footnote definitions are indexed where they are written. The ``breadcrumbs``
+and ``notes`` of a section are derived by ``annotate`` from :meth:`outline`,
+written to the sidematter, and merged here like any other ``sections`` entry.
 """
 
 import logging
@@ -33,19 +31,14 @@ from pathlib import Path
 
 import duckdb
 import yaml
+from pydantic import BaseModel
 
 from duckdb_vectors.chunkers.filesystem import (
     DOCUMENT_KEY,
-    SECTION_KEY,
     FilesystemChunker,
     reserve,
 )
-from duckdb_vectors.chunkers.footnotes import (
-    DEFAULT_NOTE_WORDS,
-    Footnotes,
-    extract_footnotes,
-    notes_trailer,
-)
+from duckdb_vectors.chunkers.footnotes import CALL
 from duckdb_vectors.chunkers.sidematter import (
     merge_native,
     read_sidematter,
@@ -59,7 +52,17 @@ DEFAULT_OVERLAP_WORDS = 40
 MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
 SECTIONS_KEY = "sections"
-FOOTNOTE_MODES = ("keep", "attach")
+REMOVED_OPTIONS = {
+    "footnotes": (
+        "footnote options are gone: notes are derived by annotate into the "
+        "notes attribute; project them with suffix.fields, such as "
+        "'notes: $.notes'"
+    ),
+    "note_words": (
+        "note_words is gone: notes are derived by annotate into the notes "
+        "attribute, uncapped; project them with suffix.fields"
+    ),
+}
 
 logger = logging.getLogger(__name__)
 
@@ -123,19 +126,35 @@ def _split_sections(frontmatter: dict, source: str) -> tuple[dict, dict[str, dic
     return page, kept
 
 
-def _headings(section_path: str, titles: dict[str, tuple[int, str]]) -> str:
-    """The heading texts of a section, from the top heading down, joined by `` > ``.
+class Section(BaseModel):
+    """One section of a page, as :meth:`MarkdownChunker.outline` gives it.
+
+    ``breadcrumbs`` holds the heading titles from the top of the page down to
+    the heading that opens the section, note calls removed.
+    """
+
+    path: str
+    title: str
+    body: str
+    breadcrumbs: list[str]
+
+
+def _breadcrumbs(section_path: str, titles: dict[str, tuple[int, str]]) -> list[str]:
+    """The heading titles of a section and its ancestors, from the top down.
 
     ``section_path`` is a slug chain; each prefix of it names an ancestor
-    heading whose text is looked up in ``titles``. A prefix with no heading
-    (never expected) falls back to its slug.
+    heading whose title is looked up in ``titles``. A prefix with no heading
+    (never expected) falls back to its slug. Note calls are removed.
     """
     parts = section_path.split("/") if section_path else []
-    texts = []
+    lines = []
     for end in range(1, len(parts) + 1):
         prefix = "/".join(parts[:end])
-        texts.append(titles.get(prefix, (0, parts[end - 1]))[1] or parts[end - 1])
-    return " > ".join(texts)
+        title = titles.get(prefix, (0, ""))[1] or parts[end - 1]
+        line = " ".join(CALL.sub("", title).split())
+        if line:
+            lines.append(line)
+    return lines
 
 
 def _fold_deep_sections(
@@ -181,9 +200,7 @@ class MarkdownChunker(FilesystemChunker):
 
     ``target_words`` is the soft upper bound per chunk; longer sections are
     windowed with ``overlap_words`` of overlap. ``max_depth`` bounds the
-    heading level that opens a new section. ``footnotes`` is ``"attach"``, the
-    default, or ``"keep"``; with ``"attach"``, each note in a chunk is cut to
-    ``note_words`` words.
+    heading level that opens a new section.
 
     As a :class:`~duckdb_vectors.chunkers.filesystem.FilesystemChunker`, it
     claims ``text/markdown`` files during a folder walk and reads each one in
@@ -198,45 +215,32 @@ class MarkdownChunker(FilesystemChunker):
         target_words: int = DEFAULT_TARGET_WORDS,
         overlap_words: int = DEFAULT_OVERLAP_WORDS,
         max_depth: int = 3,
-        footnotes: str = "attach",
-        note_words: int = DEFAULT_NOTE_WORDS,
     ) -> None:
-        if footnotes not in FOOTNOTE_MODES:
-            raise ValueError(f"footnotes is keep or attach, not {footnotes!r}")
-        if note_words < 1:
-            raise ValueError(f"note_words must be positive, not {note_words}")
         if not 1 <= max_depth <= 6:
             raise ValueError(f"max_depth is between 1 and 6, not {max_depth}")
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._max_depth = max_depth
-        self._footnotes = footnotes
-        self._note_words = note_words
         self._connection: duckdb.DuckDBPyConnection | None = None
 
     @classmethod
     def from_variant(cls, variant: str | None) -> "MarkdownChunker":
-        """A chunker from a variant such as ``footnotes=attach,max_depth=5``.
+        """A chunker from a variant such as ``max_depth=5``.
 
-        Raises ``ValueError`` for an unknown key or a bad value.
+        Raises ``ValueError`` for an unknown key or a bad value; a removed
+        option names its replacement.
         """
         options: dict = {}
         for item in filter(None, (variant or "").split(",")):
             key, _, value = item.partition("=")
             key = key.strip()
-            if key == "footnotes":
-                options[key] = value.strip()
-            elif key in ("note_words", "max_depth"):
+            if key in REMOVED_OPTIONS:
+                raise ValueError(REMOVED_OPTIONS[key])
+            if key == "max_depth":
                 options[key] = int(value)
             else:
                 raise ValueError(f"unknown markdown chunker option {key!r}")
         return cls(**options)
-
-    def _take_footnotes(self, body: str) -> tuple[str, Footnotes]:
-        """The body and its notes, the notes taken out when attaching."""
-        if self._footnotes != "attach":
-            return body, Footnotes()
-        return extract_footnotes(body)
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
         """Return the pooled in-memory connection, loading the extension once.
@@ -301,16 +305,32 @@ class MarkdownChunker(FilesystemChunker):
             titles.setdefault(section_path, (level, title))
         return _fold_deep_sections(rows, self._max_depth), titles
 
-    def sections(self, text: str) -> list[tuple[str, str, str]]:
-        """Return ``(section_path, title, body)`` of a page, frontmatter removed.
+    def outline(self, text: str) -> list[Section]:
+        """The sections of a page, frontmatter removed, with their breadcrumbs.
 
-        These are the sections :meth:`chunk` cuts into chunks, in page order,
-        before windowing; the ``section_path`` is the key a ``sections`` entry
-        of the frontmatter must use. Sections with an empty body are skipped.
+        This is the one boundary function: :meth:`chunk` cuts these sections
+        into windows, and ``annotate`` writes contexts, breadcrumbs and notes
+        for them. They come in page order; ``max_depth`` bounds the headings
+        that open a section and deeper ones are folded into their parent. The
+        ``path`` is the key a ``sections`` entry must use. Sections with an
+        empty body are skipped.
         """
         _, body_text = _split_frontmatter(text)
-        body_text, _ = self._take_footnotes(body_text)
-        return [item for item in self._sections(body_text) if item[2]]
+        parsed, titles = self._parse(body_text)
+        return [
+            Section(
+                path=path,
+                title=title,
+                body=body,
+                breadcrumbs=_breadcrumbs(path, titles),
+            )
+            for path, title, body in parsed
+            if body
+        ]
+
+    def sections(self, text: str) -> list[tuple[str, str, str]]:
+        """Return ``(section_path, title, body)`` of :meth:`outline`."""
+        return [(item.path, item.title, item.body) for item in self.outline(text)]
 
     def _windows(self, body: str) -> list[str]:
         """Split a long body into overlapping word windows."""
@@ -334,7 +354,6 @@ class MarkdownChunker(FilesystemChunker):
         if sidematter:
             frontmatter = merge_native(frontmatter, sidematter, source)
         page, per_section = _split_sections(frontmatter, source)
-        body_text, footnotes = self._take_footnotes(body_text)
         parsed, titles = self._parse(body_text)
         document_title = _document_title(page, titles, source)
         section_paths = [path for path, _, body in parsed if body]
@@ -346,15 +365,8 @@ class MarkdownChunker(FilesystemChunker):
                 continue
             base = _deep_merge(page, per_section.get(section_path, {}))
             for window in self._windows(body):
-                if footnotes:
-                    window += notes_trailer(window, title, footnotes, self._note_words)
                 metadata = {**base, "section_path": section_path}
                 reserve(metadata, DOCUMENT_KEY, {"title": document_title})
-                reserve(
-                    metadata,
-                    SECTION_KEY,
-                    {"headings": _headings(section_path, titles)},
-                )
                 chunks.append(
                     Chunk(
                         chunk_id=f"{source}:{position}",

@@ -10,11 +10,14 @@ embeddings:
   huggingface_token: ${HF_TOKEN}
   bedrock_region: ${AWS_REGION:-eu-central-1}
   bedrock_profile: ${AWS_PROFILE:-default}
-tags:
+prefix:
   fields:
     - "context: $.retrieval.context"
     - "product: $.product.name"
-  bm25: true
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true
 annotation:
   model: anthropic:claude-haiku-4-5
   bedrock_region: ${AWS_REGION:-eu-central-1}

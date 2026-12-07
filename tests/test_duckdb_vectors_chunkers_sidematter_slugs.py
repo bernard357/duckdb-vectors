@@ -123,8 +123,8 @@ def test_normalized_section_tag_is_embedded_and_matched_by_keyword_search(tmp_pa
         settings=Settings(
             db_path=str(tmp_path / "idx.duckdb"),
             backend="hashing",
-            tag_fields=["context: $.retrieval.context"],
-            tag_bm25=True,
+            prefix_fields=["context: $.retrieval.context"],
+            bm25=True,
         )
     )
     try:

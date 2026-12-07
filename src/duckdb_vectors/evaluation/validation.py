@@ -386,9 +386,9 @@ def footnote_calls(
 ) -> list[tuple[Chunk, Chunk, str, str]]:
     """``(calling chunk, defining chunk, label, note)`` for every called note.
 
-    ``chunks`` are cut with ``footnotes: keep``, so the definition of a note is
-    in a chunk of its own page. A label is taken once per page, from its first
-    calling chunk; a note with no defining chunk is left out.
+    The chunker keeps definitions where they are written, so the definition
+    of a note is in a chunk of its own page. A label is taken once per page,
+    from its first calling chunk; a note with no defining chunk is left out.
     """
     by_source: dict[str, list[Chunk]] = {}
     for chunk in chunks:
@@ -592,29 +592,31 @@ def pool(
     validation: ValidationSet,
     chunks: list[Chunk],
     backends: list[str],
-    tag_fields: list[str] | None = None,
+    prefix_fields: list[str] | None = None,
     depth: int = POOL_DEPTH,
+    suffix_fields: list[str] | None = None,
 ) -> dict:
     """Pool the top ``depth`` of every system for every item.
 
-    Systems: each backend, vector-only and hybrid, without tags and, when
-    ``tag_fields`` are given, with tags in the embedding and the keyword index.
-    The item's origin chunks are always in the pool.
+    Systems: each backend, vector-only and hybrid, with no projection and, when
+    ``prefix_fields`` or ``suffix_fields`` are given, with them in the
+    embedding and the keyword index. The item's origin chunks are always in the
+    pool.
     """
 
     systems = 0
     pooled: dict[str, dict[str, None]] = {
         item.id: dict.fromkeys(item.origin) for item in validation.items
     }
-    variants: list[tuple[list[str], bool]] = [([], False)]
-    if tag_fields:
-        variants.append((tag_fields, True))
+    variants: list[tuple[list[str], list[str], bool]] = [([], [], False)]
+    if prefix_fields or suffix_fields:
+        variants.append((prefix_fields or [], suffix_fields or [], True))
     with tempfile.TemporaryDirectory() as directory:
         for backend in backends:
             embedder = CachedEmbedder(resolve_embedder(backend))
-            for index, (fields, bm25) in enumerate(variants):
+            for index, (prefix, suffix, bm25) in enumerate(variants):
                 db = Path(directory) / f"{abs(hash(backend))}-{index}.duckdb"
-                store = build_index(chunks, db, backend, fields, bm25, embedder)
+                store = build_index(chunks, db, backend, prefix, suffix, bm25, embedder)
                 for hybrid in (False, True):
                     systems += 1
                     for item in validation.items:
@@ -630,7 +632,8 @@ def pool(
         "systems": systems,
         "depth": depth,
         "backends": backends,
-        "tag_fields": tag_fields or [],
+        "prefix_fields": prefix_fields or [],
+        "suffix_fields": suffix_fields or [],
         "median_pool": sorted(sizes)[len(sizes) // 2] if sizes else 0,
     }
     validation.log("pool", **report)

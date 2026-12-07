@@ -26,10 +26,11 @@ from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.tagging import (
+    TagField,
     parse_tag_fields,
-    project_many,
-    tag_prefix,
-    tagged_text,
+    project_placed,
+    projected_text,
+    render_block,
 )
 
 RRF_K = 60
@@ -225,12 +226,12 @@ class VectorStore:
     def _keyword_fields(self) -> list[str]:
         """The chunk columns the full-text index covers, in index order."""
         fields = ["text", "title"]
-        if self.settings.tag_bm25:
+        if self.settings.bm25:
             fields.append("tags")
         return fields
 
     def keyword_fields_changed(self) -> bool:
-        """True when this store's ``tag_bm25`` differs from the built index.
+        """True when this store's ``bm25`` differs from the built index.
 
         Only a writer acts on it (the folder indexer rebuilds); a reader keeps
         whatever index the file holds, so processes with different settings do
@@ -331,32 +332,45 @@ class VectorStore:
     def embedded_texts(self, chunks: list[Chunk]) -> list[str]:
         """Return the text to embed for each chunk, in order.
 
-        With no ``settings.tag_fields`` this is the raw chunk text. Otherwise
-        each chunk's tags, projected out of its metadata, are put in front of
-        its text (see :mod:`duckdb_vectors.tagging`). The stored text and the
-        text returned by a search stay raw; only the embedding and the etag
-        see the prefix.
+        With no ``settings.prefix_fields`` nor ``settings.suffix_fields`` this
+        is the raw chunk text. Otherwise each chunk's fields, projected out of
+        its metadata, are put before and after its text (see
+        :mod:`duckdb_vectors.tagging`). The stored text and the text returned
+        by a search stay raw; only the embedding and the etag see the blocks.
         """
-        fields = parse_tag_fields(self.settings.tag_fields)
-        if not fields:
+        prefix, suffix = self._fields()
+        if not prefix and not suffix:
             return [chunk.text for chunk in chunks]
-        tags = project_many([chunk.metadata for chunk in chunks], fields)
+        heads, tails = project_placed(
+            [chunk.metadata for chunk in chunks], prefix, suffix
+        )
         return [
-            tagged_text(chunk.text, chunk_tags)
-            for chunk, chunk_tags in zip(chunks, tags, strict=True)
+            projected_text(chunk.text, head, tail)
+            for chunk, head, tail in zip(chunks, heads, tails, strict=True)
         ]
 
-    def tag_prefixes(self, chunks: list[Chunk]) -> list[str]:
-        """Return each chunk's tag lines (empty without ``tag_fields``).
+    def _fields(self) -> tuple[list[TagField], list[TagField]]:
+        return (
+            parse_tag_fields(self.settings.prefix_fields),
+            parse_tag_fields(self.settings.suffix_fields),
+        )
+
+    def tag_blocks(self, chunks: list[Chunk]) -> list[str]:
+        """Return each chunk's prefix and suffix lines (empty with no fields).
 
         Stored in the ``tags`` column so the keyword index can match them when
-        ``settings.tag_bm25`` is on.
+        ``settings.bm25`` is on.
         """
-        fields = parse_tag_fields(self.settings.tag_fields)
-        if not fields:
+        prefix, suffix = self._fields()
+        if not prefix and not suffix:
             return ["" for _ in chunks]
-        tags = project_many([chunk.metadata for chunk in chunks], fields)
-        return [tag_prefix(chunk_tags) for chunk_tags in tags]
+        heads, tails = project_placed(
+            [chunk.metadata for chunk in chunks], prefix, suffix
+        )
+        return [
+            "\n".join(block for block in (render_block(h), render_block(t)) if block)
+            for h, t in zip(heads, tails, strict=True)
+        ]
 
     def _write_rows(
         self,
@@ -379,7 +393,7 @@ class VectorStore:
         unique = list(latest.values())
         if not unique:
             return
-        prefixes = self.tag_prefixes([row[0] for row in unique])
+        prefixes = self.tag_blocks([row[0] for row in unique])
         self._mark_stale()  # committed before the transaction, see _mark_stale
         self._con.execute("BEGIN TRANSACTION")
         try:
@@ -670,7 +684,7 @@ class VectorStore:
     def _rebuild_fts(self) -> None:
         """Rebuild the BM25 index over the chunk text and title.
 
-        With ``settings.tag_bm25`` the tag lines are indexed too (the ``tags``
+        With ``settings.bm25`` the tag lines are indexed too (the ``tags``
         column), so a query token that only a tag carries still matches.
 
         The index is built with ``stemmer='none'`` and ``stopwords='none'`` on

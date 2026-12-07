@@ -1,4 +1,4 @@
 version: 1
-tags:
+prefix:
   field:
     - "context: $.retrieval.context"

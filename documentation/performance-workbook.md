@@ -132,7 +132,7 @@ $ duckdb-vectors --manifest tmp/kb/legalbench annotate  # contexts (see the gene
 $ duckdb-vectors --manifest tmp/kb/legalbench annotate \
     --from-pack fixtures/benchmarks/legalbench-contexts.json.gz  # or our contexts, no model
 $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
-    --tags 'context=context: $.retrieval.context'  # one test run
+    --prefix-field 'context: $.retrieval.context' --bm25  # one scenario, one test run
 $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json  # tables and decision
 ```
 

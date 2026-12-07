@@ -31,7 +31,7 @@ The markdown chunker opens one section per heading of level 1 to `max_depth` (3 
 
 The markdown chunker copies a page's front matter into each chunk's metadata, except the reserved `sections` key: a mapping from a `section_path` to metadata for that section's chunks only, merged into them key by key. An entry that matches no section is logged as a warning. The [tagged retrieval guide](tags-reference#how-to-give-each-section-its-own-context) shows how to index it as a tag.
 
-The chunkers also add the reserved keys `document.title`, `document.path` and `section.headings` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
+The chunkers also add the reserved keys `document.title` and `document.path` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
 
 ## Heading depth
 
@@ -46,25 +46,9 @@ Rebuild the index and generate the contextual tags again after a change: section
 
 ## Footnotes
 
-A footnote qualifies the sentence that calls it, but its definition is often written far from the call, at the end of a section or of the page. Indexed where it is written, the definition and its call can end up in different chunks. So by default the markdown chunker puts the text of each note into every chunk that calls it. Set `footnotes: keep` in the `chunking` section of the [manifest](manifest-reference) to index definitions where they are written:
+The markdown chunker indexes a GFM footnote where it is written: calls and definitions stay in the text of their chunks. A note is often defined far from the sentence that calls it, so `duckdb-vectors annotate` copies the notes that each section calls into the `notes` attribute of that section, in its sidematter. Declare `suffix.fields: ["notes: $.notes"]` in the [manifest](manifest-reference) to embed them after the text of every window of the section. The [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) gives the rules.
 
-```yaml
-chunking:
-  footnotes: attach   # attach (default) or keep
-  note_words: 60      # the most words of one note added to a chunk
-```
-
-The chunker reads the GFM footnotes of the page: `[^label]` calls and `[^label]:` definitions, with their indented continuation lines and paragraphs. It works on the raw markdown, before the sections are parsed:
-
-- The definition of every called note is taken out of the body. A section that held only definitions is no longer indexed on its own.
-- After a section is cut into word windows, each window gets a `Notes:` trailer with the notes of the labels it calls, in the order of their first call. The body keeps its `[^label]` calls, and each trailer line starts with its label, so a reader can match a note to its call.
-- A note called from several windows is added to each of them. A note that calls another note brings that note too. A call in a heading adds its note to every window of the section.
-- Each note is cut to `note_words` words, so a long note does not hide the body in the embedding. Notes do not count in the word budget of a window.
-- A call with no definition is left as it is. A definition that nothing calls stays where it is written. A `[^label]` in fenced code is not a call.
-
-Attaching notes changes the text, the positions and the ids of the chunks, so rebuild the index after you change `footnotes`, and generate the contextual tags again, since a removed notes section no longer has a context.
-
-On a French book of 665 footnotes, `attach` gained about 0.02 of Pass@10 over `keep`, and 0.05 on questions that need a note. 13 of 16 comparisons favoured it, though no single gain survives the correction for multiple tests, and it costs nothing at query time, so it is the default. The [footnotes results](footnotes-results-workbook) give the figures.
+The options `footnotes` and `note_words` were removed. A chunker spec or a manifest that still sets one fails with a message that names `suffix.fields`. The [footnotes results](footnotes-results-workbook) measured the old trailer, which appended the notes to the chunk text.
 
 ## Indexing a mixed folder in one pass
 

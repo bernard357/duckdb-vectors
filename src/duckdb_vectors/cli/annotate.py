@@ -30,8 +30,8 @@ def annotate(
     check: bool = typer.Option(
         False,
         "--check",
-        help="List the pages whose crc is missing or stale, with no model call. "
-        "Exit 1 if there are any.",
+        help="List the pages whose crc is missing or stale, or whose breadcrumbs "
+        "or notes are out of date, with no model call. Exit 1 if there are any.",
     ),
     from_pack: Path | None = typer.Option(
         None,
@@ -66,9 +66,10 @@ def annotate(
     """Write the context of every section of each page and every page of each PDF.
 
     A model reads each page once and writes the short context that situates each
-    section within it. Pages whose crc is current are skipped. With a `batch`
-    section and a bedrock: model, the requests run as batch jobs and the command
-    exits with status 3 until they are done: run it again.
+    section within it. Pages whose crc is current are skipped. The breadcrumbs
+    and notes of every section are refreshed on each run, with no model call.
+    With a `batch` section and a bedrock: model, the requests run as batch jobs
+    and the command exits with status 3 until they are done: run it again.
     """
     from duckdb_vectors.annotation import annotate as annotation
     from duckdb_vectors.annotation.documents import TARGETS
@@ -83,10 +84,15 @@ def annotate(
         raise typer.BadParameter("--write-to takes sidematter or frontmatter")
     skip = excluded(ctx)
     if check:
-        stale = annotation.stale_pages(folder, target, skip)
+        from duckdb_vectors.annotation.sections import stale_attributes
+
+        stale = sorted(
+            set(annotation.stale_pages(folder, target, skip))
+            | set(stale_attributes(folder, chunking_of(ctx).options(), skip))
+        )
         for name in stale:
             typer.echo(name)
-        say(f"{len(stale)} pages without a current crc")
+        say(f"{len(stale)} pages without a current crc, breadcrumbs or notes")
         exit_with(1 if stale else 0)
         return
     if from_pack is not None:
@@ -98,6 +104,7 @@ def annotate(
                 dry_run,
                 target,
                 chunking=chunking_of(ctx).options(),
+                exclude=skip,
             )
         exit_with(code)
         return

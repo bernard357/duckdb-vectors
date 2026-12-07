@@ -7,6 +7,8 @@ description: "The measured results of the free tags experiment."
 This page records measurements. It is not required reading: you can use the package without it.
 :::
 
+These runs projected `section.headings` with `--free-tags`. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) replaced the key with the `breadcrumbs` that `annotate` writes, and the tag sets with scenario manifests.
+
 The results of the [free tags experiment](metainformation-evaluation-procedure), which tests tags that cost no model call.
 
 ## Results

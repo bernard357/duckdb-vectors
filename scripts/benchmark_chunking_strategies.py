@@ -8,7 +8,7 @@ the ``markdown`` factory of the chunker registry for one command, so every
 ``evaluate-retrieval``...) sees the prototype through the composite chunker.
 
 A strategy is set with the keys of the manifest's ``chunking`` section, next
-to ``max_depth`` and ``footnotes``: ``strategy`` names it, and the other keys
+to ``max_depth``: ``strategy`` names it, and the other keys
 are its options. On the command line, ``--chunking`` takes the same keys, such
 as ``strategy=adaptive,budget=400,min_words=80,headings=prefixed``; inside,
 they become a spec, ``adaptive:budget=400,min_words=80,headings=prefixed``.
@@ -80,7 +80,12 @@ import yaml
 from pydantic import BaseModel, Field
 
 from duckdb_vectors import manifest as _m
-from duckdb_vectors.chunkers.footnotes import Footnotes, notes_trailer
+from duckdb_vectors.annotation.documents import split_front_matter
+from duckdb_vectors.chunkers.footnotes import (
+    Footnotes,
+    extract_footnotes,
+    notes_trailer,
+)
 from duckdb_vectors.chunkers.markdown import (
     MarkdownChunker,
     _document_title,
@@ -263,9 +268,13 @@ class StrategyChunker(MarkdownChunker):
             raise ValueError(f"headings is one of {HEADINGS}, not {headings!r}")
         if min(budget, min_words, child_words) < 1:
             raise ValueError("budget, min_words and child_words must be positive")
-        super().__init__(
-            max_depth=max_depth, footnotes=footnotes, note_words=note_words
-        )
+        if footnotes not in ("keep", "attach"):
+            raise ValueError(f"footnotes is keep or attach, not {footnotes!r}")
+        if note_words < 1:
+            raise ValueError(f"note_words must be positive, not {note_words}")
+        super().__init__(max_depth=max_depth)
+        self._footnotes = footnotes
+        self._note_words = note_words
         self.strategy = strategy
         self.headings = headings
         self._budget = budget
@@ -287,9 +296,19 @@ class StrategyChunker(MarkdownChunker):
 
     # Sections
 
-    def _take_footnotes(self, body: str) -> tuple[str, Footnotes]:
-        body, self._notes = super()._take_footnotes(body)
-        return body, self._notes
+    def _take_footnotes(self, text: str) -> str:
+        """The page with called definitions taken out, with ``attach``.
+
+        The package chunker keeps footnotes where they are written since #108;
+        this prototype keeps the chunk-time trailer of #103 for the measures
+        of #104.
+        """
+        self._notes = Footnotes()
+        if self._footnotes != "attach":
+            return text
+        _, body = split_front_matter(text)
+        kept, self._notes = extract_footnotes(body)
+        return text[: len(text) - len(body)] + kept
 
     def _parse(
         self, text: str
@@ -588,11 +607,17 @@ class StrategyChunker(MarkdownChunker):
     ) -> list[Chunk]:
         self._atomic = set()
         self._source = source
+        text = self._take_footnotes(text)
         chunks = super().chunk(text, source, sidematter)
         page, _ = _split_frontmatter(text)
         document_title = _document_title(page, self._titles, source)
         for chunk in chunks:
             path = chunk.metadata.get("section_path", "")
+            if self._notes:
+                title = self._titles.get(path, (0, ""))[1]
+                chunk.text += notes_trailer(
+                    chunk.text, title, self._notes, self._note_words
+                )
             info: dict = {"strategy": self.strategy, "headings": self.headings}
             if path in self._merged:
                 info["merged_sections"] = list(self._merged[path])
@@ -655,7 +680,7 @@ def chunker_from_spec(spec: str, variant: str | None = None) -> StrategyChunker:
     """A chunker from a strategy spec, over the options of the manifest.
 
     ``variant`` is what the manifest's ``chunking`` section passes to the
-    markdown chunker (``max_depth=5,footnotes=keep``); the spec wins on a key
+    markdown chunker (``max_depth=5``); the spec wins on a key
     that both set.
     """
     name, _, options = spec.partition(":")

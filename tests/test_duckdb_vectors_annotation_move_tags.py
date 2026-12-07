@@ -54,7 +54,7 @@ def _embedded(kb, tmp_path, name):
     settings = Settings(
         db_path=str(tmp_path / f"{name}.duckdb"),
         backend="hashing",
-        tag_fields=["context: $.retrieval.context", "product: $.retrieval.product"],
+        prefix_fields=["context: $.retrieval.context", "product: $.retrieval.product"],
     )
     store = VectorStore(settings=settings)
     texts = store.embedded_texts(chunk_folder(kb))

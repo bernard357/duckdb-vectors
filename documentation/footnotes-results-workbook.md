@@ -7,6 +7,8 @@ description: "The measured effect of attaching footnotes to the chunks that call
 This page records measurements. It is not required reading: you can use the package without it.
 :::
 
+These runs measured the `footnotes: attach` trailer of the chunker. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) removed it: `annotate` now writes the notes of each section to the sidematter, and `suffix.fields` projects them after the chunk text.
+
 The results of issue #103, which tests the [footnotes option](chunkers-reference#footnotes) of the Markdown chunker: `keep` leaves each footnote where it is written, `attach` appends it to every chunk that calls it. Both are measured with and without the contextual tags of `annotate`, with the [evaluation procedure](evaluate-retrieval-procedure).
 
 ## Which book is measured?

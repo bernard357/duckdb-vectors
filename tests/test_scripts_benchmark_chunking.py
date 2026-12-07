@@ -472,8 +472,8 @@ def test_parent_strategy_scores_parents_in_evaluate_retrieval(tmp_path):
             c for c in chunks if c.metadata["section_path"].endswith("long-section")
         )
         item = Item(id="q", text=golden.text, stratum="local", golden=[golden.chunk_id])
-        report = ev.run_evaluation(pages, [item], "hashing", {}, ks=(5,))
-    restored = ev.run_evaluation(pages, [item], "hashing", {}, ks=(5,))
+        report = ev.run_evaluation(pages, [item], "hashing", ev.Scenario(), ks=(5,))
+    restored = ev.run_evaluation(pages, [item], "hashing", ev.Scenario(), ks=(5,))
 
     assert report["conditions"]["baseline"]["vector"]["k"]["5"]["pass"] == 1.0
     assert report["parents"] < report["chunks"]
@@ -543,7 +543,7 @@ def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
     )
     assert spec == "adaptive:budget=400,min_words=80,headings=prefixed"
     assert "  strategy: adaptive\n" in text
-    assert "footnotes: keep" in text
+    assert "footnotes" not in text
     assert "potion-multilingual-128M" in text
     assert f"work: {tmp_path / 'work' / 'chunking-adaptive-prefixed'}" in text
 
@@ -739,7 +739,9 @@ def test_word_budget_scoring_reads_k_as_words(spec, tmp_path):
     item = Item(id="q", text=golden.text, stratum="local", golden=[golden.chunk_id])
 
     with strategies.word_budget_scoring(), strategies.use_strategy(spec):
-        report = ev.run_evaluation(pages, [item], "hashing", {}, ks=(10, 5000))
+        report = ev.run_evaluation(
+            pages, [item], "hashing", ev.Scenario(), ks=(10, 5000)
+        )
 
     scores = report["conditions"]["baseline"]["vector"]["k"]
     assert set(scores) == {"10", "5000"}

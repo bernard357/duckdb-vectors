@@ -17,16 +17,16 @@ A tag is a `label: $.path` pair, where the path is a JSONPath expression evaluat
 
 ```shell
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
-    --tag-field "product: $.product.name" \
-    --tag-field "audience: $.audience[*]" \
-    --tag-bm25
+    --prefix-field "product: $.product.name" \
+    --prefix-field "audience: $.audience[*]" \
+    --bm25
 ```
 
 The same list, from the environment and from Python:
 
 ```shell
-$ export DUCKDB_VECTORS_TAG_FIELDS="product: $.product.name; audience: $.audience[*]"
-$ export DUCKDB_VECTORS_TAG_BM25=true
+$ export DUCKDB_VECTORS_PREFIX_FIELDS="product: $.product.name; audience: $.audience[*]"
+$ export DUCKDB_VECTORS_BM25=true
 ```
 
 ```python
@@ -35,8 +35,8 @@ from duckdb_vectors.config import Settings
 
 settings = Settings(
     db_path="knowledge.duckdb",
-    tag_fields=["product: $.product.name", "audience: $.audience[*]"],
-    tag_bm25=True,
+    prefix_fields=["product: $.product.name", "audience: $.audience[*]"],
+    bm25=True,
 )
 store = VectorStore(settings=settings)
 index_folder(store, "pages", recursive=True)
@@ -45,7 +45,7 @@ store.close()
 
 The order of the list is the order of the lines in the prefix. A tag whose path finds nothing in a page is left out of the prefix of that page. When you index again after a change of tags or of a value, only the chunks whose prefix changed are embedded again.
 
-Without `--tag-bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--tag-bm25`: in our runs the keyword index carried a large share of the gain, as the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
+Without `--bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--bm25`: in our runs the keyword index carried a large share of the gain, as the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
 
 The [workbook](tags-reference#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
 
@@ -55,13 +55,15 @@ There are four sources, from the most to the least effort. Try them in this orde
 
 __Front matter that people write.__ The values are right and they use the words of your searchers. Use them first. Where they are sparse, ask the authors to fill them in for the few pages that matter.
 
-__Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.path` and `section.headings`. The last one is the chain of headings of the section, joined with `>`. These keys are available from release v261129. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section:
+__Metadata that every page has.__ The chunkers add two reserved keys to every chunk, with no work on your side: `document.title` and `document.path`. `duckdb-vectors annotate` adds two more to the sidematter of every Markdown page, without a model: `breadcrumbs`, the titles of the headings above each section, one per line, and `notes`, the footnotes that each section calls. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section. Put the breadcrumbs before the text and the notes after it:
 
 ```shell
+$ duckdb-vectors annotate
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
-    --tag-field "title: $.document.title" \
-    --tag-field "where: $.section.headings" \
-    --tag-bm25
+    --prefix-field "title: $.document.title" \
+    --prefix-field "breadcrumbs: $.breadcrumbs" \
+    --suffix-field "notes: $.notes" \
+    --bm25
 ```
 
 __Sidematter files written by a script.__ If the value lives outside the page, then write it in a sidematter file next to the page. The folder of the page, the system that exported it, the name of the conversion that produced it are examples. The sidematter file is a YAML file named after the page with `.sidematter.yaml` added, and the indexer merges it in the metadata of the page:
@@ -94,8 +96,8 @@ The `tags` verb computes the figures of every declared tag over the whole index,
 
 ```shell
 $ duckdb-vectors tags --database knowledge.duckdb \
-    --tag-field "product: $.product.name" \
-    --tag-field "kind: $.kind" \
+    --prefix-field "product: $.product.name" \
+    --prefix-field "kind: $.kind" \
     --queries failing-questions.txt
 ```
 
@@ -130,7 +132,7 @@ Then replay your failing questions with `duckdb-vectors search`, and compare the
 
 ## What gain can you expect?
 
-Two measurements, both with no model call at indexing time. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder MiniLM-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
+Two measurements, both with no model call at indexing time. The headings were measured as one line joined with `>`, the projection that `breadcrumbs` replaced. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder MiniLM-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
 
 | Corpus (test questions) | Baseline Pass@20 | Title | Headings |
 | --- | --- | --- | --- |
@@ -141,7 +143,7 @@ Two measurements, both with no model call at indexing time. Pass@20 is the share
 
 Native page tags written by people did better when they named what the questions ask for. On contracts, the collection and the document name gained +0.055 to +0.141. On SEC filings, the company, the type, the period and the sector gained +0.105 and +0.127 for two of the three embedders, and nothing for the default static model.
 
-Title and headings are positive for every embedder on every corpus, and none of the 96 intervals lies below zero. On the two small sets, the intervals are too wide for most gains to count. At the end of the day, no tag set is good enough to become a default, and `tag_fields` stays empty until you set it. We recommend title and headings as a cheap first try when a corpus has no other metadata, and the metadata that people name in their questions as the better one.
+Title and headings are positive for every embedder on every corpus, and none of the 96 intervals lies below zero. On the two small sets, the intervals are too wide for most gains to count. At the end of the day, no tag set is good enough to become a default, and `prefix_fields` stays empty until you set it. We recommend title and headings as a cheap first try when a corpus has no other metadata, and the metadata that people name in their questions as the better one.
 
 Embedding the texts takes at most 12% longer with the default static model for these tag sets. A sentence written by a model takes 17% to 21% longer, as the next layer shows.
 

@@ -43,7 +43,7 @@ def tagged_store(tmp_path, tagged_folder):
     settings = Settings(
         db_path=str(tmp_path / "tagged.duckdb"),
         backend="hashing",
-        tag_fields=[*PRODUCT_TAGS, "audience: $.audience[*]"],
+        prefix_fields=[*PRODUCT_TAGS, "audience: $.audience[*]"],
     )
     store = VectorStore(settings=settings)
     index_folder(store, tagged_folder)

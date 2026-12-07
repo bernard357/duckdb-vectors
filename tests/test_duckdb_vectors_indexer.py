@@ -372,7 +372,7 @@ def _tagged_store(tmp_path):
     settings = Settings(
         db_path=str(tmp_path / "idx.duckdb"),
         backend="hashing",
-        tag_fields=["context: $.retrieval.context"],
+        prefix_fields=["context: $.retrieval.context"],
     )
     return VectorStore(settings=settings)
 

@@ -13,6 +13,8 @@ from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
+    PREFIX_FIELDS_OPTION,
+    SUFFIX_FIELDS_OPTION,
     WORK_OPTION,
     OutputFormat,
     annotation_model,
@@ -86,9 +88,8 @@ def generate_questions(
 
     --local N writes questions from single passages; --contextual N from
     near-identical passages of different pages, so that only the page context
-    tells them apart; --footnote N from a passage and the footnote that it calls,
-    cut with `footnotes: keep` whatever the manifest says. Build the questions
-    before you write any tag or context.
+    tells them apart; --footnote N from a passage and the footnote that it
+    calls. Build the questions before you write any tag or context.
     """
     from duckdb_vectors.evaluation import validation as v
     from duckdb_vectors.evaluation.support import chunk_folder
@@ -103,7 +104,6 @@ def generate_questions(
     v.set_min_words(min_words)
     with usage_errors():
         chunking = chunking_of(ctx)
-        keep_notes = chunking.model_copy(update={"footnotes": "keep"})
         chunks = chunk_folder(pages, chunking.spec())
         generator = Model(spec, attributes=attributes)
         cache = AnswerCache(folder / "cache" / "validation", generator.usage)
@@ -127,7 +127,7 @@ def generate_questions(
             reports["footnote"] = v.generate_footnote(
                 validation,
                 pages,
-                chunk_folder(pages, keep_notes.spec()),
+                chunks,
                 generator,
                 cache,
                 footnote,
@@ -211,9 +211,8 @@ def pool_passages(
         "--system",
         help="Embeddings model of a search system. Repeat for several.",
     ),
-    tag_fields: list[str] | None = typer.Option(
-        None, "--tag-field", help="Tag of a tagged system, as 'label: $.path'."
-    ),
+    prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
+    suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
     depth: int = typer.Option(20, "--depth", help="Passages collected per system."),
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
@@ -223,13 +222,22 @@ def pool_passages(
     from duckdb_vectors.evaluation.support import chunk_folder
 
     folder, validation = _load(ctx, work, "questions")
-    settings = settings_for(ctx, tag_fields=tag_fields)
+    settings = settings_for(
+        ctx, prefix_fields=prefix_fields, suffix_fields=suffix_fields
+    )
     systems = list(system or []) or (
         [settings.backend] if state_of(ctx).manifest() else list(v.DEFAULT_BACKENDS)
     )
     with usage_errors():
         chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
-        report = v.pool(validation, chunks, systems, settings.tag_fields, depth)
+        report = v.pool(
+            validation,
+            chunks,
+            systems,
+            settings.prefix_fields,
+            depth,
+            settings.suffix_fields,
+        )
     v.save_set(folder, validation)
     emit(report, output)
 

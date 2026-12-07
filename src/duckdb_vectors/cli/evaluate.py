@@ -1,4 +1,4 @@
-"""``evaluate-retrieval``: score retrieval with and without the tags."""
+"""``evaluate-retrieval``: score one projection scenario against the baseline."""
 
 from pathlib import Path
 
@@ -6,8 +6,11 @@ import typer
 
 from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
+    BM25_OPTION,
     EMBEDDINGS_OPTION,
     OUTPUT_OPTION,
+    PREFIX_FIELDS_OPTION,
+    SUFFIX_FIELDS_OPTION,
     WORK_OPTION,
     OutputFormat,
     chunking_of,
@@ -20,21 +23,25 @@ from duckdb_vectors.cli._common import (
 )
 
 
+def scenario_name(manifest: Path | None, flags: bool) -> str:
+    """The name of a scenario: the manifest stem, ``+flags`` when flags change it.
+
+    With no manifest the name is ``flags``. The leading dot of
+    ``.duckdb-vectors.yaml`` is dropped.
+    """
+    if manifest is None:
+        return "flags"
+    stem = manifest.name.removesuffix(".yaml").removesuffix(".yml").lstrip(".")
+    return f"{stem}+flags" if flags else stem
+
+
 @app.command("evaluate-retrieval")
 def evaluate_retrieval(
     ctx: typer.Context,
     embeddings: str | None = EMBEDDINGS_OPTION,
-    tags: list[str] | None = typer.Option(
-        None, "--tags", help="An extra tag set, as NAME=spec;spec. Repeat."
-    ),
-    free_tags: bool = typer.Option(
-        False,
-        "--free-tags",
-        help="Add the tag sets T, H, P, TH and TH<NAME> from the reserved keys.",
-    ),
-    placements: list[str] | None = typer.Option(
-        None, "--placements", help="embedding, bm25 or both (default: all three)."
-    ),
+    prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
+    suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
+    bm25: bool | None = BM25_OPTION,
     index_dir: Path | None = typer.Option(
         None, "--index-dir", help="Keep one index per model and condition here."
     ),
@@ -48,12 +55,14 @@ def evaluate_retrieval(
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
-    """Score retrieval with and without the tags, on the judged questions.
+    """Score one scenario against the baseline, on the judged questions.
 
-    The baseline has no tags. Each tag set, and the tags.fields of the manifest,
-    is measured in the embedding, in the keyword index and in both, and compared
-    with the baseline per stratum, with a 95% paired bootstrap interval. Results
-    go to results/ in the work folder.
+    A scenario is the projection that `index` would use: prefix.fields,
+    suffix.fields and bm25, from the flags, the environment, then the manifest
+    given with --manifest. The baseline projects nothing. The scenario is
+    compared with it per stratum, with a 95% paired bootstrap interval. Results
+    go to results/ in the work folder, named after the manifest; compare two
+    scenarios with compare-results.
     """
     from duckdb_vectors.evaluation import evaluate as ev
 
@@ -66,25 +75,34 @@ def evaluate_retrieval(
             "`duckdb-vectors import-questions FILE`, then `split-questions`, "
             "`pool-passages` and `judge-passages`"
         )
-    settings = settings_for(ctx, embeddings=embeddings)
-    chosen = tuple(placements or ev.PLACEMENTS)
-    if not set(chosen) <= set(ev.PLACEMENTS):
-        raise typer.BadParameter(f"--placements takes {', '.join(ev.PLACEMENTS)}")
+    settings = settings_for(
+        ctx,
+        embeddings=embeddings,
+        prefix_fields=prefix_fields,
+        suffix_fields=suffix_fields,
+        bm25=bm25,
+    )
+    scenario = ev.Scenario(
+        name=scenario_name(
+            settings.manifest.path if settings.manifest else None,
+            bool(prefix_fields or suffix_fields or bm25 is not None),
+        ),
+        prefix_fields=settings.prefix_fields,
+        suffix_fields=settings.suffix_fields,
+        bm25=settings.bm25,
+    )
     with usage_errors():
         report, path = ev.evaluate_retrieval(
             pages_of(ctx),
             folder,
             settings.backend,
-            tag_specs=list(tags or []),
-            free_tags=free_tags,
+            scenario=scenario,
             split=split,
             strata=list(strata) if strata else None,
             top_k=tuple(top_k) if top_k else ev.DEFAULT_KS,
-            placements=chosen,
             index_dir=index_dir,
             time_embedding=time_embedding,
             results=results,
-            manifest_fields=settings.tag_fields,
             chunker_spec=chunking_of(ctx).spec(),
         )
     say(ev.summary(report))
@@ -93,6 +111,7 @@ def evaluate_retrieval(
             "results": str(path),
             "queries": report["queries"],
             "split": split,
+            "scenario": scenario.name,
             "git": report["git"],
         },
         output,

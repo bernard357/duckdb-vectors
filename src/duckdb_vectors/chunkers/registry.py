@@ -3,9 +3,9 @@
 A chunker string is either a bare name (``"markdown"``) or a ``name:variant``
 pair. Factories are registered by name; the variant (the part after the first
 colon) is passed through to the factory. The markdown chunker reads options
-from it, such as ``markdown:footnotes=attach,note_words=40``, and the composite
-passes its own variant to the markdown chunker, so
-``composite:footnotes=attach`` attaches footnotes in a mixed folder.
+from it, such as ``markdown:max_depth=5``, and the composite passes its own
+variant to the markdown chunker, so ``composite:max_depth=5`` cuts Markdown
+pages at H5 in a mixed folder.
 
 Contributors add their own splitters by calling :func:`register_chunker` with a
 factory, keeping the core free of heavy dependencies.

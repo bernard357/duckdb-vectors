@@ -8,13 +8,14 @@ import typer
 from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
     BACKEND_ALIAS,
+    BM25_OPTION,
     DATABASE_OPTION,
     DB_ALIAS,
     EMBEDDINGS_OPTION,
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
-    TAG_BM25_OPTION,
-    TAG_FIELDS_OPTION,
+    PREFIX_FIELDS_OPTION,
+    SUFFIX_FIELDS_OPTION,
     OutputFormat,
     chunking_of,
     emit,
@@ -52,7 +53,9 @@ def _database_status(settings: Settings, with_sources: bool) -> dict:
             {
                 "dimensions": store.dimensions,
                 "chunks": len(chunks),
-                "tag_fields": settings.tag_fields,
+                "prefix_fields": settings.prefix_fields,
+                "suffix_fields": settings.suffix_fields,
+                "bm25": settings.bm25,
             }
         )
         block["indexed_pages"] = len(sources)
@@ -190,8 +193,9 @@ def index(
         "--recursive/--no-recursive",
         help="Recurse into sub-folders (default: the manifest, else off).",
     ),
-    tag_fields: list[str] | None = TAG_FIELDS_OPTION,
-    tag_bm25: bool | None = TAG_BM25_OPTION,
+    prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
+    suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
+    bm25: bool | None = BM25_OPTION,
     no_batch: bool = NO_BATCH_OPTION,
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -208,7 +212,12 @@ def index(
     from duckdb_vectors.store import VectorStore
 
     settings = settings_for(
-        ctx, first(database, db), first(embeddings, backend), tag_fields, tag_bm25
+        ctx,
+        first(database, db),
+        first(embeddings, backend),
+        prefix_fields,
+        suffix_fields,
+        bm25,
     )
     chunker = resolve_chunker(chunking_of(ctx).spec())
     manifest = state_of(ctx).manifest()
@@ -302,7 +311,8 @@ def tags(
     ctx: typer.Context,
     database: str | None = DATABASE_OPTION,
     embeddings: str | None = EMBEDDINGS_OPTION,
-    tag_fields: list[str] | None = TAG_FIELDS_OPTION,
+    prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
+    suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
     queries: str | None = typer.Option(
         None,
         "--queries",
@@ -317,7 +327,8 @@ def tags(
     Reports, for each tag, its coverage, cardinality, entropy, documents per
     value and embedding separation, with an effective or decorative verdict.
     With --queries the verdict also checks that queries use the tag's values.
-    Tags come from --tag-field, DUCKDB_VECTORS_TAG_FIELDS or the manifest.
+    Tags come from --prefix-field and --suffix-field, the environment or the
+    manifest.
     """
 
     from duckdb_vectors.store import VectorStore
@@ -328,7 +339,11 @@ def tags(
         with open(queries, encoding="utf-8") as handle:
             sample = [line.strip() for line in handle if line.strip()]
     settings = settings_for(
-        ctx, first(database, db), first(embeddings, backend), tag_fields
+        ctx,
+        first(database, db),
+        first(embeddings, backend),
+        prefix_fields,
+        suffix_fields,
     )
     store = VectorStore(settings=settings)
     try:
@@ -389,7 +404,8 @@ def report(
             "backend": store.settings.backend,
             "dimensions": store.dimensions,
             "chunks": len(chunks),
-            "tag_fields": store.settings.tag_fields,
+            "prefix_fields": store.settings.prefix_fields,
+            "suffix_fields": store.settings.suffix_fields,
             "sources": sources,
         }
     finally:

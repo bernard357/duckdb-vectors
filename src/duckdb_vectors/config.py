@@ -25,6 +25,7 @@ DEFAULT_BACKEND = DEFAULT_EMBEDDINGS
 DEFAULT_LOCK_TIMEOUT = 10.0
 DEFAULT_TOP_K = 20
 _TRUE = {"1", "true", "yes", "on"}
+FIELD_KEYS = ("prefix_fields", "suffix_fields")
 
 # Each overridable key: its environment variables (first one wins, the others are
 # deprecated aliases), its manifest key path, and its default.
@@ -34,8 +35,9 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "work": (("WORK",), "work", ".duckdb-vectors"),
     "embeddings": (("EMBEDDINGS", "BACKEND"), "embeddings.model", DEFAULT_BACKEND),
     "top_k": (("TOP_K",), "top_k", DEFAULT_TOP_K),
-    "tag_fields": (("TAG_FIELDS",), "tags.fields", []),
-    "tag_bm25": (("TAG_BM25",), "tags.bm25", False),
+    "prefix_fields": (("PREFIX_FIELDS",), "prefix.fields", []),
+    "suffix_fields": (("SUFFIX_FIELDS",), "suffix.fields", []),
+    "bm25": (("BM25",), "bm25", False),
     "annotation_model": (("ANNOTATION_MODEL",), "annotation.model", None),
 }
 
@@ -73,9 +75,9 @@ def _manifest_value(manifest: Manifest | None, key_path: str) -> Any:
 def _coerce(key: str, raw: str) -> Any:
     if key == "top_k":
         return int(raw)
-    if key == "tag_bm25":
+    if key == "bm25":
         return raw.strip().lower() in _TRUE
-    if key == "tag_fields":
+    if key in FIELD_KEYS:
         return [f"{f.label}: {f.path}" for f in parse_tag_fields(raw)]
     return raw
 
@@ -105,19 +107,19 @@ def _resolve_lock_timeout(lock_timeout: float | None) -> float:
     return float(raw) if raw else DEFAULT_LOCK_TIMEOUT
 
 
-def _resolve_tag_fields(
-    tag_fields: list[str] | str | None, manifest: Manifest | None
+def _resolve_fields(
+    key: str, fields: list[str] | str | None, manifest: Manifest | None
 ) -> list[str]:
-    """Return the explicit tag specs, else the environment, else the manifest.
+    """Return the explicit field specs, else the environment, else the manifest.
 
-    Each spec is validated, so a malformed value fails when settings are built
-    instead of at the first indexed chunk. The environment variable separates
-    specs with ``;``.
+    ``key`` is ``prefix_fields`` or ``suffix_fields``. Each spec is validated,
+    so a malformed value fails when settings are built instead of at the first
+    indexed chunk. The environment variable separates specs with ``;``.
     """
-    if tag_fields is not None:
-        fields = parse_tag_fields(tag_fields)
-        return [f"{field.label}: {field.path}" for field in fields]
-    return list(resolve_setting("tag_fields", None, manifest).value)
+    if fields is not None:
+        parsed = parse_tag_fields(fields)
+        return [f"{field.label}: {field.path}" for field in parsed]
+    return list(resolve_setting(key, None, manifest).value)
 
 
 class Settings(BaseModel):
@@ -129,11 +131,12 @@ class Settings(BaseModel):
     embeddings model string, such as ``local:BAAI/bge-small-en-v1.5``.
     ``lock_timeout`` bounds how many seconds the store waits for another
     process to release the database file before giving up. ``top_k`` is how
-    many results a search returns when the caller does not say. ``tag_fields``
-    is the ordered list of ``label: $.path`` tags embedded with each chunk (empty
-    means tagging is off), and ``tag_bm25`` also matches those tags in keyword
-    search. ``embedder_attributes`` are the provider attributes of the manifest
-    that the embeddings model uses.
+    many results a search returns when the caller does not say.
+    ``prefix_fields`` and ``suffix_fields`` are the ordered ``label: $.path``
+    fields embedded before and after each chunk (both empty means no
+    projection), and ``bm25`` also matches them in keyword search.
+    ``embedder_attributes`` are the provider attributes of the manifest that
+    the embeddings model uses.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -144,8 +147,9 @@ class Settings(BaseModel):
     text_sql: str | None = None
     lock_timeout: float = DEFAULT_LOCK_TIMEOUT
     top_k: int = DEFAULT_TOP_K
-    tag_fields: list[str] = []
-    tag_bm25: bool = False
+    prefix_fields: list[str] = []
+    suffix_fields: list[str] = []
+    bm25: bool = False
     embedder_attributes: dict[str, str] = {}
     manifest: Manifest | None = Field(default=None, exclude=True)
 
@@ -157,8 +161,9 @@ class Settings(BaseModel):
         text_sql: str | None = None,
         lock_timeout: float | None = None,
         top_k: int | None = None,
-        tag_fields: list[str] | str | None = None,
-        tag_bm25: bool | None = None,
+        prefix_fields: list[str] | str | None = None,
+        suffix_fields: list[str] | str | None = None,
+        bm25: bool | None = None,
         embeddings: str | None = None,
         manifest: Manifest | str | os.PathLike[str] | None = None,
     ) -> None:
@@ -177,8 +182,9 @@ class Settings(BaseModel):
             text_sql=text_sql or _env("TEXT_SQL"),
             lock_timeout=_resolve_lock_timeout(lock_timeout),
             top_k=resolve_setting("top_k", top_k, manifest).value,
-            tag_fields=_resolve_tag_fields(tag_fields, manifest),
-            tag_bm25=resolve_setting("tag_bm25", tag_bm25, manifest).value,
+            prefix_fields=_resolve_fields("prefix_fields", prefix_fields, manifest),
+            suffix_fields=_resolve_fields("suffix_fields", suffix_fields, manifest),
+            bm25=resolve_setting("bm25", bm25, manifest).value,
             embedder_attributes=attributes,
             manifest=manifest,
         )

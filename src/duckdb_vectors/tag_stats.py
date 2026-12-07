@@ -47,7 +47,7 @@ from duckdb_vectors.tagging import (
     TagField,
     parse_tag_fields,
     project_many,
-    tagged_text,
+    projected_text,
 )
 
 # Provisional verdict thresholds (see the module docstring).
@@ -299,7 +299,7 @@ def _overflow_warning(
     over = sum(
         1
         for chunk, chunk_tags in zip(chunks, tags, strict=True)
-        if len(tagged_text(chunk.text, chunk_tags)) / _CHARS_PER_TOKEN > window
+        if len(projected_text(chunk.text, chunk_tags, [])) / _CHARS_PER_TOKEN > window
     )
     if not over:
         return []
@@ -318,15 +318,19 @@ def compute_tag_report(
 ) -> TagsReport:
     """Measure every tag over the chunks of ``store``.
 
-    ``fields`` defaults to ``store.settings.tag_fields``. Embeds the corpus once
+    ``fields`` defaults to the prefix and suffix fields of ``store.settings``,
+    each measured in front of the chunk. Embeds the corpus once
     without tags and once per tag with that tag alone, using the store's own
     embedder. With ``queries``, also measures how often they mention each tag's
     values and decides on that. Raises ``ValueError`` when no tag is declared.
     """
-    parsed = parse_tag_fields(store.settings.tag_fields if fields is None else fields)
+    if fields is None:
+        fields = [*store.settings.prefix_fields, *store.settings.suffix_fields]
+    parsed = parse_tag_fields(fields)
     if not parsed:
         raise ValueError(
-            "No tags declared: pass --tag-field or set DUCKDB_VECTORS_TAG_FIELDS."
+            "No tags declared: pass --prefix-field or --suffix-field, or set "
+            "prefix.fields or suffix.fields in the manifest."
         )
     chunks = store.list_vectors()
     documents, tags = _document_values(chunks, parsed)
@@ -358,7 +362,7 @@ def compute_tag_report(
         if chunks and covered:
             single = project_many([chunk.metadata for chunk in chunks], [field])
             texts = [
-                tagged_text(chunk.text, chunk_tags)
+                projected_text(chunk.text, chunk_tags, [])
                 for chunk, chunk_tags in zip(chunks, single, strict=True)
             ]
             vectors = store.embedder.embed(texts)

@@ -7,6 +7,8 @@ description: "The published results and our own measurements of tagged retrieval
 This page records measurements. It is not required reading: the [tags reference](tags-reference) defines the concepts, and the [troubleshooting procedure](troubleshoot-retrieval-procedure) tells what to do.
 :::
 
+These runs used `--tag-field`, `--tag-bm25` and `--tags`. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) renamed them to `--prefix-field`, `--suffix-field` and `--bm25`, and replaced the tag sets of `evaluate-retrieval` with scenario manifests.
+
 The measurements of tagged retrieval, from the published work to our own runs, with every figure and its interval. The sections keep their order, because each one builds on the questions and the baselines of the previous one.
 
 ## Where are the results of tagged retrieval?

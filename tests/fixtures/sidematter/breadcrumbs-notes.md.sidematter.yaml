@@ -1,0 +1,7 @@
+sections:
+  owned-breadcrumbs/retries:
+    breadcrumbs: Stale value
+    retrieval:
+      context: How retries work in this guide.
+  owned-breadcrumbs/setup:
+    breadcrumbs: Stale value that the front matter owns

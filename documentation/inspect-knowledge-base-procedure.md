@@ -17,11 +17,11 @@ This sub-procedure details [step 5 of the build procedure](build-knowledge-base-
 The `status` verb counts the chunks and, with `--sources`, lists the sources. Declare the tags in the environment to see what the current settings expect:
 
 ```shell
-$ DUCKDB_VECTORS_TAG_FIELDS="product: $.product.name; audience: $.audience[*]" \
+$ DUCKDB_VECTORS_PREFIX_FIELDS="product: $.product.name; audience: $.audience[*]" \
     duckdb-vectors status --database knowledge.duckdb
 ```
 
-Check that every page you expect is among the `sources`, that the number of `chunks` is plausible for the volume of text, and that `tag_fields` shows the tags you meant. A page that is missing was not transcoded, or sits outside the folder that you indexed.
+Check that every page you expect is among the `sources`, that the number of `chunks` is plausible for the volume of text, and that `prefix_fields` shows the tags you meant. A page that is missing was not transcoded, or sits outside the folder that you indexed.
 
 ## Step 2: check the coverage of tags
 
@@ -43,7 +43,7 @@ rows = con.sql(
 print(rows)
 ```
 
-The `metadata` column holds the front matter of each page as JSON, with section metadata merged in, so any path that you give to `--tag-field` works here too. List the pages that lack the tag, and fill in their front matter or leave them out on purpose:
+The `metadata` column holds the front matter of each page as JSON, with section metadata merged in, so any path that you give to `--prefix-field` works here too. List the pages that lack the tag, and fill in their front matter or leave them out on purpose:
 
 ```sql
 SELECT DISTINCT source
@@ -82,8 +82,8 @@ The `tags` verb computes the figures of every declared tag over the whole index,
 
 ```shell
 $ duckdb-vectors tags --database knowledge.duckdb \
-    --tag-field "product: $.product.name" \
-    --tag-field "kind: $.kind" \
+    --prefix-field "product: $.product.name" \
+    --prefix-field "kind: $.kind" \
     --queries my-queries.txt
 ```
 
@@ -114,7 +114,7 @@ $ duckdb-vectors search "how do we roll back a release?" \
 Each hit carries the raw chunk, its metadata, a `score`, and its rank in the vector search (`vector_rank`) and in the keyword search (`text_rank`). Check three things:
 
 - The right passage is among the first hits. If not, note the question, because it is a test case for the next iteration.
-- A hit that comes from the keyword search only (no `vector_rank`) shows that an exact term did the work. If tags were meant to do it, check that you indexed with `--tag-bm25`.
+- A hit that comes from the keyword search only (no `vector_rank`) shows that an exact term did the work. If tags were meant to do it, check that you indexed with `--bm25`.
 - Two near-identical passages from different pages are told apart. This is what tags are for. If the wrong one comes first, the tag that separates them is missing or too weak.
 
 To compare two tag sets on the same pages, index each in its own file, and run the same questions on both:
@@ -122,7 +122,7 @@ To compare two tag sets on the same pages, index each in its own file, and run t
 ```shell
 $ duckdb-vectors index ./pages --recursive --database plain.duckdb
 $ duckdb-vectors index ./pages --recursive --database tagged.duckdb \
-    --tag-field "product: $.product.name" --tag-bm25
+    --prefix-field "product: $.product.name" --bm25
 $ duckdb-vectors search "refund window for the enterprise plan" --database plain.duckdb --top-k 3
 $ duckdb-vectors search "refund window for the enterprise plan" --database tagged.duckdb --top-k 3
 ```

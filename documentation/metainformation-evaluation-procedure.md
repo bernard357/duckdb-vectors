@@ -7,6 +7,10 @@ description: "Run the free tags experiment: tags written by a model compared wit
 This page records measurements. It is not required reading: you can use the package without it.
 :::
 
+::: warning
+This record ran before [issue #108](https://github.com/bernard357/duckdb-vectors/issues/108). Its commands use `--free-tags`, `--placements` and `--tags`, and the reserved key `section.headings`, which were removed. To run a condition today, write it as a scenario manifest and pass it with `--manifest`, as in the [evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants); `breadcrumbs` replaces `section.headings`.
+:::
+
 This procedure measures whether the metainformation that every knowledge base already has improves retrieval: the title of a page, the chain of headings of a section, the path of a file, and the front matter that people wrote. No language model writes these tags and none runs at indexing time. The result decides whether `duckdb-vectors` projects some of them by default, so that a new user gets part of the gain of [tagged retrieval](tags-reference) with no configuration.
 
 It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants) and uses its scripts.
@@ -107,7 +111,7 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/free-test-*.
     --conditions T:both H:both P:both TH:both F:both THF:both C:both THC:both
 ```
 
-The script prints a table per corpus, then one line per condition: `default` or `no default`, the number of models with a gain, the number of counted losses, and the growth of the time to embed. Change the default of `tag_fields` in `src/duckdb_vectors/config.py` only for a condition that says `default`.
+The script prints a table per corpus, then one line per condition: `default` or `no default`, the number of models with a gain, the number of counted losses, and the growth of the time to embed. Change the default of `prefix_fields` in `src/duckdb_vectors/config.py` only for a condition that says `default`.
 
 ## Where do the numbers come from?
 

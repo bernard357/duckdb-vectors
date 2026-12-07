@@ -7,10 +7,10 @@ users meet one dialect. DuckDB supports the common subset (member, index,
 wildcard, recursive descent), not RFC 9535 filter expressions.
 
 The projection is deterministic and needs no language model. Only the text that
-is embedded changes: :func:`tagged_text` puts the tags in front of the chunk
-text, while the stored ``Chunk.text`` stays raw. There is deliberately no cap on
-the prefix length, because truncating would silently drop tags the knowledge
-manager chose.
+is embedded changes: :func:`projected_text` puts the prefix tags before the
+chunk text and the suffix tags after it, while the stored ``Chunk.text`` stays
+raw. There is deliberately no cap on the length of a block, because truncating
+would silently drop tags the knowledge manager chose.
 """
 
 import json
@@ -50,7 +50,7 @@ def parse_tag_field(spec: str) -> TagField:
 def parse_tag_fields(specs: str | Iterable[str] | None) -> list[TagField]:
     """Parse an ordered list of tag specs, or one ``;``-separated string.
 
-    The string form is what ``DUCKDB_VECTORS_TAG_FIELDS`` carries. Blank items
+    The string form is what ``DUCKDB_VECTORS_PREFIX_FIELDS`` carries. Blank items
     are ignored, and ``None`` means no tags.
     """
     if specs is None:
@@ -68,18 +68,14 @@ def _join(value: object) -> str:
     return str(value)
 
 
-def project_many(
-    metadatas: list[dict], fields: list[TagField]
-) -> list[list[tuple[str, str]]]:
-    """Project the tags of every metadata dict, in input order.
+def _values(metadatas: list[dict], fields: list[TagField]) -> list[list[str]]:
+    """The value of every field for every metadata dict, ``""`` when none.
 
-    Returns, for each metadata dict, the ``(label, value)`` pairs in the order
-    of ``fields``. A tag whose path finds nothing, or only empty values, is
-    left out. Identical metadata is evaluated once, and each field runs as one
-    DuckDB statement over all distinct metadata.
+    Identical metadata is evaluated once, and each field runs as one DuckDB
+    statement over all distinct metadata.
     """
     if not fields or not metadatas:
-        return [[] for _ in metadatas]
+        return [["" for _ in fields] for _ in metadatas]
     documents = [json.dumps(metadata, sort_keys=True) for metadata in metadatas]
     unique = list(dict.fromkeys(documents))
     con = duckdb.connect()
@@ -96,17 +92,27 @@ def project_many(
     finally:
         con.close()
     index = {document: position for position, document in enumerate(unique)}
-    result: list[list[tuple[str, str]]] = []
-    for document in documents:
-        position = index[document]
-        result.append(
-            [
-                (field.label, column[position])
-                for field, column in zip(fields, columns, strict=True)
-                if column[position]
-            ]
-        )
-    return result
+    return [[column[index[document]] for column in columns] for document in documents]
+
+
+def _pairs(fields: list[TagField], values: list[str]) -> list[tuple[str, str]]:
+    return [
+        (field.label, value)
+        for field, value in zip(fields, values, strict=True)
+        if value
+    ]
+
+
+def project_many(
+    metadatas: list[dict], fields: list[TagField]
+) -> list[list[tuple[str, str]]]:
+    """Project the tags of every metadata dict, in input order.
+
+    Returns, for each metadata dict, the ``(label, value)`` pairs in the order
+    of ``fields``. A tag whose path finds nothing, or only empty values, is
+    left out.
+    """
+    return [_pairs(fields, values) for values in _values(metadatas, fields)]
 
 
 def project_tags(metadata: dict, fields: list[TagField]) -> list[tuple[str, str]]:
@@ -114,16 +120,42 @@ def project_tags(metadata: dict, fields: list[TagField]) -> list[tuple[str, str]
     return project_many([metadata], fields)[0]
 
 
-def tag_prefix(tags: list[tuple[str, str]]) -> str:
-    """Render tags as one ``label: value`` line each; empty for no tags."""
-    return "\n".join(f"{label}: {value}" for label, value in tags)
+def project_placed(
+    metadatas: list[dict], prefix: list[TagField], suffix: list[TagField]
+) -> tuple[list[list[tuple[str, str]]], list[list[tuple[str, str]]]]:
+    """Project the prefix and the suffix fields of every metadata dict.
 
-
-def tagged_text(text: str, tags: list[tuple[str, str]]) -> str:
-    """Return the text to embed: a ``label: value`` line per tag, a blank line,
-    then the chunk text. With no tags the text is returned unchanged, so a
-    corpus without tagging embeds exactly what it always did.
+    Both lists go through one JSONPath pass; returns the prefix tags and the
+    suffix tags, each in input order.
     """
-    if not tags:
-        return text
-    return f"{tag_prefix(tags)}\n\n{text}"
+    rows = _values(metadatas, [*prefix, *suffix])
+    cut = len(prefix)
+    return (
+        [_pairs(prefix, values[:cut]) for values in rows],
+        [_pairs(suffix, values[cut:]) for values in rows],
+    )
+
+
+def render_block(tags: list[tuple[str, str]]) -> str:
+    """Render tags as ``label: value`` lines; empty for no tags.
+
+    A multi-line value starts after its label and goes on in lines indented by
+    two spaces, so each line of a block still reads as part of its tag.
+    """
+    lines = []
+    for label, value in tags:
+        first, *rest = value.split("\n")
+        lines.append(f"{label}: {first}")
+        lines.extend(f"  {line}" for line in rest)
+    return "\n".join(lines)
+
+
+def projected_text(
+    text: str, prefix: list[tuple[str, str]], suffix: list[tuple[str, str]]
+) -> str:
+    """Return the text to embed: the prefix block, a blank line, the chunk text,
+    a blank line, then the suffix block. An empty block is left out with its
+    blank line, so a corpus with no projection embeds the chunk text alone.
+    """
+    parts = [render_block(prefix), text, render_block(suffix)]
+    return "\n\n".join(part for part in parts if part)

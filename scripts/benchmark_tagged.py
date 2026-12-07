@@ -124,15 +124,9 @@ def reference_of(condition: str) -> str | None:
 
 def embedded_texts(store: VectorStore, chunks: list, plan: Plan) -> list[str]:
     """The text each chunk is embedded as under ``plan``."""
-    if plan.embed == "prefix":
-        return store.embedded_texts(chunks)
-    if plan.embed == "suffix":
-        prefixes = store.tag_prefixes(chunks)
-        return [
-            f"{chunk.text}\n\n{prefix}" if prefix else chunk.text
-            for chunk, prefix in zip(chunks, prefixes, strict=True)
-        ]
-    return [chunk.text for chunk in chunks]
+    if plan.embed == "raw":
+        return [chunk.text for chunk in chunks]
+    return store.embedded_texts(chunks)
 
 
 def cold_embed_ms(store: VectorStore, chunks: list, plan: Plan, backend: str) -> float:
@@ -178,8 +172,9 @@ def build_store(
     settings = Settings(
         db_path=str(db_path),
         backend=backend,
-        tag_fields=plan.tag_fields,
-        tag_bm25=plan.bm25,
+        prefix_fields=plan.tag_fields if plan.embed != "suffix" else [],
+        suffix_fields=plan.tag_fields if plan.embed == "suffix" else [],
+        bm25=plan.bm25,
     )
     store = VectorStore(settings=settings, embedder=embedder)
     chunks = dataset.chunks

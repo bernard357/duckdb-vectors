@@ -89,7 +89,7 @@ def test_no_frontmatter_yields_only_the_reserved_keys():
     chunks = MarkdownChunker().chunk(SAMPLE, "doc.md")
     assert chunks
     for chunk in chunks:
-        assert set(chunk.metadata) == {"section_path", "document", "section"}
+        assert set(chunk.metadata) == {"section_path", "document"}
 
 
 def test_malformed_frontmatter_does_not_raise():
@@ -97,7 +97,7 @@ def test_malformed_frontmatter_does_not_raise():
     chunks = MarkdownChunker().chunk(text, "doc.md")
     assert chunks
     for chunk in chunks:
-        assert set(chunk.metadata) == {"section_path", "document", "section"}
+        assert set(chunk.metadata) == {"section_path", "document"}
 
 
 def test_registry_round_trip():
@@ -604,28 +604,37 @@ def test_notes_trailer_follows_nested_calls_once_and_caps_words():
     assert notes_trailer("no call", "", footnotes, 2) == ""
 
 
-def test_the_markdown_chunker_rejects_bad_footnote_options():
-    with pytest.raises(ValueError, match="keep or attach"):
-        MarkdownChunker(footnotes="inline")
-    with pytest.raises(ValueError, match="positive"):
-        MarkdownChunker(note_words=0)
+def test_the_footnote_options_are_gone_and_name_their_replacement():
+    with pytest.raises(TypeError):
+        MarkdownChunker(footnotes="attach")  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match="suffix.fields"):
+        resolve_chunker("markdown:footnotes=attach")
+    with pytest.raises(ValueError, match="notes attribute"):
+        resolve_chunker("composite:note_words=40")
     with pytest.raises(ValueError, match="unknown markdown chunker option"):
         resolve_chunker("markdown:colour=blue")
 
 
-def test_the_composite_passes_footnote_options_to_the_markdown_chunker(tmp_path):
-    (tmp_path / "page.md").write_text(
-        FOOTNOTES.read_text(encoding="utf-8"), encoding="utf-8"
+def test_the_chunker_keeps_definitions_and_adds_no_trailer_nor_headings():
+    chunks = MarkdownChunker().chunk(
+        FOOTNOTES.read_text(encoding="utf-8"), "footnotes.md"
     )
-    keep = list(resolve_chunker("composite:footnotes=keep").chunk_folder(tmp_path))
-    attach = list(
-        resolve_chunker("composite:footnotes=attach,note_words=3").chunk_folder(
-            tmp_path
-        )
-    )
-    assert not any("\n\nNotes:\n" in c.text for c in keep)
-    assert any("\n\nNotes:\n[^shared]: notealpha quia eum" in c.text for c in attach)
-    assert len(attach) == len(keep) - 1
+    texts = "\n".join(chunk.text for chunk in chunks)
+    assert "[^shared]: notealpha" in texts
+    assert "[^head]: notedelta" in texts
+    assert "Notes:" not in texts
+    assert all("section" not in chunk.metadata for chunk in chunks)
+    paths = {chunk.metadata["section_path"] for chunk in chunks}
+    assert "footnote-edge-cases/notes" in paths
+
+
+def test_the_outline_gives_the_breadcrumbs_of_every_section():
+    text = "# A\n\nalpha.\n\n## B[^n]\n\nbeta.\n\n### C\n\ngamma.\n"
+    outline = MarkdownChunker(max_depth=2).outline(text)
+    assert [section.path for section in outline] == ["a", "a/bn"]
+    assert outline[1].breadcrumbs == ["A", "B"]
+    assert "C" in outline[1].body and "gamma." in outline[1].body
+    assert MarkdownChunker(max_depth=2).sections(text)[1][0] == "a/bn"
 
 
 def test_the_markdown_variant_sets_the_heading_depth():

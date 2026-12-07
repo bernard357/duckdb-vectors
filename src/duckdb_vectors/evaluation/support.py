@@ -89,18 +89,17 @@ def build_index(
     chunks: list[Chunk],
     db_path: Path,
     backend: str,
-    tag_fields: list[str] | None = None,
-    tag_bm25: bool = False,
+    prefix_fields: list[str] | None = None,
+    suffix_fields: list[str] | None = None,
+    bm25: bool = False,
     embedder: Any = None,
-    embed_tags: bool = True,
 ) -> Any:
     """Index ``chunks`` into a fresh store at ``db_path`` and reopen it.
 
-    The same write path as ``duckdb-vectors index``: tagged text is embedded and
-    fingerprinted, and the keyword index holds tags when ``tag_bm25`` is set.
-    ``embed_tags=False`` embeds the raw chunk text even with ``tag_fields``, to
-    put tags in the keyword index only. ``embedder`` lets several indexes share
-    one loaded (or caching) model.
+    The same write path as ``duckdb-vectors index``: the projected text is
+    embedded and fingerprinted, and the keyword index holds the projected
+    fields when ``bm25`` is set. ``embedder`` lets several indexes share one
+    loaded (or caching) model.
     """
     import datetime
 
@@ -111,11 +110,12 @@ def build_index(
     settings = Settings(
         db_path=str(db_path),
         backend=backend,
-        tag_fields=tag_fields or [],
-        tag_bm25=tag_bm25,
+        prefix_fields=prefix_fields or [],
+        suffix_fields=suffix_fields or [],
+        bm25=bm25,
     )
     store = VectorStore(settings=settings, embedder=embedder)
-    texts = store.embedded_texts(chunks) if embed_tags else [c.text for c in chunks]
+    texts = store.embedded_texts(chunks)
     vectors = store.embedder.embed(texts)
     rows = [
         (

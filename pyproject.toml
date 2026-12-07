@@ -158,6 +158,7 @@ markers = [
     "slow: tests that take more than 200ms",
     "model: downloads a real model; deselected by default",
     "wip: work in progress; run alone with make test-wip",
+    # FR tags name a requirement of the spec in the # Source line of the feature.
     "FR-001: requirement 1 of specs/103-footnote-chunking/spec.md",
     "FR-002: requirement 2 of specs/103-footnote-chunking/spec.md",
     "FR-003: requirement 3 of specs/103-footnote-chunking/spec.md",
@@ -169,6 +170,10 @@ markers = [
     "FR-009: requirement 9 of specs/103-footnote-chunking/spec.md",
     "FR-010: requirement 10 of specs/103-footnote-chunking/spec.md",
     "FR-011: requirement 11 of specs/103-footnote-chunking/spec.md",
+    "FR-012: requirement 12 of specs/108-section-attributes/spec.md",
+    "FR-013: requirement 13 of specs/108-section-attributes/spec.md",
+    "FR-014: requirement 14 of specs/108-section-attributes/spec.md",
+    "FR-015: requirement 15 of specs/108-section-attributes/spec.md",
 ]
 
 [tool.coverage.run]

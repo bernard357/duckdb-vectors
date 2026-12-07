@@ -33,14 +33,32 @@ A tag helps when its value is something a searcher says, or something that separ
 
 ## How are tags declared?
 
-Tagging is off by default, and an index built without it is the same as before. A tag is declared as a `label: $.path` pair, where the path is a JSONPath expression evaluated over the metadata of the document. The list of pairs is ordered, and the order is the order of the lines in the prefix. It is given to the indexer with `--tag-field`, to `Settings` as `tag_fields`, or in the environment as `DUCKDB_VECTORS_TAG_FIELDS`. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) shows the three forms.
+Tagging is off by default, and an index built without it is the same as before. A tag is declared as a `label: $.path` pair, where the path is a JSONPath expression evaluated over the metadata of the document. Each pair goes either before the chunk text, in the prefix, or after it, in the suffix:
+
+| Placement | Manifest key | Flag | `Settings` argument | Environment variable |
+| --- | --- | --- | --- | --- |
+| Before the text | `prefix.fields` | `--prefix-field` | `prefix_fields` | `DUCKDB_VECTORS_PREFIX_FIELDS` |
+| After the text | `suffix.fields` | `--suffix-field` | `suffix_fields` | `DUCKDB_VECTORS_SUFFIX_FIELDS` |
+
+Each list is ordered, and the order is the order of the lines in its block. A flag wins over the environment, which wins over the manifest. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) shows the forms.
+
+The embedded text is the prefix block, a blank line, the chunk text, a blank line and the suffix block. A block with no value is left out, with its blank line. A value of several lines, such as breadcrumbs or notes, keeps its first line after the label and puts each other line under it, indented by two spaces:
+
+```text
+breadcrumbs: Deployment runbook
+  Rollback
+
+To roll back a release, ...
+
+notes: [^canary]: The canary step runs on 5% of the hosts.
+```
 
 Four rules describe the behavior:
 
-- A tag whose path finds nothing in a document is left out of the prefix of that document.
-- Changing the list, or a value, embeds again only the chunks whose prefix changed. `add_texts` and `put_vectors` tag too, from the metadata that you pass.
-- By default the tags only change the embedding. `--tag-bm25`, or `DUCKDB_VECTORS_TAG_BM25=true`, also matches them in the exact-token keyword search.
-- The keyword index is built by the process that indexes, and a search follows whatever index the file holds. Indexing again with the other `--tag-bm25` setting rebuilds it, even when no page changed.
+- A tag whose path finds nothing in a document is left out of the block of that document.
+- Changing a list, a value or a placement embeds again only the chunks whose embedded text changed. `add_texts` and `put_vectors` tag too, from the metadata that you pass.
+- By default the tags only change the embedding. `--bm25`, `bm25: true` in the manifest, or `DUCKDB_VECTORS_BM25=true`, also matches the values of both blocks in the exact-token keyword search.
+- The keyword index is built by the process that indexes, and a search follows whatever index the file holds. Indexing again with the other `bm25` setting rebuilds it, even when no page changed.
 
 ## Which JSONPath expressions work?
 
@@ -78,7 +96,7 @@ The chunker merges each entry into the chunks of that section, so `$.retrieval.c
 
 ```shell
 $ duckdb-vectors index ./docs --recursive \
-    --tag-field "context: $.retrieval.context" --tag-bm25
+    --prefix-field "context: $.retrieval.context" --bm25
 ```
 
 A key is matched to a section after both are reduced to their letters and digits: `skill-md-only` finds `skill.md-only`, `duckdb-s3` finds `duckdbs3`, and `destroy-retain` finds `destroyretain`. This lets the sidematter producer keep its dashed spelling and the chunker keep its own slugs, without rewriting either. When both spellings are present, the exact key wins. A key that still matches no section is reported once per document, with a count of such keys, so a renamed heading does not fail silently.
@@ -101,7 +119,16 @@ sections:
       context: How to roll back a failed Cedar release, after the canary step.
 ```
 
-The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every `--tag-field` expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
+The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every field expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
+
+## How are breadcrumbs and notes derived?
+
+`duckdb-vectors annotate` writes two attributes for each section of a Markdown page, under its entry of `sections` in the sidematter, without a language model, on every run:
+
+- `breadcrumbs` holds the titles of the section and of its parent headings, one per line, from the top. A footnote call in a title is left out.
+- `notes` holds the footnotes that the section calls, one definition per line, in the order of their first call. A call in the heading comes first, and a note that calls another note brings that note too. A call with no definition, a definition that nothing calls and a `[^label]` in fenced code add nothing.
+
+The sections are those of the chunker, so `chunking.max_depth` sets them, and every window of a section shares its attributes. When the front matter already holds a value for a section, `annotate` does not write it to the sidematter, and the front matter wins. `annotate --check` reports a page whose stored attributes differ from what the page and `chunking.max_depth` give now. The chunk text keeps its calls and its definitions, so the notes reach the embedding only when a field projects them, for example `--suffix-field "notes: $.notes"`.
 
 ## Which keys are reserved?
 
@@ -115,9 +142,10 @@ Some keys of the metadata have a meaning for the chunkers and the scripts, so do
 | `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
 | `document.title` | Added by the Markdown and PDF chunkers | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. |
 | `document.path` | Added by every chunker | The path of the file relative to the indexed folder, without extension, with its separators. |
-| `section.headings` | Added by the Markdown chunker | The text of the headings of the section, from H1 down, joined with ` > `. It is the readable form of `section_path`. |
+| `breadcrumbs` | Entry of `sections`, written by `annotate` | The titles of the headings above the section and of its own heading, one per line, from the top. |
+| `notes` | Entry of `sections`, written by `annotate` | The GFM footnotes that the section calls, one `[^label]: text` per line, the calls of the heading first. |
 
-The names `document` and `section` are reserved: they win over a front matter key of the same name. For example, `--tag-field "title: $.document.title" --tag-field "where: $.section.headings"` puts the title and the position of each section in front of its text. A mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. The [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) reports which of these tags improve retrieval. The three keys added by the chunkers cost nothing to produce, and the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) shows how to use them as tags.
+The name `document` is reserved: it wins over a front matter key of the same name. For example, `--prefix-field "title: $.document.title" --prefix-field "breadcrumbs: $.breadcrumbs"` puts the title and the position of each section in front of its text. A mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. The [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) reports which of these tags improve retrieval. The keys added by the chunkers and by `annotate` cost nothing to produce, and the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) shows how to use them as tags.
 
 ## Who should write the tags?
 

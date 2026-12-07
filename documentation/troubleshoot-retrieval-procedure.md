@@ -31,7 +31,7 @@ $ duckdb-vectors search "what is the refund window for the enterprise plan?" \
     --database knowledge.duckdb --top-k 20
 ```
 
-Each hit carries the `source` of its page, the `title` of its section, the `text` of the chunk, and the `metadata` of the page, which includes `document.title` and `section.headings`. Two other attributes help to read the ranking: `vector_rank` and `text_rank` say where the embedding and the keyword search put the chunk. A `score` is an RRF value, higher is better, and it is not a probability.
+Each hit carries the `source` of its page, the `title` of its section, the `text` of the chunk, and the `metadata` of the page, which includes `document.title` and, once `annotate` has run, the `breadcrumbs` and `notes` of the section. Two other attributes help to read the ranking: `vector_rank` and `text_rank` say where the embedding and the keyword search put the chunk. A `score` is an RRF value, higher is better, and it is not a probability.
 
 For each question, answer these checks, in this order:
 
@@ -52,7 +52,7 @@ The first symptom is the common one. Chunking removes the context of a passage: 
 
 For the second symptom, the document is found, but its sections look alike. The title of a section and the chain of its headings are already in the metadata of every chunk, so they cost nothing to project. Where the headings are too thin, a model can write a sentence that situates each section in its page.
 
-Results that change after a rebuild have an explanation that you can check with `status`: the `embeddings` model, the declared `tag_fields` and the number of `chunks`. Changing the embeddings model, the tags, or the setting `--tag-bm25` changes the vectors or the keyword index, hence the ranking. A search follows whatever index the file holds. Index again with the same settings, and the hits should be the same.
+Results that change after a rebuild have an explanation that you can check with `status`: the `embeddings` model, the declared `prefix_fields` and the number of `chunks`. Changing the embeddings model, the tags, or the setting `--bm25` changes the vectors or the keyword index, hence the ranking. A search follows whatever index the file holds. Index again with the same settings, and the hits should be the same.
 
 ## When tags are not the answer
 

@@ -15,8 +15,10 @@ from duckdb_vectors.tagging import (
     parse_tag_field,
     parse_tag_fields,
     project_many,
+    project_placed,
     project_tags,
-    tagged_text,
+    projected_text,
+    render_block,
 )
 
 PRODUCT_TAGS = ["product: $.product.name"]
@@ -102,18 +104,42 @@ def test_no_fields_or_no_metadata():
     assert project_many([], fields("a: $.a")) == []
 
 
-def test_tagged_text_prefixes_tags_before_the_raw_text():
-    text = tagged_text("The window is 30 days.", [("title", "Refunds"), ("a", "b, c")])
+def test_projected_text_puts_the_prefix_before_the_raw_text():
+    text = projected_text(
+        "The window is 30 days.", [("title", "Refunds"), ("a", "b, c")], []
+    )
     assert text == "title: Refunds\na: b, c\n\nThe window is 30 days."
 
 
-def test_tagged_text_without_tags_is_the_raw_text():
-    assert tagged_text("raw", []) == "raw"
+def test_projected_text_puts_the_suffix_after_the_raw_text():
+    text = projected_text("body", [("crumbs", "A")], [("notes", "[^n]: note")])
+    assert text == "crumbs: A\n\nbody\n\nnotes: [^n]: note"
+    assert projected_text("body", [], [("notes", "x")]) == "body\n\nnotes: x"
 
 
-def test_prefix_is_never_truncated():
+def test_a_multi_line_value_is_indented_under_its_label():
+    assert render_block([("breadcrumbs", "Setup\nRetries"), ("b", "c")]) == (
+        "breadcrumbs: Setup\n  Retries\nb: c"
+    )
+
+
+def test_projected_text_without_fields_is_the_raw_text():
+    assert projected_text("raw", [], []) == "raw"
+
+
+def test_project_placed_splits_prefix_and_suffix_in_one_pass():
+    heads, tails = project_placed(
+        [{"a": "x", "b": "y"}, {"b": "z"}],
+        fields("first: $.a"),
+        fields("second: $.b", "third: $.missing"),
+    )
+    assert heads == [[("first", "x")], []]
+    assert tails == [[("second", "y")], [("second", "z")]]
+
+
+def test_a_block_is_never_truncated():
     long_value = "word " * 5000
-    text = tagged_text("body", [("note", long_value)])
+    text = projected_text("body", [("note", long_value)], [])
     assert text.startswith(f"note: {long_value}")
     assert text.endswith("\n\nbody")
 
@@ -176,11 +202,23 @@ def test_changing_the_tags_re_embeds_only_chunks_that_gain_a_prefix(
     assert first.embedded == 16
     store.close()
     # "owner" exists on 2 of 8 documents (4 of 16 chunks): only they change.
-    store = _store(tmp_path, tag_fields=["owner: $.owner"])
+    store = _store(tmp_path, prefix_fields=["owner: $.owner"])
     second = index_folder(store, tagged_folder)
     assert second.embedded == 4
     assert second.reused == 12
     store.close()
+
+
+def test_moving_a_field_from_prefix_to_suffix_re_embeds_its_chunks(
+    tmp_path, tagged_folder
+):
+    store = _store(tmp_path, prefix_fields=["owner: $.owner"])
+    assert index_folder(store, tagged_folder).embedded == 16
+    store.close()
+    store = _store(tmp_path, suffix_fields=["owner: $.owner"])
+    moved = index_folder(store, tagged_folder)
+    store.close()
+    assert (moved.embedded, moved.reused) == (4, 12)
 
 
 def test_changing_one_frontmatter_value_re_embeds_only_its_chunks(
@@ -188,7 +226,7 @@ def test_changing_one_frontmatter_value_re_embeds_only_its_chunks(
 ):
     corpus = tmp_path / "corpus"
     shutil.copytree(tagged_folder, corpus)
-    store = _store(tmp_path, tag_fields=PRODUCT_TAGS)
+    store = _store(tmp_path, prefix_fields=PRODUCT_TAGS)
     assert index_folder(store, corpus).embedded == 16
     assert index_folder(store, corpus).embedded == 0
     page = corpus / "pricing.md"
@@ -200,7 +238,7 @@ def test_changing_one_frontmatter_value_re_embeds_only_its_chunks(
 
 
 def test_put_vectors_embeds_the_tagged_text_too(tmp_path):
-    store = _store(tmp_path, tag_fields=["kind: $.kind"])
+    store = _store(tmp_path, prefix_fields=["kind: $.kind"])
     store.add_texts(ids=["a"], texts=["alpha beta"], metadatas=[{"kind": "faq"}])
     row = store._con.execute("SELECT text, etag FROM chunks").fetchone()
     assert row[0] == "alpha beta"
@@ -216,7 +254,7 @@ def test_put_vectors_embeds_the_tagged_text_too(tmp_path):
 
 
 def _tagged_pair(tmp_path, name="idx.duckdb", **settings):
-    store = _store(tmp_path, name, tag_fields=["product: $.product"], **settings)
+    store = _store(tmp_path, name, prefix_fields=["product: $.product"], **settings)
     store.add_texts(
         ids=["a", "b"],
         texts=["alpha words here", "gamma words there"],
@@ -225,26 +263,26 @@ def _tagged_pair(tmp_path, name="idx.duckdb", **settings):
     return store
 
 
-def test_tag_tokens_match_in_keyword_search_only_with_tag_bm25(tmp_path):
-    off = _tagged_pair(tmp_path, "off.duckdb", tag_bm25=False)
+def test_tag_tokens_match_in_keyword_search_only_with_bm25(tmp_path):
+    off = _tagged_pair(tmp_path, "off.duckdb", bm25=False)
     assert all(hit.text_rank is None for hit in off.query("zyxwv"))
     off.close()
-    on = _tagged_pair(tmp_path, "on.duckdb", tag_bm25=True)
+    on = _tagged_pair(tmp_path, "on.duckdb", bm25=True)
     hits = on.query("zyxwv")
     assert hits[0].chunk.chunk_id == "a"
     assert hits[0].text_rank == 1
     on.close()
 
 
-def test_reindexing_with_a_toggled_tag_bm25_rebuilds_the_keyword_index(
+def test_reindexing_with_a_toggled_bm25_rebuilds_the_keyword_index(
     tmp_path, tagged_folder
 ):
     fields = ["product: $.product.name"]
-    on = _store(tmp_path, tag_fields=fields, tag_bm25=True)
+    on = _store(tmp_path, prefix_fields=fields, bm25=True)
     index_folder(on, tagged_folder)
     assert any(hit.text_rank for hit in on.query("beacon"))
     on.close()
-    off = _store(tmp_path, tag_fields=fields, tag_bm25=False)
+    off = _store(tmp_path, prefix_fields=fields, bm25=False)
     assert off.keyword_fields_changed()
     report = index_folder(off, tagged_folder)  # nothing else changed
     assert report.written == 0
@@ -254,16 +292,16 @@ def test_reindexing_with_a_toggled_tag_bm25_rebuilds_the_keyword_index(
 
 
 def test_a_reader_keeps_the_index_the_file_holds(tmp_path):
-    writer = _tagged_pair(tmp_path, tag_bm25=True)
+    writer = _tagged_pair(tmp_path, bm25=True)
     writer.close()
-    reader = _store(tmp_path, tag_fields=["product: $.product"], tag_bm25=False)
+    reader = _store(tmp_path, prefix_fields=["product: $.product"], bm25=False)
     assert reader.query("zyxwv")[0].text_rank == 1  # tags still matched
     assert reader.keyword_fields_changed()  # but a writer would rebuild
     reader.close()
 
 
-def test_stored_text_stays_raw_with_tag_bm25(tmp_path):
-    store = _tagged_pair(tmp_path, tag_bm25=True)
+def test_stored_text_stays_raw_with_bm25(tmp_path):
+    store = _tagged_pair(tmp_path, bm25=True)
     row = store._con.execute("SELECT text, tags FROM chunks WHERE chunk_id='a'")
     assert row.fetchone() == ("alpha words here", "product: Zyxwv")
     store.close()

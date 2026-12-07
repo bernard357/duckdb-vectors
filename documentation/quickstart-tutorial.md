@@ -84,7 +84,9 @@ You should see:
     "embeddings": "local:minishlab/potion-multilingual-128M",
     "dimensions": 256,
     "chunks": 3,
-    "tag_fields": []
+    "prefix_fields": [],
+    "suffix_fields": [],
+    "bm25": false
   },
   "next": "duckdb-vectors search QUERY"
 }

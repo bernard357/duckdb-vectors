@@ -1,8 +1,10 @@
-"""Reserved metadata keys: ``document.title``, ``document.path``, ``section.headings``.
+"""Reserved metadata keys: ``document.title`` and ``document.path``.
 
-They cost nothing to produce, need no language model, and let a tag field such
-as ``title: $.document.title`` project them. An index with no declared tag keeps
-its etags and vectors.
+They cost nothing to produce, need no language model, and let a field such as
+``title: $.document.title`` project them. The heading chain is no longer a
+reserved key: ``annotate`` writes it to the sidematter as ``breadcrumbs`` (see
+``test_duckdb_vectors_annotation_sections``). An index with no declared field
+keeps its etags and vectors.
 """
 
 import json
@@ -58,24 +60,8 @@ def test_path_is_relative_without_extension_with_separators(pages):
     assert paths["team/handbook.md"] == {"team/handbook"}
 
 
-def test_headings_run_from_h1_down_joined_by_arrows(pages):
-    headings = {
-        c.metadata["section"]["headings"] for c in pages["product/beacon/setup.md"]
-    }
-    assert headings == {
-        "Setup of Beacon",
-        "Setup of Beacon > Prerequisites",
-        "Setup of Beacon > Prerequisites > Network",
-        "Setup of Beacon > Upgrade",
-    }
-
-
-def test_headings_keep_the_text_of_an_ancestor_with_no_body():
-    text = "# Top\n## Middle\n### Leaf\n\nLeaf body.\n"
-    chunks = MarkdownChunker().chunk(text, "page.md")
-    assert [c.metadata["section"]["headings"] for c in chunks] == [
-        "Top > Middle > Leaf"
-    ]
+def test_chunks_carry_no_heading_chain(pages):
+    assert all("section" not in c.metadata for chunks in pages.values() for c in chunks)
 
 
 def test_reserved_keys_keep_the_other_keys_of_a_page_mapping():
@@ -111,7 +97,8 @@ def test_a_tag_field_projects_the_reserved_keys(tmp_path):
     settings = Settings(
         db_path=str(tmp_path / "i.duckdb"),
         backend="hashing",
-        tag_fields=["title: $.document.title", "where: $.section.headings"],
+        prefix_fields=["title: $.document.title"],
+        suffix_fields=["where: $.document.path"],
     )
     store = VectorStore(settings=settings)
     index_folder(store, TREE, recursive=True)
@@ -119,8 +106,7 @@ def test_a_tag_field_projects_the_reserved_keys(tmp_path):
         "SELECT tags FROM chunks WHERE source = 'team/handbook.md' ORDER BY position"
     ).fetchall()
     store.close()
-    assert rows[0][0] == "title: Team handbook\nwhere: Team handbook"
-    assert "where: Team handbook > On call" in rows[1][0]
+    assert rows[0][0] == "title: Team handbook\nwhere: team/handbook"
 
 
 def test_an_index_with_no_declared_tag_embeds_the_raw_text(tmp_path):
