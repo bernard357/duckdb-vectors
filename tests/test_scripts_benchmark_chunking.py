@@ -497,3 +497,110 @@ def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
     assert "footnotes: keep" in text
     assert "potion-multilingual-128M" in text
     assert f"work: {tmp_path / 'work' / 'chunking-adaptive-prefixed'}" in text
+
+
+# Cost savings
+
+
+def _questions(splits: list[str]):
+    from duckdb_vectors.evaluation.validation import Item, ValidationSet
+
+    return ValidationSet(
+        corpus="deep",
+        items=[
+            Item(id=f"q{n}", text="Lorem ipsum dolor", stratum="local", split=split)
+            for n, split in enumerate(splits)
+        ],
+    )
+
+
+def test_pool_split_pools_only_the_questions_of_one_split(page):
+    from duckdb_vectors.evaluation import validation as v
+
+    original = v.pool
+    validation = _questions(["dev", "test", "dev"])
+    chunks = MarkdownChunker(max_depth=5).chunk(page, "deep-headings.md")
+
+    with strategies.pool_split("dev"):
+        report = v.pool(validation, chunks, ["hashing"], depth=5)
+
+    assert [item.id for item in validation.items] == ["q0", "q1", "q2"]
+    assert [bool(item.pooled) for item in validation.items] == [True, False, True]
+    assert report["split"] == "dev"
+    assert v.pool is original
+
+
+def _manifest(folder: Path, name: str, spec: str) -> Path:
+    path = folder / f"{name}.yaml"
+    path.write_text(
+        f"# strategy: {spec}\nversion: 1\npages: pages\nwork: work-{name}\n"
+        "embeddings:\n  model: hashing\nchunking:\n  max_depth: 5\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.fixture
+def twins(tmp_path):
+    from duckdb_vectors.evaluation import validation as v
+
+    (tmp_path / "pages").mkdir()
+    shutil.copy(DEEP, tmp_path / "pages" / DEEP.name)
+    source = _manifest(tmp_path, "none", "paragraph:budget=150")
+    target = _manifest(tmp_path, "prefixed", "paragraph:budget=150,headings=prefixed")
+    validation = _questions(["dev"])
+    validation.items[0].golden = ["deep-headings.md:3"]
+    validation.items[0].grades = {"deep-headings.md:3": 2}
+    v.save_set(tmp_path / "work-none", validation)
+    return tmp_path, source, target
+
+
+def test_reuse_grades_copies_the_judged_questions_to_the_twin(twins):
+    from duckdb_vectors.evaluation import validation as v
+
+    folder, source, target = twins
+
+    report = strategies.reuse_grades(source, target)
+
+    copied = v.load_set(folder / "work-prefixed")
+    assert copied.items[0].golden == ["deep-headings.md:3"]
+    assert copied.items[0].grades == {"deep-headings.md:3": 2}
+    assert copied.steps[-1]["step"] == "reuse-grades"
+    assert report["chunks"] > 10
+
+
+def test_same_body_sets_aside_only_the_heading_lines():
+    code = "# comment of a listing\n\nvalue = 1"
+
+    assert strategies.same_body(code, f"# Book\n## Part\n\n{code}")
+    assert strategies.same_body(code, code)
+    assert not strategies.same_body(code, "# Book\n\nvalue = 1")
+    assert not strategies.same_body(code, f"Intro\n\n{code}")
+    assert not strategies.same_body(None, code)
+
+
+def test_reuse_grades_refuses_chunks_that_differ_beyond_headings(twins):
+    folder, source, _ = twins
+    other = _manifest(folder, "adaptive", "adaptive:budget=150,headings=prefixed")
+
+    with pytest.raises(ValueError, match="differ"):
+        strategies.reuse_grades(source, other)
+    assert not (folder / "work-adaptive" / "validation.json").exists()
+
+
+def test_reuse_grades_keeps_judged_questions_of_the_target(twins):
+    folder, source, target = twins
+    strategies.reuse_grades(source, target)
+
+    with pytest.raises(ValueError, match="already"):
+        strategies.reuse_grades(source, target)
+
+
+def test_runner_reuses_grades_before_any_command(twins, capsys):
+    folder, source, target = twins
+
+    code = strategies.main(["--reuse-grades", str(source), str(target)])
+
+    assert code == 0
+    assert (folder / "work-prefixed" / "validation.json").exists()
+    assert "reuse-grades" in capsys.readouterr().out

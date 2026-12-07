@@ -32,6 +32,12 @@ A strategy spec is a name and options, such as
 A manifest can name its strategy on a comment line, ``# strategy: <spec>``;
 the runner reads it when ``--strategy`` is not given.
 
+Two options of the runner save judge calls. ``--split dev`` makes
+``pool-passages`` pool the questions of one split only, so the sweep is judged
+on dev. ``--reuse-grades NONE.yaml PREFIXED.yaml`` copies the judged questions
+of a ``headings=none`` manifest to its ``prefixed`` twin, after checking that
+their chunks have the same ids and differ only by their heading lines.
+
 Every strategy takes ``headings``: ``none`` (the body only, as today),
 ``as-is`` (the chunk starts with its own heading) or ``prefixed`` (the chunk
 starts with the headings that contain it, from the top down).
@@ -68,6 +74,7 @@ from duckdb_vectors.chunkers.markdown import (
 )
 from duckdb_vectors.chunkers.registry import _REGISTRY, register_chunker
 from duckdb_vectors.evaluation import evaluate as _ev
+from duckdb_vectors.evaluation import validation as _v
 from duckdb_vectors.evaluation.validation import Item as QuestionItem
 from duckdb_vectors.models import Chunk
 
@@ -90,6 +97,7 @@ _MANIFEST_STRATEGY = re.compile(r"^#\s*strategy:\s*(\S+)\s*$", re.MULTILINE)
 _UNIT = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 _EVALUATE = _ev.evaluate
 _RUN_EVALUATION = _ev.run_evaluation
+_POOL = _v.pool
 PARENT_OVERFETCH = 5
 LLM_CACHE = "tmp/chunking/llm-cache"
 LLM_SYSTEM = (
@@ -733,6 +741,86 @@ def use_strategy(spec: str) -> Iterator[None]:
         register_chunker("markdown", saved)
 
 
+@contextmanager
+def pool_split(split: str) -> Iterator[None]:
+    """Make ``pool-passages`` pool the questions of ``split`` only.
+
+    The other questions keep their pool. ``judge-passages`` grades what is
+    pooled, so the sweep pays for the dev questions only; a question with no
+    pool has no golden chunk and is left out of ``evaluate-retrieval``.
+    """
+
+    def pool(validation, chunks, *args, **kwargs):
+        every = list(validation.items)
+        validation.items = [item for item in every if item.split == split]
+        try:
+            report = _POOL(validation, chunks, *args, **kwargs)
+        finally:
+            validation.items = every
+        report["split"] = split
+        report["questions"] = sum(item.split == split for item in every)
+        return report
+
+    _v.pool = pool
+    try:
+        yield
+    finally:
+        _v.pool = _POOL
+
+
+def same_body(plain: str | None, prefixed: str | None) -> bool:
+    """Whether ``prefixed`` is ``plain`` with heading lines put in front."""
+    if plain is None or prefixed is None:
+        return False
+    if plain == prefixed:
+        return True
+    head = prefixed[: -len(plain) - 2]
+    return prefixed.endswith(f"\n\n{plain}") and all(
+        line.startswith("#") for line in head.split("\n")
+    )
+
+
+def reuse_grades(source: Path, target: Path) -> dict:
+    """Copy the judged questions of manifest ``source`` to its twin ``target``.
+
+    Both manifests cut the same pages; their chunks must have the same ids and
+    the same text once the heading lines are set aside, so that every grade of
+    ``source`` names the same passage in ``target``. Raises ``ValueError`` when
+    a chunk differs, or when the work folder of ``target`` already has
+    questions.
+    """
+    from duckdb_vectors.evaluation.support import chunk_folder
+    from duckdb_vectors.manifest import load_manifest
+
+    texts = []
+    for path in (source, target):
+        manifest = load_manifest(path)
+        spec = manifest_strategy(["--manifest", str(path)])
+        if spec is None:
+            raise ValueError(f"{path}: no '# strategy:' line")
+        with use_strategy(spec):
+            chunks = chunk_folder(Path(manifest.pages), manifest.chunking.spec())
+        texts.append({chunk.chunk_id: chunk.text for chunk in chunks})
+    differ = sorted(
+        chunk_id
+        for chunk_id in texts[0].keys() | texts[1].keys()
+        if not same_body(texts[0].get(chunk_id), texts[1].get(chunk_id))
+    )
+    if differ:
+        raise ValueError(
+            f"{len(differ)} chunks differ beyond their headings, such as {differ[0]}"
+        )
+    work = Path(load_manifest(target).work)
+    if (work / "validation.json").exists() and _v.load_set(work).items:
+        raise ValueError(f"{work} already has questions")
+    origin = Path(load_manifest(source).work)
+    validation = _v.load_set(origin)
+    report = {"source": str(origin), "chunks": len(texts[0])}
+    validation.log("reuse-grades", **report)
+    _v.save_set(work, validation)
+    return report
+
+
 def manifest_strategy(argv: list[str]) -> str | None:
     """The ``# strategy: <spec>`` line of the manifest that ``argv`` names."""
     path = None
@@ -747,16 +835,21 @@ def manifest_strategy(argv: list[str]) -> str | None:
     return found.group(1) if found else None
 
 
-def run(spec: str, argv: list[str]) -> int:
+def run(spec: str, argv: list[str], split: str | None = None) -> int:
     """Run one ``duckdb-vectors`` command with the strategy in place."""
     from duckdb_vectors.cli import app
 
-    with use_strategy(spec):
+    with use_strategy(spec), pool_split(split) if split else _nothing():
         try:
             app(args=argv, prog_name="duckdb-vectors", standalone_mode=False)
         except SystemExit as exit_:
             return int(exit_.code or 0)
     return 0
+
+
+@contextmanager
+def _nothing() -> Iterator[None]:
+    yield
 
 
 def describe(spec: str, folder: Path) -> dict:
@@ -784,16 +877,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--folder", type=Path, help="print chunk statistics of a folder"
     )
+    parser.add_argument(
+        "--split", choices=("dev", "test"), help="pool the questions of one split"
+    )
+    parser.add_argument(
+        "--reuse-grades",
+        nargs=2,
+        type=Path,
+        metavar=("NONE", "PREFIXED"),
+        help="copy the judged questions of a manifest to its heading twin",
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if args.reuse_grades:
+        report = reuse_grades(*args.reuse_grades)
+        print(json.dumps({"step": "reuse-grades", **report}))
+        if not command and args.folder is None:
+            return 0
     spec = args.strategy or manifest_strategy(command)
     if spec is None:
         parser.error("give --strategy, or a manifest with a '# strategy:' line")
     if args.folder is not None:
         print(describe(spec, args.folder))
     if command:
-        return run(spec, command)
+        return run(spec, command, args.split)
     return 0
 
 

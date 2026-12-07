@@ -75,7 +75,7 @@ Four strategies are measured, each one testing a distinct idea: the baseline as 
 - D embeds every sentence, and on pages with headings it rarely beats packing paragraphs.
 - F runs on two chapters only, so its result cannot decide for the whole book.
 
-Judging is the cost of a strategy. A judgment of #103 takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5. An offline pool of the 528 questions with each strategy shows that only the baseline reuses the grades of #103 (73 new judgments out of 15,966 pooled pairs): every other strategy cuts elsewhere, so 12,000 to 16,000 of its pairs are new, about $19 each, or half that through the batch API.
+Judging is the cost of a strategy. A judgment of #103 takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5. An offline pool of the 528 questions with each strategy shows that only the baseline reuses the grades of #103 (73 new judgments out of 15,966 pooled pairs): every other strategy cuts elsewhere, so 12,000 to 16,000 of its pairs are new, about $19 each, or half that through the batch API. Two options of the runner bring this down, described in the next section: the sweep pools the dev questions only, and a `prefixed` manifest reuses the grades of its `none` twin. The sweep then needs about 5,250 new judgments for each of B, C and E, about 15,700 in all: $19 online, or $9.50 through the batch API.
 
 ## Does the heading belong in the chunk?
 
@@ -105,6 +105,19 @@ Options of the manifest's `chunking` section, such as `max_depth`, still reach t
 $ .venv/bin/python -m scripts.make_chunking_manifests
 $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
     -- --manifest tmp/footnotes/chunking/parent-none.yaml pool-passages
+```
+
+Two options of the runner save judge calls:
+
+- `--split dev` makes `pool-passages` pool the questions of one split only; the other questions keep their pool. `judge-passages` grades what is pooled, so the sweep pays for the 180 dev questions. A question with no pool has no golden chunk, so `evaluate-retrieval --split dev` leaves it out, and the test split is pooled and judged later, for the tuned strategies only.
+- `--reuse-grades NONE PREFIXED` copies the judged questions of a `headings=none` manifest into the work folder of its `prefixed` twin. Chunk ids are `source:position`, and the heading lines do not move a cut, so a twin has the same chunks. The copy is refused when a chunk differs by more than the heading lines in front of it, or when the twin already has questions. The judge has graded the passage without its headings, which add nothing it needs.
+
+```shell
+$ .venv/bin/python -m scripts.benchmark_chunking_strategies --split dev \
+    -- --manifest tmp/footnotes/chunking/adaptive-none.yaml pool-passages
+$ .venv/bin/python -m scripts.benchmark_chunking_strategies --reuse-grades \
+    tmp/footnotes/chunking/adaptive-none.yaml \
+    tmp/footnotes/chunking/adaptive-prefixed.yaml
 ```
 
 Strategy E is matched on its children and returns their parent. While E is in place, the runner maps every hit and every golden chunk of `evaluate-retrieval` to `source#parent_section`: a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is, with the best grade of them. The search goes five times deeper than `k` so that `k` distinct parents are usually found. The judge grades children, the passages that were pooled; the words per returned passage are those of the parent. The result file adds `parents`, the count of parent sections, next to `chunks`.
