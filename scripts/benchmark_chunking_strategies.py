@@ -38,6 +38,11 @@ on dev. ``--reuse-grades NONE.yaml PREFIXED.yaml`` copies the judged questions
 of a ``headings=none`` manifest to its ``prefixed`` twin, after checking that
 their chunks have the same ids and differ only by their heading lines.
 
+``--word-budget`` reads the values of ``--top-k`` of ``evaluate-retrieval`` as
+word budgets: each strategy is scored on the ranked passages that fit in that
+many words, so strategies with passages of different sizes are compared at
+the same cost to the agent.
+
 Every strategy takes ``headings``: ``none`` (the body only, as today),
 ``as-is`` (the chunk starts with its own heading) or ``prefixed`` (the chunk
 starts with the headings that contain it, from the top down).
@@ -99,6 +104,7 @@ _EVALUATE = _ev.evaluate
 _RUN_EVALUATION = _ev.run_evaluation
 _POOL = _v.pool
 PARENT_OVERFETCH = 5
+BUDGET_DEPTH = 50
 LLM_CACHE = "tmp/chunking/llm-cache"
 LLM_SYSTEM = (
     "You cut a section of a book into passages for a search engine. "
@@ -671,9 +677,12 @@ class ParentStore:
     distinct parents are usually found.
     """
 
-    def __init__(self, store: Any, keys: dict[str, str]) -> None:
+    def __init__(
+        self, store: Any, keys: dict[str, str], texts: dict[str, str] | None = None
+    ) -> None:
         self._store = store
         self._keys = keys
+        self._texts = texts or {}
 
     def query(self, text: str, top_k: int | None = None, hybrid: bool = True):
         deep = (top_k or 10) * PARENT_OVERFETCH
@@ -682,9 +691,63 @@ class ParentStore:
             [self._keys.get(h.chunk.chunk_id, h.chunk.chunk_id) for h in hits]
         )
         return [
-            SimpleNamespace(chunk=SimpleNamespace(chunk_id=key))
+            SimpleNamespace(
+                chunk=SimpleNamespace(chunk_id=key, text=self._texts.get(key, ""))
+            )
             for key in ranked[:top_k]
         ]
+
+
+class BudgetStore:
+    """A store that returns its ranked passages, whole, while they fit a budget.
+
+    It searches ``BUDGET_DEPTH`` passages deep whatever ``top_k``, and stops at
+    the first passage that would take the words returned over ``budget``.
+    """
+
+    def __init__(self, store: Any, budget: int) -> None:
+        self._store = store
+        self._budget = budget
+
+    def query(self, text: str, top_k: int | None = None, hybrid: bool = True):
+        kept, words = [], 0
+        for hit in self._store.query(text, top_k=BUDGET_DEPTH, hybrid=hybrid):
+            words += len(hit.chunk.text.split())
+            if words > self._budget:
+                break
+            kept.append(hit)
+        return kept
+
+
+@contextmanager
+def word_budget_scoring() -> Iterator[None]:
+    """Read the values of k of ``evaluate-retrieval`` as word budgets.
+
+    Each budget is searched through :class:`BudgetStore`, and the result file
+    says ``"k_unit": "words"``. Enter it before :func:`use_strategy`, so that
+    strategy E is charged the words of its parent sections.
+    """
+    evaluate, run_evaluation = _ev.evaluate, _ev.run_evaluation
+    unbounded = 10**9
+
+    def by_budget(store, items, ks, hybrid):
+        report: dict = {"k": {}}
+        for budget in ks:
+            scored = evaluate(BudgetStore(store, budget), items, (unbounded,), hybrid)
+            report["p50_ms"] = scored["p50_ms"]
+            report["k"][str(budget)] = scored["k"][str(unbounded)]
+        return report
+
+    def with_unit(*args, **kwargs):
+        report = run_evaluation(*args, **kwargs)
+        report["k_unit"] = "words"
+        return report
+
+    _ev.evaluate, _ev.run_evaluation = by_budget, with_unit
+    try:
+        yield
+    finally:
+        _ev.evaluate, _ev.run_evaluation = evaluate, run_evaluation
 
 
 @contextmanager
@@ -696,21 +759,26 @@ def parent_scoring() -> Iterator[None]:
     section, so a hit counts once per parent, and a parent is relevant when a
     judged child of it is. The words per returned passage are the parent's.
     """
+    previous_run = _ev.run_evaluation
 
     def run_evaluation(folder, items, *args, **kwargs):
         from duckdb_vectors.evaluation.support import chunk_folder
 
-        keys = parent_keys(
-            chunk_folder(folder, kwargs.get("chunker_spec", "composite"))
-        )
+        chunks = chunk_folder(folder, kwargs.get("chunker_spec", "composite"))
+        keys = parent_keys(chunks)
+        texts = {
+            keys[c.chunk_id]: c.metadata.get(CHUNKING_KEY, {}).get("parent_text", "")
+            for c in chunks
+        }
         mapped = [parent_item(item, keys) for item in items]
-        _ev.evaluate = lambda store, items, ks, hybrid: _EVALUATE(
-            ParentStore(store, keys), items, ks, hybrid
+        evaluate = _ev.evaluate
+        _ev.evaluate = lambda store, items, ks, hybrid: evaluate(
+            ParentStore(store, keys, texts), items, ks, hybrid
         )
         try:
-            report = _RUN_EVALUATION(folder, mapped, *args, **kwargs)
+            report = previous_run(folder, mapped, *args, **kwargs)
         finally:
-            _ev.evaluate = _EVALUATE
+            _ev.evaluate = evaluate
         report["parents"] = len(set(keys.values()))
         return report
 
@@ -718,8 +786,7 @@ def parent_scoring() -> Iterator[None]:
     try:
         yield
     finally:
-        _ev.run_evaluation = _RUN_EVALUATION
-        _ev.evaluate = _EVALUATE
+        _ev.run_evaluation = previous_run
 
 
 @contextmanager
@@ -835,11 +902,17 @@ def manifest_strategy(argv: list[str]) -> str | None:
     return found.group(1) if found else None
 
 
-def run(spec: str, argv: list[str], split: str | None = None) -> int:
+def run(
+    spec: str, argv: list[str], split: str | None = None, words: bool = False
+) -> int:
     """Run one ``duckdb-vectors`` command with the strategy in place."""
     from duckdb_vectors.cli import app
 
-    with use_strategy(spec), pool_split(split) if split else _nothing():
+    with (
+        word_budget_scoring() if words else _nothing(),
+        use_strategy(spec),
+        pool_split(split) if split else _nothing(),
+    ):
         try:
             app(args=argv, prog_name="duckdb-vectors", standalone_mode=False)
         except SystemExit as exit_:
@@ -881,6 +954,11 @@ def main(argv: list[str] | None = None) -> int:
         "--split", choices=("dev", "test"), help="pool the questions of one split"
     )
     parser.add_argument(
+        "--word-budget",
+        action="store_true",
+        help="read the --top-k values of evaluate-retrieval as word budgets",
+    )
+    parser.add_argument(
         "--reuse-grades",
         nargs=2,
         type=Path,
@@ -901,7 +979,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.folder is not None:
         print(describe(spec, args.folder))
     if command:
-        return run(spec, command, args.split)
+        return run(spec, command, args.split, args.word_budget)
     return 0
 
 

@@ -624,3 +624,67 @@ def test_make_manifests_adds_the_batch_section_when_asked(tmp_path):
     assert loaded.batch.bedrock_role_arn.endswith("role/a-role")
     with pytest.raises(ValueError, match="both"):
         manifests.write_manifests(tmp_path / "x", batch_bucket="a-bucket")
+
+
+# Scoring at an equal word budget
+
+
+def _hit(chunk_id: str, words: int):
+    from duckdb_vectors.models import Chunk, SearchResult
+
+    return SearchResult(chunk=Chunk(chunk_id=chunk_id, text="w " * words), score=1.0)
+
+
+def test_budget_store_returns_whole_passages_within_the_budget():
+    class Store:
+        def query(self, text, top_k=None, hybrid=True):
+            return [_hit("a", 200), _hit("b", 300), _hit("c", 100)][:top_k]
+
+    def ids(budget: int) -> list[str]:
+        hits = strategies.BudgetStore(Store(), budget).query("q", top_k=1)
+        return [hit.chunk.chunk_id for hit in hits]
+
+    assert ids(150) == []
+    assert ids(200) == ["a"]
+    assert ids(499) == ["a"]
+    assert ids(600) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("spec", ["paragraph:budget=150", "parent:child_words=80"])
+def test_word_budget_scoring_reads_k_as_words(spec, tmp_path):
+    from duckdb_vectors.evaluation import evaluate as ev
+    from duckdb_vectors.evaluation.validation import Item
+
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    shutil.copy(DEEP, pages / DEEP.name)
+    with strategies.use_strategy(spec):
+        chunks = chunk_folder(pages)
+    golden = next(
+        c for c in chunks if c.metadata["section_path"].endswith("long-section")
+    )
+    item = Item(id="q", text=golden.text, stratum="local", golden=[golden.chunk_id])
+
+    with strategies.word_budget_scoring(), strategies.use_strategy(spec):
+        report = ev.run_evaluation(pages, [item], "hashing", {}, ks=(10, 5000))
+
+    scores = report["conditions"]["baseline"]["vector"]["k"]
+    assert set(scores) == {"10", "5000"}
+    assert scores["10"]["pass"] == 0.0
+    assert scores["5000"]["pass"] == 1.0
+    assert report["k_unit"] == "words"
+    assert ev.evaluate is strategies._EVALUATE
+    assert ev.run_evaluation is strategies._RUN_EVALUATION
+
+
+def test_parent_store_charges_the_words_of_the_parent():
+    class Store:
+        def query(self, text, top_k=None, hybrid=True):
+            return [_hit("a1", 50), _hit("a2", 50)]
+
+    keys = {"a1": "p#a", "a2": "p#a"}
+    parents = strategies.ParentStore(Store(), keys, {"p#a": "w " * 700})
+    hits = strategies.BudgetStore(parents, 600).query("q", top_k=5)
+
+    assert hits == []
+    assert len(strategies.BudgetStore(parents, 700).query("q", top_k=5)) == 1

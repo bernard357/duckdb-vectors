@@ -35,19 +35,17 @@ The chapters are the H3 headings, and most of them open with a line or two befor
 
 ## How many chunks does each strategy make?
 
-On the 23 chapter pages, with `max_depth: 5` unless stated, before any retrieval is measured:
+On the 23 chapter pages, with `max_depth: 5`:
 
 | Strategy | Chunks | Words indexed | Median words | Max words |
 | --- | --- | --- | --- | --- |
 | `baseline` | 1,166 | 297,496 | 300 | 300 |
 | `baseline`, `headings=prefixed` | 1,166 | 324,809 | 320 | 340 |
-| `depth:max_depth=4` | 1,085 | 303,211 | 300 | 300 |
-| `depth:max_depth=3` | 1,035 | 307,227 | 300 | 300 |
 | `adaptive:budget=400,min_words=80` | 921 | 265,259 | 329 | 498 |
 | `paragraph:budget=300` | 1,204 | 265,256 | 248 | 498 |
 | `parent:child_words=120` | 2,816 | 265,256 | 101 | 498 |
 
-The word windows of the baseline overlap by 40 words, so it indexes 12% more words than the book holds; the prototypes cut without overlap. A chunk over the budget is a single sentence or code listing that is never cut. The heading prefix adds about 20 words per chunk on this book.
+The baseline's windows overlap by 40 words, so it indexes 12% more words than the book holds. A chunk over the budget is a single sentence or code listing, never cut.
 
 ## Which strategies are compared?
 
@@ -59,9 +57,9 @@ Fixed-size chunking is out of scope: every strategy cuts on the structure of the
 | A, fixed depth | `depth` | the same chunker with a shallower `max_depth` | `max_depth` (3 or 4) |
 | B, adaptive | `adaptive` | descends the heading tree until a section and its sub-sections fit a word budget, and merges runs of tiny sibling sections into one chunk | `budget`, `min_words` |
 | C, paragraphs | `paragraph` | one section per heading up to `max_depth`, packed paragraph by paragraph up to a budget; a paragraph over the budget is cut between sentences | `max_depth`, `budget` |
-| D, breakpoints | `breakpoint` | inside each section, embeds the sentences and cuts where the distance between two neighbours is above a percentile of the section's distances (Kamradt's semantic chunker), then packs the pieces up to a budget | `max_depth`, `budget`, `min_words`, `percentile`, `embedder` |
+| D, breakpoints | `breakpoint` | cuts where the embedding distance between neighbouring sentences is above a percentile (Kamradt's semantic chunker), then packs up to a budget | `max_depth`, `budget`, `min_words`, `percentile`, `embedder` |
 | E, parent-child | `parent` | small children of whole paragraphs for matching, each carrying its parent section in `chunking.parent_text` and `chunking.parent_section` | `max_depth`, `child_words` |
-| F, model boundaries | `llm` | sections up to `max_depth`; a section over the budget is numbered sentence by sentence and a model returns the units that start a passage, then pieces under `min_words` are merged and pieces over the budget are packed | `max_depth`, `budget`, `min_words`, `model`, `pages`, `cache` |
+| F, model boundaries | `llm` | a model returns the sentences that start a passage in sections over the budget | `max_depth`, `budget`, `min_words`, `model`, `pages`, `cache` |
 
 No strategy cuts inside a sentence or inside fenced code. A chunk that merges sections lists them in `chunking.merged_sections`, so that a golden passage keyed on a section can be mapped to it.
 
@@ -85,7 +83,7 @@ Today the text of a chunk is the section body, and its headings go to the `secti
 - `as-is`: the chunk starts with its own heading, as written (`### Where the story is becoming interesting`).
 - `prefixed`: the chunk starts with the headings that contain it, from the top down, as Markdown heading lines (`# Book title`, `## A section that is framing some topic`, `### Where the story is becoming interesting`).
 
-The top line of a prefix is the document title when the page has no H1. A skipped heading level is kept as written, not invented. Every chunk of a split section repeats the same heading lines, and their words count in the words per returned passage. The prefix is a free and deterministic form of contextual retrieval; its effect likely depends on the size of the chunk, so `prefixed` is measured against `none` with every measured strategy. `as-is` sits between the two and is left out.
+The top line of a prefix is the document title when the page has no H1, a skipped heading level is kept as written, and every chunk of a split section repeats the same heading lines. The prefix is a free form of contextual retrieval, so `prefixed` is measured against `none` with every measured strategy; `as-is` sits between the two and is left out.
 
 ## How is a strategy run through the evaluation commands?
 
@@ -151,9 +149,18 @@ Against the baseline with `none` headings, at k = 5, with the 95% paired bootstr
 | --- | --- | --- | --- |
 | B adaptive | +0.024 [−0.025, 0.071] | −0.030 [−0.082, 0.023] | a tie, for 13% more words |
 | C paragraphs | −0.032 [−0.079, 0.012] | −0.052 [−0.104, 0.000] | behind; −0.111 [−0.206, −0.017] on contextual questions in vector search |
-| E parent-child | +0.137 [0.084, 0.192] | +0.167 [0.108, 0.226] | ahead at equal k, for three times the words |
+| E parent-child | +0.137 [0.084, 0.192] | +0.167 [0.108, 0.226] | ahead at equal k, for three times the words; behind at an equal budget |
 
-Strategy E wins at equal k because it returns whole sections. At an equal budget the gain mostly goes: one section of 737 words finds 0.492 of the golden passages in hybrid search, three baseline chunks of 765 words find 0.555; two sections of 1,474 words find 0.612, five baseline chunks of 1,275 words find 0.638. Its Pass@k is also easier to reach, since a golden section is found as soon as any of its children is.
+Strategy E wins at equal k because it returns whole sections. With `--word-budget`, the runner reads the values of k as word budgets: a strategy is scored on its ranked passages, whole, up to the first one that would go over the budget, and E is charged the words of its parent sections. Pass@k in hybrid search, `none` headings:
+
+| Strategy | 750 words | 1,500 words | 3,000 words |
+| --- | --- | --- | --- |
+| baseline | 0.511 | 0.658 | 0.817 |
+| B adaptive | 0.513 | 0.660 | 0.830 |
+| C paragraphs | 0.522 | 0.656 | 0.850 |
+| E parent-child | 0.226 | 0.363 | 0.576 |
+
+At an equal budget, E trails the baseline by 0.29 to 0.31 in hybrid search, and by 0.15 to 0.19 in vector search, every interval clear of zero: the sections that attract hits are long, so a budget holds few of them. B and C tie with the baseline in hybrid search; B trails by 0.053 in vector search, [−0.102, −0.005] at 750 words. The prefix costs words for no gain.
 
 The heading prefix stays within noise against its `none` twin in every strategy and at every k, with one exception: B in vector search at k = 1, +0.061 [0.019, 0.104]. Hybrid search, the default of an agent, never moves by more than 0.017.
 
@@ -161,7 +168,7 @@ Size limits are not swept yet, and the test split decides.
 
 ## Which strategy is recommended for this book?
 
-Not decided. On dev, no strategy beats the baseline at a context budget no larger than the baseline's, and the heading prefix adds nothing measurable to hybrid search. The test split, once `audit-judge` of #103 passes, decides between the baseline and B, with E scored at an equal word budget rather than an equal k.
+Not decided. On dev, no strategy beats the baseline at a context budget no larger than the baseline's, and the heading prefix adds nothing measurable to hybrid search. E trails at an equal word budget. The test split, once `audit-judge` of #103 passes, decides between the baseline and B.
 
 ## What does the strategy change on other knowledge bases?
 
