@@ -47,7 +47,7 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 - the next command to run.
 `--sources` also lists the indexed sources. `report` stays one release as a hidden, deprecated alias.
 ### index
-`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file.
+`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them.
 
 | Option | Meaning |
 | --- | --- |

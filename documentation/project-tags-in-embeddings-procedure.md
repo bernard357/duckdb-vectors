@@ -55,7 +55,7 @@ There are four sources, from the most to the least effort. Try them in this orde
 
 __Front matter that people write.__ The values are right and they use the words of your searchers. Use them first. Where they are sparse, ask the authors to fill them in for the few pages that matter.
 
-__Metadata that every page has.__ The chunkers add two reserved keys to every chunk, with no work on your side: `document.title` and `document.path`. `duckdb-vectors annotate` adds two more to the sidematter of every Markdown page, without a model: `breadcrumbs`, the titles of the headings above each section, one per line, and `notes`, the footnotes that each section calls. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section. Put the breadcrumbs before the text and the notes after it:
+__Metadata that every page has.__ The chunkers add two reserved keys to every chunk, with no work on your side: `document.title` and `document.path`. `duckdb-vectors annotate` adds two more to the sidematter of every Markdown page, without a model: `breadcrumbs`, the titles of the headings above each section, one per line, and `notes`, the footnotes that each section calls. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section. Put the breadcrumbs before the text and the notes after it. Run `annotate` before `index`, and again after a page or `chunking.max_depth` changes, since `index` only reads what the sidematter holds:
 
 ```shell
 $ duckdb-vectors annotate
