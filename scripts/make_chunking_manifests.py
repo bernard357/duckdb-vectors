@@ -15,7 +15,7 @@ strategy is on the first line, ``# strategy: <spec>``, where the runner of
 
     $ .venv/bin/python -m scripts.make_chunking_manifests
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
-        -- pool-passages --manifest tmp/footnotes/chunking/adaptive-prefixed.yaml
+        -- --manifest tmp/footnotes/chunking/adaptive-prefixed.yaml pool-passages
 
 A spec given with ``--strategy`` wins over the manifest line: use it for the
 sweep of a size limit on dev. With ``--batch-bucket`` and ``--batch-role-arn``,

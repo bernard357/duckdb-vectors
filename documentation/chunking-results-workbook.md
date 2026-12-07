@@ -15,7 +15,7 @@ Books transcoded to Markdown are the largest and least regular pages of a knowle
 
 ## How big is the text behind each heading?
 
-`scripts/benchmark_chunking_profile.py` reads the raw Markdown, skips fenced code, and reports for each heading level the words of the section's own text and of the text including its sub-sections: count, median, p90 and max, the share of sections under 50 words and over 1,000 words, and the `#` lines found inside fences that a naive parser would take for headings.
+`scripts/benchmark_chunking_profile.py` reports, for each heading level and outside fenced code, the words of each section's own text and including its sub-sections, and the `#` lines found inside fences.
 
 ```shell
 $ .venv/bin/python -m scripts.benchmark_chunking_profile \
@@ -31,7 +31,7 @@ On the 23 chapter pages, in words outside fences (own text, then text including 
 | H4 | 143 | 291 | 1,278 | 6,386 | 1,166 | 3,674 | 9,665 | 5% | 59% |
 | H5 | 221 | 562 | 1,489 | 6,860 | 562 | 1,489 | 6,860 | 0% | 18% |
 
-The chapters are the H3 headings, and most of them open with a line or two before the first H4. No heading level gives sections of a size that suits embedding: 59% of the H4 sections and 18% of the H5 sections are over 1,000 words, so every strategy still has to cut inside sections. The book also holds 105 heading-like lines inside fenced code, mostly comments of R and Python listings, which a parser blind to fences would take for headings.
+The chapters are the H3 headings. No heading level gives sections of a size that suits embedding: 59% of the H4 sections and 18% of the H5 sections are over 1,000 words, so every strategy still has to cut inside sections. The book also holds 105 `#` lines inside fenced code, mostly comments of listings.
 
 ## How many chunks does each strategy make?
 
@@ -63,7 +63,7 @@ Fixed-size chunking is out of scope: every strategy cuts on the structure of the
 
 No strategy cuts inside a sentence or inside fenced code. A chunk that merges sections lists them in `chunking.merged_sections`, so that a golden passage keyed on a section can be mapped to it.
 
-Strategy F costs a model call per long section, so it sends only the pages listed in `pages` to the model and packs the others as C does. Answers are cached on disk, an unusable answer falls back to packing, and the default `fake` model cuts at paragraphs, offline. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
+Strategy F sends only the pages listed in `pages` to the model, caches the answers on disk, and packs as C does otherwise; the default `fake` model cuts at paragraphs, offline. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
 
 ## Which strategies are measured?
 
@@ -73,7 +73,7 @@ Four strategies are measured, each one testing a distinct idea: the baseline as 
 - D embeds every sentence, and on pages with headings it rarely beats packing paragraphs.
 - F runs on two chapters only, so its result cannot decide for the whole book.
 
-Judging is the cost of a strategy: a judgment takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5 online. Only the baseline reuses the grades of #103; every other strategy cuts elsewhere, so 12,000 to 16,000 of its pooled pairs are new. Pooling the dev questions only, and reusing the grades of the `none` twin for `prefixed`, bring the sweep down to about 15,700 judgments.
+Judging is the cost of a strategy: a judgment takes 768 input and 88 output tokens on average, about $0.0006 with Claude Haiku 4.5 in batch.
 
 ## Does the heading belong in the chunk?
 
@@ -83,7 +83,7 @@ Today the text of a chunk is the section body, and its headings go to the `secti
 - `as-is`: the chunk starts with its own heading, as written (`### Where the story is becoming interesting`).
 - `prefixed`: the chunk starts with the headings that contain it, from the top down, as Markdown heading lines (`# Book title`, `## A section that is framing some topic`, `### Where the story is becoming interesting`).
 
-The top line of a prefix is the document title when the page has no H1, a skipped heading level is kept as written, and every chunk of a split section repeats the same heading lines. The prefix is a free form of contextual retrieval, so `prefixed` is measured against `none` with every measured strategy; `as-is` sits between the two and is left out.
+The top line of a prefix is the document title when the page has no H1, and every chunk of a split section repeats the same heading lines. The prefix is a free form of contextual retrieval, measured against `none` with every strategy.
 
 ## How is a strategy run through the evaluation commands?
 
@@ -92,12 +92,10 @@ The manifest's `chunking` section only sets options of the markdown chunker. The
 ```shell
 $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
     --strategy adaptive:budget=400,min_words=80,headings=prefixed \
-    -- evaluate-retrieval --manifest adaptive-prefixed.yaml --split dev
+    -- --manifest adaptive-prefixed.yaml evaluate-retrieval --split dev
 ```
 
-Options of the manifest's `chunking` section, such as `max_depth`, still reach the prototype.
-
-`scripts/make_chunking_manifests.py` writes one manifest per strategy and heading variant in `tmp/footnotes/chunking/`, 8 in all. Each one indexes the chapter pages with `local:minishlab/potion-multilingual-128M` and `chunking.footnotes: keep`, in its own database and work folder under `~/Public/pot42/fixtures/questions/HSVH-3.0.2/`. The strategy is on the first line of the manifest, as `# strategy: <spec>`, and the runner reads it when `--strategy` is not given; a `--strategy` given on the command line wins, for the sweep of a size limit:
+`scripts/make_chunking_manifests.py` writes one manifest per strategy and heading variant in `tmp/footnotes/chunking/`, 8 in all, with `local:minishlab/potion-multilingual-128M`, `chunking.footnotes: keep`, and a work folder under `~/Public/pot42/fixtures/questions/HSVH-3.0.2/`. The runner reads the strategy from the first line, `# strategy: <spec>`, unless `--strategy` is given:
 
 ```shell
 $ .venv/bin/python -m scripts.make_chunking_manifests
@@ -107,8 +105,8 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
 
 Two options of the runner save judge calls:
 
-- `--split dev` makes `pool-passages` pool the questions of one split only, so `judge-passages` grades the dev questions only. The test split is pooled later, for the tuned strategies.
-- `--reuse-grades NONE PREFIXED` copies the judged questions of a `none` manifest to its `prefixed` twin. Chunk ids are `source:position` and heading lines do not move a cut, so the twins share their chunks; the copy is refused when a chunk differs by more than its heading lines.
+- `--split dev` makes `pool-passages` pool the questions of one split only, so `judge-passages` grades those only.
+- `--reuse-grades NONE PREFIXED` copies the judged questions of a `none` manifest to its `prefixed` twin, and refuses when a chunk differs by more than its heading lines.
 
 ```shell
 $ .venv/bin/python -m scripts.benchmark_chunking_strategies --split dev \
@@ -118,7 +116,7 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies --reuse-grades \
     tmp/footnotes/chunking/adaptive-prefixed.yaml
 ```
 
-Strategy E is matched on its children and returns their parent. While E is in place, the runner maps every hit and golden chunk of `evaluate-retrieval` to `source#parent_section`: a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is. The search goes five times deeper than `k` to find `k` distinct parents.
+Strategy E is matched on its children and returns their parent: the runner maps every hit and golden chunk of `evaluate-retrieval` to `source#parent_section`, so a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is.
 
 ## How is a strategy scored?
 
@@ -128,30 +126,20 @@ The recommendation is a strategy and a heading variant: the simplest pair whose 
 
 ## What do the strategies score on dev?
 
-The dev split holds 180 questions, from 8 whole chapters. Each `none` manifest pooled them with `--split dev` and had them judged by Claude Haiku 4.5 through three Bedrock batch jobs: 15,739 new judgments for B, C and E, which completed in about ten minutes, for about $9.50 at the measured size of a judgment. The baseline needed none, since #103 had judged its passages, and each `prefixed` manifest reused the grades of its twin with `--reuse-grades`. Each manifest scores the 168 to 175 dev questions with a golden passage under its chunking.
+The dev split holds 180 questions, from 8 whole chapters. Three Bedrock batch jobs judged 15,739 new passages for B, C and E, for about $9.50; the baseline reused the grades of #103, and each `prefixed` manifest those of its twin.
 
-Pass@k, the share of golden passages found in the top k, with the words an agent receives at k = 5:
+Pass@k, the share of golden passages found in the top k, with the words an agent receives at k = 5, `none` headings:
 
-| Manifest | Words per passage | Hybrid @1 | Hybrid @5 | Vector @1 | Vector @5 | Words at k = 5 |
+| Strategy | Words per passage | Hybrid @1 | Hybrid @5 | Vector @1 | Vector @5 | Words at k = 5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| baseline, `none` | 255 | 0.366 | 0.638 | 0.206 | 0.438 | 1,275 |
-| baseline, `prefixed` | 279 | 0.369 | 0.655 | 0.235 | 0.433 | 1,395 |
-| B adaptive, `none` | 288 | 0.380 | 0.673 | 0.191 | 0.418 | 1,440 |
-| B adaptive, `prefixed` | 311 | 0.378 | 0.685 | 0.252 | 0.423 | 1,555 |
-| C paragraphs, `none` | 220 | 0.330 | 0.613 | 0.197 | 0.389 | 1,100 |
-| C paragraphs, `prefixed` | 244 | 0.331 | 0.628 | 0.206 | 0.414 | 1,220 |
-| E parent-child, `none` | 737 | 0.492 | 0.791 | 0.335 | 0.608 | 3,685 |
-| E parent-child, `prefixed` | 737 | 0.507 | 0.802 | 0.366 | 0.603 | 3,685 |
+| baseline | 255 | 0.366 | 0.638 | 0.206 | 0.438 | 1,275 |
+| B adaptive | 288 | 0.380 | 0.673 | 0.191 | 0.418 | 1,440 |
+| C paragraphs | 220 | 0.330 | 0.613 | 0.197 | 0.389 | 1,100 |
+| E parent-child | 737 | 0.492 | 0.791 | 0.335 | 0.608 | 3,685 |
 
-Against the baseline with `none` headings, at k = 5, with the 95% paired bootstrap interval:
+Against the baseline at k = 5, B ties in hybrid search, +0.024 [−0.025, 0.071], for 13% more words, and C trails in vector search, −0.052 [−0.104, 0.000]. E leads by +0.137 [0.084, 0.192] because it returns whole sections, three times the words.
 
-| Strategy | Hybrid | Vector | Reading |
-| --- | --- | --- | --- |
-| B adaptive | +0.024 [−0.025, 0.071] | −0.030 [−0.082, 0.023] | a tie, for 13% more words |
-| C paragraphs | −0.032 [−0.079, 0.012] | −0.052 [−0.104, 0.000] | behind; −0.111 [−0.206, −0.017] on contextual questions in vector search |
-| E parent-child | +0.137 [0.084, 0.192] | +0.167 [0.108, 0.226] | ahead at equal k, for three times the words; behind at an equal budget |
-
-Strategy E wins at equal k because it returns whole sections. With `--word-budget`, the runner reads the values of k as word budgets: a strategy is scored on its ranked passages, whole, up to the first one that would go over the budget, and E is charged the words of its parent sections. Pass@k in hybrid search, `none` headings:
+With `--word-budget`, the runner reads the values of k as word budgets: a strategy is scored on its ranked passages, whole, up to the first one that would go over the budget, and E is charged the words of its parent sections. Pass@k in hybrid search, `none` headings:
 
 | Strategy | 750 words | 1,500 words | 3,000 words |
 | --- | --- | --- | --- |
@@ -160,15 +148,39 @@ Strategy E wins at equal k because it returns whole sections. With `--word-budge
 | C paragraphs | 0.522 | 0.656 | 0.850 |
 | E parent-child | 0.226 | 0.363 | 0.576 |
 
-At an equal budget, E trails the baseline by 0.29 to 0.31 in hybrid search, and by 0.15 to 0.19 in vector search, every interval clear of zero: the sections that attract hits are long, so a budget holds few of them. B and C tie with the baseline in hybrid search; B trails by 0.053 in vector search, [−0.102, −0.005] at 750 words. The prefix costs words for no gain.
+At an equal budget, E trails the baseline by 0.29 to 0.31, every interval clear of zero: the sections that attract hits are long, so a budget holds few of them. B and C tie with the baseline, and the heading prefix stays within noise. E is left out of the test split.
 
-The heading prefix stays within noise against its `none` twin in every strategy and at every k, with one exception: B in vector search at k = 1, +0.061 [0.019, 0.104]. Hybrid search, the default of an agent, never moves by more than 0.017.
+## What do the strategies score on test?
 
-Size limits are not swept yet, and the test split decides.
+The test split holds 348 questions, from the 15 other chapters. Two batch jobs judged 20,551 new passages for B and C in about 70 minutes, for about $12.30; #103 had judged those of the baseline. Pass@k, hybrid search unless stated:
+
+| Manifest | Chunks | @1 | @5 | Vector @5 | 750 words | 1,500 words | 3,000 words |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline, `none` | 1,166 | 0.297 | 0.608 | 0.405 | 0.450 | 0.620 | 0.779 |
+| baseline, `prefixed` | 1,166 | 0.284 | 0.595 | 0.402 | 0.406 | 0.568 | 0.744 |
+| B adaptive, `none` | 921 | 0.334 | 0.619 | 0.410 | 0.446 | 0.593 | 0.746 |
+| B adaptive, `prefixed` | 921 | 0.304 | 0.609 | 0.400 | 0.402 | 0.573 | 0.713 |
+| C paragraphs, `none` | 1,204 | 0.317 | 0.598 | 0.417 | 0.479 | 0.632 | 0.797 |
+| C paragraphs, `prefixed` | 1,204 | 0.313 | 0.590 | 0.407 | 0.444 | 0.600 | 0.747 |
+
+Against the baseline with `none` headings, hybrid search, with the 95% paired bootstrap interval:
+
+| Strategy | k = 1 | k = 5 | 750 words | 1,500 words | 3,000 words |
+| --- | --- | --- | --- | --- | --- |
+| B adaptive | +0.048 [0.014, 0.084] | +0.015 [−0.019, 0.049] | +0.001 [−0.031, 0.033] | −0.024 [−0.057, 0.010] | −0.035 [−0.065, −0.005] |
+| C paragraphs | +0.019 [−0.015, 0.054] | −0.006 [−0.037, 0.025] | +0.035 [0.004, 0.067] | +0.014 [−0.017, 0.046] | +0.021 [−0.007, 0.049] |
+
+- B wins at k = 1 only because its passages are longer, and loses that lead at an equal budget.
+- C gains in vector search at every budget, +0.035 to +0.051, but in hybrid search at 750 words only; after a Holm correction over its six budget comparisons, only vector search at 750 words remains.
+- At an equal budget, the heading prefix costs the baseline 0.035 to 0.052 in hybrid search, every interval clear of zero: the heading lines take words and find nothing more.
+
+Chunking does not change the cost of running: indexing takes 3.8 to 4.4 seconds, the index weighs 6.0 to 6.3 MB, and a hybrid search takes a median of 23 to 27 ms.
 
 ## Which strategy is recommended for this book?
 
-Not decided. On dev, no strategy beats the baseline at a context budget no larger than the baseline's, and the heading prefix adds nothing measurable to hybrid search. E trails at an equal word budget. The test split, once `audit-judge` of #103 passes, decides between the baseline and B.
+The baseline, with `none` headings, as shipped. A strategy replaces the baseline only if it beats it in hybrid search, the default of an agent, at an equal word budget on the test split, with an interval clear of zero at 750, 1,500 and 3,000 words. No strategy passes: B loses at 3,000 words, and C wins at 750 words only. The heading prefix is rejected, since it loses at every budget. C stays a candidate for vector-only search, not ported.
+
+Footnotes are attached, the default set by #103: on the same test split and with the same baseline, attaching them gains about 0.02 of Pass@10 over keeping them in place, as the [footnotes results](footnotes-results-workbook) record. The whole comparison cost about $22 of Claude Haiku 4.5 in batch.
 
 ## What does the strategy change on other knowledge bases?
 

@@ -51,9 +51,9 @@ starts with the headings that contain it, from the top down).
         --strategy paragraph:budget=300,headings=prefixed --folder tmp/hortus/pages
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
         --strategy adaptive:budget=400,headings=as-is \\
-        -- evaluate-retrieval --manifest adaptive.yaml --split dev
+        -- --manifest adaptive.yaml evaluate-retrieval --split dev
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
-        -- pool-passages --manifest tmp/footnotes/chunking/parent-none.yaml
+        -- --manifest tmp/footnotes/chunking/parent-none.yaml pool-passages
 """
 
 import argparse
@@ -71,6 +71,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from duckdb_vectors.chunkers.footnotes import Footnotes, notes_trailer
 from duckdb_vectors.chunkers.markdown import (
     MarkdownChunker,
     _document_title,
@@ -239,8 +240,6 @@ class StrategyChunker(MarkdownChunker):
             raise ValueError(f"strategy is one of {STRATEGIES}, not {strategy!r}")
         if headings not in HEADINGS:
             raise ValueError(f"headings is one of {HEADINGS}, not {headings!r}")
-        if strategy not in ("baseline", "depth") and footnotes != "keep":
-            raise ValueError(f"strategy {strategy} runs with footnotes=keep only")
         if min(budget, min_words, child_words) < 1:
             raise ValueError("budget, min_words and child_words must be positive")
         super().__init__(
@@ -263,8 +262,13 @@ class StrategyChunker(MarkdownChunker):
         self._atomic: set[str] = set()
         self._merged: dict[str, list[str]] = {}
         self._bodies: dict[str, str] = {}
+        self._notes = Footnotes()
 
     # Sections
+
+    def _take_footnotes(self, body: str) -> tuple[str, Footnotes]:
+        body, self._notes = super()._take_footnotes(body)
+        return body, self._notes
 
     def _parse(
         self, text: str
@@ -573,7 +577,11 @@ class StrategyChunker(MarkdownChunker):
                 info["merged_sections"] = list(self._merged[path])
             if self.strategy == "parent":
                 info["parent_section"] = path
-                info["parent_text"] = self._bodies.get(path, "")
+                body = self._bodies.get(path, "")
+                title = self._titles.get(path, (0, ""))[1]
+                info["parent_text"] = body + notes_trailer(
+                    body, title, self._notes, self._note_words
+                )
             chunk.metadata[CHUNKING_KEY] = info
             lines = self._heading_lines(path, document_title)
             if lines:
@@ -853,8 +861,9 @@ def reuse_grades(source: Path, target: Path) -> dict:
     Both manifests cut the same pages; their chunks must have the same ids and
     the same text once the heading lines are set aside, so that every grade of
     ``source`` names the same passage in ``target``. Raises ``ValueError`` when
-    a chunk differs, or when the work folder of ``target`` already has
-    questions.
+    a chunk differs, or when the work folder of ``target`` has questions that
+    are not an earlier copy from ``source``: a copy is refreshed, so that the
+    grades of a new split reach the twin.
     """
     from duckdb_vectors.evaluation.support import chunk_folder
     from duckdb_vectors.manifest import load_manifest
@@ -878,9 +887,12 @@ def reuse_grades(source: Path, target: Path) -> dict:
             f"{len(differ)} chunks differ beyond their headings, such as {differ[0]}"
         )
     work = Path(load_manifest(target).work)
-    if (work / "validation.json").exists() and _v.load_set(work).items:
-        raise ValueError(f"{work} already has questions")
     origin = Path(load_manifest(source).work)
+    if (work / "validation.json").exists():
+        current = _v.load_set(work)
+        copies = [s for s in current.steps if s.get("step") == "reuse-grades"]
+        if current.items and not (copies and copies[-1]["source"] == str(origin)):
+            raise ValueError(f"{work} already has questions")
     validation = _v.load_set(origin)
     report = {"source": str(origin), "chunks": len(texts[0])}
     validation.log("reuse-grades", **report)

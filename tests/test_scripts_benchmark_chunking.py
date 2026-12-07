@@ -13,6 +13,7 @@ from scripts import benchmark_chunking_profile as profile
 from scripts import benchmark_chunking_strategies as strategies
 
 DEEP = Path(__file__).parent.parent / "fixtures" / "markdown" / "deep-headings.md"
+NOTES = DEEP.with_name("footnotes.md")
 PROTOTYPES = [
     "adaptive:budget=200,min_words=40",
     "paragraph:budget=150",
@@ -181,10 +182,28 @@ def test_parent_children_carry_their_section(page):
         assert chunk.text in info["parent_text"] or len(chunk.text.split()) <= 80
 
 
-def test_prototypes_refuse_attached_footnotes():
-    with pytest.raises(ValueError, match="footnotes=keep"):
-        strategies.chunker_from_spec("paragraph:footnotes=attach")
-    assert strategies.chunker_from_spec("depth:footnotes=attach,max_depth=3")
+@pytest.mark.parametrize(
+    "spec", ["baseline", "adaptive:budget=80", "paragraph:budget=60", "parent"]
+)
+def test_prototypes_attach_footnotes(spec):
+    page = NOTES.read_text(encoding="utf-8")
+    joined = f"{spec}{',' if ':' in spec else ':'}footnotes=attach"
+    chunks = strategies.chunker_from_spec(joined).chunk(page, "footnotes.md")
+    texts = [chunk.text for chunk in chunks]
+
+    assert all("[^shared]: notealpha" not in t.split("Notes:")[0] for t in texts)
+    calling = [t for t in texts if "Prima[^shared]" in t]
+    assert calling and all("[^shared]: notealpha" in t for t in calling)
+
+
+def test_parent_text_carries_the_notes_of_its_section():
+    page = NOTES.read_text(encoding="utf-8")
+    chunker = strategies.chunker_from_spec("parent:child_words=20,footnotes=attach")
+    chunks = chunker.chunk(page, "footnotes.md")
+
+    parents = {c.metadata[strategies.CHUNKING_KEY]["parent_text"] for c in chunks}
+    calling = [text for text in parents if "Prima[^shared]" in text]
+    assert calling and all("Notes:\n[^shared]: notealpha" in t for t in calling)
 
 
 def test_bad_spec_is_refused():
@@ -589,11 +608,28 @@ def test_reuse_grades_refuses_chunks_that_differ_beyond_headings(twins):
 
 
 def test_reuse_grades_keeps_judged_questions_of_the_target(twins):
+    from duckdb_vectors.evaluation import validation as v
+
     folder, source, target = twins
-    strategies.reuse_grades(source, target)
+    v.save_set(folder / "work-prefixed", _questions(["dev"]))
 
     with pytest.raises(ValueError, match="already"):
         strategies.reuse_grades(source, target)
+
+
+def test_reuse_grades_refreshes_a_copy_it_made(twins):
+    from duckdb_vectors.evaluation import validation as v
+
+    folder, source, target = twins
+    strategies.reuse_grades(source, target)
+    judged = v.load_set(folder / "work-none")
+    judged.items[0].grades["deep-headings.md:4"] = 1
+    v.save_set(folder / "work-none", judged)
+
+    strategies.reuse_grades(source, target)
+
+    copied = v.load_set(folder / "work-prefixed")
+    assert copied.items[0].grades["deep-headings.md:4"] == 1
 
 
 def test_runner_reuses_grades_before_any_command(twins, capsys):
