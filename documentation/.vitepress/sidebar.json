@@ -124,6 +124,10 @@
       {
         "text": "Generate contextual tags <span class=\"VPBadge tip\">Advanced</span>",
         "link": "/generate-contextual-tags-procedure"
+      },
+      {
+        "text": "Organize concepts with SKOS <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/organize-concepts-with-skos-procedure"
       }
     ]
   },

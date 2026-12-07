@@ -35,6 +35,8 @@ annotation:
   write_to: sidematter
   workers: 8
   max_document_chars: 12000
+skos:
+  scheme: skos.ttl              # SKOS concept scheme, written by init-skos
 batch:
   bedrock_bucket: ${BATCH_BUCKET}
   bedrock_role_arn: ${BATCH_ROLE_ARN}
@@ -60,6 +62,7 @@ batch:
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
 | `annotation.max_document_chars` | integer | none | none | `--max-document-chars` |
+| `skos.scheme` | Turtle file | none | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 

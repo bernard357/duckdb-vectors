@@ -1,0 +1,15 @@
+# Scenario: the labels of the concepts of each chunk before its text. Run
+# annotate first: it writes the subjects to the sidematter. Run:
+#   duckdb-vectors --manifest skos-labels.yaml evaluate-retrieval --split dev
+version: 1
+pages: .
+database: vectors.duckdb
+work: .duckdb-vectors
+embeddings:
+  model: hashing
+skos:
+  scheme: skos.ttl
+prefix:
+  fields:
+    - "concepts: $.skos.labels[*]"
+bm25: true

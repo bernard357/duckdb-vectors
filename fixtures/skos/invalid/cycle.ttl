@@ -1,0 +1,14 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix kb: <urn:local:fixture:> .
+
+kb:scheme a skos:ConceptScheme .
+
+kb:alpha a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "alpha"@en ;
+  skos:broader kb:beta .
+
+kb:beta a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "beta"@en ;
+  skos:broader kb:alpha .

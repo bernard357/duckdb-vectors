@@ -1,6 +1,7 @@
-"""The commands of the database: status, index, search, tags and mcp."""
+"""The commands of the database: status, index, search, tags, graph and mcp."""
 
 import json
+from enum import StrEnum
 from pathlib import Path
 
 import typer
@@ -15,6 +16,7 @@ from duckdb_vectors.cli._common import (
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
     PREFIX_FIELDS_OPTION,
+    SKOS_SCHEME_OPTION,
     SUFFIX_FIELDS_OPTION,
     OutputFormat,
     chunking_of,
@@ -23,6 +25,7 @@ from duckdb_vectors.cli._common import (
     exit_with,
     first,
     pages_of,
+    scheme_of,
     settings_for,
     state_of,
     usage_errors,
@@ -143,12 +146,30 @@ def next_command(
     return "duckdb-vectors evaluate-retrieval"
 
 
+def _skos_status(path: str | None) -> dict | None:
+    """The scheme in use, its count of concepts and its findings, or ``None``."""
+    if not path:
+        return None
+    from duckdb_vectors.skos import SkosError, load_scheme
+
+    try:
+        scheme = load_scheme(path)
+    except SkosError as error:
+        return {"scheme": path, "error": str(error)}
+    return {
+        "scheme": path,
+        "concepts": len(scheme.concepts),
+        "findings": [str(finding) for finding in scheme.check()],
+    }
+
+
 @app.command()
 def status(
     ctx: typer.Context,
     database: str | None = DATABASE_OPTION,
     embeddings: str | None = EMBEDDINGS_OPTION,
     sources: bool = typer.Option(False, "--sources", help="List the indexed sources."),
+    skos_scheme: str | None = SKOS_SCHEME_OPTION,
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
     output: OutputFormat = OUTPUT_OPTION,
@@ -156,10 +177,12 @@ def status(
     """Show where the knowledge base stands, and the next command to run.
 
     The manifest in use, the pages (with the annotations that are missing or
-    stale), the database, the questions and their split, the batch jobs and the
-    latest retrieval results.
+    stale), the SKOS scheme and its findings, the database, the questions and
+    their split, the batch jobs and the latest retrieval results.
     """
-    settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    settings = settings_for(
+        ctx, first(database, db), first(embeddings, backend), skos_scheme=skos_scheme
+    )
     manifest = state_of(ctx).manifest()
     with usage_errors():
         block = _database_status(settings, sources)
@@ -171,6 +194,7 @@ def status(
     payload = {
         "manifest": str(manifest.path) if manifest else None,
         "pages": pages,
+        "skos": _skos_status(settings.skos_scheme),
         "database": block,
         "questions": questions,
         "batch": jobs,
@@ -196,6 +220,7 @@ def index(
     prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
     suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
     bm25: bool | None = BM25_OPTION,
+    skos_scheme: str | None = SKOS_SCHEME_OPTION,
     no_batch: bool = NO_BATCH_OPTION,
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -218,6 +243,7 @@ def index(
         prefix_fields,
         suffix_fields,
         bm25,
+        skos_scheme=skos_scheme,
     )
     chunker = resolve_chunker(chunking_of(ctx).spec())
     manifest = state_of(ctx).manifest()
@@ -225,6 +251,7 @@ def index(
     if recursive is None:
         recursive = manifest.recursive if manifest else False
     skip = excluded(ctx, settings)
+    scheme_of(ctx, settings.skos_scheme)
     with usage_errors():
         store = VectorStore(settings=settings)
     try:
@@ -353,6 +380,61 @@ def tags(
     finally:
         store.close()
     emit(result.model_dump(), output)
+
+
+class GraphFormat(StrEnum):
+    """Output formats of ``graph``."""
+
+    mermaid = "mermaid"
+    turtle = "turtle"
+
+
+@app.command()
+def graph(
+    ctx: typer.Context,
+    format: GraphFormat = typer.Option(
+        GraphFormat.mermaid, "--format", help="Output format: mermaid or turtle."
+    ),
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+) -> None:
+    """Print the concept tree and the pages linked to each concept.
+
+    It reads the graph tables that `index` writes when a SKOS scheme is set:
+    Mermaid draws the tree, Turtle exports it with a dct:subject per page and
+    concept.
+    """
+    from duckdb_vectors.skos import to_mermaid, to_turtle
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(ctx, database, embeddings)
+    with usage_errors():
+        store = VectorStore(settings=settings)
+    try:
+        namespace = store.graph_namespace()
+        if namespace is None:
+            raise typer.BadParameter(
+                "the database holds no graph: set skos.scheme and run `index`"
+            )
+        con = store._con
+        concepts = con.execute(
+            "SELECT iri, label, definition, scheme FROM concepts ORDER BY iri"
+        ).fetchall()
+        edges = con.execute(
+            "SELECT from_iri, to_iri, kind FROM concept_edges ORDER BY ALL"
+        ).fetchall()
+        links = con.execute(
+            "SELECT DISTINCT c.source, s.iri FROM chunk_subjects s "
+            "JOIN chunks c USING (chunk_id) ORDER BY ALL"
+        ).fetchall()
+    finally:
+        store.close()
+    with usage_errors():
+        if format is GraphFormat.turtle:
+            text = to_turtle(concepts, edges, links, namespace)
+        else:
+            text = to_mermaid([row[:2] for row in concepts], edges, links)
+    typer.echo(text.rstrip("\n"))
 
 
 @app.command()

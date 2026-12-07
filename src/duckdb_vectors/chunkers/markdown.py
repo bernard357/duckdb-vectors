@@ -43,6 +43,8 @@ from duckdb_vectors.chunkers.sidematter import (
     merge_native,
     read_sidematter,
     resolve_sections,
+    union_subjects,
+    with_subjects,
 )
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
@@ -363,7 +365,8 @@ class MarkdownChunker(FilesystemChunker):
         for section_path, title, body in parsed:
             if not body:
                 continue
-            base = _deep_merge(page, per_section.get(section_path, {}))
+            entry = per_section.get(section_path, {})
+            base = with_subjects(_deep_merge(page, entry), union_subjects(page, entry))
             for window in self._windows(body):
                 metadata = {**base, "section_path": section_path}
                 reserve(metadata, DOCUMENT_KEY, {"title": document_title})

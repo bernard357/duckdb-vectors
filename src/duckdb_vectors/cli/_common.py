@@ -13,12 +13,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import typer
 import yaml
 
 from duckdb_vectors.config import Settings, resolve_setting
+
+if TYPE_CHECKING:
+    from duckdb_vectors.skos import Scheme
 from duckdb_vectors.manifest import (
     ChunkingConfig,
     Manifest,
@@ -85,6 +88,12 @@ BM25_OPTION = typer.Option(
     help="Also match the projected fields in keyword search "
     "(default: DUCKDB_VECTORS_BM25, then the manifest).",
 )
+SKOS_SCHEME_OPTION = typer.Option(
+    None,
+    "--skos-scheme",
+    help="SKOS concept scheme, a Turtle file (default: DUCKDB_VECTORS_SKOS_SCHEME, "
+    "then skos.scheme of the manifest).",
+)
 WORK_OPTION = typer.Option(
     None, "--work", help="Work folder for caches, questions and results."
 )
@@ -142,6 +151,7 @@ def settings_for(
     suffix_fields: list[str] | None = None,
     bm25: bool | None = None,
     top_k: int | None = None,
+    skos_scheme: str | None = None,
 ) -> Settings:
     """The :class:`Settings` of a command, with the manifest in use."""
     with usage_errors():
@@ -152,8 +162,27 @@ def settings_for(
             suffix_fields=suffix_fields or None,
             bm25=bm25,
             top_k=top_k,
+            skos_scheme=skos_scheme,
             manifest=state_of(ctx).manifest(),
         )
+
+
+def scheme_of(ctx: typer.Context, flag: str | None = None) -> "Scheme | None":
+    """The SKOS scheme in use: the flag, the environment or the manifest."""
+    path = resolve_setting("skos_scheme", flag, state_of(ctx).manifest()).value
+    if not path:
+        return None
+    from duckdb_vectors.skos import load_scheme
+
+    with usage_errors():
+        scheme = load_scheme(path)
+    findings = scheme.check()
+    if findings:
+        say(
+            f"{path}: {len(findings)} findings in the SKOS scheme; "
+            "list them with `duckdb-vectors init-skos --check`"
+        )
+    return scheme
 
 
 def chunking_of(ctx: typer.Context) -> ChunkingConfig:

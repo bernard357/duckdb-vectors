@@ -36,18 +36,21 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 ## Commands
 ### init
 `duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `prefix.fields` and `suffix.fields` filled with the reserved keys found in existing sidematter files (`breadcrumbs` and `retrieval.context` before the text, `notes` after it) and `bm25: true` when any is found, a commented `annotation` block with the attributes of each provider, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
+### init-skos
+`duckdb-vectors init-skos [FOLDER]` writes a SKOS concept scheme, `skos.ttl`, and its policy, `skos.yaml`, at the root of the knowledge base: `FOLDER`, else the folder of the manifest, else the current folder. The scheme has a `urn:local:<name>:` namespace, where `--name` defaults to the folder name, and one example concept. It refuses to overwrite either file, and adds `skos.scheme` to the manifest, leaving the rest of the file as it is. `--check` checks the scheme in use against its policy instead, prints each finding, and exits 1 if there is one. It needs the `skos` extra; the [SKOS procedure](organize-concepts-with-skos-procedure) shows the whole path.
 ### config
 `duckdb-vectors config` prints the resolved settings, the origin of each value (flag, environment, manifest or default) and the provider attributes that are active. `--schema` prints the JSON Schema of the manifest.
 ### status
 `duckdb-vectors status` is to a knowledge base what `git status` is to a repository. It reports:
 - the manifest in use;
 - the pages, with those whose annotation is missing or stale;
+- the SKOS scheme, its count of concepts and its findings, when `skos.scheme` is set;
 - the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
 `--sources` also lists the indexed sources. `report` stays one release as a hidden, deprecated alias.
 ### index
-`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them.
+`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them.
 
 | Option | Meaning |
 | --- | --- |
@@ -56,6 +59,7 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 | `--prefix-field` | Field to embed before each chunk, as `label: $.path`, read from the front matter or the sidematter file. Repeat for several fields. |
 | `--suffix-field` | Field to embed after each chunk, in the same form. Repeat for several fields. |
 | `--bm25` / `--no-bm25` | Also match the projected fields in keyword search. |
+| `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
 | `--no-batch` | Embed online for one run, even with a `batch` section. |
 
 With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
@@ -64,14 +68,17 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits. Options: `--database`, `--embeddings`, `--top-k` (default 20) and `--output`.
 ### tags
 `duckdb-vectors tags` measures which front matter tags help search and which only add noise. For each tag it reports the coverage, the cardinality, the entropy, the documents per value and the embedding separation, with an effective or decorative verdict. With `--queries FILE`, the verdict also checks that queries use the values of the tag. Tags come from `--prefix-field` and `--suffix-field`, or from `prefix.fields` and `suffix.fields`.
+### graph
+`duckdb-vectors graph` prints the concept tree and the pages linked to each concept, from the graph tables that `index` writes with a SKOS scheme. `--format mermaid` (default) draws a flowchart; `--format turtle` exports the concepts, their relations and one `dct:subject` per page and concept. Options: `--database`, `--embeddings`.
 ### mcp
 `duckdb-vectors mcp` serves retrieval as an MCP server over stdio; see the [MCP reference](mcp-reference). With `--manifest`, the server takes its database, embeddings model and tags from the manifest. With `--index FOLDER`, it indexes that folder into the database before serving, so a client can launch a self-contained server. Indexing is incremental, and the database file is locked only for the brief lookup and writes. Options: `--database`, `--embeddings`, `--index`, `--recursive`.
 ### annotate
-`duckdb-vectors annotate` writes the context of every section of each Markdown page and of every page of each PDF file, in one run. It also writes the `breadcrumbs` and the `notes` of every section, without a model, on every run; the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains them. It needs `annotation.model`; see the [generation procedure](generate-contextual-tags-procedure).
+`duckdb-vectors annotate` writes the context of every section of each Markdown page and of every page of each PDF file, in one run. It also writes the `breadcrumbs` and the `notes` of every section, without a model, on every run; the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains them. With `skos.scheme`, it writes the concepts of every section and PDF page too, under `skos.subject`. It needs `annotation.model`; see the [generation procedure](generate-contextual-tags-procedure).
 
 | Option | Meaning |
 | --- | --- |
-| `--check` | List the pages whose `crc`, breadcrumbs or notes are missing or stale, with no model call. Exit 1 if there are any. |
+| `--check` | List the pages whose `crc`, breadcrumbs, notes or concept subjects are missing or stale, with no model call. Exit 1 if there are any. |
+| `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
 | `--from-pack PACK` | Apply the contexts of an earlier run, a `contexts.json` that may be gzipped, instead of calling the model. |
 | `--dry-run` | Write the contexts to `contexts.json` in the work folder only. |
 | `--force` | Ignore the page `crc` and write every page again. |

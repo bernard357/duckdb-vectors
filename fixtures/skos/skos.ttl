@@ -1,0 +1,67 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix kb: <urn:local:fixture:> .
+
+kb:scheme a skos:ConceptScheme ;
+  dct:title "Fixture concepts"@en ;
+  skos:hasTopConcept kb:database, kb:practice, kb:pipeline, kb:cicd .
+
+kb:database a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "database"@en ;
+  skos:definition "An organized collection of data."@en ;
+  skos:narrower kb:duckdb .
+
+kb:duckdb a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "DuckDB"@en ;
+  skos:altLabel "Duck DB"@en ;
+  skos:hiddenLabel "DuckBD"@en ;
+  skos:definition "In-process analytical SQL database."@en ;
+  skos:broader kb:database ;
+  skos:related kb:parquet .
+
+kb:extension a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "DuckDB extension"@en ;
+  skos:broader kb:duckdb .
+
+kb:postgresql a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "PostgreSQL"@en ;
+  skos:altLabel "Postgres"@en ;
+  skos:broader kb:database .
+
+kb:parquet a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "Parquet"@en ;
+  skos:definition "Columnar file format for analytical data."@en .
+
+kb:pipeline a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "data pipeline"@en ;
+  skos:altLabel "pipeline"@en .
+
+kb:cicd a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "CI/CD"@en ;
+  skos:altLabel "pipeline"@en .
+
+kb:practice a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "engineering practice"@en .
+
+kb:devops a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "DevOps"@en ;
+  skos:broader kb:practice ;
+  skos:related kb:itil .
+
+kb:itil a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "ITIL"@en ;
+  skos:broader kb:practice .

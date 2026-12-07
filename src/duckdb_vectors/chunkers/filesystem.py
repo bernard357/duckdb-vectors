@@ -27,6 +27,7 @@ import logging
 import mimetypes
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from duckdb_vectors.chunkers.sidematter import orphans
 from duckdb_vectors.models import Chunk
@@ -40,10 +41,10 @@ DOCUMENT_KEY = "document"
 SECTION_KEY = "section"
 
 
-def reserve(metadata: dict, group: str, values: dict[str, str]) -> None:
+def reserve(metadata: dict, group: str, values: dict[str, Any]) -> None:
     """Write ``values`` under the reserved ``group`` key of ``metadata``.
 
-    The reserved namespaces (``document``, ``section``) always win over page
+    The reserved namespaces (``document``, ``section``, ``skos``) always win over page
     metadata of the same name, as ``section_path`` does. A mapping the page
     already carries under the group keeps its other keys; anything else is
     replaced with a warning.

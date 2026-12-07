@@ -20,6 +20,9 @@ from typing import Any
 import yaml
 
 SIDEMATTER_SUFFIX = ".sidematter.yaml"
+# The concepts a page, a section or a PDF page is about: ``skos.subject``.
+SKOS_KEY = "skos"
+SUBJECT = "subject"
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +123,42 @@ def merge_native(native: dict, sidematter: dict, source: str, _path: str = "") -
                 where,
             )
     return merged
+
+
+def union_subjects(page: dict, entry: dict) -> list[str] | None:
+    """The ``skos.subject`` of a chunk: those of the page, then those of its
+    section or PDF page, without duplicates; ``None`` when neither has any.
+
+    Merging a section entry replaces the page list, as it does for any list, so
+    the chunkers call this on the two mappings before they are merged.
+    """
+    names = [*_subjects(page), *_subjects(entry)]
+    return list(dict.fromkeys(names)) or None
+
+
+def with_subjects(metadata: dict, subjects: list[str] | None) -> dict:
+    """``metadata`` with ``skos.subject`` set to ``subjects``, when there are any.
+
+    The ``skos`` mapping is copied, so chunks never share it.
+    """
+    if subjects is None:
+        return metadata
+    block = metadata.get(SKOS_KEY)
+    kept = block if isinstance(block, dict) else {}
+    return {**metadata, SKOS_KEY: {**kept, SUBJECT: subjects}}
+
+
+def _subjects(metadata: Any) -> list[str]:
+    """The ``skos.subject`` list of a mapping: a list, or one name."""
+    block = metadata.get(SKOS_KEY) if isinstance(metadata, dict) else None
+    value = block.get(SUBJECT) if isinstance(block, dict) else None
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [
+        str(item).strip() for item in value if item is not None and str(item).strip()
+    ]
 
 
 def orphans(folder: Path, recursive: bool = True) -> list[Path]:

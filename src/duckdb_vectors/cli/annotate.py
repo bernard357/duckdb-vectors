@@ -8,6 +8,7 @@ from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
+    SKOS_SCHEME_OPTION,
     WORK_OPTION,
     OutputFormat,
     annotation_model,
@@ -18,6 +19,7 @@ from duckdb_vectors.cli._common import (
     exit_with,
     pages_of,
     say,
+    scheme_of,
     state_of,
     usage_errors,
     work_of,
@@ -30,8 +32,9 @@ def annotate(
     check: bool = typer.Option(
         False,
         "--check",
-        help="List the pages whose crc is missing or stale, or whose breadcrumbs "
-        "or notes are out of date, with no model call. Exit 1 if there are any.",
+        help="List the pages whose crc is missing or stale, or whose breadcrumbs, "
+        "notes or concept subjects are out of date, with no model call. Exit 1 "
+        "if there are any.",
     ),
     from_pack: Path | None = typer.Option(
         None,
@@ -60,6 +63,7 @@ def annotate(
         "--max-document-chars",
         help="For longer pages, send the opening and the section's neighbours.",
     ),
+    skos_scheme: str | None = SKOS_SCHEME_OPTION,
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
@@ -67,7 +71,8 @@ def annotate(
 
     A model reads each page once and writes the short context that situates each
     section within it. Pages whose crc is current are skipped. The breadcrumbs
-    and notes of every section are refreshed on each run, with no model call.
+    and notes of every section, and with a SKOS scheme the concepts it is about,
+    are refreshed on each run, with no model call.
     With a `batch` section and a bedrock: model, the requests run as batch jobs
     and the command exits with status 3 until they are done: run it again.
     """
@@ -83,16 +88,19 @@ def annotate(
     if target not in TARGETS:
         raise typer.BadParameter("--write-to takes sidematter or frontmatter")
     skip = excluded(ctx)
+    scheme = scheme_of(ctx, skos_scheme)
     if check:
         from duckdb_vectors.annotation.sections import stale_attributes
+        from duckdb_vectors.annotation.skos import stale_subjects
 
-        stale = sorted(
-            set(annotation.stale_pages(folder, target, skip))
-            | set(stale_attributes(folder, chunking_of(ctx).options(), skip))
-        )
-        for name in stale:
+        options = chunking_of(ctx).options()
+        stale = set(annotation.stale_pages(folder, target, skip))
+        stale |= set(stale_attributes(folder, options, skip))
+        if scheme is not None:
+            stale |= set(stale_subjects(folder, scheme, options, skip))
+        for name in sorted(stale):
             typer.echo(name)
-        say(f"{len(stale)} pages without a current crc, breadcrumbs or notes")
+        say(f"{len(stale)} pages without a current crc, breadcrumbs, notes or subjects")
         exit_with(1 if stale else 0)
         return
     if from_pack is not None:
@@ -105,6 +113,7 @@ def annotate(
                 target,
                 chunking=chunking_of(ctx).options(),
                 exclude=skip,
+                scheme=scheme,
             )
         exit_with(code)
         return
@@ -126,6 +135,7 @@ def annotate(
                 dry_run=dry_run,
                 exclude=skip,
                 chunking=chunking_of(ctx).options(),
+                scheme=scheme,
             )
 
     if queue is None:

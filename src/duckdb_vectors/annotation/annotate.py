@@ -29,7 +29,9 @@ of the file bytes. The PDF itself is never modified.
 
 Every run that writes also refreshes, with no model call, the ``breadcrumbs``
 and ``notes`` of every section of every Markdown page in its sidematter (see
-:mod:`duckdb_vectors.annotation.sections`).
+:mod:`duckdb_vectors.annotation.sections`), and, with a SKOS scheme, the
+concept subjects of every section and PDF page (see
+:mod:`duckdb_vectors.annotation.skos`).
 
 The commands rewrite the ``sections``, ``pages`` and ``crc`` keys of the file
 they write to and nothing else; they never commit.
@@ -62,11 +64,13 @@ from duckdb_vectors.annotation.documents import (
     write_sidematter,
 )
 from duckdb_vectors.annotation.sections import apply_attributes
+from duckdb_vectors.annotation.skos import apply_subjects
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries
 from duckdb_vectors.evaluation.support import write_json
 from duckdb_vectors.generation import AnswerCache, Model, load_prompt
+from duckdb_vectors.skos import Scheme
 
 PROMPT = "contextual-header"
 FIELD = "context"
@@ -400,6 +404,7 @@ def apply_pack(
     target: str = "sidematter",
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    scheme: Scheme | None = None,
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
@@ -435,6 +440,10 @@ def apply_pack(
             folder, contexts, stamp=False, target=target
         )
         report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
+        if scheme is not None:
+            report["subjects_changed"] = apply_subjects(
+                folder, scheme, chunking, exclude
+            )
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -451,6 +460,7 @@ def annotate(
     dry_run: bool = False,
     exclude: tuple[Path, ...] = (),
     chunking: dict | None = None,
+    scheme: Scheme | None = None,
 ) -> dict:
     """Write the contexts of every document of ``folder``; returns a report.
 
@@ -489,5 +499,9 @@ def annotate(
     if not dry_run:
         report["pages_changed"] = apply_contexts(folder, contexts, target=write_to)
         report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
+        if scheme is not None:
+            report["subjects_changed"] = apply_subjects(
+                folder, scheme, chunking, exclude
+            )
     write_json(work / "context-report.json", report)
     return report

@@ -144,6 +144,7 @@ Some keys of the metadata have a meaning for the chunkers and the scripts, so do
 | `document.path` | Added by every chunker | The path of the file relative to the indexed folder, without extension, with its separators. |
 | `breadcrumbs` | Entry of `sections`, written by `annotate` | The titles of the headings above the section and of its own heading, one per line, from the top. |
 | `notes` | Entry of `sections`, written by `annotate` | The GFM footnotes that the section calls, one `[^label]: text` per line, the calls of the heading first. |
+| `skos` | `annotate`, then `index` | The concepts of a [SKOS scheme](organize-concepts-with-skos-procedure) and their labels. |
 
 The name `document` is reserved: it wins over a front matter key of the same name. For example, `--prefix-field "title: $.document.title" --prefix-field "breadcrumbs: $.breadcrumbs"` puts the title and the position of each section in front of its text. A mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. The [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) reports which of these tags improve retrieval. The keys added by the chunkers and by `annotate` cost nothing to produce, and the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) shows how to use them as tags.
 

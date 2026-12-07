@@ -39,6 +39,7 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "suffix_fields": (("SUFFIX_FIELDS",), "suffix.fields", []),
     "bm25": (("BM25",), "bm25", False),
     "annotation_model": (("ANNOTATION_MODEL",), "annotation.model", None),
+    "skos_scheme": (("SKOS_SCHEME",), "skos.scheme", None),
 }
 
 
@@ -136,7 +137,8 @@ class Settings(BaseModel):
     fields embedded before and after each chunk (both empty means no
     projection), and ``bm25`` also matches them in keyword search.
     ``embedder_attributes`` are the provider attributes of the manifest that
-    the embeddings model uses.
+    the embeddings model uses. ``skos_scheme`` is the path of the SKOS concept
+    scheme whose concepts are resolved into each chunk, or ``None``.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -151,6 +153,7 @@ class Settings(BaseModel):
     suffix_fields: list[str] = []
     bm25: bool = False
     embedder_attributes: dict[str, str] = {}
+    skos_scheme: str | None = None
     manifest: Manifest | None = Field(default=None, exclude=True)
 
     def __init__(
@@ -165,6 +168,7 @@ class Settings(BaseModel):
         suffix_fields: list[str] | str | None = None,
         bm25: bool | None = None,
         embeddings: str | None = None,
+        skos_scheme: str | None = None,
         manifest: Manifest | str | os.PathLike[str] | None = None,
     ) -> None:
         if manifest is not None and not isinstance(manifest, Manifest):
@@ -186,6 +190,7 @@ class Settings(BaseModel):
             suffix_fields=_resolve_fields("suffix_fields", suffix_fields, manifest),
             bm25=resolve_setting("bm25", bm25, manifest).value,
             embedder_attributes=attributes,
+            skos_scheme=resolve_setting("skos_scheme", skos_scheme, manifest).value,
             manifest=manifest,
         )
 

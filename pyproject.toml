@@ -58,6 +58,7 @@ bedrock = ["boto3>=1.34"]
 anthropic = ["anthropic>=0.40"]
 openai = ["openai>=1.40"]
 benchmarks = ["tiktoken>=0.7"]
+skos = ["rdflib>=7"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5",
@@ -71,6 +72,7 @@ dev = [
     "faker>=40.69.0",
     "pytest-bdd>=9.0.1",
     "pytest-agent-bdd>=261205",
+    "rdflib>=7",
 ]
 
 [project.scripts]
@@ -174,6 +176,26 @@ markers = [
     "FR-013: requirement 13 of specs/108-section-attributes/spec.md",
     "FR-014: requirement 14 of specs/108-section-attributes/spec.md",
     "FR-015: requirement 15 of specs/108-section-attributes/spec.md",
+    "FR-016: requirement 16 of specs/109-skos-concepts/spec.md",
+    "FR-017: requirement 17 of specs/109-skos-concepts/spec.md",
+    "FR-018: requirement 18 of specs/109-skos-concepts/spec.md",
+    "FR-019: requirement 19 of specs/109-skos-concepts/spec.md",
+    "FR-020: requirement 20 of specs/109-skos-concepts/spec.md",
+    "FR-021: requirement 21 of specs/109-skos-concepts/spec.md",
+    "FR-022: requirement 22 of specs/109-skos-concepts/spec.md",
+    "FR-023: requirement 23 of specs/109-skos-concepts/spec.md",
+    "FR-024: requirement 24 of specs/109-skos-concepts/spec.md",
+    "FR-025: requirement 25 of specs/109-skos-concepts/spec.md",
+    "FR-026: requirement 26 of specs/109-skos-concepts/spec.md",
+    "FR-027: requirement 27 of specs/109-skos-concepts/spec.md",
+    "FR-028: requirement 28 of specs/109-skos-concepts/spec.md",
+    "FR-029: requirement 29 of specs/109-skos-concepts/spec.md",
+    "FR-030: requirement 30 of specs/109-skos-concepts/spec.md",
+    "FR-031: requirement 31 of specs/109-skos-concepts/spec.md",
+    "FR-032: requirement 32 of specs/109-skos-concepts/spec.md",
+    "FR-033: requirement 33 of specs/109-skos-concepts/spec.md",
+    "FR-034: requirement 34 of specs/109-skos-concepts/spec.md",
+    "FR-035: requirement 35 of specs/109-skos-concepts/spec.md",
 ]
 
 [tool.coverage.run]

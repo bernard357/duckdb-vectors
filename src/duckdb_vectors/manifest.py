@@ -158,6 +158,12 @@ class AnnotationConfig(_Strict):
         return value
 
 
+class SkosConfig(_Strict):
+    """The ``skos`` section: the SKOS concept scheme of the knowledge base."""
+
+    scheme: str | None = None
+
+
 class BatchConfig(_Strict):
     """The ``batch`` section: where Bedrock batch jobs read and write."""
 
@@ -180,6 +186,7 @@ class Manifest(_Strict):
     bm25: bool = False
     chunking: ChunkingConfig = ChunkingConfig()
     annotation: AnnotationConfig = AnnotationConfig()
+    skos: SkosConfig = SkosConfig()
     batch: BatchConfig | None = None
 
     _path: Path | None = PrivateAttr(default=None)
@@ -336,6 +343,9 @@ def _resolve_paths(manifest: Manifest, folder: Path) -> None:
     for name in ("pages", "database", "work"):
         value = Path(getattr(manifest, name)).expanduser()
         setattr(manifest, name, str((folder / value).resolve()))
+    if manifest.skos.scheme:
+        scheme = Path(manifest.skos.scheme).expanduser()
+        manifest.skos.scheme = str((folder / scheme).resolve())
 
 
 def find_manifest(

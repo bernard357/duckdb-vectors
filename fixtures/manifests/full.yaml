@@ -29,6 +29,8 @@ annotation:
   write_to: frontmatter
   workers: 4
   max_document_chars: 12000
+skos:
+  scheme: pages/skos.ttl
 batch:
   bedrock_bucket: ${BATCH_BUCKET}
   bedrock_role_arn: ${BATCH_ROLE_ARN}

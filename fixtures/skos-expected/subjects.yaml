@@ -1,0 +1,12 @@
+# The subjects that annotate writes for the pages of fixtures/skos/, per page
+# and per section. A section with no subject, or whose subjects the front
+# matter sets, is left out.
+storage.md:
+  storage/single-file: [kb:duckdb]
+  storage/columnar-exports: [kb:parquet]
+extensions.md:
+  extensions/loading: [kb:extension, kb:duckdb]
+servers.md:
+  servers/client-and-server: [kb:postgresql, kb:duckdb]
+relational.md:
+  relational-engines/choosing-one: [kb:database]

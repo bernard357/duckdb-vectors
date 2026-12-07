@@ -65,3 +65,18 @@ def kb_pdf(tmp_path) -> Path:
     folder = tmp_path / "kb-pdf"
     shutil.copytree(TAGGED_PDF, folder)
     return folder
+
+
+SKOS = Path(__file__).parent.parent / "fixtures" / "skos"
+SKOS_EXPECTED = Path(__file__).parent.parent / "fixtures" / "skos-expected"
+
+
+@pytest.fixture
+def skos_kb(tmp_path) -> Path:
+    """A copy of the SKOS fixture knowledge base: scheme, policy, manifest,
+    scenarios and five pages, without the invalid schemes. Skipped when the
+    ``skos`` extra is not installed."""
+    pytest.importorskip("rdflib")
+    folder = tmp_path / "skos"
+    shutil.copytree(SKOS, folder, ignore=shutil.ignore_patterns("invalid"))
+    return folder

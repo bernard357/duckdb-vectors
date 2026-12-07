@@ -1,0 +1,8 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix kb: <urn:local:fixture:> .
+
+kb:scheme a skos:ConceptScheme .
+
+kb:nameless a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:altLabel "no preferred label"@en .

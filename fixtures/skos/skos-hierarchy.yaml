@@ -1,0 +1,20 @@
+# Scenario: the labels of the concepts of each chunk before its text, and the
+# broader and narrower concepts after it. Run annotate first: it writes the
+# subjects to the sidematter. Run:
+#   duckdb-vectors --manifest skos-hierarchy.yaml evaluate-retrieval --split dev
+version: 1
+pages: .
+database: vectors.duckdb
+work: .duckdb-vectors
+embeddings:
+  model: hashing
+skos:
+  scheme: skos.ttl
+prefix:
+  fields:
+    - "concepts: $.skos.labels[*]"
+suffix:
+  fields:
+    - "broader: $.skos.broader[*]"
+    - "narrower: $.skos.narrower[*]"
+bm25: true

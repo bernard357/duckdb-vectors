@@ -497,3 +497,56 @@ def test_editing_a_sidematter_reembeds_only_the_chunks_whose_tags_changed(tmp_pa
 
 
 PLAIN_PAGE = "# Guide\n\n## Setup\n\nInstall the package.\n\n## Usage\n\nCall it.\n"
+
+
+def _skos_index(folder, manifest=".duckdb-vectors.yaml"):
+    from duckdb_vectors.config import Settings
+
+    store = VectorStore(settings=Settings(manifest=folder / manifest))
+    return store, index_folder(store, folder, recursive=True)
+
+
+def test_graph_tables_are_written_once_then_dropped_without_a_scheme(skos_kb):
+    from duckdb_vectors.annotation.skos import apply_subjects
+    from duckdb_vectors.skos import load_scheme
+
+    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+    store, _ = _skos_index(skos_kb)
+    try:
+        stored = store._state("graph")
+        assert stored and store.graph_namespace() == "urn:local:fixture:"
+        assert store.refresh_graph(None) is True
+        assert store.graph_namespace() is None
+        tables = {row[0] for row in store._con.execute("SHOW TABLES").fetchall()}
+        assert not tables & {"concepts", "concept_edges", "chunk_subjects"}
+        assert store.refresh_graph(None) is False
+    finally:
+        store.close()
+    store, report = _skos_index(skos_kb)
+    try:
+        assert report.written == 0 and store._state("graph") == stored
+    finally:
+        store.close()
+
+
+def test_pdf_chunks_union_document_and_page_subjects(skos_kb):
+    from duckdb_vectors.annotation.skos import apply_subjects
+    from duckdb_vectors.chunkers.sidematter import read_sidematter
+    from duckdb_vectors.skos import load_scheme
+
+    pdf = skos_kb / "devops.pdf"
+    shutil.copy(
+        Path(__file__).parent.parent
+        / "fixtures"
+        / "pdf"
+        / "20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf",
+        pdf,
+    )
+    (skos_kb / "devops.pdf.sidematter.yaml").write_text(
+        "skos:\n  subject: [kb:practice]\n"
+    )
+    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+    assert read_sidematter(pdf)["skos"] == {"subject": ["kb:practice"]}
+    chunks = list(PdfChunker().chunk_file(pdf))
+    first = next(chunk for chunk in chunks if chunk.metadata["page"] == 1)
+    assert first.metadata["skos"]["subject"] == ["kb:practice", "kb:devops"]

@@ -129,7 +129,33 @@ $ duckdb-vectors search "refund window for the enterprise plan" --database tagge
 
 A handful of questions shows a problem. It does not measure a gain: for that, use the questions and the measure of the [evaluation procedure](evaluate-retrieval-procedure).
 
-## Step 7: iterate
+## Step 7: walk the concept graph
+
+When the manifest names a SKOS scheme, `index` also writes three tables: `concepts` (IRI, preferred label, definition, scheme), `concept_edges` (from IRI, to IRI, kind, with `broader` from the narrower concept to the broader one) and `chunk_subjects` (chunk id, concept IRI). Draw the tree and the pages linked to it:
+
+```shell
+$ duckdb-vectors graph > concepts.mmd
+```
+
+List the chunks below a broad concept, two levels down:
+
+```sql
+WITH RECURSIVE expanded(iri, depth) AS (
+  SELECT 'urn:local:cedar:database', 0
+  UNION
+  SELECT e.from_iri, x.depth + 1
+  FROM concept_edges e JOIN expanded x ON e.to_iri = x.iri
+  WHERE e.kind = 'broader' AND x.depth < 2
+)
+SELECT DISTINCT c.source, c.title
+FROM chunk_subjects s
+JOIN expanded x ON s.iri = x.iri
+JOIN chunks c USING (chunk_id);
+```
+
+A concept with no chunk is a word that your pages never use: drop it, or add the label that your pages use. A page linked to no concept is a gap of the scheme. The [SKOS procedure](organize-concepts-with-skos-procedure) explains how to fix both.
+
+## Step 8: iterate
 
 1. Declare the tags you think matter, including doubtful ones.
 2. Index, then run steps 1 to 5.
@@ -144,5 +170,6 @@ A handful of questions shows a problem. It does not measure a gain: for that, us
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags, and read the tags report.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline, and keep them fresh.
+- [Organize concepts with SKOS](organize-concepts-with-skos-procedure): a concept scheme, its labels in each chunk, and the graph.
 - [Tagged retrieval workbook](tags-reference): why tags help, which JSONPath expressions work, and how to control the vocabulary.
 - [Performance workbook](performance-workbook): the measured results.

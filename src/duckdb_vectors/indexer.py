@@ -16,16 +16,21 @@ the database, so the file lock covers only the lookups and the writes. A row's
 
 import datetime
 import json
+import logging
 from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from duckdb_vectors.chunkers.base import Chunker
+from duckdb_vectors.chunkers.filesystem import reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.models import Chunk
+from duckdb_vectors.skos import SKOS_KEY, Scheme, graph_rows, load_scheme, subjects_of
 from duckdb_vectors.store import VectorStore
+
+logger = logging.getLogger(__name__)
 
 
 class IndexReport(BaseModel):
@@ -90,6 +95,9 @@ def index_folder(
             prepared.append(chunk)
     finally:
         chunker.end_indexing()
+    scheme = _scheme(store)
+    if scheme is not None:
+        resolve_concepts(prepared, scheme)
     # The etag fingerprints the text that is embedded: the raw text, or the
     # raw text behind its tags when tagging is on.
     embedded = dict(
@@ -104,8 +112,11 @@ def index_folder(
 
     files_seen = getattr(chunker, "_files_seen", len(sources))
     report = IndexReport(files=files_seen, chunks=len(prepared))
+    graph = graph_rows(scheme, prepared) if scheme is not None else None
+    namespace = scheme.namespace if scheme is not None else ""
     if not prepared:
         report.pruned = _purge_all(store)
+        store.refresh_graph(graph, namespace)
         return report
 
     # Everything above ran without the database. From here the store connects
@@ -144,7 +155,39 @@ def index_folder(
 
     if changed or stale or store.keyword_fields_changed():
         store._rebuild_fts()
+    store.refresh_graph(graph, namespace)
     return report
+
+
+def _scheme(store: VectorStore) -> Scheme | None:
+    """The SKOS scheme of the store settings, or ``None`` when none is set."""
+    path = getattr(store.settings, "skos_scheme", None)
+    return load_scheme(path) if path else None
+
+
+def resolve_concepts(chunks: list[Chunk], scheme: Scheme) -> None:
+    """Fill the reserved ``skos`` mapping of every chunk that has subjects.
+
+    It holds ``subject``, ``labels``, ``broader``, ``narrower`` and ``related``,
+    read by ``prefix.fields`` and ``suffix.fields`` like any other key. A
+    subject that the scheme does not define is kept, adds no label, and is
+    reported once per document.
+    """
+    unknown: dict[str, set[str]] = {}
+    for chunk in chunks:
+        subjects = subjects_of(chunk.metadata)
+        if not subjects:
+            continue
+        mapping, missing = scheme.resolve(subjects)
+        reserve(chunk.metadata, SKOS_KEY, mapping)
+        unknown.setdefault(chunk.source, set()).update(missing)
+    for source, names in sorted(unknown.items()):
+        if names:
+            logger.warning(
+                "%s: subjects not in the SKOS scheme: %s",
+                source,
+                ", ".join(sorted(names)),
+            )
 
 
 def _signature(chunk: Chunk) -> tuple:

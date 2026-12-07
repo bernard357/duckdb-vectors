@@ -39,6 +39,7 @@
 - [Project tags in embeddings <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
 - [Evaluate retrieval <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
 - [Generate contextual tags <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
+- [Organize concepts with SKOS <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a SKOS concept scheme with the pages, put the synonyms and the broader and narrower concepts of each chunk in its embedding, and draw the knowledge base as a graph.
 
 ## Deploy your agent
 

@@ -1,0 +1,8 @@
+version: 1
+pages: .
+database: vectors.duckdb
+work: .duckdb-vectors
+embeddings:
+  model: hashing
+skos:
+  scheme: skos.ttl

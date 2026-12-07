@@ -12,6 +12,7 @@ tens-of-thousands-of-chunks scale this component targets.
 """
 
 import datetime
+import hashlib
 import json
 import os
 import threading
@@ -63,6 +64,13 @@ LIMIT {top_k}
 # Rows per set-based write statement; bounds statement size for huge batches.
 _WRITE_BATCH = 5_000
 _KEYWORD_INDEX_KEY = "keyword_index"
+_GRAPH_KEY = "graph"
+_GRAPH_NAMESPACE_KEY = "graph_namespace"
+GRAPH_TABLES = {
+    "concepts": "iri TEXT, label TEXT, definition TEXT, scheme TEXT",
+    "concept_edges": "from_iri TEXT, to_iri TEXT, kind TEXT",
+    "chunk_subjects": "chunk_id TEXT, iri TEXT",
+}
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
@@ -505,6 +513,62 @@ class VectorStore:
             chunk_ids,
         ).fetchall()
         return len(removed)
+
+    def refresh_graph(
+        self, rows: dict[str, list[tuple[str, ...]]] | None, namespace: str = ""
+    ) -> bool:
+        """Write the graph tables of a SKOS scheme; returns whether they changed.
+
+        ``rows`` maps ``concepts``, ``concept_edges`` and ``chunk_subjects`` to
+        their rows (see :func:`duckdb_vectors.skos.graph_rows`), or is ``None``
+        when no scheme is set, which drops the tables. The tables are rewritten
+        only when the fingerprint of their rows differs from the stored one, so
+        an unchanged knowledge base writes nothing.
+        """
+        stored = self._state(_GRAPH_KEY)
+        if rows is None:
+            if stored is None:
+                return False
+            for table in GRAPH_TABLES:
+                self._con.execute(f"DROP TABLE IF EXISTS {table}")
+            self._con.execute(
+                "DELETE FROM index_state WHERE key IN (?, ?)",
+                [_GRAPH_KEY, _GRAPH_NAMESPACE_KEY],
+            )
+            return True
+        payload = json.dumps([namespace, rows], sort_keys=True)
+        fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+        if fingerprint == stored:
+            return False
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            for table, columns in GRAPH_TABLES.items():
+                self._con.execute(f"CREATE OR REPLACE TABLE {table} ({columns})")
+                if rows[table]:
+                    marks = ", ".join(["?"] * len(rows[table][0]))
+                    self._con.executemany(
+                        f"INSERT INTO {table} VALUES ({marks})",
+                        [list(row) for row in rows[table]],
+                    )
+            self._con.executemany(
+                "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
+                [[_GRAPH_KEY, fingerprint], [_GRAPH_NAMESPACE_KEY, namespace]],
+            )
+            self._con.execute("COMMIT")
+        except BaseException:
+            self._con.execute("ROLLBACK")
+            raise
+        return True
+
+    def graph_namespace(self) -> str | None:
+        """The namespace of the scheme behind the graph tables, or ``None``."""
+        return self._state(_GRAPH_NAMESPACE_KEY)
+
+    def _state(self, key: str) -> str | None:
+        row = self._con.execute(
+            "SELECT value FROM index_state WHERE key = ?", [key]
+        ).fetchone()
+        return str(row[0]) if row else None
 
     def count(self) -> int:
         """Return the number of stored chunks."""
