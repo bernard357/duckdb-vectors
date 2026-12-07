@@ -212,3 +212,26 @@ def test_summary_falls_back_to_the_largest_k_of_the_run():
     }
     text = kb_evaluate.summary(report)
     assert "failure@10" in text and "0.250" in text
+
+
+def test_a_scenario_with_a_scheme_projects_the_concepts(skos_kb, tmp_path):
+    from duckdb_vectors.annotation.skos import apply_subjects
+    from duckdb_vectors.embedders.registry import resolve_embedder
+    from duckdb_vectors.skos import load_scheme
+
+    scheme = skos_kb / "skos.ttl"
+    apply_subjects(skos_kb, load_scheme(scheme))
+    scenario = kb_evaluate.Scenario(
+        name="hierarchy",
+        suffix_fields=["broader: $.skos.broader[*]"],
+        bm25=True,
+        skos_scheme=str(scheme),
+    )
+    store = kb_evaluate.open_index(
+        skos_kb, tmp_path / "h.duckdb", HASHING, scenario, resolve_embedder(HASHING)
+    )
+    tags = store._connection.execute(
+        "SELECT tags FROM chunks WHERE chunk_id = 'extensions.md:0'"
+    ).fetchone()[0]
+    store.close()
+    assert "database" in tags

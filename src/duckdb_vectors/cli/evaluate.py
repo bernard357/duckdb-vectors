@@ -90,6 +90,7 @@ def evaluate_retrieval(
         prefix_fields=settings.prefix_fields,
         suffix_fields=settings.suffix_fields,
         bm25=settings.bm25,
+        skos_scheme=settings.skos_scheme,
     )
     with usage_errors():
         report, path = ev.evaluate_retrieval(

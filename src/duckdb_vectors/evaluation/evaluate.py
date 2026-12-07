@@ -67,6 +67,7 @@ class Scenario(BaseModel):
     prefix_fields: list[str] = []
     suffix_fields: list[str] = []
     bm25: bool = False
+    skos_scheme: str | None = None
 
 
 def conditions_for(scenario: Scenario) -> dict[str, Scenario]:
@@ -273,6 +274,7 @@ def open_index(
         prefix_fields=scenario.prefix_fields,
         suffix_fields=scenario.suffix_fields,
         bm25=scenario.bm25,
+        skos_scheme=scenario.skos_scheme,
     )
     store = VectorStore(settings=settings, embedder=embedder)
     index_folder(store, folder, chunker=resolve_chunker(chunker_spec), recursive=True)
