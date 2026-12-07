@@ -604,3 +604,23 @@ def test_runner_reuses_grades_before_any_command(twins, capsys):
     assert code == 0
     assert (folder / "work-prefixed" / "validation.json").exists()
     assert "reuse-grades" in capsys.readouterr().out
+
+
+def test_make_manifests_adds_the_batch_section_when_asked(tmp_path):
+    from duckdb_vectors.manifest import load_manifest
+    from scripts import make_chunking_manifests as manifests
+
+    plain = manifests.write_manifests(tmp_path / "plain", work_root=tmp_path)
+    batch = manifests.write_manifests(
+        tmp_path / "batch",
+        work_root=tmp_path,
+        batch_bucket="a-bucket",
+        batch_role_arn="arn:aws:iam::000000000000:role/a-role",
+    )
+
+    assert load_manifest(plain[0]).batch is None
+    loaded = load_manifest(batch[0])
+    assert loaded.batch.bedrock_bucket == "a-bucket"
+    assert loaded.batch.bedrock_role_arn.endswith("role/a-role")
+    with pytest.raises(ValueError, match="both"):
+        manifests.write_manifests(tmp_path / "x", batch_bucket="a-bucket")

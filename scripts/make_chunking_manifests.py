@@ -18,7 +18,9 @@ strategy is on the first line, ``# strategy: <spec>``, where the runner of
         -- pool-passages --manifest tmp/footnotes/chunking/adaptive-prefixed.yaml
 
 A spec given with ``--strategy`` wins over the manifest line: use it for the
-sweep of a size limit on dev.
+sweep of a size limit on dev. With ``--batch-bucket`` and ``--batch-role-arn``,
+the manifests get a ``batch`` section, and ``judge-passages`` submits Bedrock
+batch jobs at half the price of online calls.
 """
 
 import argparse
@@ -64,6 +66,11 @@ annotation:
   write_to: sidematter
   workers: 8
 """
+BATCH = """\
+batch:
+  bedrock_bucket: {bucket}
+  bedrock_role_arn: {role}
+"""
 
 
 def spec_of(strategy: str, headings: str) -> str:
@@ -76,8 +83,16 @@ def write_manifests(
     folder: Path = FOLDER,
     work_root: Path = WORK_ROOT,
     pages: str = "../pages",
+    batch_bucket: str | None = None,
+    batch_role_arn: str | None = None,
 ) -> list[Path]:
-    """Write every manifest into ``folder`` and return their paths."""
+    """Write every manifest into ``folder`` and return their paths.
+
+    The ``batch`` section is written when both the bucket and the role are
+    given.
+    """
+    if bool(batch_bucket) != bool(batch_role_arn):
+        raise ValueError("give both the batch bucket and the batch role ARN")
     folder.mkdir(parents=True, exist_ok=True)
     written = []
     for strategy in STRATEGY_SPECS:
@@ -86,6 +101,11 @@ def write_manifests(
             chunker_from_spec(spec)  # fail fast on a bad spec
             name = f"{strategy}-{headings}"
             path = folder / f"{name}.yaml"
+            batch = (
+                BATCH.format(bucket=batch_bucket, role=batch_role_arn)
+                if batch_bucket
+                else ""
+            )
             path.write_text(
                 TEMPLATE.format(
                     spec=spec,
@@ -95,7 +115,8 @@ def write_manifests(
                     work=work_root / f"chunking-{name}",
                     embedder=EMBEDDER,
                     judge=JUDGE,
-                ),
+                )
+                + batch,
                 encoding="utf-8",
             )
             written.append(path)
@@ -106,8 +127,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--folder", type=Path, default=FOLDER)
     parser.add_argument("--work-root", type=Path, default=WORK_ROOT)
+    parser.add_argument("--batch-bucket", help="S3 bucket of Bedrock batch jobs")
+    parser.add_argument("--batch-role-arn", help="service role of the batch jobs")
     args = parser.parse_args(argv)
-    for path in write_manifests(args.folder, args.work_root):
+    for path in write_manifests(
+        args.folder,
+        args.work_root,
+        batch_bucket=args.batch_bucket,
+        batch_role_arn=args.batch_role_arn,
+    ):
         print(path)
     return 0
 

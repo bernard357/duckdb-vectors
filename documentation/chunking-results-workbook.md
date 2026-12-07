@@ -65,7 +65,7 @@ Fixed-size chunking is out of scope: every strategy cuts on the structure of the
 
 No strategy cuts inside a sentence or inside fenced code. A chunk that merges sections lists them in `chunking.merged_sections`, so that a golden passage keyed on a section can be mapped to it.
 
-LLM-driven chunking costs a model call per long section, which does not fit a book of 268,000 words on every re-index. Strategy F sends only the pages listed in `pages` to the model, two dev chapters (`05-4-vent.md` and `17-16-legumes-dete.md`, 21,000 words and 46 questions); every other page is packed as strategy C does, so a difference with C comes from those two chapters only. Answers are kept on disk under the hash of the prompt (`cache`, `tmp/chunking/llm-cache` by default), so pooling, judging and scoring the same pages ask the model once. An answer that is not usable JSON falls back to packing. The default `fake` model starts a passage at each paragraph and costs nothing: use it to check the path end to end. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
+Strategy F costs a model call per long section, so it sends only the pages listed in `pages` to the model and packs the others as C does. Answers are cached on disk, an unusable answer falls back to packing, and the default `fake` model cuts at paragraphs, offline. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
 
 ## Which strategies are measured?
 
@@ -75,7 +75,7 @@ Four strategies are measured, each one testing a distinct idea: the baseline as 
 - D embeds every sentence, and on pages with headings it rarely beats packing paragraphs.
 - F runs on two chapters only, so its result cannot decide for the whole book.
 
-Judging is the cost of a strategy. A judgment of #103 takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5. An offline pool of the 528 questions with each strategy shows that only the baseline reuses the grades of #103 (73 new judgments out of 15,966 pooled pairs): every other strategy cuts elsewhere, so 12,000 to 16,000 of its pairs are new, about $19 each, or half that through the batch API. Two options of the runner bring this down, described in the next section: the sweep pools the dev questions only, and a `prefixed` manifest reuses the grades of its `none` twin. The sweep then needs about 5,250 new judgments for each of B, C and E, about 15,700 in all: $19 online, or $9.50 through the batch API.
+Judging is the cost of a strategy: a judgment takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5 online. Only the baseline reuses the grades of #103; every other strategy cuts elsewhere, so 12,000 to 16,000 of its pooled pairs are new. Pooling the dev questions only, and reusing the grades of the `none` twin for `prefixed`, bring the sweep down to about 15,700 judgments.
 
 ## Does the heading belong in the chunk?
 
@@ -109,8 +109,8 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
 
 Two options of the runner save judge calls:
 
-- `--split dev` makes `pool-passages` pool the questions of one split only; the other questions keep their pool. `judge-passages` grades what is pooled, so the sweep pays for the 180 dev questions. A question with no pool has no golden chunk, so `evaluate-retrieval --split dev` leaves it out, and the test split is pooled and judged later, for the tuned strategies only.
-- `--reuse-grades NONE PREFIXED` copies the judged questions of a `headings=none` manifest into the work folder of its `prefixed` twin. Chunk ids are `source:position`, and the heading lines do not move a cut, so a twin has the same chunks. The copy is refused when a chunk differs by more than the heading lines in front of it, or when the twin already has questions. The judge has graded the passage without its headings, which add nothing it needs.
+- `--split dev` makes `pool-passages` pool the questions of one split only, so `judge-passages` grades the dev questions only. The test split is pooled later, for the tuned strategies.
+- `--reuse-grades NONE PREFIXED` copies the judged questions of a `none` manifest to its `prefixed` twin. Chunk ids are `source:position` and heading lines do not move a cut, so the twins share their chunks; the copy is refused when a chunk differs by more than its heading lines.
 
 ```shell
 $ .venv/bin/python -m scripts.benchmark_chunking_strategies --split dev \
@@ -120,17 +120,48 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies --reuse-grades \
     tmp/footnotes/chunking/adaptive-prefixed.yaml
 ```
 
-Strategy E is matched on its children and returns their parent. While E is in place, the runner maps every hit and every golden chunk of `evaluate-retrieval` to `source#parent_section`: a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is, with the best grade of them. The search goes five times deeper than `k` so that `k` distinct parents are usually found. The judge grades children, the passages that were pooled; the words per returned passage are those of the parent. The result file adds `parents`, the count of parent sections, next to `chunks`.
+Strategy E is matched on its children and returns their parent. While E is in place, the runner maps every hit and golden chunk of `evaluate-retrieval` to `source#parent_section`: a parent is ranked once, at the rank of its first child, and is relevant when one of its judged children is. The search goes five times deeper than `k` to find `k` distinct parents.
 
 ## How is a strategy scored?
 
-Questions are generated once, from the baseline chunking, and copied into the work folder of every strategy with `import-questions --from`. Golden passages are pooled and judged per strategy; the judge cache is content-addressed, so a passage shared by two strategies is judged once. Each strategy and heading variant is scored with Pass@k and MRR at k = 1, 5 and 10, per stratum, with the paired bootstrap interval of `evaluate-retrieval`, and compared with `compare-results`. Next to quality: chunk count, words per returned passage, index size and indexing time.
+Questions are generated once, from the baseline chunking, and copied into the work folder of every strategy with `import-questions --from`. Golden passages are pooled and judged per strategy; the judge cache is content-addressed, so a passage shared by two strategies is judged once. Each manifest is scored with Pass@k and MRR, per stratum, and compared with `compare-results` and its paired bootstrap interval, next to the words per returned passage.
 
 The recommendation is a strategy and a heading variant: the simplest pair whose interval on test does not overlap below the best, at a context budget no larger than the baseline.
 
+## What do the strategies score on dev?
+
+The dev split holds 180 questions, from 8 whole chapters. Each `none` manifest pooled them with `--split dev` and had them judged by Claude Haiku 4.5 through three Bedrock batch jobs: 15,739 new judgments for B, C and E, which completed in about ten minutes, for about $9.50 at the measured size of a judgment. The baseline needed none, since #103 had judged its passages, and each `prefixed` manifest reused the grades of its twin with `--reuse-grades`. Each manifest scores the 168 to 175 dev questions with a golden passage under its chunking.
+
+Pass@k, the share of golden passages found in the top k, with the words an agent receives at k = 5:
+
+| Manifest | Words per passage | Hybrid @1 | Hybrid @5 | Vector @1 | Vector @5 | Words at k = 5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| baseline, `none` | 255 | 0.366 | 0.638 | 0.206 | 0.438 | 1,275 |
+| baseline, `prefixed` | 279 | 0.369 | 0.655 | 0.235 | 0.433 | 1,395 |
+| B adaptive, `none` | 288 | 0.380 | 0.673 | 0.191 | 0.418 | 1,440 |
+| B adaptive, `prefixed` | 311 | 0.378 | 0.685 | 0.252 | 0.423 | 1,555 |
+| C paragraphs, `none` | 220 | 0.330 | 0.613 | 0.197 | 0.389 | 1,100 |
+| C paragraphs, `prefixed` | 244 | 0.331 | 0.628 | 0.206 | 0.414 | 1,220 |
+| E parent-child, `none` | 737 | 0.492 | 0.791 | 0.335 | 0.608 | 3,685 |
+| E parent-child, `prefixed` | 737 | 0.507 | 0.802 | 0.366 | 0.603 | 3,685 |
+
+Against the baseline with `none` headings, at k = 5, with the 95% paired bootstrap interval:
+
+| Strategy | Hybrid | Vector | Reading |
+| --- | --- | --- | --- |
+| B adaptive | +0.024 [−0.025, 0.071] | −0.030 [−0.082, 0.023] | a tie, for 13% more words |
+| C paragraphs | −0.032 [−0.079, 0.012] | −0.052 [−0.104, 0.000] | behind; −0.111 [−0.206, −0.017] on contextual questions in vector search |
+| E parent-child | +0.137 [0.084, 0.192] | +0.167 [0.108, 0.226] | ahead at equal k, for three times the words |
+
+Strategy E wins at equal k because it returns whole sections. At an equal budget the gain mostly goes: one section of 737 words finds 0.492 of the golden passages in hybrid search, three baseline chunks of 765 words find 0.555; two sections of 1,474 words find 0.612, five baseline chunks of 1,275 words find 0.638. Its Pass@k is also easier to reach, since a golden section is found as soon as any of its children is.
+
+The heading prefix stays within noise against its `none` twin in every strategy and at every k, with one exception: B in vector search at k = 1, +0.061 [0.019, 0.104]. Hybrid search, the default of an agent, never moves by more than 0.017.
+
+Size limits are not swept yet, and the test split decides.
+
 ## Which strategy is recommended for this book?
 
-Not measured yet.
+Not decided. On dev, no strategy beats the baseline at a context budget no larger than the baseline's, and the heading prefix adds nothing measurable to hybrid search. The test split, once `audit-judge` of #103 passes, decides between the baseline and B, with E scored at an equal word budget rather than an equal k.
 
 ## What does the strategy change on other knowledge bases?
 
