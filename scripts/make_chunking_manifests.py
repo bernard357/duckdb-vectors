@@ -1,4 +1,11 @@
-"""Write one manifest per chunking strategy and heading variant (#104).
+"""Write one manifest per measured strategy and heading variant (#104).
+
+Four strategies are measured, each with the body only and with the prefix of
+its headings: the baseline, B (adaptive), C (paragraphs) and E (parent-child).
+A (fixed depth) is covered by B, D (breakpoints) rarely beats C on pages with
+headings, F (model boundaries) only runs on two chapters, and ``as-is`` sits
+between ``none`` and ``prefixed``: their prototypes stay in
+``scripts/benchmark_chunking_strategies.py``, unmeasured.
 
 Every manifest indexes the chapter pages of the footnote measure (#103) with
 the same embedder and ``chunking.footnotes: keep``, and has its own database
@@ -17,25 +24,21 @@ sweep of a size limit on dev.
 import argparse
 from pathlib import Path
 
-from scripts.benchmark_chunking_strategies import HEADINGS, chunker_from_spec
+from scripts.benchmark_chunking_strategies import chunker_from_spec
 
 FOLDER = Path("tmp/footnotes/chunking")
 WORK_ROOT = Path("~/Public/pot42/fixtures/questions/HSVH-3.0.2")
 EMBEDDER = "local:minishlab/potion-multilingual-128M"
 JUDGE = "bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0"
-LLM_PAGES = "05-4-vent.md|17-16-legumes-dete.md"
 
 # Name of the strategy in file names, and its spec before the headings option.
 STRATEGY_SPECS = {
     "baseline": "baseline",
-    "depth4": "depth:max_depth=4",
-    "depth3": "depth:max_depth=3",
     "adaptive": "adaptive:budget=400,min_words=80",
     "paragraph": "paragraph:budget=300",
-    "breakpoint": f"breakpoint:budget=400,min_words=80,embedder={EMBEDDER}",
     "parent": "parent:child_words=120",
-    "llm": f"llm:budget=400,min_words=80,model={JUDGE},pages={LLM_PAGES}",
 }
+HEADINGS = ("none", "prefixed")
 
 TEMPLATE = """\
 # strategy: {spec}

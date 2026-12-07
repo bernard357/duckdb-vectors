@@ -483,8 +483,11 @@ def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
     written = manifests.write_manifests(tmp_path, work_root=tmp_path / "work")
 
     names = {path.stem for path in written}
-    assert {"baseline-none", "baseline-as-is", "parent-prefixed", "llm-none"} <= names
-    assert len(written) == len(manifests.STRATEGY_SPECS) * len(strategies.HEADINGS)
+    assert names == {
+        f"{strategy}-{headings}"
+        for strategy in ("baseline", "adaptive", "paragraph", "parent")
+        for headings in ("none", "prefixed")
+    }
     text = (tmp_path / "adaptive-prefixed.yaml").read_text()
     spec = strategies.manifest_strategy(
         ["--manifest", str(tmp_path / "adaptive-prefixed.yaml")]

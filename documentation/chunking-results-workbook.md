@@ -67,6 +67,16 @@ No strategy cuts inside a sentence or inside fenced code. A chunk that merges se
 
 LLM-driven chunking costs a model call per long section, which does not fit a book of 268,000 words on every re-index. Strategy F sends only the pages listed in `pages` to the model, two dev chapters (`05-4-vent.md` and `17-16-legumes-dete.md`, 21,000 words and 46 questions); every other page is packed as strategy C does, so a difference with C comes from those two chapters only. Answers are kept on disk under the hash of the prompt (`cache`, `tmp/chunking/llm-cache` by default), so pooling, judging and scoring the same pages ask the model once. An answer that is not usable JSON falls back to packing. The default `fake` model starts a passage at each paragraph and costs nothing: use it to check the path end to end. Propositions, where a model rewrites each passage, are left out: they change the text that is returned.
 
+## Which strategies are measured?
+
+Four strategies are measured, each one testing a distinct idea: the baseline as the reference, C for whether cutting between sentences and paragraphs matters with everything else unchanged, B for whether following the headings beats a fixed size, and E for whether returning more context than is matched helps. The other three stay as prototypes, unmeasured:
+
+- A changes one setting of the baseline, and B covers the same question better, since it picks the depth section by section.
+- D embeds every sentence, and on pages with headings it rarely beats packing paragraphs.
+- F runs on two chapters only, so its result cannot decide for the whole book.
+
+Judging is the cost of a strategy. A judgment of #103 takes 768 input and 88 output tokens on average, about $0.0012 with Claude Haiku 4.5. An offline pool of the 528 questions with each strategy shows that only the baseline reuses the grades of #103 (73 new judgments out of 15,966 pooled pairs): every other strategy cuts elsewhere, so 12,000 to 16,000 of its pairs are new, about $19 each, or half that through the batch API.
+
 ## Does the heading belong in the chunk?
 
 Today the text of a chunk is the section body, and its headings go to the `section.headings` metadata, not to the embedded text. Every strategy takes a `headings` option:
@@ -75,7 +85,7 @@ Today the text of a chunk is the section body, and its headings go to the `secti
 - `as-is`: the chunk starts with its own heading, as written (`### Where the story is becoming interesting`).
 - `prefixed`: the chunk starts with the headings that contain it, from the top down, as Markdown heading lines (`# Book title`, `## A section that is framing some topic`, `### Where the story is becoming interesting`).
 
-The top line of a prefix is the document title when the page has no H1. A skipped heading level is kept as written, not invented. Every chunk of a split section repeats the same heading lines, and their words count in the words per returned passage. The prefix is a free and deterministic form of contextual retrieval; its effect likely depends on the size of the chunk, so it is crossed with every strategy.
+The top line of a prefix is the document title when the page has no H1. A skipped heading level is kept as written, not invented. Every chunk of a split section repeats the same heading lines, and their words count in the words per returned passage. The prefix is a free and deterministic form of contextual retrieval; its effect likely depends on the size of the chunk, so `prefixed` is measured against `none` with every measured strategy. `as-is` sits between the two and is left out.
 
 ## How is a strategy run through the evaluation commands?
 
@@ -89,7 +99,7 @@ $ .venv/bin/python -m scripts.benchmark_chunking_strategies \
 
 Options of the manifest's `chunking` section, such as `max_depth`, still reach the prototype.
 
-`scripts/make_chunking_manifests.py` writes one manifest per strategy and heading variant in `tmp/footnotes/chunking/`, 24 in all. Each one indexes the chapter pages with `local:minishlab/potion-multilingual-128M` and `chunking.footnotes: keep`, in its own database and work folder under `~/Public/pot42/fixtures/questions/HSVH-3.0.2/`. The strategy is on the first line of the manifest, as `# strategy: <spec>`, and the runner reads it when `--strategy` is not given; a `--strategy` given on the command line wins, for the sweep of a size limit:
+`scripts/make_chunking_manifests.py` writes one manifest per strategy and heading variant in `tmp/footnotes/chunking/`, 8 in all. Each one indexes the chapter pages with `local:minishlab/potion-multilingual-128M` and `chunking.footnotes: keep`, in its own database and work folder under `~/Public/pot42/fixtures/questions/HSVH-3.0.2/`. The strategy is on the first line of the manifest, as `# strategy: <spec>`, and the runner reads it when `--strategy` is not given; a `--strategy` given on the command line wins, for the sweep of a size limit:
 
 ```shell
 $ .venv/bin/python -m scripts.make_chunking_manifests
