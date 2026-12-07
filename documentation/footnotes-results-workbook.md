@@ -19,7 +19,18 @@ Both manifests use `chunking.max_depth: 5`, the embedder `minishlab/potion-multi
 
 From `keep` chunks, 400 local, 150 contextual and 150 footnote questions were written, in the language of their passage; 528 were kept after the copy filter. A footnote question is written from a passage that calls a note and from the text of the note, so that its answer needs both. It is valid when the judge grades the calling passage and the whole note, read together, 1 or more.
 
-The split assigns whole pages. The first split put 72 questions in dev, too few to iterate, so before any test result it was frozen again with a dev share of 0.35; seeds 1 to 8 were tried for a balance of the three strata, and seed 7 was kept (digest `16d0a5385adf2172`, 180 dev and 348 test questions). The questions and the split were then copied to `attach` with `import-questions --from`, and pooled and judged again. The audit of the judge was written but is not graded yet, so the agreement of the judge with a human is not measured.
+The split assigns whole pages. The first split put 72 questions in dev, too few to iterate, so before any test result it was frozen again with a dev share of 0.35; seeds 1 to 8 were tried for a balance of the three strata, and seed 7 was kept (digest `16d0a5385adf2172`, 180 dev and 348 test questions). The questions and the split were then copied to `attach` with `import-questions --from`, and pooled and judged again.
+
+One person graded 147 passages of the `keep` audit, over 57 questions. On golden or not, which is what Pass@k uses, Cohen's κ between the person and the judge is 0.705, above the 0.6 bar of the procedure:
+
+| Stratum | Passages | κ, golden or not | κ, 0 to 2 | Questions valid |
+| --- | --- | --- | --- | --- |
+| Local | 56 | 0.646 | 0.647 | 20 of 20 |
+| Contextual | 47 | 0.829 | 0.856 | 18 of 19 |
+| Footnote | 43 | 0.627 | 0.504 | 17 of 18 |
+| All | 146 | 0.705 | 0.669 | 55 of 57 |
+
+The judge is more lenient than the person: it made golden 12 passages that the person graded 0, and missed 9 that the person graded 1 or 2. It never graded 2 a passage that the person graded lower. One passage of the sheet was pooled out when the footnote questions were repaired, so the judge has no grade for it and it is not counted. The `attach` judgements were not audited: they use the same judge and prompt.
 
 ## Does attaching footnotes improve retrieval?
 

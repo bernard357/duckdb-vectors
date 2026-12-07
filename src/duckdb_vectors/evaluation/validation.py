@@ -901,10 +901,15 @@ def cohen_kappa(a: list[int], b: list[int]) -> float:
 
 
 def agreement(rows: list[dict]) -> dict:
-    """Judge-versus-person agreement from a graded audit sheet."""
+    """Judge-versus-person agreement from a graded audit sheet.
+
+    A row that the judge did not grade, such as a passage pooled out after the
+    sheet was written, is counted in `unjudged` and left out of kappa.
+    """
     graded = [r for r in rows if _filled(r.get("human_grade"))]
-    judge_grades = [int(r["judge_grade"]) for r in graded]
-    human = [int(r["human_grade"]) for r in graded]
+    both = [r for r in graded if _filled(r.get("judge_grade"))]
+    judge_grades = [int(r["judge_grade"]) for r in both]
+    human = [int(r["human_grade"]) for r in both]
     validity = [
         str(r["question_valid"]).strip().lower() in ("1", "yes", "y", "true")
         for r in {
@@ -912,7 +917,8 @@ def agreement(rows: list[dict]) -> dict:
         }.values()
     ]
     return {
-        "rows": len(graded),
+        "rows": len(both),
+        "unjudged": len(graded) - len(both),
         "kappa_graded": round(cohen_kappa(judge_grades, human), 3),
         "kappa_binary": round(
             cohen_kappa(

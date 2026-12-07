@@ -82,6 +82,19 @@ def test_validation_pool_judge_audit_and_kappa(kb, tmp_path):
     assert result["questions_valid"] == round(1 - 1 / len(records), 3)
 
 
+def test_a_row_that_the_judge_did_not_grade_is_counted_apart():
+    rows = [
+        {"item": "a", "chunk": "x", "human_grade": 2, "judge_grade": 2},
+        {"item": "a", "chunk": "y", "human_grade": 0, "judge_grade": 0},
+        {"item": "a", "chunk": "z", "human_grade": 2, "judge_grade": ""},
+    ]
+    for row in rows:
+        row["question_valid"] = "yes"
+    result = kb_validation.agreement(rows)
+    assert result["rows"] == 2 and result["unjudged"] == 1
+    assert result["kappa_graded"] == 1.0
+
+
 def test_cohen_kappa():
     assert kb_validation.cohen_kappa([0, 1, 2, 2], [0, 1, 2, 2]) == 1.0
     assert kb_validation.cohen_kappa([0, 0, 1, 1], [0, 1, 0, 1]) == 0.0

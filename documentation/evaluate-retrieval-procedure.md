@@ -57,7 +57,7 @@ $ duckdb-vectors audit-judge --size 60
 $ duckdb-vectors score-audit
 ```
 
-`score-audit` reports Cohen's κ between you and the judge, on the 0 to 2 grades and on golden or not. Golden or not is what Pass@k uses. If its κ is below 0.6, then revise the judge prompt, `relevance-judge`, and judge again. On our engineering pages, κ on golden or not was 0.736.
+`score-audit` reports Cohen's κ between you and the judge, on the 0 to 2 grades and on golden or not. Golden or not is what Pass@k uses. A passage of the sheet that the judge has not graded, for example because the questions were pooled again after `audit-judge`, is left out and counted in `unjudged`. If its κ is below 0.6, then revise the judge prompt, `relevance-judge`, and judge again. On our engineering pages, κ on golden or not was 0.736.
 ## Step 5: measure the variants
 `evaluate-retrieval` indexes the same chunks once per condition and compares each with the baseline, per stratum, with a 95% paired bootstrap interval. The baseline has no tags. Each tag set is measured in the embedding, in the keyword index, and in both. The embeddings come from the manifest, and `tags.fields` is one of the tag sets.
 A tag set is `NAME=label: $.path;label: $.path`. To measure the projected metadata of the [first layer](project-tags-in-embeddings-procedure):
