@@ -10,15 +10,15 @@ between ``none`` and ``prefixed``: their prototypes stay in
 Every manifest indexes the chapter pages of the footnote measure (#103) with
 the same embedder and ``chunking.footnotes: keep``, and has its own database
 and work folder, so each strategy is pooled, judged and scored apart. The
-strategy is on the first line, ``# strategy: <spec>``, where the runner of
-``scripts/benchmark_chunking_strategies.py`` reads it:
+strategy is set in the ``chunking`` section, next to ``max_depth``, with the
+keys that the runner of ``scripts/benchmark_chunking_strategies.py`` reads:
 
     $ .venv/bin/python -m scripts.make_chunking_manifests
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
         -- --manifest tmp/footnotes/chunking/adaptive-prefixed.yaml pool-passages
 
-A spec given with ``--strategy`` wins over the manifest line: use it for the
-sweep of a size limit on dev. With ``--batch-bucket`` and ``--batch-role-arn``,
+Keys given with ``--chunking`` win over the manifest: use them for the sweep
+of a size limit on dev. With ``--batch-bucket`` and ``--batch-role-arn``,
 the manifests get a ``batch`` section, and ``judge-passages`` submits Bedrock
 batch jobs at half the price of online calls.
 """
@@ -33,21 +33,21 @@ WORK_ROOT = Path("~/Public/pot42/fixtures/questions/HSVH-3.0.2")
 EMBEDDER = "local:minishlab/potion-multilingual-128M"
 JUDGE = "bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 
-# Name of the strategy in file names, and its spec before the headings option.
-STRATEGY_SPECS = {
-    "baseline": "baseline",
-    "adaptive": "adaptive:budget=400,min_words=80",
-    "paragraph": "paragraph:budget=300",
-    "parent": "parent:child_words=120",
+# Name of the strategy in file names, and its keys before the headings option.
+STRATEGY_KEYS: dict[str, dict[str, int]] = {
+    "baseline": {},
+    "adaptive": {"budget": 400, "min_words": 80},
+    "paragraph": {"budget": 300},
+    "parent": {"child_words": 120},
 }
 HEADINGS = ("none", "prefixed")
 
 TEMPLATE = """\
-# strategy: {spec}
 # yaml-language-server: $schema=https://bernard357.github.io/duckdb-vectors/manifest.schema.json
 # Chunking benchmark of issue #104: {name}, headings {headings}.
 # Written by scripts/make_chunking_manifests.py; run every command through
-# scripts/benchmark_chunking_strategies.py, which reads the strategy above.
+# scripts/benchmark_chunking_strategies.py, which reads the strategy keys of
+# the chunking section.
 version: 1
 pages: {pages}
 recursive: false
@@ -57,7 +57,7 @@ top_k: 20
 embeddings:
   model: {embedder}
 chunking:
-  footnotes: keep
+{keys}  footnotes: keep
   note_words: 60
   max_depth: 5
 annotation:
@@ -73,10 +73,16 @@ batch:
 """
 
 
+def keys_of(strategy: str, headings: str) -> str:
+    """The strategy keys of the ``chunking`` section, as YAML lines."""
+    keys = {"strategy": strategy, **STRATEGY_KEYS[strategy], "headings": headings}
+    return "".join(f"  {key}: {value}\n" for key, value in keys.items())
+
+
 def spec_of(strategy: str, headings: str) -> str:
-    """The full spec of a strategy and heading variant."""
-    base = STRATEGY_SPECS[strategy]
-    return f"{base}{',' if ':' in base else ':'}headings={headings}"
+    """The spec that the runner makes of these keys."""
+    options = [f"{k}={v}" for k, v in STRATEGY_KEYS[strategy].items()]
+    return f"{strategy}:{','.join([*options, f'headings={headings}'])}"
 
 
 def write_manifests(
@@ -95,7 +101,7 @@ def write_manifests(
         raise ValueError("give both the batch bucket and the batch role ARN")
     folder.mkdir(parents=True, exist_ok=True)
     written = []
-    for strategy in STRATEGY_SPECS:
+    for strategy in STRATEGY_KEYS:
         for headings in HEADINGS:
             spec = spec_of(strategy, headings)
             chunker_from_spec(spec)  # fail fast on a bad spec
@@ -108,7 +114,7 @@ def write_manifests(
             )
             path.write_text(
                 TEMPLATE.format(
-                    spec=spec,
+                    keys=keys_of(strategy, headings),
                     name=name,
                     headings=headings,
                     pages=pages,

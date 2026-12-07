@@ -7,8 +7,12 @@ the ``markdown`` factory of the chunker registry for one command, so every
 ``duckdb-vectors`` command (``pool-passages``, ``judge-passages``,
 ``evaluate-retrieval``...) sees the prototype through the composite chunker.
 
-A strategy spec is a name and options, such as
-``adaptive:budget=400,min_words=80,headings=prefixed``:
+A strategy is set with the keys of the manifest's ``chunking`` section, next
+to ``max_depth`` and ``footnotes``: ``strategy`` names it, and the other keys
+are its options. On the command line, ``--chunking`` takes the same keys, such
+as ``strategy=adaptive,budget=400,min_words=80,headings=prefixed``; inside,
+they become a spec, ``adaptive:budget=400,min_words=80,headings=prefixed``.
+The strategies:
 
 - ``baseline``: today's chunker (options: ``max_depth``).
 - ``depth``: the same chunker at another ``max_depth`` (strategy A).
@@ -25,12 +29,14 @@ A strategy spec is a name and options, such as
 - ``llm``: sections up to ``max_depth``; a section over ``budget`` words is
   cut where a ``model`` says, then packed between ``min_words`` and
   ``budget``. Only the ``pages`` listed (``a.md|b.md``) are sent to the model,
-  other pages are packed as ``paragraph`` does. Answers are kept in ``cache``,
+  other pages are packed as ``paragraph`` does; in a manifest, ``pages`` is a
+  list. Answers are kept in ``cache``,
   so a page is asked once whatever the number of commands run on it. The
   ``fake`` model, the default, cuts at paragraphs, offline.
 
-A manifest can name its strategy on a comment line, ``# strategy: <spec>``;
-the runner reads it when ``--strategy`` is not given.
+The package rejects these keys in a manifest, so a benchmark manifest runs
+through the runner only: it takes them out of ``chunking`` before the package
+validates the manifest. ``--chunking`` wins over the manifest, for a sweep.
 
 Two options of the runner save judge calls. ``--split dev`` makes
 ``pool-passages`` pool the questions of one split only, so the sweep is judged
@@ -48,9 +54,10 @@ Every strategy takes ``headings``: ``none`` (the body only, as today),
 starts with the headings that contain it, from the top down).
 
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
-        --strategy paragraph:budget=300,headings=prefixed --folder tmp/hortus/pages
+        --chunking strategy=paragraph,budget=300,headings=prefixed \\
+        --folder tmp/hortus/pages
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
-        --strategy adaptive:budget=400,headings=as-is \\
+        --chunking strategy=adaptive,budget=400,headings=as-is \\
         -- --manifest adaptive.yaml evaluate-retrieval --split dev
     $ .venv/bin/python -m scripts.benchmark_chunking_strategies \\
         -- --manifest tmp/footnotes/chunking/parent-none.yaml pool-passages
@@ -69,8 +76,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import yaml
 from pydantic import BaseModel, Field
 
+from duckdb_vectors import manifest as _m
 from duckdb_vectors.chunkers.footnotes import Footnotes, notes_trailer
 from duckdb_vectors.chunkers.markdown import (
     MarkdownChunker,
@@ -99,7 +108,19 @@ _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
 _INT_OPTIONS = ("max_depth", "budget", "min_words", "child_words", "note_words")
-_MANIFEST_STRATEGY = re.compile(r"^#\s*strategy:\s*(\S+)\s*$", re.MULTILINE)
+# Keys of the manifest's ``chunking`` section that only the runner reads.
+STRATEGY_KEYS = (
+    "strategy",
+    "headings",
+    "budget",
+    "min_words",
+    "percentile",
+    "child_words",
+    "embedder",
+    "model",
+    "pages",
+    "cache",
+)
 _UNIT = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 _EVALUATE = _ev.evaluate
 _RUN_EVALUATION = _ev.run_evaluation
@@ -868,15 +889,17 @@ def reuse_grades(source: Path, target: Path) -> dict:
     from duckdb_vectors.evaluation.support import chunk_folder
     from duckdb_vectors.manifest import load_manifest
 
-    texts = []
+    texts, works = [], []
     for path in (source, target):
-        manifest = load_manifest(path)
+        with benchmark_manifests():
+            manifest = load_manifest(path)
         spec = manifest_strategy(["--manifest", str(path)])
         if spec is None:
-            raise ValueError(f"{path}: no '# strategy:' line")
+            raise ValueError(f"{path}: no 'strategy' key in its chunking section")
         with use_strategy(spec):
             chunks = chunk_folder(Path(manifest.pages), manifest.chunking.spec())
         texts.append({chunk.chunk_id: chunk.text for chunk in chunks})
+        works.append(Path(manifest.work))
     differ = sorted(
         chunk_id
         for chunk_id in texts[0].keys() | texts[1].keys()
@@ -886,8 +909,7 @@ def reuse_grades(source: Path, target: Path) -> dict:
         raise ValueError(
             f"{len(differ)} chunks differ beyond their headings, such as {differ[0]}"
         )
-    work = Path(load_manifest(target).work)
-    origin = Path(load_manifest(source).work)
+    origin, work = works
     if (work / "validation.json").exists():
         current = _v.load_set(work)
         copies = [s for s in current.steps if s.get("step") == "reuse-grades"]
@@ -900,8 +922,35 @@ def reuse_grades(source: Path, target: Path) -> dict:
     return report
 
 
+def _spec(keys: dict) -> str | None:
+    """The spec of strategy keys, or ``None`` without a ``strategy`` key."""
+    if "strategy" not in keys:
+        return None
+    options = [
+        f"{key}={'|'.join(map(str, value)) if isinstance(value, list) else value}"
+        for key, value in keys.items()
+        if key != "strategy"
+    ]
+    return f"{keys['strategy']}:{','.join(options)}" if options else keys["strategy"]
+
+
+def spec_from_keys(text: str) -> str:
+    """The spec of ``--chunking``: manifest keys as ``key=value,key=value``.
+
+    Without a ``strategy`` key, the strategy is the baseline.
+    """
+    keys: dict = {"strategy": "baseline"}
+    for item in filter(None, text.split(",")):
+        key, _, value = item.partition("=")
+        keys[key.strip()] = value.strip()
+    return _spec(keys) or "baseline"
+
+
 def manifest_strategy(argv: list[str]) -> str | None:
-    """The ``# strategy: <spec>`` line of the manifest that ``argv`` names."""
+    """The strategy spec of the ``chunking`` section of the manifest in ``argv``.
+
+    ``None`` when no manifest is named, or when its section has no ``strategy``.
+    """
     path = None
     for index, arg in enumerate(argv):
         if arg == "--manifest" and index + 1 < len(argv):
@@ -910,8 +959,37 @@ def manifest_strategy(argv: list[str]) -> str | None:
             path = arg.partition("=")[2]
     if path is None:
         return None
-    found = _MANIFEST_STRATEGY.search(Path(path).expanduser().read_text())
-    return found.group(1) if found else None
+    raw = yaml.safe_load(Path(path).expanduser().read_text(encoding="utf-8")) or {}
+    chunking = raw.get("chunking") or {}
+    return _spec({key: chunking[key] for key in chunking if key in STRATEGY_KEYS})
+
+
+_MANIFEST = _m.Manifest
+
+
+class _BenchmarkManifest(_MANIFEST):
+    """A manifest whose ``chunking`` section may hold the keys of the runner."""
+
+    @classmethod
+    def model_validate(cls, obj: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(obj, dict) and isinstance(obj.get("chunking"), dict):
+            chunking = {
+                key: value
+                for key, value in obj["chunking"].items()
+                if key not in STRATEGY_KEYS
+            }
+            obj = {**obj, "chunking": chunking}
+        return _MANIFEST.model_validate(obj, *args, **kwargs)
+
+
+@contextmanager
+def benchmark_manifests() -> Iterator[None]:
+    """Let ``load_manifest`` accept the strategy keys until the block exits."""
+    _m.Manifest = _BenchmarkManifest  # type: ignore[misc]
+    try:
+        yield
+    finally:
+        _m.Manifest = _MANIFEST  # type: ignore[misc]
 
 
 def run(
@@ -921,6 +999,7 @@ def run(
     from duckdb_vectors.cli import app
 
     with (
+        benchmark_manifests(),
         word_budget_scoring() if words else _nothing(),
         use_strategy(spec),
         pool_split(split) if split else _nothing(),
@@ -956,8 +1035,9 @@ def describe(spec: str, folder: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
-        "--strategy",
-        help="such as paragraph:budget=300; default: the manifest's strategy line",
+        "--chunking",
+        help="chunking keys, such as strategy=paragraph,budget=300; "
+        "default: the chunking section of the manifest",
     )
     parser.add_argument(
         "--folder", type=Path, help="print chunk statistics of a folder"
@@ -985,9 +1065,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"step": "reuse-grades", **report}))
         if not command and args.folder is None:
             return 0
-    spec = args.strategy or manifest_strategy(command)
+    spec = spec_from_keys(args.chunking) if args.chunking else None
+    spec = spec or manifest_strategy(command)
     if spec is None:
-        parser.error("give --strategy, or a manifest with a '# strategy:' line")
+        parser.error("give --chunking, or a manifest whose chunking has a strategy")
     if args.folder is not None:
         print(describe(spec, args.folder))
     if command:

@@ -317,7 +317,7 @@ def test_describe_reports_chunks_of_a_folder(tmp_path):
 
 
 def test_run_calls_a_command_with_the_strategy_in_place(capsys):
-    code = strategies.main(["--strategy", "paragraph", "--", "--help"])
+    code = strategies.main(["--chunking", "strategy=paragraph", "--", "--help"])
 
     assert code == 0
     assert "duckdb-vectors" in capsys.readouterr().out
@@ -484,16 +484,46 @@ def test_parent_strategy_scores_parents_in_evaluate_retrieval(tmp_path):
 # Manifests
 
 
-def test_runner_reads_the_strategy_from_the_manifest(tmp_path):
+def test_runner_reads_the_strategy_from_the_chunking_section(tmp_path):
     manifest = tmp_path / "m.yaml"
-    manifest.write_text("# strategy: paragraph:budget=99\nversion: 1\n")
+    manifest.write_text(
+        "version: 1\nchunking:\n  strategy: llm\n  budget: 99\n  max_depth: 5\n"
+        "  pages: [a.md, b.md]\n"
+    )
+    plain = tmp_path / "plain.yaml"
+    plain.write_text("version: 1\nchunking:\n  max_depth: 5\n")
 
     assert strategies.manifest_strategy(["pool-passages", "--manifest", str(manifest)])
     assert (
         strategies.manifest_strategy(["x", f"--manifest={manifest}"])
-        == "paragraph:budget=99"
+        == "llm:budget=99,pages=a.md|b.md"
     )
+    assert strategies.manifest_strategy(["--manifest", str(plain)]) is None
     assert strategies.manifest_strategy(["--help"]) is None
+
+
+def test_chunking_option_takes_the_keys_of_the_manifest():
+    assert (
+        strategies.spec_from_keys("strategy=paragraph,budget=300,headings=prefixed")
+        == "paragraph:budget=300,headings=prefixed"
+    )
+    assert strategies.spec_from_keys("budget=300") == "baseline:budget=300"
+
+
+def test_benchmark_keys_pass_validation_only_inside_the_runner(tmp_path):
+    from duckdb_vectors.manifest import ManifestError, load_manifest
+
+    manifest = tmp_path / "m.yaml"
+    manifest.write_text(
+        "version: 1\nchunking:\n  strategy: paragraph\n  budget: 300\n"
+        "  headings: prefixed\n  max_depth: 5\n"
+    )
+
+    with strategies.benchmark_manifests():
+        loaded = load_manifest(manifest)
+    assert loaded.chunking.max_depth == 5
+    with pytest.raises(ManifestError, match="strategy"):
+        load_manifest(manifest)
 
 
 def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
@@ -511,8 +541,8 @@ def test_make_manifests_writes_one_per_strategy_and_heading(tmp_path):
     spec = strategies.manifest_strategy(
         ["--manifest", str(tmp_path / "adaptive-prefixed.yaml")]
     )
-    assert spec.endswith("headings=prefixed")
-    strategies.chunker_from_spec(spec)
+    assert spec == "adaptive:budget=400,min_words=80,headings=prefixed"
+    assert "  strategy: adaptive\n" in text
     assert "footnotes: keep" in text
     assert "potion-multilingual-128M" in text
     assert f"work: {tmp_path / 'work' / 'chunking-adaptive-prefixed'}" in text
@@ -550,10 +580,16 @@ def test_pool_split_pools_only_the_questions_of_one_split(page):
 
 
 def _manifest(folder: Path, name: str, spec: str) -> Path:
+    strategy, _, options = spec.partition(":")
+    keys = "".join(
+        f"  {key}: {value}\n"
+        for key, value in strategies.parse_options(options).items()
+    )
     path = folder / f"{name}.yaml"
     path.write_text(
-        f"# strategy: {spec}\nversion: 1\npages: pages\nwork: work-{name}\n"
-        "embeddings:\n  model: hashing\nchunking:\n  max_depth: 5\n",
+        f"version: 1\npages: pages\nwork: work-{name}\n"
+        "embeddings:\n  model: hashing\nchunking:\n  max_depth: 5\n"
+        f"  strategy: {strategy}\n{keys}",
         encoding="utf-8",
     )
     return path
@@ -654,8 +690,9 @@ def test_make_manifests_adds_the_batch_section_when_asked(tmp_path):
         batch_role_arn="arn:aws:iam::000000000000:role/a-role",
     )
 
-    assert load_manifest(plain[0]).batch is None
-    loaded = load_manifest(batch[0])
+    with strategies.benchmark_manifests():
+        assert load_manifest(plain[0]).batch is None
+        loaded = load_manifest(batch[0])
     assert loaded.batch.bedrock_bucket == "a-bucket"
     assert loaded.batch.bedrock_role_arn.endswith("role/a-role")
     with pytest.raises(ValueError, match="both"):
