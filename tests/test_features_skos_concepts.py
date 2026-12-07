@@ -88,6 +88,8 @@ def skos_without_scheme(world: dict, skos_kb: Path) -> None:
     data = yaml.safe_load(manifest.read_text())
     data.pop("skos")
     manifest.write_text(yaml.safe_dump(data))
+    for name in (".skos.ttl", ".skos.yaml", "skos.ttl", "skos.yaml"):
+        (skos_kb / name).unlink(missing_ok=True)
     world["pages"] = skos_kb
 
 
@@ -99,7 +101,7 @@ def skos_with_scheme(world: dict, skos_kb: Path, path: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "fixtures" / "skos" / path, target)
     manifest = skos_kb / ".duckdb-vectors.yaml"
-    manifest.write_text(manifest.read_text().replace("skos.ttl", path))
+    manifest.write_text(manifest.read_text().replace(".skos.ttl", path))
     world["pages"] = skos_kb
 
 
@@ -151,14 +153,14 @@ def scheme_in_folder(world: dict, name: str) -> None:
     assert world["settings"].skos_scheme == str(expected)
 
 
-# init-skos
+# assess-skos
 
 
-@when("init-skos runs")
-def init_skos(world: dict) -> None:
+@when("assess-skos writes a blank scheme")
+def assess_skos_template(world: dict) -> None:
     world["before"] = _files(world["pages"])
     world["result"] = runner.invoke(
-        app, ["--manifest", str(world["pages"]), "init-skos"]
+        app, ["--manifest", str(world["pages"]), "assess-skos", "--template"]
     )
 
 
@@ -185,7 +187,7 @@ def manifest_sets(world: dict, name: str) -> None:
 
 @then("the scheme parses")
 def scheme_parses(world: dict) -> None:
-    assert load_scheme(world["pages"] / "skos.ttl").check() == []
+    assert load_scheme(world["pages"] / ".skos.ttl").check() == []
 
 
 @then("it fails and changes no file")
@@ -198,7 +200,10 @@ def fails_unchanged(world: dict) -> None:
 
 
 def _annotate(world: dict) -> int:
-    return apply_subjects(world["pages"], load_scheme(world["pages"] / "skos.ttl"))
+    path = world["pages"] / ".skos.ttl"
+    if not path.is_file():
+        return 0  # no scheme in use: annotate writes no subject
+    return apply_subjects(world["pages"], load_scheme(path))
 
 
 @when("annotate derives the subjects")
@@ -250,12 +255,12 @@ def second_unchanged(world: dict) -> None:
     parsers.re(r'the label "(?P<old>[^"]+)" is renamed "(?P<new>[^"]+)" in the scheme$')
 )
 def rename_label(world: dict, old: str, new: str) -> None:
-    path = world["pages"] / "skos.ttl"
+    path = world["pages"] / ".skos.ttl"
     path.write_text(path.read_text().replace(f'"{old}"@en', f'"{new}"@en'))
 
 
 def _stale(world: dict) -> list[str]:
-    return stale_subjects(world["pages"], load_scheme(world["pages"] / "skos.ttl"))
+    return stale_subjects(world["pages"], load_scheme(world["pages"] / ".skos.ttl"))
 
 
 @then(parsers.re(r'annotate --check lists "(?P<page>[^"]+)"$'))
@@ -315,10 +320,10 @@ def _chunk(world: dict, path: str):
     return found[0]
 
 
-@then('no chunk comes from "skos.ttl" or "skos.yaml"')
+@then('no chunk comes from ".skos.ttl" or ".skos.yaml"')
 def no_scheme_chunks(world: dict) -> None:
     sources = {chunk.source for chunk in _chunks(world)}
-    assert sources and not sources & {"skos.ttl", "skos.yaml"}
+    assert sources and not sources & {".skos.ttl", ".skos.yaml"}
 
 
 @then(
@@ -531,10 +536,10 @@ def given_scheme(world: dict, path: str) -> None:
     world["scheme"] = str(ROOT / path)
 
 
-@when("init-skos --check runs")
+@when("assess-skos --check runs")
 def run_check(world: dict) -> None:
     world["result"] = runner.invoke(
-        app, ["init-skos", "--check", "--skos-scheme", world["scheme"]]
+        app, ["assess-skos", "--check", "--skos-scheme", world["scheme"]]
     )
 
 
@@ -581,7 +586,7 @@ def no_rdflib(monkeypatch) -> None:
 @when("a scheme is loaded")
 def load_any(world: dict) -> None:
     try:
-        load_scheme(ROOT / "fixtures" / "skos" / "skos.ttl")
+        load_scheme(ROOT / "fixtures" / "skos" / ".skos.ttl")
     except SkosError as error:
         world["error"] = error
 

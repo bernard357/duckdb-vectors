@@ -36,7 +36,7 @@ def _subjects(folder: Path) -> dict:
 
 
 def test_annotate_writes_the_expected_subjects(skos_kb):
-    scheme = load_scheme(skos_kb / "skos.ttl")
+    scheme = load_scheme(skos_kb / ".skos.ttl")
     assert apply_subjects(skos_kb, scheme) == 4
     assert _subjects(skos_kb) == yaml.safe_load(EXPECTED.read_text())
 
@@ -46,7 +46,7 @@ def test_page_level_subjects_and_other_keys_are_kept(skos_kb):
         "skos:\n  subject: [kb:practice]\n"
         "sections:\n  servers/delivery:\n    breadcrumbs: Servers\n"
     )
-    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+    apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
     side = read_sidematter(skos_kb / "servers.md")
     assert side["skos"] == {"subject": ["kb:practice"]}
     assert side["sections"]["servers/delivery"] == {"breadcrumbs": "Servers"}
@@ -54,20 +54,20 @@ def test_page_level_subjects_and_other_keys_are_kept(skos_kb):
 
 def test_shared_labels_are_reported(skos_kb, caplog):
     with caplog.at_level(logging.WARNING):
-        apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+        apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
     assert "match none: pipeline" in caplog.text
 
 
 def test_a_second_run_changes_no_file(skos_kb):
-    scheme = load_scheme(skos_kb / "skos.ttl")
+    scheme = load_scheme(skos_kb / ".skos.ttl")
     apply_subjects(skos_kb, scheme)
     assert apply_subjects(skos_kb, scheme) == 0
     assert stale_subjects(skos_kb, scheme) == []
 
 
 def test_a_scheme_edit_makes_pages_stale(skos_kb):
-    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
-    ttl = skos_kb / "skos.ttl"
+    apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
+    ttl = skos_kb / ".skos.ttl"
     ttl.write_text(ttl.read_text().replace('"Parquet"@en', '"Apache Parquet"@en'))
     scheme = load_scheme(ttl)
     assert stale_subjects(skos_kb, scheme) == ["storage.md"]
@@ -90,7 +90,7 @@ def test_merge_drops_old_subjects_and_empty_entries():
 
 def test_pdf_pages_get_their_subjects(skos_kb):
     shutil.copy(DEVOPS_PDF, skos_kb / "devops.pdf")
-    scheme = load_scheme(skos_kb / "skos.ttl")
+    scheme = load_scheme(skos_kb / ".skos.ttl")
     apply_subjects(skos_kb, scheme)
     pages = read_sidematter(skos_kb / "devops.pdf")["pages"]
     assert pages[1]["skos"]["subject"] == ["kb:devops"]

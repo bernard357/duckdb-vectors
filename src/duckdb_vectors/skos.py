@@ -1,7 +1,8 @@
 """SKOS concept schemes: load, match, resolve and check.
 
-A knowledge base may keep a SKOS concept scheme, ``skos.ttl``, with its policy,
-``skos.yaml``, next to it. The scheme is the only source of concept labels:
+A knowledge base may keep a SKOS concept scheme, ``.skos.ttl``, with its policy,
+``.skos.yaml``, next to it—at the root of its pages. The scheme is the only
+source of concept labels:
 
 - ``annotate`` finds the labels of the scheme in each section of a page, and
   writes the concepts found to ``skos.subject`` in the sidematter;
@@ -32,8 +33,10 @@ DCT_NS = "http://purl.org/dc/terms/"
 EXTRA = "skos"
 SKOS_KEY = "skos"
 SUBJECT = "subject"
-SCHEME_NAME = "skos.ttl"
-POLICY_NAME = "skos.yaml"
+SCHEME_NAME = ".skos.ttl"
+POLICY_NAME = ".skos.yaml"
+LEGACY_SCHEME_NAME = "skos.ttl"
+LEGACY_POLICY_NAME = "skos.yaml"
 RESOLVED = ("labels", "broader", "narrower", "related")
 HIERARCHY = ("broader", "narrower", "related")
 RELATIONS = (
@@ -123,13 +126,33 @@ class Policy(_Strict):
 
 
 def policy_path(scheme: Path) -> Path:
-    """The policy file that pairs with ``scheme``: ``skos.ttl`` → ``skos.yaml``."""
+    """The policy file that pairs with ``scheme``: ``.skos.ttl`` → ``.skos.yaml``."""
     return Path(scheme).with_suffix(".yaml")
 
 
+def find_scheme(folder: Path) -> Path | None:
+    """The scheme of a folder, by convention: ``.skos.ttl``, else ``skos.ttl``."""
+    for name in (SCHEME_NAME, LEGACY_SCHEME_NAME):
+        path = Path(folder) / name
+        if path.is_file():
+            return path
+    return None
+
+
 def load_policy(path: Path) -> Policy:
-    """The policy at ``path``, or the default policy when there is no file."""
+    """The policy at ``path``, or the default policy when there is no file.
+
+    A dot scheme pairs with its dot policy; a folder that still carries the
+    legacy ``skos.yaml`` is read with it until the legacy names are removed.
+    """
     path = Path(path)
+    if not path.is_file() and path.name == POLICY_NAME:
+        legacy = path.with_name(LEGACY_POLICY_NAME)
+        if legacy.is_file():
+            logger.warning(
+                "%s: legacy policy name; rename it to %s", legacy, POLICY_NAME
+            )
+            path = legacy
     if not path.is_file():
         return Policy()
     try:
@@ -605,7 +628,7 @@ def scheme_template(name: str) -> str:
 
 # The concept scheme of the knowledge base. annotate finds the labels of each
 # concept in the pages, and index projects them with prefix.fields and
-# suffix.fields. Check it with `duckdb-vectors init-skos --check`.
+# suffix.fields. Check it with `duckdb-vectors assess-skos --check`.
 
 kb:scheme a skos:ConceptScheme ;
   dct:title "{name} concepts"@en ;
@@ -622,7 +645,7 @@ kb:example a skos:Concept ;
 def policy_template(name: str) -> str:
     """The YAML of the policy of a new scheme."""
     return f"""\
-# The policy of skos.ttl: `init-skos --check` and `status` check the scheme
+# The policy of .skos.ttl: `assess-skos --check` and `status` check the scheme
 # against it.
 namespace: "urn:local:{name}:"
 language: en                    # the language of the labels that are projected

@@ -29,9 +29,11 @@ of the file bytes. The PDF itself is never modified.
 
 Every run that writes also refreshes, with no model call, the ``breadcrumbs``
 and ``notes`` of every section of every Markdown page in its sidematter (see
-:mod:`duckdb_vectors.annotation.sections`), and, with a SKOS scheme, the
-concept subjects of every section and PDF page (see
-:mod:`duckdb_vectors.annotation.skos`).
+:mod:`duckdb_vectors.annotation.sections`), the concept subjects of every
+section and PDF page when a SKOS scheme is in use (see
+:mod:`duckdb_vectors.annotation.skos`), and the topics of every section and PDF
+page when a topic vocabulary is in use (see
+:mod:`duckdb_vectors.annotation.topics`).
 
 The commands rewrite the ``sections``, ``pages`` and ``crc`` keys of the file
 they write to and nothing else; they never commit.
@@ -65,6 +67,7 @@ from duckdb_vectors.annotation.documents import (
 )
 from duckdb_vectors.annotation.sections import apply_attributes
 from duckdb_vectors.annotation.skos import apply_subjects
+from duckdb_vectors.annotation.topics import TopicList, apply_topics
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries
@@ -405,6 +408,7 @@ def apply_pack(
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
     scheme: Scheme | None = None,
+    topics: TopicList | None = None,
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
@@ -444,6 +448,8 @@ def apply_pack(
             report["subjects_changed"] = apply_subjects(
                 folder, scheme, chunking, exclude
             )
+        if topics is not None:
+            report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -461,6 +467,7 @@ def annotate(
     exclude: tuple[Path, ...] = (),
     chunking: dict | None = None,
     scheme: Scheme | None = None,
+    topics: TopicList | None = None,
 ) -> dict:
     """Write the contexts of every document of ``folder``; returns a report.
 
@@ -503,5 +510,7 @@ def annotate(
             report["subjects_changed"] = apply_subjects(
                 folder, scheme, chunking, exclude
             )
+        if topics is not None:
+            report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
     write_json(work / "context-report.json", report)
     return report

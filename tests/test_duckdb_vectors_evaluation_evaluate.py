@@ -219,7 +219,7 @@ def test_a_scenario_with_a_scheme_projects_the_concepts(skos_kb, tmp_path):
     from duckdb_vectors.embedders.registry import resolve_embedder
     from duckdb_vectors.skos import load_scheme
 
-    scheme = skos_kb / "skos.ttl"
+    scheme = skos_kb / ".skos.ttl"
     apply_subjects(skos_kb, load_scheme(scheme))
     scenario = kb_evaluate.Scenario(
         name="hierarchy",

@@ -21,6 +21,7 @@ import yaml
 from duckdb_vectors.config import Settings, resolve_setting
 
 if TYPE_CHECKING:
+    from duckdb_vectors.annotation.topics import TopicList
     from duckdb_vectors.skos import Scheme
 from duckdb_vectors.manifest import (
     ChunkingConfig,
@@ -168,21 +169,67 @@ def settings_for(
 
 
 def scheme_of(ctx: typer.Context, flag: str | None = None) -> "Scheme | None":
-    """The SKOS scheme in use: the flag, the environment or the manifest."""
-    path = resolve_setting("skos_scheme", flag, state_of(ctx).manifest()).value
+    """The SKOS scheme in use: the flag, the environment, the manifest, then the
+    ``.skos.ttl`` of the pages folder."""
+    manifest = state_of(ctx).manifest()
+    path = resolve_setting("skos_scheme", flag, manifest).value
+    if not path and manifest is not None:
+        from duckdb_vectors.skos import find_scheme
+
+        found = find_scheme(manifest.vocabulary_folder)
+        path = str(found) if found else None
     if not path:
         return None
-    from duckdb_vectors.skos import load_scheme
+    from duckdb_vectors.skos import LEGACY_SCHEME_NAME, load_scheme
 
+    if Path(path).name == LEGACY_SCHEME_NAME:
+        say(
+            f"{path}: legacy scheme name; rename it to .skos.ttl with "
+            "`duckdb-vectors assess-skos`"
+        )
     with usage_errors():
         scheme = load_scheme(path)
     findings = scheme.check()
     if findings:
         say(
             f"{path}: {len(findings)} findings in the SKOS scheme; "
-            "list them with `duckdb-vectors init-skos --check`"
+            "list them with `duckdb-vectors assess-skos --check`"
         )
     return scheme
+
+
+def topics_of(ctx: typer.Context, flag: str | None = None) -> "TopicList | None":
+    """The topic vocabulary in use: the flag, the environment, the manifest, then
+    the ``.topics.yaml`` of the pages folder."""
+    manifest = state_of(ctx).manifest()
+    path = resolve_setting("topics_scheme", flag, manifest).value
+    if not path and manifest is not None:
+        from duckdb_vectors.annotation.topics import find_topics
+
+        found = find_topics(manifest.vocabulary_folder)
+        path = str(found) if found else None
+    if not path:
+        return None
+    from duckdb_vectors.annotation.topics import TopicsError, load_topics
+
+    try:
+        return load_topics(path)
+    except TopicsError as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+def manifest_with_key(
+    text: str, section: str, value: str, comment: str = ""
+) -> str | None:
+    """The manifest text with ``<section>.scheme`` added, or ``None`` when the
+    section is already there. The rest of the file, comments included, is kept."""
+    import re
+
+    if re.search(rf"^{section}\s*:", text, re.MULTILINE):
+        return None
+    head = text if text.endswith("\n") or not text else text + "\n"
+    note = f"\n{comment}" if comment else ""
+    return f"{head}{note}\n{section}:\n  scheme: {value}\n"
 
 
 def chunking_of(ctx: typer.Context) -> ChunkingConfig:

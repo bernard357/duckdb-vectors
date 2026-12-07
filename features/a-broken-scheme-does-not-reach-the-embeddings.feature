@@ -2,9 +2,9 @@
 Feature: A broken scheme does not reach the embeddings
 
   @FR-033
-  Scenario Outline: init-skos --check lists each finding
+  Scenario Outline: assess-skos --check lists each finding
     Given the scheme "fixtures/skos/invalid/<file>"
-    When init-skos --check runs
+    When assess-skos --check runs
     Then it exits with status 1
     And the output mentions "<finding>"
 
@@ -16,8 +16,8 @@ Feature: A broken scheme does not reach the embeddings
 
   @FR-033
   Scenario: A clean scheme passes the check
-    Given the scheme "fixtures/skos/skos.ttl"
-    When init-skos --check runs
+    Given the scheme "fixtures/skos/.skos.ttl"
+    When assess-skos --check runs
     Then it exits with status 0
 
   @FR-034

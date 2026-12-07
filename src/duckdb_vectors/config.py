@@ -40,6 +40,7 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "bm25": (("BM25",), "bm25", False),
     "annotation_model": (("ANNOTATION_MODEL",), "annotation.model", None),
     "skos_scheme": (("SKOS_SCHEME",), "skos.scheme", None),
+    "topics_scheme": (("TOPICS_SCHEME",), "topics.scheme", None),
 }
 
 
@@ -100,6 +101,28 @@ def resolve_setting(
     return Resolved(value=default, origin="default")
 
 
+def _convention(
+    value: str | None, manifest: "Manifest | None", kind: str
+) -> str | None:
+    """The resolved path, else the dot file of the pages folder, else ``None``.
+
+    ``kind`` is ``skos``, whose file is ``.skos.ttl``, or ``topics``, whose file
+    is ``.topics.yaml``. A folder that is not a knowledge base, such as a plain
+    documentation folder, gets its vocabulary by this convention alone.
+    """
+    if value or manifest is None:
+        return value
+    if kind == "skos":
+        from duckdb_vectors.skos import find_scheme
+
+        found = find_scheme(manifest.vocabulary_folder)
+    else:
+        from duckdb_vectors.annotation.topics import find_topics
+
+        found = find_topics(manifest.vocabulary_folder)
+    return str(found) if found else None
+
+
 def _resolve_lock_timeout(lock_timeout: float | None) -> float:
     """Return the explicit timeout, else ``DUCKDB_VECTORS_LOCK_TIMEOUT``, else 10."""
     if lock_timeout is not None:
@@ -138,7 +161,9 @@ class Settings(BaseModel):
     projection), and ``bm25`` also matches them in keyword search.
     ``embedder_attributes`` are the provider attributes of the manifest that
     the embeddings model uses. ``skos_scheme`` is the path of the SKOS concept
-    scheme whose concepts are resolved into each chunk, or ``None``.
+    scheme whose concepts are resolved into each chunk, and ``topics_scheme``
+    the path of the topic vocabulary whose labels are written into each chunk;
+    both fall back to the dot file of the pages folder, or ``None``.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -154,6 +179,7 @@ class Settings(BaseModel):
     bm25: bool = False
     embedder_attributes: dict[str, str] = {}
     skos_scheme: str | None = None
+    topics_scheme: str | None = None
     manifest: Manifest | None = Field(default=None, exclude=True)
 
     def __init__(
@@ -169,6 +195,7 @@ class Settings(BaseModel):
         bm25: bool | None = None,
         embeddings: str | None = None,
         skos_scheme: str | None = None,
+        topics_scheme: str | None = None,
         manifest: Manifest | str | os.PathLike[str] | None = None,
     ) -> None:
         if manifest is not None and not isinstance(manifest, Manifest):
@@ -190,7 +217,16 @@ class Settings(BaseModel):
             suffix_fields=_resolve_fields("suffix_fields", suffix_fields, manifest),
             bm25=resolve_setting("bm25", bm25, manifest).value,
             embedder_attributes=attributes,
-            skos_scheme=resolve_setting("skos_scheme", skos_scheme, manifest).value,
+            skos_scheme=_convention(
+                resolve_setting("skos_scheme", skos_scheme, manifest).value,
+                manifest,
+                "skos",
+            ),
+            topics_scheme=_convention(
+                resolve_setting("topics_scheme", topics_scheme, manifest).value,
+                manifest,
+                "topics",
+            ),
             manifest=manifest,
         )
 

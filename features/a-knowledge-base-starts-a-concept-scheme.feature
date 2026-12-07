@@ -2,18 +2,18 @@
 Feature: A knowledge base starts a concept scheme
 
   @FR-016 @FR-017
-  Scenario: init-skos writes the scheme, its policy and the manifest key
+  Scenario: assess-skos writes the scheme, its policy and the manifest key
     Given a knowledge base with a manifest and no scheme
-    When init-skos runs
-    Then "skos.ttl" and "skos.yaml" are at the root of the knowledge base
-    And the manifest sets the scheme to "skos.ttl"
+    When assess-skos writes a blank scheme
+    Then ".skos.ttl" and ".skos.yaml" are at the root of the knowledge base
+    And the manifest sets the scheme to ".skos.ttl"
     And the scheme parses
 
   @FR-016
-  Scenario: init-skos refuses to overwrite a scheme
+  Scenario: assess-skos refuses to overwrite a scheme
     Given a knowledge base with a manifest and no scheme
-    And the file "skos.yaml" exists
-    When init-skos runs
+    And the file ".skos.yaml" exists
+    When assess-skos writes a blank scheme
     Then it fails and changes no file
 
   @FR-018
@@ -33,4 +33,4 @@ Feature: A knowledge base starts a concept scheme
   Scenario: Neither the scheme nor its policy is indexed
     Given the knowledge base "fixtures/skos"
     When the knowledge base is indexed
-    Then no chunk comes from "skos.ttl" or "skos.yaml"
+    Then no chunk comes from ".skos.ttl" or ".skos.yaml"

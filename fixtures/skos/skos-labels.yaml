@@ -8,7 +8,7 @@ work: .duckdb-vectors
 embeddings:
   model: hashing
 skos:
-  scheme: skos.ttl
+  scheme: .skos.ttl
 prefix:
   fields:
     - "concepts: $.skos.labels[*]"

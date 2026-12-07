@@ -43,7 +43,7 @@ def test_full_manifest_loads_and_resolves_paths(tmp_path):
     assert manifest.bm25 is True
     assert manifest.annotation.write_to == "frontmatter"
     assert manifest.origin("prefix.fields") == "manifest"
-    assert manifest.skos.scheme == str(folder / "pages" / "skos.ttl")
+    assert manifest.skos.scheme == str(folder / "pages" / ".skos.ttl")
 
 
 def test_a_manifest_without_skos_has_no_scheme(tmp_path):

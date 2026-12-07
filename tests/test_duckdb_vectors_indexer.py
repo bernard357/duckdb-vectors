@@ -510,7 +510,7 @@ def test_graph_tables_are_written_once_then_dropped_without_a_scheme(skos_kb):
     from duckdb_vectors.annotation.skos import apply_subjects
     from duckdb_vectors.skos import load_scheme
 
-    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+    apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
     store, _ = _skos_index(skos_kb)
     try:
         stored = store._state("graph")
@@ -545,7 +545,7 @@ def test_pdf_chunks_union_document_and_page_subjects(skos_kb):
     (skos_kb / "devops.pdf.sidematter.yaml").write_text(
         "skos:\n  subject: [kb:practice]\n"
     )
-    apply_subjects(skos_kb, load_scheme(skos_kb / "skos.ttl"))
+    apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
     assert read_sidematter(pdf)["skos"] == {"subject": ["kb:practice"]}
     chunks = list(PdfChunker().chunk_file(pdf))
     first = next(chunk for chunk in chunks if chunk.metadata["page"] == 1)

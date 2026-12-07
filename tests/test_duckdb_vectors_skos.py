@@ -30,7 +30,7 @@ rdflib = pytest.importorskip("rdflib")
 
 @pytest.fixture(scope="module")
 def scheme():
-    return load_scheme(FIXTURE / "skos.ttl")
+    return load_scheme(FIXTURE / ".skos.ttl")
 
 
 def test_scheme_loads_concepts_prefixes_and_policy(scheme):
@@ -117,11 +117,11 @@ def test_a_scheme_that_does_not_parse_names_file_and_line():
 
 def test_a_missing_scheme_fails(tmp_path):
     with pytest.raises(SkosError, match="not found"):
-        load_scheme(tmp_path / "skos.ttl")
+        load_scheme(tmp_path / ".skos.ttl")
 
 
 def test_policy_limits_relations_depth_and_namespace(tmp_path):
-    (tmp_path / "skos.ttl").write_text(
+    (tmp_path / ".skos.ttl").write_text(
         "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
         "@prefix x: <urn:other:> .\n"
         "x:a a skos:Concept ; skos:prefLabel 'a'@en .\n"
@@ -130,12 +130,12 @@ def test_policy_limits_relations_depth_and_namespace(tmp_path):
         "x:c a skos:Concept ; skos:prefLabel 'c'@en ; skos:broader x:b, x:ghost .\n",
         encoding="utf-8",
     )
-    (tmp_path / "skos.yaml").write_text(
+    (tmp_path / ".skos.yaml").write_text(
         "namespace: 'urn:local:'\nrequired: [skos:prefLabel, skos:definition]\n"
         "relations:\n  allowed: [broader]\n  max_depth: 2\n",
         encoding="utf-8",
     )
-    findings = [str(f) for f in load_scheme(tmp_path / "skos.ttl").check()]
+    findings = [str(f) for f in load_scheme(tmp_path / ".skos.ttl").check()]
     assert "x:a: no definition" in findings
     assert "x:a: outside the namespace urn:local:" in findings
     assert "x:b: uses skos:exactMatch, which the policy forbids" in findings
@@ -145,10 +145,10 @@ def test_policy_limits_relations_depth_and_namespace(tmp_path):
 
 
 def test_policy_defaults_and_errors(tmp_path):
-    assert load_policy(tmp_path / "skos.yaml") == Policy()
-    (tmp_path / "skos.yaml").write_text("relations:\n  allowed: [cousin]\n")
+    assert load_policy(tmp_path / ".skos.yaml") == Policy()
+    (tmp_path / ".skos.yaml").write_text("relations:\n  allowed: [cousin]\n")
     with pytest.raises(SkosError, match="cousin"):
-        load_policy(tmp_path / "skos.yaml")
+        load_policy(tmp_path / ".skos.yaml")
 
 
 def test_subjects_of_reads_a_list_or_a_name():
@@ -185,9 +185,9 @@ def test_graph_rows_and_exports(scheme):
 
 
 def test_templates_parse_and_pass_the_check(tmp_path):
-    (tmp_path / "skos.ttl").write_text(scheme_template(slug("My KB!")))
-    (tmp_path / "skos.yaml").write_text(policy_template(slug("My KB!")))
-    loaded = load_scheme(tmp_path / "skos.ttl")
+    (tmp_path / ".skos.ttl").write_text(scheme_template(slug("My KB!")))
+    (tmp_path / ".skos.yaml").write_text(policy_template(slug("My KB!")))
+    loaded = load_scheme(tmp_path / ".skos.ttl")
     assert list(loaded.concepts) == ["urn:local:my-kb:example"]
     assert loaded.check() == []
 
@@ -202,4 +202,4 @@ def test_a_missing_extra_is_named(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", refuse)
     with pytest.raises(SkosError, match=r"duckdb-vectors\[skos\]"):
-        load_scheme(FIXTURE / "skos.ttl")
+        load_scheme(FIXTURE / ".skos.ttl")

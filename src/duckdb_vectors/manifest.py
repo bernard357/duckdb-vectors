@@ -164,6 +164,12 @@ class SkosConfig(_Strict):
     scheme: str | None = None
 
 
+class TopicsConfig(_Strict):
+    """The ``topics`` section: the topic vocabulary of the knowledge base."""
+
+    scheme: str | None = None
+
+
 class BatchConfig(_Strict):
     """The ``batch`` section: where Bedrock batch jobs read and write."""
 
@@ -187,6 +193,7 @@ class Manifest(_Strict):
     chunking: ChunkingConfig = ChunkingConfig()
     annotation: AnnotationConfig = AnnotationConfig()
     skos: SkosConfig = SkosConfig()
+    topics: TopicsConfig = TopicsConfig()
     batch: BatchConfig | None = None
 
     _path: Path | None = PrivateAttr(default=None)
@@ -218,6 +225,16 @@ class Manifest(_Strict):
     def folder(self) -> Path:
         """The folder of the manifest, which every path is relative to."""
         return self._path.parent if self._path else Path.cwd()
+
+    @property
+    def vocabulary_folder(self) -> Path:
+        """The folder the collection vocabulary is looked for in: the pages.
+
+        ``.skos.ttl`` and ``.topics.yaml`` travel with the collection they
+        describe, so the convention resolves against ``pages``, not against the
+        manifest.
+        """
+        return Path(self.pages)
 
     @property
     def explicit(self) -> frozenset[str]:
@@ -343,9 +360,10 @@ def _resolve_paths(manifest: Manifest, folder: Path) -> None:
     for name in ("pages", "database", "work"):
         value = Path(getattr(manifest, name)).expanduser()
         setattr(manifest, name, str((folder / value).resolve()))
-    if manifest.skos.scheme:
-        scheme = Path(manifest.skos.scheme).expanduser()
-        manifest.skos.scheme = str((folder / scheme).resolve())
+    for section in (manifest.skos, manifest.topics):
+        if section.scheme:
+            scheme = Path(section.scheme).expanduser()
+            section.scheme = str((folder / scheme).resolve())
 
 
 def find_manifest(

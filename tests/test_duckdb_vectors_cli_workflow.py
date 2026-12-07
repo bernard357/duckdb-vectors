@@ -138,14 +138,14 @@ def test_the_manifest_the_work_folder_and_the_database_are_not_indexed(base):
 
 
 def test_a_concept_scheme_runs_from_init_to_graph(skos_kb):
-    (skos_kb / "skos.ttl").unlink()
-    (skos_kb / "skos.yaml").unlink()
+    (skos_kb / ".skos.ttl").unlink()
+    (skos_kb / ".skos.yaml").unlink()
     manifest = skos_kb / ".duckdb-vectors.yaml"
     manifest.write_text("version: 1\nembeddings: hashing\n")
-    run(skos_kb, "init-skos", "--name", "fixture")
-    assert "scheme: skos.ttl" in manifest.read_text()
-    shutil.copy(SKOS / "skos.ttl", skos_kb / "skos.ttl")
-    assert run(skos_kb, "init-skos", "--check").exit_code == 0
+    run(skos_kb, "assess-skos", "--template", "--name", "fixture")
+    assert "scheme: .skos.ttl" in manifest.read_text()
+    shutil.copy(SKOS / ".skos.ttl", skos_kb / ".skos.ttl")
+    assert run(skos_kb, "assess-skos", "--check").exit_code == 0
     run(skos_kb, "annotate", "--model", "fake")
     assert run(skos_kb, "annotate", "--check").exit_code == 0
     hierarchy = str(skos_kb / "skos-hierarchy.yaml")

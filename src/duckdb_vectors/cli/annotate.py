@@ -21,6 +21,7 @@ from duckdb_vectors.cli._common import (
     say,
     scheme_of,
     state_of,
+    topics_of,
     usage_errors,
     work_of,
 )
@@ -33,8 +34,8 @@ def annotate(
         False,
         "--check",
         help="List the pages whose crc is missing or stale, or whose breadcrumbs, "
-        "notes or concept subjects are out of date, with no model call. Exit 1 "
-        "if there are any.",
+        "notes, concept subjects or topics are out of date, with no model call. "
+        "Exit 1 if there are any.",
     ),
     from_pack: Path | None = typer.Option(
         None,
@@ -71,8 +72,9 @@ def annotate(
 
     A model reads each page once and writes the short context that situates each
     section within it. Pages whose crc is current are skipped. The breadcrumbs
-    and notes of every section, and with a SKOS scheme the concepts it is about,
-    are refreshed on each run, with no model call.
+    and notes of every section, the concepts it is about with a SKOS scheme, and
+    the topics it is about with a topic vocabulary, are refreshed on each run,
+    with no model call.
     With a `batch` section and a bedrock: model, the requests run as batch jobs
     and the command exits with status 3 until they are done: run it again.
     """
@@ -89,18 +91,25 @@ def annotate(
         raise typer.BadParameter("--write-to takes sidematter or frontmatter")
     skip = excluded(ctx)
     scheme = scheme_of(ctx, skos_scheme)
+    topics = topics_of(ctx)
     if check:
         from duckdb_vectors.annotation.sections import stale_attributes
         from duckdb_vectors.annotation.skos import stale_subjects
+        from duckdb_vectors.annotation.topics import stale_topics
 
         options = chunking_of(ctx).options()
         stale = set(annotation.stale_pages(folder, target, skip))
         stale |= set(stale_attributes(folder, options, skip))
         if scheme is not None:
             stale |= set(stale_subjects(folder, scheme, options, skip))
+        if topics is not None:
+            stale |= set(stale_topics(folder, topics, options, skip))
         for name in sorted(stale):
             typer.echo(name)
-        say(f"{len(stale)} pages without a current crc, breadcrumbs, notes or subjects")
+        say(
+            f"{len(stale)} pages without a current crc, breadcrumbs, notes, "
+            "subjects or topics"
+        )
         exit_with(1 if stale else 0)
         return
     if from_pack is not None:
@@ -114,6 +123,7 @@ def annotate(
                 chunking=chunking_of(ctx).options(),
                 exclude=skip,
                 scheme=scheme,
+                topics=topics,
             )
         exit_with(code)
         return
@@ -136,6 +146,7 @@ def annotate(
                 exclude=skip,
                 chunking=chunking_of(ctx).options(),
                 scheme=scheme,
+                topics=topics,
             )
 
     if queue is None:
