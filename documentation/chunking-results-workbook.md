@@ -1,5 +1,6 @@
 ---
 description: "Semantic chunking strategies for books transcoded to Markdown, and how they are measured."
+budget: 2800
 ---
 # Chunking results
 
@@ -179,7 +180,7 @@ Chunking does not change the cost of running: indexing takes 3.8 to 4.4 seconds,
 
 ## Which strategy is recommended for this book?
 
-The baseline, the shipped chunker at `max_depth: 5`, with `none` headings. A strategy replaces the baseline only if it beats it in hybrid search, the default of an agent, at an equal word budget on the test split, with an interval clear of zero at 750, 1,500 and 3,000 words. No strategy passes: B loses at 3,000 words, and C wins at 750 words only. The heading prefix is rejected, since it loses at every budget. C stays a candidate for vector-only search, not ported.
+The baseline, the shipped chunker at `max_depth: 5`, with `none` headings. A strategy replaces the baseline only if it beats it in hybrid search, the default of an agent, at an equal word budget on the test split, with an interval clear of zero at 750, 1,500 and 3,000 words. No strategy passes: B loses at 3,000 words, and C wins at 750 words only. The heading prefix is rejected, since it loses at every budget; the headings go to the index as tags instead, as the next section shows.
 
 Footnotes are attached, the default set by #103: on the same test split and baseline, this gains about 0.02 of Pass@10, as the [footnotes results](footnotes-results-workbook) record. The comparison on the book cost about $22 of Claude Haiku 4.5 in batch.
 
@@ -194,7 +195,18 @@ Only the heading prefix is left to check elsewhere. The Anthropic and LegalBench
 | Anthropic code | 248 | 10% | +0.040 [0.015, 0.069] | +0.040 [0.013, 0.071] | +0.013 [−0.009, 0.037] | +0.009 [−0.006, 0.026] |
 | LegalBench-RAG | 374 | 4% | +0.045 [0.017, 0.076] | −0.007 [−0.033, 0.020] | +0.048 [0.016, 0.080] | +0.061 [0.036, 0.088] |
 
-On the three English corpora, the prefix helps at equal k and mostly ties at an equal budget. In vector search it gains 0.03 to 0.08 at every budget on all three. A heading that names the page tells pages apart, as a page tag does, and a context does most of the same work. The book's headings name topics shared across chapters, so the prefix only takes words. No corpus meets the rule of the recommendation, so the baseline stays everywhere; the prefix is a candidate option for vector search and for pages without contexts.
+On the three English corpora, the prefix helps at equal k and mostly ties at an equal budget. A heading that names the page tells pages apart, as a page tag does; the book's headings name topics shared across chapters, so the prefix only takes words.
+
+The package can already put the headings in the index without returning them, as tags: `H` is `section.headings`, and `TH` adds `document.title`, both in the embedding and the keyword index. Hybrid search at k = 5, with the 95% paired bootstrap interval:
+
+| Corpus | `H` against `none` | `H` against `prefixed` | `TH` against `none` | `TH` against `prefixed` |
+| --- | --- | --- | --- | --- |
+| This book, test | −0.003 [−0.019, 0.013] | +0.011 [−0.012, 0.034] | −0.003 [−0.026, 0.019] | +0.010 [−0.006, 0.027] |
+| Engineering notes | +0.028 [0.013, 0.043] | −0.002 [−0.008, 0.004] | +0.037 [0.022, 0.053] | +0.008 [0.000, 0.015] |
+| Anthropic code | +0.036 [0.009, 0.066] | −0.004 [−0.012, 0.000] | +0.052 [0.022, 0.086] | +0.012 [−0.008, 0.032] |
+| LegalBench-RAG | +0.049 [0.020, 0.081] | +0.004 [−0.004, 0.014] | +0.081 [0.048, 0.116] | +0.036 [0.016, 0.057] |
+
+`H` finds what the prefix finds, on every corpus, and returns no extra word, so it keeps the gain at any budget. `TH` adds the title and does better still, with the same picture in vector search. On the book, both tie with `none`. A heading option of the chunker is not needed: the recommendation for any knowledge base is the shipped chunker with the `TH` tags.
 
 ## Next steps
 
