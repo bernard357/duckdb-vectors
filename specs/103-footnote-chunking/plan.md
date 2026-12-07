@@ -96,7 +96,7 @@ tests/test_features_footnote_chunking.py and the module tests of each file above
 - `max_depth` joined the `chunking` section in `b82c478`, to cut the measured book at level-5 headings; FR-007 names only `footnotes` and `note_words`.
 - `import-questions --from` also copies the judge cache (`bee5fd3`), so that passages shared by two chunkings are judged once; FR-010 does not say so.
 
-Both are recorded in `tasks.md` as follow-ups to the spec, not to the code.
+Both were fixed in the spec, not in the code, by tasks T029 to T031 of `tasks.md`, which also added a scenario for each.
 
 ## Complexity Tracking
 

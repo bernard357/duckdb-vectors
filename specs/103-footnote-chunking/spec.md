@@ -42,7 +42,7 @@ The `chunking` section of the manifest is applied wherever Markdown pages are cu
 
 **Acceptance Scenarios**:
 
-1. **Given** a manifest with a `chunking` section, **When** it is loaded, **Then** `footnotes` is `keep` or `attach` and `note_words` a positive integer, and an unknown key fails with its path [FR-007].
+1. **Given** a manifest with a `chunking` section, **When** it is loaded, **Then** `footnotes` is `keep` or `attach`, `note_words` a positive integer and `max_depth` an integer from 1 to 6, and an unknown key or a value out of range fails with its path [FR-007].
 2. **Given** a manifest with `footnotes: attach`, **When** `annotate` runs on a page with a notes-only section, **Then** no context is written for that section [FR-008].
 
 ---
@@ -58,7 +58,7 @@ The `chunking` section of the manifest is applied wherever Markdown pages are cu
 **Acceptance Scenarios**:
 
 1. **Given** pages with footnotes, **When** `generate-questions --footnote 5` runs, **Then** footnote items are added, each with the chunk of the call and the chunk of the definition as origin, one chunk when they are the same [FR-009].
-2. **Given** a work folder with questions and a frozen split, **When** `import-questions --from` it into another work folder, **Then** the items and the split are copied, without pool, grades, golden chunks or origin [FR-010].
+2. **Given** a work folder with questions and a frozen split, **When** `import-questions --from` it into another work folder, **Then** the items and the split are copied, without pool, grades, golden chunks or origin, and the cached answers of the judge are copied too [FR-010].
 3. **Given** two result files, **When** `compare-results` runs, **Then** every condition of both is compared on the items they share, per mode, k and stratum, with a paired bootstrap interval [FR-011].
 
 ### Edge Cases
@@ -78,10 +78,10 @@ The `chunking` section of the manifest is applied wherever Markdown pages are cu
 - **FR-004**: Calls with no definition and definitions with no call MUST be left as written; a call in fenced code MUST NOT count as a call.
 - **FR-005**: Each note in a trailer MUST be cut to `note_words` words (default 60); notes MUST NOT count in the word budget of a window.
 - **FR-006**: With `footnotes: keep`, chunks MUST be byte-identical to the chunks before this feature.
-- **FR-007**: The manifest MUST accept a `chunking` section with `footnotes` (`attach`, the default, or `keep`) and `note_words` (positive integer).
+- **FR-007**: The manifest MUST accept a `chunking` section with `footnotes` (`attach`, the default, or `keep`), `note_words` (positive integer, default 60) and `max_depth` (the deepest heading that opens a section, from 1 to 6, default 3).
 - **FR-008**: `index`, `annotate`, `generate-questions`, `pool-passages`, `judge-passages` and `audit-judge` MUST cut pages with the `chunking` section of the manifest.
 - **FR-009**: `generate-questions --footnote N` MUST write questions with the prompt `query-footnote`, from chunks cut with `footnotes: keep`, in the language of the passage.
-- **FR-010**: `import-questions --from WORK` MUST copy the items and the frozen split of another work folder, and reset their pool, grades, golden chunks and origin.
+- **FR-010**: `import-questions --from WORK` MUST copy the items and the frozen split of another work folder, and reset their pool, grades, golden chunks and origin. It MUST also copy the cached answers of the judge, keeping those already in the target, so that a passage both chunkings share is judged once.
 - **FR-011**: `compare-results BASE OTHER` MUST compare each shared condition on the shared items with a paired bootstrap interval and a sign-flip test.
 
 ### Key Entities

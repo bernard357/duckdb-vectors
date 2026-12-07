@@ -6,7 +6,7 @@
 
 **Tests**: The spec has acceptance scenarios, so each story has its feature file and its step bindings in `tests/test_features_footnote_chunking.py`, next to the module tests.
 
-**Organization**: This list is a backfill. #103 was built before the plan and the tasks existed, so every task of the build is checked and carries its commit. The open tasks at the end bring the spec in line with the code.
+**Organization**: This list is a backfill. #103 was built before the plan and the tasks existed, so every task of the build is checked and carries its commit. The last tasks, T029 to T031, brought the spec and its scenarios in line with the code.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -94,9 +94,9 @@
 - [x] T026 [P] Document the commands in `documentation/cli-reference.md` and `documentation/evaluate-retrieval-procedure.md` (`d251102`, `bee5fd3`)
 - [x] T027 [P] Record the changes in `CHANGES.md` under `## Unreleased` (`b82c478`, `34bccbb`, `bee5fd3`, `7e4f021`, `d1a4530`)
 - [x] T028 Check coverage with `python -m pytest_agent_bdd.spec_coverage specs/103-footnote-chunking/spec.md features/`: 11 of 11 requirements covered, no orphan tag
-- [ ] T029 [P] Add `max_depth` to FR-007 and to User Story 2 in `specs/103-footnote-chunking/spec.md`, with its rule from `data-model.md` `ChunkingConfig.max_depth`
-- [ ] T030 [P] Add the copy of the judge cache to FR-010 in `specs/103-footnote-chunking/spec.md`
-- [ ] T031 Run `/speckit.agent-bdd.verify` again after T029 and T030, and draft a scenario for any requirement it reports uncovered
+- [x] T029 [P] Add `max_depth` to FR-007 and to User Story 2 in `specs/103-footnote-chunking/spec.md`, with its rule from `data-model.md` `ChunkingConfig.max_depth`
+- [x] T030 [P] Add the copy of the judge cache to FR-010 in `specs/103-footnote-chunking/spec.md`
+- [x] T031 Run `/speckit.agent-bdd.verify` again after T029 and T030, and draft scenarios for the new behaviours: `max_depth` accepted and out of range in `features/one-chunking-setting-everywhere.feature`, the judge cache copied in `features/measure-footnotes.feature`, bound in `tests/test_features_footnote_chunking.py`
 
 ---
 

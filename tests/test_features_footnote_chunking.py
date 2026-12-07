@@ -271,6 +271,51 @@ def imported(world: dict) -> None:
     assert all(not (i.pooled or i.grades or i.golden or i.origin) for i in copy.items)
 
 
+def _cache(folder: Path) -> Path:
+    return folder / "cache" / "validation"
+
+
+@given(parsers.parse("a work folder with {count:d} cached answers of the judge"))
+def cached_work(world: dict, tmp_path: Path, count: int) -> None:
+    source = tmp_path / "keep"
+    _cache(source).mkdir(parents=True)
+    for index in range(count):
+        (_cache(source) / f"answer-{index}.json").write_text(
+            json.dumps({"grade": 2}), encoding="utf-8"
+        )
+    world["source_folder"] = source
+
+
+@given(
+    parsers.parse(
+        "a new work folder that already caches {count:d} of them with another answer"
+    )
+)
+def partly_cached(world: dict, tmp_path: Path, count: int) -> None:
+    target = tmp_path / "attach"
+    _cache(target).mkdir(parents=True)
+    for index in range(count):
+        (_cache(target) / f"answer-{index}.json").write_text(
+            json.dumps({"grade": 0}), encoding="utf-8"
+        )
+    world["target_folder"] = target
+
+
+@when("its judge cache is copied into the new work folder")
+def copy_judge_cache(world: dict) -> None:
+    world["copied"] = v.copy_cache(world["source_folder"], world["target_folder"])
+
+
+@then(parsers.parse("{count:d} answer is copied and the answer already cached is kept"))
+def cache_copied(world: dict, count: int) -> None:
+    assert world["copied"] == count
+    cache = _cache(world["target_folder"])
+    kept = json.loads((cache / "answer-0.json").read_text(encoding="utf-8"))
+    copied = json.loads((cache / "answer-1.json").read_text(encoding="utf-8"))
+    assert kept == {"grade": 0}
+    assert copied == {"grade": 2}
+
+
 def _result(items: list[str], scores: list[float]) -> dict:
     k = {"10": {"scores": scores, "ndcg_scores": scores}}
     return {
