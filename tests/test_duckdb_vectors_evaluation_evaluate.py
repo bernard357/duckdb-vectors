@@ -168,7 +168,8 @@ def test_evaluate_kept_indexes_are_reused_by_a_second_run(tmp_path):
 
 
 FOOTNOTES = Path(__file__).parent.parent / "fixtures" / "markdown" / "footnotes.md"
-ATTACH = "composite:footnotes=attach,note_words=60"
+ATTACH = "composite"
+KEEP = "composite:footnotes=keep"
 
 
 def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
@@ -185,16 +186,16 @@ def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
     try:
         keep = kb_validation.ValidationSet(corpus="pages")
         kb_validation.generate_footnote(
-            keep, pages, chunk_folder(pages), model, cache, 10
+            keep, pages, chunk_folder(pages, KEEP), model, cache, 10
         )
-        kb_validation.generate_local(keep, chunk_folder(pages), model, cache, 3)
+        kb_validation.generate_local(keep, chunk_folder(pages, KEEP), model, cache, 3)
     finally:
         kb_validation.set_min_words(60)
     kb_validation.freeze_split(keep, dev_share=0.0)
     attach = kb_validation.ValidationSet(corpus="pages")
     kb_validation.import_set(attach, keep)
     reports = []
-    for validation, spec in ((keep, "composite"), (attach, ATTACH)):
+    for validation, spec in ((keep, KEEP), (attach, ATTACH)):
         chunks = chunk_folder(pages, spec)
         kb_validation.pool(validation, chunks, [HASHING], depth=5)
         kb_validation.judge(validation, chunks, model, cache, workers=1)
@@ -205,7 +206,7 @@ def test_two_chunkings_are_judged_and_compared_on_the_same_questions(tmp_path):
         report["items"] = [item.id for item in items]
         report["item_strata"] = [item.stratum for item in items]
         reports.append(report)
-    assert len(chunk_folder(pages, ATTACH)) < len(chunk_folder(pages))
+    assert len(chunk_folder(pages, ATTACH)) < len(chunk_folder(pages, KEEP))
     compared = kb_evaluate.compare_results(*reports)
     shared = set(reports[0]["items"]) & set(reports[1]["items"])
     assert compared["shared_items"] == len(shared) > 0

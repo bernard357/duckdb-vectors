@@ -617,7 +617,7 @@ def test_the_composite_passes_footnote_options_to_the_markdown_chunker(tmp_path)
     (tmp_path / "page.md").write_text(
         FOOTNOTES.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    keep = list(resolve_chunker("composite").chunk_folder(tmp_path))
+    keep = list(resolve_chunker("composite:footnotes=keep").chunk_folder(tmp_path))
     attach = list(
         resolve_chunker("composite:footnotes=attach,note_words=3").chunk_folder(
             tmp_path

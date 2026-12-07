@@ -18,10 +18,11 @@ A sidematter file next to the page (``page.md.sidematter.yaml``) is merged into
 the frontmatter before the sections are split, ``sections`` included. The
 frontmatter wins on a collision, with a warning.
 
-With ``footnotes="attach"``, the definition of every called footnote is taken
-out of the body before the sections are split, and each chunk ends with the
-notes of the labels it calls (see :mod:`duckdb_vectors.chunkers.footnotes`).
-The default, ``"keep"``, indexes definitions where they are written.
+With ``footnotes="attach"``, the default, the definition of every called
+footnote is taken out of the body before the sections are split, and each chunk
+ends with the notes of the labels it calls (see
+:mod:`duckdb_vectors.chunkers.footnotes`). ``"keep"`` indexes definitions where
+they are written.
 """
 
 import logging
@@ -40,6 +41,7 @@ from duckdb_vectors.chunkers.filesystem import (
     reserve,
 )
 from duckdb_vectors.chunkers.footnotes import (
+    DEFAULT_NOTE_WORDS,
     Footnotes,
     extract_footnotes,
     notes_trailer,
@@ -58,7 +60,6 @@ MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
 SECTIONS_KEY = "sections"
 FOOTNOTE_MODES = ("keep", "attach")
-DEFAULT_NOTE_WORDS = 60
 
 logger = logging.getLogger(__name__)
 
@@ -180,8 +181,8 @@ class MarkdownChunker(FilesystemChunker):
 
     ``target_words`` is the soft upper bound per chunk; longer sections are
     windowed with ``overlap_words`` of overlap. ``max_depth`` bounds the
-    heading level that opens a new section. ``footnotes`` is ``"keep"`` or
-    ``"attach"``; with ``"attach"``, each note in a chunk is cut to
+    heading level that opens a new section. ``footnotes`` is ``"attach"``, the
+    default, or ``"keep"``; with ``"attach"``, each note in a chunk is cut to
     ``note_words`` words.
 
     As a :class:`~duckdb_vectors.chunkers.filesystem.FilesystemChunker`, it
@@ -197,7 +198,7 @@ class MarkdownChunker(FilesystemChunker):
         target_words: int = DEFAULT_TARGET_WORDS,
         overlap_words: int = DEFAULT_OVERLAP_WORDS,
         max_depth: int = 3,
-        footnotes: str = "keep",
+        footnotes: str = "attach",
         note_words: int = DEFAULT_NOTE_WORDS,
     ) -> None:
         if footnotes not in FOOTNOTE_MODES:

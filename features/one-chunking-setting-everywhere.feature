@@ -5,7 +5,7 @@ Feature: One chunking setting everywhere
   Scenario: The manifest accepts a chunking section
     Given a manifest with footnotes "attach" and note_words 30
     When the manifest is loaded
-    Then the chunker spec is "composite:footnotes=attach,note_words=30"
+    Then the chunker spec is "composite:note_words=30"
 
   @FR-007
   Scenario: An unknown chunking key fails with its path

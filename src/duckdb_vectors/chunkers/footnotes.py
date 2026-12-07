@@ -15,20 +15,21 @@ plain text, so code and definitions cannot be told apart after parsing.
 """
 
 import re
-from dataclasses import dataclass, field
+
+from pydantic import BaseModel, Field
 
 CALL = re.compile(r"\[\^([^\]\s]+)\](?!:)")
 DEFINITION = re.compile(r"^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 TRAILER = "Notes:"
+DEFAULT_NOTE_WORDS = 60  # the most words of one note in a trailer
 
 
-@dataclass
-class Footnotes:
+class Footnotes(BaseModel):
     """The notes taken out of a page, by label, and the labels called in prose."""
 
-    notes: dict[str, str] = field(default_factory=dict)
-    called: set[str] = field(default_factory=set)
+    notes: dict[str, str] = Field(default_factory=dict)
+    called: set[str] = Field(default_factory=set)
 
     def __bool__(self) -> bool:
         return bool(self.notes)

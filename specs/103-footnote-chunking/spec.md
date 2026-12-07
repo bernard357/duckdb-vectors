@@ -12,7 +12,7 @@
 
 ### User Story 1 - A footnote travels with its call (Priority: P1)
 
-With `footnotes: attach` in the `chunking` section of the manifest, the Markdown chunker takes the definition of every called footnote out of the page body and appends it, as a `Notes:` trailer, to each chunk that calls it. With `footnotes: keep`, the default, chunks are exactly as before.
+With `footnotes: attach` in the `chunking` section of the manifest, the Markdown chunker takes the definition of every called footnote out of the page body and appends it, as a `Notes:` trailer, to each chunk that calls it. With `footnotes: keep`, chunks are exactly as before. `attach` became the default after the measure of User Story 3.
 
 **Why this priority**: A footnote qualifies the claim that calls it; indexed apart, the call loses its qualification and the note loses what it qualifies.
 
@@ -28,7 +28,7 @@ With `footnotes: attach` in the `chunking` section of the manifest, the Markdown
 6. **Given** a section made only of definitions of called notes, **When** the page is chunked with `footnotes: attach`, **Then** no chunk is produced for that section [FR-001].
 7. **Given** a call with no definition, a definition with no call, and a call inside fenced code, **When** the page is chunked with `footnotes: attach`, **Then** the call is left as written, the definition stays where it is written, and the code call adds no note [FR-004].
 8. **Given** a note longer than `note_words`, **When** the page is chunked with `footnotes: attach`, **Then** the trailer holds its first `note_words` words [FR-005].
-9. **Given** any page, **When** it is chunked with `footnotes: keep`, **Then** the chunks are identical to those of a chunker with no option [FR-006].
+9. **Given** any page, **When** it is chunked with `footnotes: keep`, **Then** every definition stays where it is written and no chunk has a `Notes:` trailer [FR-006].
 
 ---
 
@@ -77,8 +77,8 @@ The `chunking` section of the manifest is applied wherever Markdown pages are cu
 - **FR-003**: A note called by a note in the trailer, and a note called in the heading of the section, MUST be in the trailer.
 - **FR-004**: Calls with no definition and definitions with no call MUST be left as written; a call in fenced code MUST NOT count as a call.
 - **FR-005**: Each note in a trailer MUST be cut to `note_words` words (default 60); notes MUST NOT count in the word budget of a window.
-- **FR-006**: With `footnotes: keep`, the default, chunks MUST be byte-identical to the chunks before this feature.
-- **FR-007**: The manifest MUST accept a `chunking` section with `footnotes` (`keep` or `attach`) and `note_words` (positive integer).
+- **FR-006**: With `footnotes: keep`, chunks MUST be byte-identical to the chunks before this feature.
+- **FR-007**: The manifest MUST accept a `chunking` section with `footnotes` (`attach`, the default, or `keep`) and `note_words` (positive integer).
 - **FR-008**: `index`, `annotate`, `generate-questions`, `pool-passages`, `judge-passages` and `audit-judge` MUST cut pages with the `chunking` section of the manifest.
 - **FR-009**: `generate-questions --footnote N` MUST write questions with the prompt `query-footnote`, from chunks cut with `footnotes: keep`, in the language of the passage.
 - **FR-010**: `import-questions --from WORK` MUST copy the items and the frozen split of another work folder, and reset their pool, grades, golden chunks and origin.

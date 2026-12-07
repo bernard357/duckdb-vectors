@@ -146,6 +146,7 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json 
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
 - [Chunking results](chunking-results-workbook): semantic chunking strategies measured on a transcoded book.
+- [Footnotes results](footnotes-results-workbook): footnotes attached to the chunks that call them, measured on a footnoted book.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
 - [Architecture](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.

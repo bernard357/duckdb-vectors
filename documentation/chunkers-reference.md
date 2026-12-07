@@ -46,11 +46,11 @@ Rebuild the index and generate the contextual tags again after a change: section
 
 ## Footnotes
 
-A footnote qualifies the sentence that calls it, but its definition is often written far from the call, at the end of a section or of the page. By default, the markdown chunker indexes the definition where it is written, so the call and the note can end up in different chunks. With `footnotes: attach` in the `chunking` section of the [manifest](manifest-reference), the text of each note goes into every chunk that calls it:
+A footnote qualifies the sentence that calls it, but its definition is often written far from the call, at the end of a section or of the page. Indexed where it is written, the definition and its call can end up in different chunks. So by default the markdown chunker puts the text of each note into every chunk that calls it. Set `footnotes: keep` in the `chunking` section of the [manifest](manifest-reference) to index definitions where they are written:
 
 ```yaml
 chunking:
-  footnotes: attach   # keep (default) or attach
+  footnotes: attach   # attach (default) or keep
   note_words: 60      # the most words of one note added to a chunk
 ```
 
@@ -63,6 +63,8 @@ The chunker reads the GFM footnotes of the page: `[^label]` calls and `[^label]:
 - A call with no definition is left as it is. A definition that nothing calls stays where it is written. A `[^label]` in fenced code is not a call.
 
 Attaching notes changes the text, the positions and the ids of the chunks, so rebuild the index after you change `footnotes`, and generate the contextual tags again, since a removed notes section no longer has a context.
+
+On a French book of 665 footnotes, `attach` gained about 0.02 of Pass@10 over `keep`, and 0.05 on questions that need a note. 13 of 16 comparisons favoured it, though no single gain survives the correction for multiple tests, and it costs nothing at query time, so it is the default. The [footnotes results](footnotes-results-workbook) give the figures.
 
 ## Indexing a mixed folder in one pass
 

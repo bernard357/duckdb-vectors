@@ -33,10 +33,11 @@ top_k: 20
 embeddings:
   model: local:minishlab/potion-multilingual-128M
 {tags}
-# With footnotes: attach, the text of each Markdown footnote goes into every
-# chunk that calls it. Rebuild the index after a change.
+# By default, the text of each Markdown footnote goes into every chunk that
+# calls it; footnotes: keep indexes notes where they are written. Rebuild the
+# index after a change.
 # chunking:
-#   footnotes: keep               # or attach
+#   footnotes: attach             # or keep
 #   note_words: 60
 #   max_depth: 3                  # deepest heading that opens a section
 

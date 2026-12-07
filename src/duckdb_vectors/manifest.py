@@ -28,6 +28,7 @@ from pydantic import (
     model_validator,
 )
 
+from duckdb_vectors.chunkers.footnotes import DEFAULT_NOTE_WORDS
 from duckdb_vectors.tagging import parse_tag_fields
 
 MANIFEST_NAME = ".duckdb-vectors.yaml"
@@ -95,8 +96,8 @@ class TagsConfig(_Strict):
 class ChunkingConfig(_Strict):
     """The ``chunking`` section: how Markdown pages are cut into chunks."""
 
-    footnotes: Literal["keep", "attach"] = "keep"
-    note_words: int = 60
+    footnotes: Literal["keep", "attach"] = "attach"
+    note_words: int = DEFAULT_NOTE_WORDS
     max_depth: int = 3
 
     @field_validator("note_words")
@@ -120,8 +121,10 @@ class ChunkingConfig(_Strict):
         default section gives the plain ``composite`` spec.
         """
         options = []
-        if self.footnotes != "keep":
-            options.append(f"footnotes={self.footnotes},note_words={self.note_words}")
+        if self.footnotes != "attach":
+            options.append(f"footnotes={self.footnotes}")
+        elif self.note_words != DEFAULT_NOTE_WORDS:
+            options.append(f"note_words={self.note_words}")
         if self.max_depth != 3:
             options.append(f"max_depth={self.max_depth}")
         return "composite:" + ",".join(options) if options else "composite"

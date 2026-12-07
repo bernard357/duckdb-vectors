@@ -371,6 +371,6 @@ def test_annotate_writes_contexts_for_the_sections_of_the_index(
     sections = set(contexts["footnotes.md"])
     assert ("footnote-edge-cases/notes" in sections) is has_notes
     chunks = chunk_folder(
-        pages, "composite" if mode == "keep" else "composite:footnotes=attach"
+        pages, "composite:footnotes=keep" if mode == "keep" else "composite"
     )
     assert sections == {c.metadata["section_path"] for c in chunks}

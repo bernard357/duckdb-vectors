@@ -189,9 +189,9 @@ def test_json_schema_validates_full_manifest():
         jsonschema.validate({"unknown": 1}, json_schema())
 
 
-def test_the_chunking_section_defaults_to_keep(tmp_path):
+def test_the_chunking_section_defaults_to_attach(tmp_path):
     manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
-    assert manifest.chunking.footnotes == "keep"
+    assert manifest.chunking.footnotes == "attach"
     assert manifest.chunking.note_words == 60
     assert manifest.chunking.spec() == "composite"
 
@@ -227,9 +227,11 @@ def test_a_home_path_in_the_manifest_is_not_joined_to_its_folder(tmp_path):
     [
         ("max_depth: 3", "composite"),
         ("max_depth: 5", "composite:max_depth=5"),
+        ("footnotes: attach\n  max_depth: 5", "composite:max_depth=5"),
+        ("note_words: 40", "composite:note_words=40"),
         (
-            "footnotes: attach\n  max_depth: 5",
-            "composite:footnotes=attach,note_words=60,max_depth=5",
+            "footnotes: keep\n  max_depth: 5",
+            "composite:footnotes=keep,max_depth=5",
         ),
     ],
 )

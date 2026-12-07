@@ -23,7 +23,7 @@ tags:
     - "context: $.retrieval.context"
   bm25: true
 chunking:
-  footnotes: attach             # keep or attach; see the chunkers reference
+  footnotes: attach             # attach or keep; see the chunkers reference
   note_words: 60
   max_depth: 3                  # deepest heading that opens a section
 annotation:
@@ -52,7 +52,7 @@ batch:
 | `embeddings.model` | model | `local:minishlab/potion-multilingual-128M` | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
 | `tags.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_TAG_FIELDS` | `--tag-field` |
 | `tags.bm25` | boolean | `false` | `DUCKDB_VECTORS_TAG_BM25` | `--tag-bm25` |
-| `chunking.footnotes` | `keep` or `attach` | `keep` | none | none |
+| `chunking.footnotes` | `attach` or `keep` | `attach` | none | none |
 | `chunking.note_words` | integer | `60` | none | none |
 | `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |

@@ -133,14 +133,12 @@ def trailer_words(world: dict, call: str, count: int) -> None:
     assert len(line[len(call) + 1 :].split()) == count
 
 
-@then("the chunks are identical to those of a chunker with no option")
-def identical(world: dict) -> None:
-    chunker = MarkdownChunker()
-    try:
-        plain = chunker.chunk(world["text"], "footnotes.md")
-    finally:
-        chunker.end_indexing()
-    assert [c.model_dump() for c in world["chunks"]] == [c.model_dump() for c in plain]
+@then("every definition stays in the chunks and no chunk has a Notes trailer")
+def kept_in_place(world: dict) -> None:
+    text = "\n".join(c.text for c in world["chunks"])
+    for label in ("shared", "twice", "orphan", "long", "outer", "code", "head"):
+        assert f"[^{label}]:" in text
+    assert all("\nNotes:\n" not in c.text for c in world["chunks"])
 
 
 @given(

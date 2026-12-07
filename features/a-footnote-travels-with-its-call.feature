@@ -52,7 +52,7 @@ Feature: A footnote travels with its call
     Then the trailer line of "[^long]" has 5 words of note
 
   @FR-006
-  Scenario: Keep leaves chunks as they were
+  Scenario: Keep leaves the notes where they are written
     Given the page "fixtures/markdown/footnotes.md"
     When the page is chunked with footnotes "keep"
-    Then the chunks are identical to those of a chunker with no option
+    Then every definition stays in the chunks and no chunk has a Notes trailer

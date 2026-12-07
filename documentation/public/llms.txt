@@ -73,6 +73,7 @@
 - [Free tags experiment](https://bernard357.github.io/duckdb-vectors/metainformation-evaluation-procedure): Run the free tags experiment: tags written by a model compared with projected metadata.
 - [Free tags results](https://bernard357.github.io/duckdb-vectors/metainformation-results-workbook): The measured results of the free tags experiment.
 - [Chunking results](https://bernard357.github.io/duckdb-vectors/chunking-results-workbook): Semantic chunking strategies for books transcoded to Markdown, and how they are measured.
+- [Footnotes results](https://bernard357.github.io/duckdb-vectors/footnotes-results-workbook): The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags.
 
 ## Join the community
 
