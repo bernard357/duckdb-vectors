@@ -1,5 +1,6 @@
 """The scripts of the annotate and evaluate skills, run as an agent runs them."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -132,3 +133,31 @@ def test_run_campaign_checks_then_runs_and_summarize_prints_every_row(tagged, tm
 
 def test_summarize_campaign_needs_a_campaign(tmp_path):
     assert script(EVALUATE / "summarize_campaign.py", tmp_path).returncode == 1
+
+
+SCRIPTS = sorted([*ANNOTATE.glob("*.py"), *EVALUATE.glob("*.py")])
+SECRET = re.compile(r"AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9-]{20,}|aws_secret_access_key")
+
+
+@pytest.mark.parametrize("path", SCRIPTS, ids=lambda path: path.name)
+def test_every_script_answers_help(path):
+    done = script(path, "--help")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith("usage:")
+
+
+@pytest.mark.parametrize("path", SCRIPTS, ids=lambda path: path.name)
+def test_no_script_holds_a_credential(path):
+    """Provider keys come from the environment, never from the script."""
+    assert not SECRET.search(path.read_text(encoding="utf-8"))
+
+
+def test_the_two_skills_have_six_scripts():
+    assert [path.name for path in SCRIPTS] == [
+        "assess_collection.py",
+        "inspect_annotations.py",
+        "write_scenarios.py",
+        "run_campaign.py",
+        "summarize_campaign.py",
+        "validate_reference_set.py",
+    ]

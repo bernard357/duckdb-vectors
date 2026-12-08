@@ -164,6 +164,7 @@ Mermaid draws a broader concept above its narrower ones, a related pair with a d
 
 ## Next steps
 
+- [Retrieval annotations](annotations-workbook): which annotation to try first, and how they compare.
 - [SKOS concepts](skos-concepts-workbook): when a scheme helps, the review of the proposal, and the evidence.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): query the graph tables.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each scenario.
