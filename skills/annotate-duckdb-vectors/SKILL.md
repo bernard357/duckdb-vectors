@@ -1,0 +1,85 @@
+---
+name: annotate-duckdb-vectors
+description: >
+  Prepare the retrieval annotations of a duckdb-vectors knowledge base: assess a
+  folder of pages, propose a bounded topic list or SKOS scheme for a person to
+  review, run `duckdb-vectors annotate`, check the coverage, and write the
+  scenario manifests that a campaign will measure.
+  Use this whenever the user wants better retrieval from a folder of Markdown
+  pages by adding section contexts, breadcrumbs, footnotes, topics or concepts,
+  or wants to choose a projection before or after the chunk text.
+  Triggers on: "assess a knowledge base", "propose topics", "build a SKOS
+  scheme", "annotate a knowledge base", "add tags", "write section contexts",
+  "SKOS concepts", "breadcrumbs", "notes", "topics", "prefix or suffix".
+  Do NOT use to measure a gain (use evaluate-duckdb-vectors), to search an index
+  (use search-duckdb-vectors), or for PDF-only collections, which have no
+  headings to assess.
+---
+# Annotate a knowledge base with duckdb-vectors
+
+Help a user put back, next to each chunk, what it loses when it is cut from its
+page: a context, its headings, its footnotes, its topics or its concepts. The
+method pages are the reference; this skill runs their commands and never
+replaces a person's review. Start from the
+[annotations hub](https://bernard357.github.io/duckdb-vectors/annotations-workbook),
+and read [references/annotation-methods.md](references/annotation-methods.md)
+to pick a method and
+[references/projection-recipes.md](references/projection-recipes.md) to project
+it.
+
+## Prerequisites
+
+- `duckdb-vectors` installed, or run with `uv run --with duckdb-vectors python`.
+  SKOS needs the extra: `duckdb-vectors[skos]`. A section context needs the
+  extra of the provider in `annotation.model`, such as `duckdb-vectors[bedrock]`.
+- A manifest, `.duckdb-vectors.yaml`, next to the pages: `duckdb-vectors init`.
+- Provider keys come from the environment, as `${VAR}` references in the
+  manifest. Never write a key in a file, and never ask the user to paste one.
+- The reference questions frozen first, if the user will measure the result:
+  a vocabulary must not be designed after the test questions are seen. Hand
+  over to `evaluate-duckdb-vectors` for that.
+
+## Workflow
+
+1. __Name the symptom.__ Ask which questions fail, or read the failing hits.
+   Pick the cheapest method that answers it, from the decision table in
+   `references/annotation-methods.md`. Breadcrumbs first; a context when pages
+   carry little metadata; topics or SKOS when queries use words the pages lack.
+2. __Assess,__ only for topics or SKOS. Run
+   `python scripts/assess_collection.py PAGES --topics` (or `--skos`). It
+   writes the proposals and `coverage.md` to `assess-proposals/`, never over a
+   curated file. Show the user the widest candidates and the pages that match
+   nothing.
+3. __Stop for review.__ The user drops furniture, merges duplicates, adds the
+   aliases searchers use and rewrites every description. Do not accept a
+   proposal on their behalf. Then copy the reviewed `.topics.yaml` to the root
+   of the pages, or run `duckdb-vectors assess-skos PAGES` and replace its
+   `.skos.ttl` with the reviewed one, and run `duckdb-vectors assess-topics
+   --check` or `assess-skos --check` until it exits 0.
+4. __Annotate.__ Run `duckdb-vectors annotate --dry-run`, show the count of
+   calls, then `duckdb-vectors annotate`. Only the section contexts call the
+   model; with no `annotation.model`, say what to set instead of inventing one.
+   Exit status 3 means batch jobs are running: run it again later.
+5. __Check.__ Run `python scripts/inspect_annotations.py`. Fix every problem it
+   reports before going on: stale pages, collisions between the front matter and
+   the sidematter, text past the window of the model.
+6. __Write the scenarios.__ Run
+   `python scripts/write_scenarios.py --method breadcrumbs --method context`,
+   one scenario per method, plus `--combine` for the union. Hand the printed
+   `evaluate-campaign` command to `evaluate-duckdb-vectors`.
+
+## Rules
+
+- Never claim a gain. A method whose page says "not measured" is a hypothesis
+  until a campaign on the user's questions says otherwise.
+- Never write over `.topics.yaml`, `.skos.ttl` or `.skos.yaml` with `--force`
+  unless the user asked for it in those words.
+- Never edit the pages themselves; annotations go to the sidematter.
+- Report the exact commands you ran, so the user can replay them.
+
+## Links
+
+- [Annotations hub](https://bernard357.github.io/duckdb-vectors/annotations-workbook)
+- [Topics](https://bernard357.github.io/duckdb-vectors/topics-workbook) and
+  [SKOS concepts](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook)
+- [Tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference)

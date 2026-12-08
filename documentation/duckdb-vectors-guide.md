@@ -132,3 +132,4 @@ Inside an agent, retrieval becomes context. The [Connect overview](connect-guide
 - [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
 - [Troubleshoot wrong passages](troubleshoot-retrieval-procedure): when a search returns the wrong text.
+- [Retrieval annotations](annotations-workbook): the methods that improve the hits, and how to measure them.

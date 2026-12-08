@@ -105,11 +105,20 @@ $ duckdb-vectors compare-results questions/shallow/results/dev.json questions/de
 
 `import-questions --from` copies the questions, the frozen split and the cached answers of the judge, so a passage that both chunkings share is judged once. `compare-results` pairs the two result files on the questions they share, per mode, k and stratum.
 
-A gain counts when its interval excludes zero. If you test several scenarios at once, then correct for the number of tests, as the [evaluation of the tags that cost nothing](metainformation-evaluation-procedure#what-is-registered-before-the-test) does with a Holm correction. When the knowledge base is in a git work tree, the results record its git state.
+A gain counts when its interval excludes zero. If you test several scenarios at once, then correct for the number of tests. `evaluate-campaign` does it for you: it scores a folder of scenario manifests against the main manifest, on a reference set exported with `export-reference-set`, builds the baseline once and applies one Holm correction across the scenarios:
+
+```shell
+$ duckdb-vectors export-reference-set reference-set.yaml --licence CC-BY-4.0
+$ duckdb-vectors evaluate-campaign --reference-set reference-set.yaml \
+    --scenarios scenarios/ --split dev
+```
+
+The repository ships nine scenarios for the annotation family in `fixtures/scenarios/`, and the [evaluation standard](evaluation-workbook#how-does-a-campaign-run) explains the campaign, its report and the decision rule. When the knowledge base is in a git work tree, the results record its git state.
 ## How many questions are needed?
 There is no magic number, and the width of the interval is what to read. In our runs the test splits had 110 to 374 questions in the contextual stratum. With 110 and 162 questions, the intervals were too wide for most gains to count after the correction, even when every estimate was positive. With 180 and 374 questions, gains of 0.03 to 0.15 counted.
 As a rule of thumb, which is our judgement and not a measured threshold, start with 150 contextual questions, and add more if the interval of the gain that you care about still spans zero. A small gain needs more questions than a large one. If you cannot afford them, then say so in your report and treat the result as a hint. The measures and costs that we observed are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
 ## Next steps
+- [Evaluation standard](evaluation-workbook): the method behind these steps, the reference set and the decision rule.
 - [Generate contextual tags](generate-contextual-tags-procedure): the third layer, which `evaluate-retrieval` measures.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
 - [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): the same measure on public corpora.

@@ -107,6 +107,7 @@ set, prefer indexing once at build time and opening read-only.
 
 ## Next steps
 
+- The repository ships two more skills, `annotate-duckdb-vectors` and `evaluate-duckdb-vectors`, which the [annotations hub](annotations-workbook#which-skills-automate-it) describes.
 - [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
 - [MCP reference](mcp-reference): the tools an agent can call.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.

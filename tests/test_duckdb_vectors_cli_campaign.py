@@ -118,3 +118,17 @@ def test_the_time_of_embedding_is_recorded(kb, scenarios, tmp_path):
     assert done.exit_code == 0, done.output
     row = json.loads((tmp_path / "campaign.json").read_text())["scenarios"][0]
     assert row["embed_seconds"] > 0 and "embed_growth" in row
+
+
+def test_the_vocabularies_are_recorded_by_digest(kb, scenarios, tmp_path):
+    (kb / ".topics.yaml").write_text(
+        "version: 1\ntopics:\n  - id: refunds\n    label: Refund\n"
+        "    description: Money back.\n"
+    )
+    done = run(kb, "--scenarios", str(scenarios), "--results", str(tmp_path / "r"))
+    assert done.exit_code == 0, done.output
+    vocabularies = json.loads((tmp_path / "r" / "campaign.json").read_text())[
+        "vocabularies"
+    ]
+    assert list(vocabularies) == [".topics.yaml"]
+    assert len(vocabularies[".topics.yaml"]) == 64

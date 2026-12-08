@@ -149,6 +149,7 @@ Embedding the texts takes at most 12% longer with the default static model for t
 
 ## Next steps
 
+- [Breadcrumbs](breadcrumbs-workbook) and [notes](notes-workbook): when the free annotations help, and what they were measured to give.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the next layer, to keep a tag on evidence.
 - [Generate contextual tags](generate-contextual-tags-procedure): where the metadata is thin.
 - [Tagged retrieval workbook](tags-reference): tags, prefix, JSONPath, sidematter.

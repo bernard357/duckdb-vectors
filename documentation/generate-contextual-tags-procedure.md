@@ -136,6 +136,7 @@ $ duckdb-vectors move-tags-to-sidematter
 
 For each page, the three keys go into its sidematter file and leave the front matter. Every other key and the body stay as written, and a page that holds no such key is not touched. If a sidematter file already exists, then the keys are merged into it. A key path that holds a different value in both files is a collision: the command reports it, leaves that page unchanged, and exits with status 1. `duckdb-vectors move-tags-to-frontmatter` moves the keys back into the front matter. When you move or rename a page, move its sidematter file with it, for example with `git mv` on both. Pages curated before the key was renamed keep their values under `llm`.
 ## Next steps
+- [Model contexts](model-context-workbook): when a context helps, its cost and its measured gain.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each step before you keep it.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, and the `tags` report.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check the tags, their values and the prefix.

@@ -72,8 +72,11 @@ Go in the order of the cost of adoption. Stop at the first layer that fixes your
 3. [Generate contextual tags with a model](generate-contextual-tags-procedure) where the metadata is thin. This is written once, offline, in sidematter files.
 4. [Keep the tags fresh](generate-contextual-tags-procedure#how-to-keep-tags-fresh) in continuous integration.
 
+The [annotations hub](annotations-workbook) maps each symptom to a method, from free breadcrumbs to a reviewed vocabulary, with what each one was measured to give.
+
 ## Next steps
 
+- [Retrieval annotations](annotations-workbook): which method for which symptom.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the measure.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check the content, the tags and the prefix.

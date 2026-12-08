@@ -73,7 +73,10 @@ Do not start with the most expensive way to tag. Go through the layers in the or
 1. __Project the metadata that you already have__, such as a title, a product or a company, in front of each chunk. No model is called, and it takes minutes. The [projection procedure](project-tags-in-embeddings-procedure) does it.
 2. __Measure on your own questions__, before and after, so that a tag is kept on evidence. The [evaluation procedure](evaluate-retrieval-procedure) does it.
 3. __Generate contextual tags with a model__ where the metadata is thin. A language model writes a short context for each section, once and offline, into a sidematter file next to each page. The [generation procedure](generate-contextual-tags-procedure) does it, for Markdown pages and for PDF files.
-4. __Keep the tags fresh__ when pages change, with a check in continuous integration. The [generation procedure](generate-contextual-tags-procedure#how-to-keep-tags-fresh) covers it.
+4. __Add a vocabulary of the collection__ when queries use words that the pages do not. `assess-skos` and `assess-topics` read the pages and propose a bounded list, in `.skos.ttl` or `.topics.yaml` at the root of the pages, for a person to review before `annotate` runs. Freeze the questions of step 2 first, so the vocabulary cannot shape the test. The [SKOS concepts](skos-concepts-workbook) and [topics](topics-workbook) pages explain both.
+5. __Keep the tags fresh__ when pages change, with a check in continuous integration. The [generation procedure](generate-contextual-tags-procedure#how-to-keep-tags-fresh) covers it.
+
+The [annotations hub](annotations-workbook) compares the methods, by symptom, cost and measured gain.
 
 The [tagged retrieval workbook](tags-reference) answers the questions about the concepts: what a tag is, how a sidematter file is merged, and which keys are reserved.
 

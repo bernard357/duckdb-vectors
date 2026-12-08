@@ -132,6 +132,40 @@
     ]
   },
   {
+    "text": "Prepare retrieval annotations",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Retrieval annotations",
+        "link": "/annotations-workbook"
+      },
+      {
+        "text": "Model contexts",
+        "link": "/model-context-workbook"
+      },
+      {
+        "text": "Breadcrumbs",
+        "link": "/breadcrumbs-workbook"
+      },
+      {
+        "text": "Notes",
+        "link": "/notes-workbook"
+      },
+      {
+        "text": "SKOS concepts",
+        "link": "/skos-concepts-workbook"
+      },
+      {
+        "text": "Topics",
+        "link": "/topics-workbook"
+      },
+      {
+        "text": "Evaluation standard",
+        "link": "/evaluation-workbook"
+      }
+    ]
+  },
+  {
     "text": "Deploy your agent",
     "collapsed": false,
     "items": [

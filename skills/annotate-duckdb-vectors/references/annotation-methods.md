@@ -1,0 +1,44 @@
+# Annotation methods: the decision table
+
+One page to pick a method. The figures and their intervals live on the method
+pages of the documentation; this table only points at them.
+
+| Method | Symptom it answers | Needs assess? | Model? | Cost | Evidence | Method page |
+| --- | --- | --- | --- | --- | --- | --- |
+| Breadcrumbs | Right kind of passage, wrong page or section | No | No | None; about 8% more time to embed | Measured on 4 corpora, 3 embedders: positive everywhere, counted on some, no default | [breadcrumbs-workbook](https://bernard357.github.io/duckdb-vectors/breadcrumbs-workbook) |
+| Notes | The answer is in a footnote far from its call | No | No | None | Projected suffix not measured; the removed `attach` option gained +0.02 to +0.05, none counted | [notes-workbook](https://bernard357.github.io/duckdb-vectors/notes-workbook) |
+| Section context | Short sections that only make sense with their page | No | Yes, once per page | Model calls; 17% to 21% more time to embed | Measured: 7 of 9 tests help on 3 corpora; hurt on a French book with English contexts | [model-context-workbook](https://bernard357.github.io/duckdb-vectors/model-context-workbook) |
+| Topics | Queries name a theme spread over many pages | Yes: `assess-topics` | No | A reviewed list of at most 20 topics | Not measured; native page tags as a proxy | [topics-workbook](https://bernard357.github.io/duckdb-vectors/topics-workbook) |
+| SKOS concepts | Queries use a synonym or a broader term the pages lack | Yes: `assess-skos` | No | A reviewed scheme of at most 20 concepts, depth 3; the `skos` extra | Not measured | [skos-concepts-workbook](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook) |
+
+## Order of adoption
+
+1. Breadcrumbs, and the title, `document.title`: free.
+2. Notes, when the pages have footnotes: free.
+3. A section context, when the pages carry little metadata.
+4. Topics or SKOS, when the search log shows words the pages never use.
+
+Stop at the first step that fixes the user's questions, measured with
+`evaluate-duckdb-vectors`.
+
+## The phase order
+
+```text
+reference questions + frozen split
+  -> assess-topics / assess-skos   (topics and SKOS only)
+  -> a person reviews the vocabulary
+  -> annotate
+  -> index, or evaluate-campaign with the scenarios
+```
+
+## Where each annotation is stored
+
+| Method | Key in the sidematter entry of a section |
+| --- | --- |
+| Breadcrumbs | `breadcrumbs` |
+| Notes | `notes` |
+| Section context | `retrieval.context` |
+| Topics | `topics` (labels, not ids) |
+| SKOS concepts | `skos.subject`, resolved by `index` into `skos.labels`, `skos.broader`, `skos.narrower`, `skos.related` |
+
+A value in the front matter of a page wins over the sidematter.

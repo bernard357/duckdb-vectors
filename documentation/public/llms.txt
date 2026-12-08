@@ -41,6 +41,16 @@
 - [Generate contextual tags <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
 - [Organize concepts with SKOS <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a SKOS concept scheme with the pages, put the synonyms and the broader and narrower concepts of each chunk in its embedding, and draw the knowledge base as a graph.
 
+## Prepare retrieval annotations
+
+- [Retrieval annotations](https://bernard357.github.io/duckdb-vectors/annotations-workbook): Which retrieval annotation to try for which symptom, what it costs, what it was measured to give, and the path from a vocabulary to a measured decision.
+- [Model contexts](https://bernard357.github.io/duckdb-vectors/model-context-workbook): A short context written by a model for each section: when it helps, what it costs, and what it was measured to give.
+- [Breadcrumbs](https://bernard357.github.io/duckdb-vectors/breadcrumbs-workbook): The headings above each section, put back in front of its chunk at no cost: when they help and what they were measured to give.
+- [Notes](https://bernard357.github.io/duckdb-vectors/notes-workbook): The footnotes that a section calls, put after its chunk: when they help, and what was measured and what was not.
+- [SKOS concepts](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook): A reviewed concept scheme of the collection, with synonyms and broader concepts put next to each chunk: when to use it, how to assess it, and what is known of its effect.
+- [Topics](https://bernard357.github.io/duckdb-vectors/topics-workbook): A short, reviewed list of the themes of a collection, put in front of each chunk: when to use it, how to assess it, and what is known of its effect.
+- [Evaluation standard](https://bernard357.github.io/duckdb-vectors/evaluation-workbook): The standard way to measure a retrieval annotation: a portable reference set, a frozen split, a judged pool, paired intervals, one correction per campaign, and the provenance to report.
+
 ## Deploy your agent
 
 - [AWS Lambda](https://bernard357.github.io/duckdb-vectors/aws-lambda-guide): Run duckdb-vectors search inside an AWS Lambda function with the index baked into the image.

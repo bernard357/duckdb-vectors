@@ -3,5 +3,5 @@
 version: 1
 prefix:
   fields:
-    - "topics: $.topics"
+    - "topics: $.topics[*]"
 bm25: true

@@ -1,0 +1,18 @@
+===== billing-questions/correct-an-invoice
+topics: Invoicing
+
+Open the order, choose the invoice and issue a credit note for the wrong line.
+The corrected invoice is sent to the customer by email the same day.
+===== billing-questions/pay-by-transfer
+topics: Invoicing
+
+Customers who pay by transfer quote the order number in the reference field.
+===== shipping-an-order/choose-a-carrier
+topics: Shipping
+
+Orders under two kilograms go by post; heavier parcels go with the carrier of
+the week, chosen by the warehouse each Monday.
+===== shipping-an-order/send-a-return-label
+topics: Shipping, Returns
+
+When a customer asks for a return, email the prepaid label and log the request.

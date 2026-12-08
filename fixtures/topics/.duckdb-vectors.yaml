@@ -1,0 +1,10 @@
+version: 1
+pages: pages
+database: vectors.duckdb
+work: .duckdb-vectors
+embeddings:
+  model: hashing
+prefix:
+  fields:
+    - "topics: $.topics[*]"
+bm25: true

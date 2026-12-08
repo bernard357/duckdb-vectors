@@ -164,6 +164,7 @@ Mermaid draws a broader concept above its narrower ones, a related pair with a d
 
 ## Next steps
 
+- [SKOS concepts](skos-concepts-workbook): when a scheme helps, the review of the proposal, and the evidence.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): query the graph tables.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each scenario.
 - [Tags reference](tags-reference#which-keys-are-reserved): the reserved keys, `skos` among them.

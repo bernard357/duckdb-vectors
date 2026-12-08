@@ -96,3 +96,9 @@ walking up from the current folder.
 $ uvx duckdb-vectors --manifest /abs/path/to/kb search "how does the retry policy work?"
 $ uvx duckdb-vectors mcp --manifest /abs/path/to/kb
 ```
+
+## Improving and measuring the results
+
+To add annotations to the pages, use the `annotate-duckdb-vectors` skill; to
+measure whether they help, use `evaluate-duckdb-vectors`. This skill only
+searches.

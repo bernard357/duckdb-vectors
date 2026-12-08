@@ -142,3 +142,25 @@ def test_a_topic_in_the_page_title_reaches_every_section(tmp_path):
         "key-rotation/summary": {"topics": ["Key rotation"]},
         "key-rotation/details": {"topics": ["Key rotation"]},
     }
+
+
+def test_the_topics_fixture_projects_the_expected_text(tmp_path):
+    from pathlib import Path
+    from shutil import copytree
+
+    from duckdb_vectors.tagging import parse_tag_field, project_placed, projected_text
+
+    fixture = Path(__file__).parent.parent / "fixtures" / "topics"
+    folder = tmp_path / "topics"
+    copytree(fixture / "pages", folder)
+    apply_topics(folder, load_topics(folder / ".topics.yaml"))
+    field = [parse_tag_field("topics: $.topics[*]")]
+    blocks = []
+    for name in ("billing.md", "shipping.md"):
+        for chunk in MarkdownChunker().chunk_file(folder / name):
+            prefix, suffix = project_placed([chunk.metadata], field, [])
+            text = projected_text(chunk.text, prefix[0], suffix[0])
+            blocks.append(f"===== {chunk.metadata['section_path']}\n{text}")
+    expected = (fixture / "expected.txt").read_text(encoding="utf-8")
+    assert "\n".join(blocks) + "\n" == expected
+    assert read_sidematter(folder / "billing.md") == {}

@@ -1,0 +1,16 @@
+# A curated topic list, as a person leaves it after assess-topics. Labels are
+# what annotate writes; ids never reach the chunks.
+version: 1
+topics:
+  - id: invoicing
+    label: Invoicing
+    aliases: [invoice, invoices, billing]
+    description: Issuing, correcting and paying the invoices of an order.
+  - id: shipping
+    label: Shipping
+    aliases: [delivery, carrier]
+    description: Getting an order from the warehouse to the customer.
+  - id: returns
+    label: Returns
+    aliases: [return, refund]
+    description: Taking an item back and giving the money back.

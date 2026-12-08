@@ -61,7 +61,14 @@ MAX_PAIRS = 20_000
 _SEED = 0
 _CHARS_PER_TOKEN = 4
 
-_WINDOWS = {"fastembed": 512, "hf": 512, "bedrock": 8192}
+_WINDOWS = {
+    "local": 512,
+    "fastembed": 512,
+    "huggingface": 512,
+    "hf": 512,
+    "bedrock": 8192,
+}
+_UNLIMITED = frozenset({"hashing", "local:hashing"})
 
 
 class TagStat(BaseModel):
@@ -102,10 +109,13 @@ def input_window(backend: str) -> int | None:
     or unknown.
 
     Under fastembed 0.9.1 every model truncates at 512 tokens, the static
-    default included; the ``hf`` loader defaults to 512; Titan v2 accepts
-    8,192 tokens. The hashing backend has no limit, and an unrecognised
+    default included; the ``huggingface`` loader defaults to 512; Titan v2
+    accepts 8,192 tokens. The legacy ``fastembed:`` and ``hf:`` prefixes name
+    the same loaders. The hashing backend has no limit, and an unrecognised
     backend gives no warning rather than a guess.
     """
+    if backend in _UNLIMITED:
+        return None
     return _WINDOWS.get(backend.partition(":")[0])
 
 

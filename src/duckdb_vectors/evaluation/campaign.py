@@ -15,10 +15,10 @@ refused before anything is indexed, with the key and both values.
 The campaign writes one result file per scenario, in the shape of
 ``evaluate-retrieval`` so that ``compare-results`` reads it, and
 ``campaign.json``, which records the provenance of the run: the reference-set
-digest, the digest of each scenario manifest, the git state, the embedding
-model, the chunker spec, the prompt versions, the number of tests, the
-unadjusted and adjusted p-values, the per-stratum gains and, with
-``--time-embedding``, the growth of the embedding time.
+digest, the digest of each scenario manifest and of each vocabulary file, the
+git state, the embedding model, the chunker spec, the prompt versions, the
+number of tests, the unadjusted and adjusted p-values, the per-stratum gains
+and, with ``--time-embedding``, the growth of the embedding time.
 """
 
 import hashlib
@@ -43,6 +43,7 @@ from duckdb_vectors.manifest import Manifest, load_manifest
 SHARED_KEYS = ("pages", "work", "embeddings", "chunking", "annotation")
 ALPHA = 0.05
 MANIFEST_SUFFIXES = (".yaml", ".yml")
+VOCABULARIES = (".skos.ttl", ".skos.yaml", ".topics.yaml")
 
 
 class CampaignError(ValueError):
@@ -76,6 +77,15 @@ def scenario_paths(folder: Path) -> list[Path]:
     if not found:
         raise CampaignError(f"{folder}: no scenario manifest (*.yaml)")
     return found
+
+
+def vocabulary_digests(folder: Path) -> dict[str, str]:
+    """The SHA-256 of each vocabulary file at the root of the pages."""
+    return {
+        name: file_digest(Path(folder) / name)
+        for name in VOCABULARIES
+        if (Path(folder) / name).is_file()
+    }
 
 
 def name_of(path: Path) -> str:
@@ -287,6 +297,7 @@ def run_campaign(
             "questions": len(reference.questions),
         },
         "prompt_versions": reference.provenance.get("prompts", {}),
+        "vocabularies": vocabulary_digests(baseline.vocabulary_folder),
         "baseline": {
             "manifest": str(baseline.path) if baseline.path else None,
             "manifest_digest": file_digest(baseline.path) if baseline.path else None,

@@ -151,13 +151,13 @@ The name `document` is reserved: it wins over a front matter key of the same nam
 
 ## Who should write the tags?
 
-People write the best tags, because they know the words that searchers use. Use the front matter that already exists, and fill it in where it is sparse.
+People write the best tags, because they know the words that searchers use. Use the existing front matter, and fill it in where sparse.
 
 A language model can write section contexts when pages have little front matter: `duckdb-vectors annotate` does it, and the [generation procedure](generate-contextual-tags-procedure) explains how. Keep what a model writes under its own key, `$.retrieval`, so that derived values never mix with tags written by people. Page-level tags that a model derived did not help on our pages, and the command was removed. Only a run on your own questions shows that a tag helps.
 
 ## How to control the tag vocabulary?
 
-Tags only group documents when the same thing is always written the same way. `Enterprise`, `enterprise plan` and `Ent.` count as three values and split a group that should be one. Agree on a list of allowed values for each tag, check the front matter against it in review, and prefer a short fixed list over free text.
+Tags only group documents when the same thing is always written the same way. `Enterprise`, `enterprise plan` and `Ent.` count as three values and split a group that should be one. Agree on a list of allowed values for each tag, check the front matter against it in review, and prefer a short fixed list, as [topics](topics-workbook) do.
 
 If a language model proposes tags, compare them with the native tags before you trust them, and discard answers such as "Other" or "None": a tag that says nothing tells a search nothing. The [inspection procedure](inspect-knowledge-base-procedure#step-3-review-the-values-of-each-tag) lists the values of each tag, so you can spot variants.
 
@@ -181,6 +181,7 @@ The [user guide](duckdb-vectors-guide) shows how to inject such a filter into a 
 
 ## See also
 
+- [Retrieval annotations](annotations-workbook): the methods, by symptom.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags and read the tags report.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts.
 - [Configuration reference](configuration-reference): the settings that control tags.

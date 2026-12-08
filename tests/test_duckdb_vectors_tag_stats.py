@@ -130,6 +130,10 @@ def test_no_tags_declared_is_an_error(tmp_path, tagged_folder):
         ("bedrock:titan", 8192),
         ("hashing", None),
         ("unknown:model", None),
+        ("local:BAAI/bge-small-en-v1.5", 512),
+        ("local", 512),
+        ("local:hashing", None),
+        ("huggingface:Qwen/Qwen3-Embedding-0.6B", 512),
     ],
 )
 def test_input_window_per_backend(backend, window):
