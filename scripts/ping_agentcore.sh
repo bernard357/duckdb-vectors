@@ -22,12 +22,13 @@ export AWS_DEFAULT_REGION="${REGION}"
 export AGENTCORE_SUPPRESS_RECOMMENDATION=1
 
 # The Python starter-toolkit CLI, not an unrelated npm `agentcore` on PATH.
-# It is a ping-only dependency, not part of `make setup`; install it with
-# `uv pip install --python .venv/bin/python bedrock-agentcore-starter-toolkit`.
-AGENTCORE="$(pwd)/.venv/bin/agentcore"
+# It is a ping-only dependency, not part of `make setup`, which removes it; install
+# it with `uv pip install bedrock-agentcore-starter-toolkit`. `make ping-agentcore`
+# runs this script through `uv run`, so `python` is the venv's.
+AGENTCORE="$(dirname "$(command -v python)")/agentcore"
 if [ ! -x "${AGENTCORE}" ]; then
     echo "[agentcore] ${AGENTCORE} not found. Install the starter toolkit:"
-    echo "  uv pip install --python .venv/bin/python bedrock-agentcore \\"
+    echo "  uv pip install bedrock-agentcore \\"
     echo "    bedrock-agentcore-starter-toolkit strands-agents"
     exit 1
 fi

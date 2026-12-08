@@ -25,10 +25,17 @@ help:
 	@echo "$$ make push      - Rebase onto main and push commits to git remote"
 	@echo " ... and you have access to git, uv, ruff and pytest directly as well."
 
+# bash on every system: Git Bash on Windows, so find, command -v and /dev/null
+# behave the same on Linux, macOS and Windows
+SHELL := bash
 # combine lines of each target
 .ONESHELL:
 # ensure child processes get variables set in this Makefile
 .EXPORT_ALL_VARIABLES:
+
+# venv tools run through `uv run`, which finds them in .venv/bin or
+# .venv/Scripts; no sync, so a target never changes the environment
+export UV_NO_SYNC := 1
 
 # default embeddings model for the CLI and examples
 # "local:<model>" uses fastembed (minimum viable setup); "huggingface:<repo>"
@@ -73,17 +80,14 @@ setup: check-prerequisites setup-python setup-markdownlint setup-hadolint
 
 check-prerequisites:
 	@echo "Checking prerequisites (see CONTRIBUTING.md)..."
-	@command -v python3 >/dev/null || { echo "ERROR: python3 not found — install Python 3.12+"; exit 1; }
-	@command -v uv >/dev/null || { echo "ERROR: uv not found — see https://docs.astral.sh/uv/"; exit 1; }
+	@command -v uv >/dev/null || { echo "ERROR: uv not found — see https://docs.astral.sh/uv/ (it installs Python too)"; exit 1; }
 	@command -v docker >/dev/null || echo "WARNING: docker not found — needed only for the example container agents"
 	@command -v npm >/dev/null || echo "WARNING: npm not found — needed for setup-markdownlint"
 	@command -v hadolint >/dev/null || echo "WARNING: hadolint not found — needed for lint-dockerfile; see https://github.com/hadolint/hadolint#install"
 
 setup-python:
-	@echo "Creating virtual environment with uv..."
-	uv venv --clear $(if $(PYTHON_VERSION),--python $(PYTHON_VERSION),)
-	@echo "Installing the package with all extras..."
-	uv pip install --python .venv/bin/python -e ".[bedrock,dev]"
+	@echo "Syncing the virtual environment with uv.lock..."
+	uv sync --extra bedrock --extra dev $(if $(PYTHON_VERSION),--python $(PYTHON_VERSION),)
 
 setup-markdownlint:
 	@command -v markdownlint >/dev/null && markdownlint --version || { \
@@ -108,11 +112,11 @@ lint: lint-python lint-markdown lint-documentation lint-skos lint-topics lint-do
 
 lint-python:
 	@echo "Running Ruff linter..."
-	.venv/bin/ruff check ${PYTHON_PATHS}
+	uv run ruff check ${PYTHON_PATHS}
 	@echo "Running Ruff format check..."
-	.venv/bin/ruff format --check ${PYTHON_PATHS}
+	uv run ruff format --check ${PYTHON_PATHS}
 	@echo "Running mypy type check..."
-	.venv/bin/mypy
+	uv run mypy
 
 print-markdown-files:
 	@echo ${MARKDOWN_FILES}
@@ -123,26 +127,26 @@ lint-markdown:
 
 lint-documentation:
 	@echo "Checking the documentation structure and llms.txt..."
-	.venv/bin/python scripts/docs_llms_txt.py --check
-	.venv/bin/python scripts/docs_structure_check.py
+	uv run python scripts/docs_llms_txt.py --check
+	uv run python scripts/docs_structure_check.py
 
 VOCABULARY_PAGES = documentation
 
 assess-skos:
 	@echo "Proposing the SKOS scheme of $(VOCABULARY_PAGES)/..."
-	.venv/bin/duckdb-vectors assess-skos $(VOCABULARY_PAGES) --name documentation
+	uv run duckdb-vectors assess-skos $(VOCABULARY_PAGES) --name documentation
 
 assess-topics:
 	@echo "Proposing the topics of $(VOCABULARY_PAGES)/..."
-	.venv/bin/duckdb-vectors assess-topics $(VOCABULARY_PAGES)
+	uv run duckdb-vectors assess-topics $(VOCABULARY_PAGES)
 
 lint-skos:
 	@echo "Checking the SKOS scheme of $(VOCABULARY_PAGES)/..."
-	.venv/bin/duckdb-vectors assess-skos $(VOCABULARY_PAGES) --check > /dev/null
+	uv run duckdb-vectors assess-skos $(VOCABULARY_PAGES) --check > /dev/null
 
 lint-topics:
 	@echo "Checking the topics of $(VOCABULARY_PAGES)/..."
-	.venv/bin/duckdb-vectors assess-topics $(VOCABULARY_PAGES) --check > /dev/null
+	uv run duckdb-vectors assess-topics $(VOCABULARY_PAGES) --check > /dev/null
 
 lint-dockerfile:
 	@echo "Validating Dockerfiles..."
@@ -150,15 +154,15 @@ lint-dockerfile:
 
 format:
 	@echo "Formatting Python code with Ruff..."
-	.venv/bin/ruff format ${PYTHON_PATHS}
+	uv run ruff format ${PYTHON_PATHS}
 
 test:
 	@echo "Running tests..."
-	.venv/bin/pytest -q -m "not model"
+	uv run pytest -q -m "not model"
 
 test-wip:
 	@echo "Running the tests marked wip..."
-	@.venv/bin/pytest -q -m "wip and not model"; status=$$?; \
+	@uv run pytest -q -m "wip and not model"; status=$$?; \
 	if [ $$status -eq 5 ]; then echo "No test is marked wip"; exit 0; fi; exit $$status
 
 # Tagged retrieval benchmark. Pass options through BENCH_ARGS, for example
@@ -166,21 +170,21 @@ test-wip:
 BENCH_ARGS ?=
 bench-tagged:
 	@echo "Running the tagged retrieval benchmark..."
-	.venv/bin/python -m scripts.benchmark_tagged $(BENCH_ARGS)
+	uv run python -m scripts.benchmark_tagged $(BENCH_ARGS)
 
 coverage:
 	@echo "Running tests with coverage..."
-	.venv/bin/pytest --cov=src/duckdb_vectors --cov-branch --cov-report=html --cov-report=term-missing
+	uv run pytest --cov=src/duckdb_vectors --cov-branch --cov-report=html --cov-report=term-missing
 	@echo "HTML report written to htmlcov/ — run 'make serve-coverage' to view it in a browser."
 
 # Serve the generated htmlcov/ report (see SERVE_COVERAGE_PYSCRIPT above).
 serve-coverage:
 	@test -f htmlcov/index.html || { echo "No htmlcov/index.html — run 'make coverage' first."; exit 1; }
-	@.venv/bin/python -c "$$SERVE_COVERAGE_PYSCRIPT"
+	@uv run python -c "$$SERVE_COVERAGE_PYSCRIPT"
 
 prune:
 	@echo "Scanning for dead-code candidates with vulture (advisory)..."
-	@.venv/bin/vulture || true
+	@uv run vulture || true
 
 build:
 	@echo "Building wheel and sdist..."
@@ -190,17 +194,17 @@ build:
 # builds a search agent from documentation/, runs the fixed query, and pipes
 # the result to the shared Python validator. The AWS pings create real,
 # billable resources and leave them running; use AWS_PROFILE to select the
-# account. The venv is put on PATH so the snippets' `python` is the project's.
-PING_ENV := PATH="$(PWD)/.venv/bin:$$PATH"
+# account. `uv run` puts the venv on PATH so the snippets' `python` is the
+# project's.
 
 ping-docker:
-	$(PING_ENV) bash scripts/ping_docker.sh
+	uv run bash scripts/ping_docker.sh
 
 ping-lambda:
-	$(PING_ENV) bash scripts/ping_lambda.sh
+	uv run bash scripts/ping_lambda.sh
 
 ping-agentcore:
-	$(PING_ENV) bash scripts/ping_agentcore.sh
+	uv run bash scripts/ping_agentcore.sh
 
 # Documentation site (VitePress). Node-only targets, namespaced to avoid any
 # collision with the Python toolbox above. The site sources live in
@@ -215,14 +219,14 @@ serve-documentation:
 
 build-documentation:
 	@echo "Building the documentation site..."
-	.venv/bin/python scripts/docs_llms_txt.py
-	.venv/bin/duckdb-vectors config --schema > documentation/public/manifest.schema.json
+	uv run python scripts/docs_llms_txt.py
+	uv run duckdb-vectors config --schema > documentation/public/manifest.schema.json
 	npm run build
-	.venv/bin/python scripts/docs_link_check.py
+	uv run python scripts/docs_link_check.py
 
 check-quickstart:
 	@echo "Running the quickstart tutorial..."
-	.venv/bin/python scripts/docs_quickstart_check.py
+	uv run python scripts/docs_quickstart_check.py
 preview-documentation:
 	@echo "Previewing the built documentation site..."
 	npm run preview
