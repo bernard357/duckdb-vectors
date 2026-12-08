@@ -64,7 +64,7 @@ Open `~/.kiro/settings/mcp.json` (in Kiro IDE: command palette, __Kiro: Open use
 }
 ```
 
-[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server indexes the folder on startup, then serves.
+[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server answers at once and indexes the folder in the background; `report` shows the progress of the job.
 
 - __First start is slow, later starts are not.__ The first launch downloads the package, the default local embedding model, and two DuckDB extensions, then indexes the whole folder; once those downloads are cached, indexing 247 Markdown files (5,172 chunks) takes about 4 s on a MacBook Pro M1 (2021). Later starts re-index incrementally — an unchanged folder is re-read but nothing is re-embedded or rewritten — in about 1 s. The [performance workbook](performance-workbook) has the full figures.
 - __`autoApprove`__ lets the agent call `search` and `report` without a confirmation prompt. They never change the indexed documents. Opening the index can create an empty database file if none exists, and `search` embeds the query with the configured backend, which runs locally by default; only an opt-in backend such as `bedrock:titan` would send query text to a cloud provider. Leave `autoApprove` out to confirm each call.

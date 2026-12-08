@@ -9,7 +9,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
-from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.indexer import IndexProgress, index_folder
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -550,3 +550,65 @@ def test_pdf_chunks_union_document_and_page_subjects(skos_kb):
     chunks = list(PdfChunker().chunk_file(pdf))
     first = next(chunk for chunk in chunks if chunk.metadata["page"] == 1)
     assert first.metadata["skos"]["subject"] == ["kb:practice", "kb:devops"]
+
+
+def _three_docs(tmp_path) -> Path:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# Alpha\n\nThe quick brown fox jumps.\n")
+    (docs / "b.md").write_text("# Beta\n\nDuckDB is an analytical database.\n")
+    (docs / "c.md").write_text("# Gamma\n\nA lazy dog sleeps all day.\n")
+    return docs
+
+
+def test_progress_is_reported_after_each_batch(tmp_path):
+    docs = _three_docs(tmp_path)
+    seen: list[IndexProgress] = []
+    store = _store(tmp_path)
+    try:
+        report = index_folder(store, docs, batch_size=1, progress=seen.append)
+    finally:
+        store.close()
+    assert [item.files_done for item in seen] == [0, 1, 2, 3]
+    assert {item.files_total for item in seen} == {3}
+    assert seen[-1].chunks == report.chunks
+    assert seen[-1].embedded == report.embedded
+    assert seen[-1].reused == report.reused == 0
+
+
+def test_a_finished_batch_is_searchable_before_the_run_ends(tmp_path):
+    docs = _three_docs(tmp_path)
+    db = str(tmp_path / "idx.duckdb")
+    counts: list[int] = []
+
+    def look(_: IndexProgress) -> None:
+        reader = VectorStore(db_path=db, backend="hashing")
+        try:
+            counts.append(reader.count())
+        finally:
+            reader.close()
+
+    store = VectorStore(db_path=db, backend="hashing")
+    try:
+        index_folder(store, docs, batch_size=1, progress=look)
+    finally:
+        store.close()
+    assert counts[0] == 0
+    assert counts[1] > 0
+    assert counts == sorted(counts)
+    assert counts[0] < counts[-1]
+
+
+def test_batched_indexing_prunes_and_reuses_like_one_batch(tmp_path):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    try:
+        first = index_folder(store, docs, batch_size=1)
+        (docs / "c.md").unlink()
+        second = index_folder(store, docs, batch_size=1)
+        assert second.embedded == 0
+        assert second.written == 0
+        assert second.pruned == first.chunks - second.chunks > 0
+        assert {chunk.source for chunk in store.list_vectors()} == {"a.md", "b.md"}
+    finally:
+        store.close()

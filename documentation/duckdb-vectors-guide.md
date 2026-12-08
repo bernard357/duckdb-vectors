@@ -127,6 +127,8 @@ To embed chunks with tags from their frontmatter, index with `--prefix-field "la
 
 Inside an agent, retrieval becomes context. The [Connect overview](connect-guide) compares the SDK path and the MCP path, lists the integration guides for your framework or editor, and gives a generic tool wrapper. To ship the index inside the container image of your agent, follow [Your first agent](containerized-agent-guide). Then deploy it on [AWS Lambda](aws-lambda-guide), on [Amazon Bedrock AgentCore](aws-bedrock-agentcore-guide) or on [Kubernetes](agent-sandbox-kubernetes-guide). Because the index is a file baked into the image, there is no data tier to provision.
 
+If you work only through an agent, you do not need the CLI to build the index: launch the server with `duckdb-vectors mcp --index FOLDER` and it indexes the folder itself. The server answers the agent at once and indexes in the background, so a first index of a large folder does not hit the start-up timeout of the client; the agent calls `report` to follow the job, and searches return what is already indexed until it ends. Add `--foreground` to index the whole folder before serving instead. The [MCP reference](mcp-reference#index-a-folder-when-the-server-starts) gives the details.
+
 ## Next steps
 
 - [Connect to your agent or editor](connect-guide): the SDK and MCP routes.

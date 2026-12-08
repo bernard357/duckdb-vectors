@@ -548,3 +548,58 @@ def test_top_k_setting_changes_the_default(tmp_path):
     embedding = store.embedder.embed(["x"])[0]
     assert len(store.query_vectors(embedding)) == 2
     store.close()
+
+
+def test_searches_run_while_another_thread_writes_and_rebuilds(db_path):
+    """Threads of one process share DuckDB: a search never fails mid-write.
+
+    The background indexer of the MCP server writes batches and rebuilds the
+    keyword index while searches run in other threads, each on its own store.
+    """
+    import threading
+
+    seed = _store(db_path)
+    seed.add_texts(ids=["seed"], texts=["duckdb analytical database"])
+    seed.close()
+    errors: list[BaseException] = []
+    done = threading.Event()
+
+    def write() -> None:
+        try:
+            for batch in range(15):
+                writer = _store(db_path)
+                writer.add_texts(
+                    ids=[f"w{batch}-{n}" for n in range(20)],
+                    texts=[f"batch {batch} passage {n} database" for n in range(20)],
+                )
+                writer.close()  # rebuilds the keyword index
+        except BaseException as error:  # noqa: BLE001 - reported below
+            errors.append(error)
+        finally:
+            done.set()
+
+    def search() -> None:
+        try:
+            while not done.is_set():
+                reader = _store(db_path)
+                try:
+                    assert reader.query("database", top_k=5)
+                finally:
+                    reader.close()
+        except BaseException as error:  # noqa: BLE001 - reported below
+            errors.append(error)
+
+    threads = [threading.Thread(target=write)] + [
+        threading.Thread(target=search) for _ in range(3)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=120)
+    assert not errors, errors
+    final = _store(db_path)
+    try:
+        assert final.count() == 1 + 15 * 20
+        assert final.query("passage", top_k=1)[0].text_rank is not None
+    finally:
+        final.close()

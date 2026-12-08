@@ -118,15 +118,13 @@ def test_report_tool_describes_index(indexed_db):
     assert payload["dimensions"] == 384
 
 
-def test_index_before_serving_builds_the_database(tmp_path, capsys):
-    """`mcp --index <folder>` indexes the folder into the DB before serving.
+def test_foreground_indexing_builds_the_database_before_serving(tmp_path, capsys):
+    """`mcp --index <folder> --foreground` indexes the folder before serving.
 
-    Exercises the startup-index path (`_index_before_serving`) directly: a
-    fresh DB is built from a markdown folder, a reopened store sees the chunks,
-    and the index report is written to stderr (stdout stays clean for MCP).
+    A fresh DB is built from a markdown folder before `build_server` returns,
+    a reopened store sees the chunks, and the index report is written to
+    stderr (stdout stays clean for MCP).
     """
-    from duckdb_vectors.mcp_server import _index_before_serving
-
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "a.md").write_text("# Alpha\n\nThe quick brown fox jumps.\n")
@@ -134,13 +132,16 @@ def test_index_before_serving_builds_the_database(tmp_path, capsys):
     db = str(tmp_path / "served.duckdb")
 
     settings = Settings(db_path=db, backend="hashing")
-    _index_before_serving(settings, str(docs), recursive=False)
+    server = build_server(settings, index_folder=str(docs), foreground=True)
 
     reopened = VectorStore(settings=Settings(db_path=db, backend="hashing"))
     try:
         assert reopened.count() >= 2
     finally:
         reopened.close()
+    indexing = _report(server)["indexing"]
+    assert indexing["state"] == "idle"
+    assert indexing["files_done"] == indexing["files_total"] == 2
 
     err = capsys.readouterr().err
     assert "Indexed" in err  # report went to stderr, not stdout
@@ -261,3 +262,136 @@ def test_search_schema_advertises_the_top_k_default_of_20(indexed_db):
     tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
     schema = tools["search"].input_schema
     assert schema["properties"]["top_k"]["default"] == 20
+
+
+def _report(server) -> dict:
+    return json.loads(asyncio.run(server.call_tool("report", {})).content[0].text)
+
+
+def _three_docs(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# Alpha\n\nThe quick brown fox jumps.\n")
+    (docs / "b.md").write_text("# Beta\n\nDuckDB is an analytical database.\n")
+    (docs / "c.md").write_text("# Gamma\n\nA lazy dog sleeps all day.\n")
+    return docs
+
+
+class _GatedEmbedder:
+    """Hashing embedder whose passage batches wait for ``release`` after ``free``.
+
+    Queries go through ``embed_query`` and never wait, so a test searches while
+    indexing is held. With ``fail``, the first held batch raises instead.
+    """
+
+    def __init__(self, free: int = 1, fail: bool = False) -> None:
+        import threading
+
+        from duckdb_vectors.embedders.hashing import HashingEmbedder
+
+        self._inner = HashingEmbedder()
+        self.free = free
+        self.fail = fail
+        self.batches = 0
+        self.release = threading.Event()
+
+    @property
+    def model_identifier(self) -> str:
+        return self._inner.model_identifier
+
+    @property
+    def dimensions(self) -> int:
+        return self._inner.dimensions
+
+    def embed(self, texts):
+        if texts != ["warm-up"]:
+            self.batches += 1
+            if self.batches > self.free:
+                if self.fail:
+                    raise RuntimeError("the model went away")
+                assert self.release.wait(30), "the test never released indexing"
+        return self._inner.embed(texts)
+
+    def embed_query(self, texts):
+        return self._inner.embed(texts)
+
+
+def _background_server(tmp_path, monkeypatch, embedder):
+    monkeypatch.setattr("duckdb_vectors.indexer.BATCH_CHUNKS", 1)
+    settings = Settings(db_path=str(tmp_path / "bg.duckdb"), backend="hashing")
+    return build_server(
+        settings, embedder=embedder, index_folder=str(_three_docs(tmp_path))
+    )
+
+
+def _wait_for(server, condition, timeout: float = 30.0) -> dict:
+    import time
+
+    deadline = time.monotonic() + timeout
+    while True:
+        indexing = _report(server)["indexing"]
+        if condition(indexing):
+            return indexing
+        assert time.monotonic() < deadline, indexing
+        time.sleep(0.02)
+
+
+def test_the_server_answers_before_background_indexing_ends(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        names = {tool.name for tool in asyncio.run(server.list_tools())}
+        assert {"search", "report"} <= names
+        indexing = _report(server)["indexing"]
+        assert indexing["state"] == "running"
+        assert indexing["folder"].endswith("docs")
+        assert indexing["ended_at"] is None
+        running = _wait_for(server, lambda item: item["files_total"] == 3)
+        assert running["state"] == "running"
+    finally:
+        embedder.release.set()
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "idle"
+    assert indexing["files_done"] == indexing["files_total"] == 3
+    assert indexing["started_at"] <= indexing["ended_at"]
+    assert indexing["error"] is None
+    assert _report(server)["chunks"] == indexing["chunks"] > 0
+
+
+def test_a_search_during_indexing_says_the_index_is_being_built(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        _wait_for(server, lambda item: item["files_done"] >= 1)
+        result = asyncio.run(server.call_tool("search", {"query": "quick brown fox"}))
+        assert result.is_error is False
+        hits = result.structured_content["result"]
+        assert hits and hits[0]["source"] == "a.md"
+        assert result.meta == {"indexing": "running"}
+        assert "being built" in result.content[-1].text
+    finally:
+        embedder.release.set()
+    _wait_for(server, lambda item: item["state"] != "running")
+    result = asyncio.run(server.call_tool("search", {"query": "quick brown fox"}))
+    assert not result.meta
+    assert all("being built" not in block.text for block in result.content)
+
+
+def test_a_failed_indexing_job_is_reported_and_searches_go_on(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder(fail=True)
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "failed"
+    assert "the model went away" in indexing["error"]
+    assert indexing["ended_at"] is not None
+    result = asyncio.run(server.call_tool("search", {"query": "quick brown fox"}))
+    assert result.is_error is False
+    assert result.structured_content["result"][0]["source"] == "a.md"
+    assert not result.meta
+
+
+def test_a_server_without_index_reports_an_idle_job(indexed_db):
+    indexing = _report(_server(indexed_db))["indexing"]
+    assert indexing["state"] == "idle"
+    assert indexing["folder"] is None
+    assert indexing["started_at"] is None

@@ -277,7 +277,9 @@ def test_mcp_with_a_manifest_passes_resolved_settings_to_run_stdio(
     base = _knowledge_base(tmp_path, "top_k: 4\n")
     seen = {}
 
-    def fake_run(settings, index_folder=None, recursive=False, manifest=None):
+    def fake_run(
+        settings, index_folder=None, recursive=False, manifest=None, foreground=False
+    ):
         seen.update(settings=settings, index=index_folder)
 
     monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
@@ -286,3 +288,23 @@ def test_mcp_with_a_manifest_passes_resolved_settings_to_run_stdio(
     settings = seen["settings"]
     assert settings.backend == "local:hashing" and settings.top_k == 4
     assert settings.db_path == str((base / "vectors.duckdb").resolve())
+
+
+@pytest.mark.parametrize(("flags", "expected"), [([], False), (["--foreground"], True)])
+def test_mcp_indexes_in_the_background_unless_foreground(
+    tmp_path, monkeypatch, flags, expected
+):
+    seen = {}
+
+    def fake_run(
+        settings, index_folder=None, recursive=False, manifest=None, foreground=False
+    ):
+        seen.update(index=index_folder, foreground=foreground)
+
+    monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
+    result = runner.invoke(
+        app,
+        ["mcp", "--database", str(tmp_path / "v.duckdb"), "--index", "docs", *flags],
+    )
+    assert result.exit_code == 0, result.output
+    assert seen == {"index": "docs", "foreground": expected}

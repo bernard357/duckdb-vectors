@@ -16,16 +16,23 @@ so a call can create the database file and its tables when they are missing;
 the tools never add, change, or delete indexed chunks.
 """
 
+import datetime
 import os
+import sys
 import threading
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
+from typing import Annotated, Literal
 
+import pydantic_core
 from mcp.server.mcpserver import MCPServer
+from mcp_types import CallToolResult, ContentBlock, TextContent
+from pydantic import BaseModel
 
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
+from duckdb_vectors.indexer import IndexProgress, index_folder
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.store import VectorStore
 
@@ -39,10 +46,19 @@ _SERVER_INSTRUCTIONS = (
     "request needs grounding beyond your general knowledge, or contains "
     "acronyms, product codes, identifiers, or other keywords to match literally. "
     "Call `report` first to see whether the index covers the topic and what its "
-    "sources are, then `search` to retrieve the ranked chunks. Both tools return "
+    "sources are, then `search` to retrieve the ranked chunks. When `report` "
+    "shows the indexing job running, the index is still being built: searches "
+    "return what is indexed so far, so results may be incomplete; call `report` "
+    "again later to see the progress. Both tools return "
     "JSON and never change the indexed documents; opening the index can create "
     "an empty database file if none exists. `search` embeds your query with the "
     "configured backend, which runs locally by default."
+)
+
+
+_BUILDING_NOTICE = (
+    "The index is being built: these results cover only the documents indexed "
+    "so far and may be incomplete. Call `report` to see the progress."
 )
 
 
@@ -102,6 +118,120 @@ class _SharedEmbedder:
         return self._embedder
 
 
+class IndexingState(BaseModel):
+    """The state of the indexing job, as the ``report`` tool returns it."""
+
+    state: Literal["idle", "running", "failed"] = "idle"
+    folder: str | None = None
+    files_done: int = 0
+    files_total: int = 0
+    chunks: int = 0
+    embedded: int = 0
+    reused: int = 0
+    started_at: str | None = None
+    ended_at: str | None = None
+    error: str | None = None
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+
+
+class _IndexingJob:
+    """The one indexing job of a server, run in the foreground or in a thread.
+
+    The job indexes with the server's shared embedder, loading the model under
+    the same lock as the first search, so the two never load it twice. Its
+    state is read by ``report`` and ``search`` from other threads, under a lock.
+    """
+
+    def __init__(self, settings: Settings, shared: "_SharedEmbedder") -> None:
+        self._settings = settings
+        self._shared = shared
+        self._lock = threading.Lock()
+        self._state = IndexingState()
+
+    def snapshot(self) -> IndexingState:
+        with self._lock:
+            return self._state.model_copy()
+
+    @property
+    def running(self) -> bool:
+        with self._lock:
+            return self._state.state == "running"
+
+    def start(self, folder: str, recursive: bool) -> threading.Thread:
+        """Mark the job running and index ``folder`` in a daemon thread."""
+        self._begin(folder)
+        thread = threading.Thread(
+            target=self._run,
+            args=(folder, recursive, False),
+            name="duckdb-vectors-indexing",
+            daemon=True,
+        )
+        thread.start()
+        return thread
+
+    def run(self, folder: str, recursive: bool) -> None:
+        """Index ``folder`` now; an error is recorded, then raised."""
+        self._begin(folder)
+        self._run(folder, recursive, True)
+
+    def _begin(self, folder: str) -> None:
+        with self._lock:
+            self._state = IndexingState(
+                state="running", folder=folder, started_at=_now()
+            )
+
+    def _progress(self, progress: IndexProgress) -> None:
+        with self._lock:
+            self._state = self._state.model_copy(update=progress.model_dump())
+
+    def _run(self, folder: str, recursive: bool, raise_errors: bool) -> None:
+        try:
+            # Resolve the dimension before loading the model, so that `report`,
+            # which needs only the dimension, does not wait for the load.
+            self._shared.for_store()
+            store = VectorStore(
+                settings=self._settings, embedder=self._shared.for_query()
+            )
+            try:
+                report = index_folder(
+                    store, folder, recursive=recursive, progress=self._progress
+                )
+            finally:
+                store.close()
+        except Exception as error:
+            message = f"{type(error).__name__}: {error}"
+            with self._lock:
+                self._state = self._state.model_copy(
+                    update={"state": "failed", "error": message, "ended_at": _now()}
+                )
+            print(f"Indexing {folder} failed: {message}", file=sys.stderr, flush=True)
+            if raise_errors:
+                raise
+            return
+        with self._lock:
+            self._state = self._state.model_copy(
+                update={
+                    "state": "idle",
+                    "files_done": report.files,
+                    "files_total": max(self._state.files_total, report.files),
+                    "chunks": report.chunks,
+                    "embedded": report.embedded,
+                    "reused": report.reused,
+                    "ended_at": _now(),
+                }
+            )
+        print(
+            f"Indexed {report.files} files, {report.chunks} chunks "
+            f"({report.embedded} embedded, {report.reused} reused, "
+            f"{report.written} written, {report.pruned} pruned) from {folder}.",
+            file=sys.stderr,
+            flush=True,
+        )
+
+
 def _resolve(settings: Settings) -> Embedder:
     """Resolve the embedder of ``settings``, with the attributes of its manifest."""
     if settings.embedder_attributes:
@@ -112,6 +242,9 @@ def _resolve(settings: Settings) -> Embedder:
 def build_server(
     settings: Settings | None = None,
     embedder: Embedder | None = None,
+    index_folder: str | None = None,
+    recursive: bool = False,
+    foreground: bool = False,
 ) -> MCPServer:
     """Build the MCP server and register the two retrieval tools.
 
@@ -127,9 +260,17 @@ def build_server(
     ``search``; documents never changed; JSON results) at the ``initialize``
     handshake, not
     only the per-tool docstrings, plus the installed package ``version``.
+
+    With ``index_folder``, the server indexes that folder into its database.
+    By default the job runs in a background thread and this function returns
+    at once, so the server answers the client while it indexes; ``report``
+    shows the job and ``search`` flags results taken from a partial index.
+    With ``foreground``, the folder is indexed before this function returns,
+    and an indexing error is raised.
     """
     resolved = settings or Settings()
     shared = _SharedEmbedder(embedder or _resolve(resolved))
+    job = _IndexingJob(resolved, shared)
     server: MCPServer = MCPServer(
         name="duckdb-vectors",
         description=_SERVER_DESCRIPTION,
@@ -138,7 +279,9 @@ def build_server(
     )
 
     @server.tool()
-    def search(query: str, top_k: int = resolved.top_k) -> list[dict]:
+    def search(
+        query: str, top_k: int = resolved.top_k
+    ) -> Annotated[CallToolResult, list[dict]]:
         """Search the knowledge base for passages relevant to a query.
 
         Runs hybrid retrieval over a local document index — semantic (vector)
@@ -186,13 +329,19 @@ def build_server(
           ``1 / (60 + rank)`` over the signals that surfaced the chunk), not a
           0-to-1 probability — compare scores only relative to each other
           within one result set, not against an absolute threshold.
+
+        While the server indexes its folder in the background, the array keeps
+        this shape, the result carries ``"indexing": "running"`` in its
+        ``_meta``, and a last text block says that the results may be
+        incomplete. Call ``report`` to follow the indexing job.
         """
+        building = job.running
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
             results = store.query(query, top_k=top_k)
         finally:
             store.close()
-        return [
+        hits = [
             {
                 "chunk_id": result.chunk.chunk_id,
                 "text": result.chunk.text,
@@ -203,6 +352,19 @@ def build_server(
             }
             for result in results
         ]
+        content: list[ContentBlock] = [
+            TextContent(
+                type="text",
+                text=pydantic_core.to_json(hit, fallback=str, indent=2).decode(),
+            )
+            for hit in hits
+        ]
+        if building:
+            content.append(TextContent(type="text", text=_BUILDING_NOTICE))
+        answer = CallToolResult(content=content, structured_content={"result": hits})
+        if building:
+            answer.meta = {"indexing": "running"}
+        return answer
 
     @server.tool()
     def report() -> dict:
@@ -228,6 +390,13 @@ def build_server(
           ``source`` values across all chunks (the documents or files indexed).
           Scan it to judge whether the corpus covers the topic at hand before
           spending a ``search`` call.
+        - ``indexing`` (object): the indexing job that ``--index`` starts.
+          ``state`` is ``running`` while the folder is being indexed (results
+          of ``search`` may then be incomplete), ``failed`` when the job
+          stopped on an error (see ``error``), and ``idle`` otherwise. It also
+          gives ``folder``, ``files_done`` out of ``files_total``, ``chunks``,
+          ``embedded`` and ``reused`` counts, and ``started_at`` and
+          ``ended_at`` in ISO 8601.
         """
         store = VectorStore(settings=resolved, embedder=shared.for_store())
         try:
@@ -239,10 +408,16 @@ def build_server(
                 "dimensions": store.dimensions,
                 "chunks": len(chunks),
                 "sources": sources,
+                "indexing": job.snapshot().model_dump(),
             }
         finally:
             store.close()
 
+    if index_folder is not None:
+        if foreground:
+            job.run(index_folder, recursive)
+        else:
+            job.start(index_folder, recursive)
     return server
 
 
@@ -251,6 +426,7 @@ def run_stdio(
     index_folder: str | None = None,
     recursive: bool = False,
     manifest: Manifest | str | os.PathLike[str] | None = None,
+    foreground: bool = False,
 ) -> None:
     """Build the server and serve it over stdio until the client disconnects.
 
@@ -258,44 +434,20 @@ def run_stdio(
     does for :class:`Settings`; the server never looks for one by itself.
 
     When ``index_folder`` is given, the target folder is indexed into the
-    database before the server starts, so a client can launch a self-contained
-    server with no separate indexing step. Indexing is incremental (etag reuse):
-    an unchanged folder is re-chunked but nothing is re-embedded or rewritten,
-    and the database file is locked only for the brief lookup and writes, so
-    other sessions sharing it keep querying. The index report is written to
-    stderr; stdout is reserved for the MCP protocol.
+    database, so a client can launch a self-contained server with no separate
+    indexing step. Indexing runs in a background thread: the server answers
+    the client at once and serves what is already indexed. With
+    ``foreground``, the folder is indexed before the server starts. Indexing
+    is incremental (etag reuse): an unchanged folder is re-chunked but nothing
+    is re-embedded or rewritten, and the database file is locked only for the
+    brief lookups and writes, so other sessions sharing it keep querying. The
+    index report is written to stderr; stdout is reserved for the MCP protocol.
     """
     resolved = settings or Settings(manifest=manifest)
-    embedder = _resolve(resolved)
-    if index_folder is not None:
-        _index_before_serving(resolved, index_folder, recursive, embedder)
-    build_server(resolved, embedder=embedder).run(transport="stdio")
-
-
-def _index_before_serving(
-    settings: Settings,
-    folder: str,
-    recursive: bool,
-    embedder: Embedder | None = None,
-) -> None:
-    """Index ``folder`` into the configured database, logging to stderr.
-
-    Pass the server's ``embedder`` so a model loaded while indexing stays
-    loaded for the searches that follow.
-    """
-    import sys
-
-    from duckdb_vectors.indexer import index_folder as run_index
-
-    store = VectorStore(settings=settings, embedder=embedder)
-    try:
-        report = run_index(store, folder, recursive=recursive)
-    finally:
-        store.close()
-    print(
-        f"Indexed {report.files} files, {report.chunks} chunks "
-        f"({report.embedded} embedded, {report.reused} reused, "
-        f"{report.written} written, {report.pruned} pruned) from {folder}.",
-        file=sys.stderr,
-        flush=True,
-    )
+    build_server(
+        resolved,
+        embedder=_resolve(resolved),
+        index_folder=index_folder,
+        recursive=recursive,
+        foreground=foreground,
+    ).run(transport="stdio")

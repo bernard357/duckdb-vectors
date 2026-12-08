@@ -74,15 +74,21 @@ GRAPH_TABLES = {
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
-_KEYWORD_LOCKS: dict[str, threading.Lock] = {}
+_KEYWORD_LOCKS: dict[str, threading.RLock] = {}
 _KEYWORD_LOCKS_GUARD = threading.Lock()
 
 
-def _keyword_lock(db_path: str) -> threading.Lock:
-    """Return the process-wide lock serializing full-text rebuilds of a file."""
+def _keyword_lock(db_path: str) -> threading.RLock:
+    """Return the process-wide lock serializing keyword-index work on a file.
+
+    Threads of one process share DuckDB's instance, so two of them writing the
+    full-text index or its state row at once hit a write-write conflict. The
+    lock covers rebuilds, the stale marker and keyword rankings; it is
+    reentrant because a rebuild runs inside the check that decides it.
+    """
     key = os.path.abspath(db_path)
     with _KEYWORD_LOCKS_GUARD:
-        return _KEYWORD_LOCKS.setdefault(key, threading.Lock())
+        return _KEYWORD_LOCKS.setdefault(key, threading.RLock())
 
 
 _LOCK_CONFLICT = "Could not set lock"
@@ -207,10 +213,11 @@ class VectorStore:
         """
         if self._keyword_dirty:
             return
-        self._con.execute(
-            "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
-            [_KEYWORD_INDEX_KEY, _STALE],
-        )
+        with _keyword_lock(self.settings.db_path):
+            self._con.execute(
+                "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
+                [_KEYWORD_INDEX_KEY, _STALE],
+            )
         self._keyword_dirty = True
 
     def _keyword_index_is_stale(self) -> bool:
@@ -295,6 +302,28 @@ class VectorStore:
             self._connection.close()
             self._connection = None
             self._keyword_dirty = False
+
+    def release(self) -> None:
+        """Close the connection without rebuilding the keyword index.
+
+        A long writer, such as the folder indexer between two batches, lets
+        other processes open the file without paying for a rebuild each time.
+        The stale marker stays in the file, so the next keyword search repairs
+        the index, or the writer rebuilds it when it is done.
+        """
+        if self._connection is None:
+            return
+        self._connection.close()
+        self._connection = None
+        self._keyword_dirty = False
+
+    def writing(self) -> threading.RLock:
+        """The lock to hold while changing rows, shared by threads of a file.
+
+        Holding it from the stale marker to the commit keeps a keyword rebuild
+        in another thread from marking the index current in between.
+        """
+        return _keyword_lock(self.settings.db_path)
 
     def __enter__(self) -> "VectorStore":
         return self
@@ -402,16 +431,17 @@ class VectorStore:
         if not unique:
             return
         prefixes = self.tag_blocks([row[0] for row in unique])
-        self._mark_stale()  # committed before the transaction, see _mark_stale
-        self._con.execute("BEGIN TRANSACTION")
-        try:
-            for start in range(0, len(unique), _WRITE_BATCH):
-                end = start + _WRITE_BATCH
-                self._write_sub_batch(unique[start:end], prefixes[start:end], stamp)
-            self._con.execute("COMMIT")
-        except BaseException:
-            self._con.execute("ROLLBACK")
-            raise
+        with self.writing():
+            self._mark_stale()  # committed before the transaction, see _mark_stale
+            self._con.execute("BEGIN TRANSACTION")
+            try:
+                for start in range(0, len(unique), _WRITE_BATCH):
+                    end = start + _WRITE_BATCH
+                    self._write_sub_batch(unique[start:end], prefixes[start:end], stamp)
+                self._con.execute("COMMIT")
+            except BaseException:
+                self._con.execute("ROLLBACK")
+                raise
 
     def _write_sub_batch(
         self,
@@ -504,14 +534,15 @@ class VectorStore:
         if not chunk_ids:
             return 0
         placeholders = ", ".join(["?"] * len(chunk_ids))
-        self._mark_stale()
-        removed = self._con.execute(
-            f"""
-            DELETE FROM chunks WHERE chunk_id IN ({placeholders})
-            RETURNING chunk_id
-            """,
-            chunk_ids,
-        ).fetchall()
+        with self.writing():
+            self._mark_stale()
+            removed = self._con.execute(
+                f"""
+                DELETE FROM chunks WHERE chunk_id IN ({placeholders})
+                RETURNING chunk_id
+                """,
+                chunk_ids,
+            ).fetchall()
         return len(removed)
 
     def refresh_graph(
@@ -654,13 +685,14 @@ class VectorStore:
             bm25=bm25,
             top_k="$top_k",
         )
-        self._ensure_keyword_index()
-        try:
-            rows = self._con.execute(sql, params).fetchall()
-        except duckdb.Error:
-            # No FTS index yet (empty store or never written). Degrade to
-            # vector-only by returning no lexical ranking.
-            return []
+        with _keyword_lock(self.settings.db_path):
+            self._ensure_keyword_index()
+            try:
+                rows = self._con.execute(sql, params).fetchall()
+            except duckdb.Error:
+                # No FTS index yet (empty store or never written). Degrade to
+                # vector-only by returning no lexical ranking.
+                return []
         return [row[0] for row in rows]
 
     def query_vectors(
@@ -759,6 +791,10 @@ class VectorStore:
         and blur exact tokens without improving relevance, so BM25 here is a
         language-agnostic exact-token match.
         """
+        with _keyword_lock(self.settings.db_path):
+            self._rebuild_fts_locked()
+
+    def _rebuild_fts_locked(self) -> None:
         self._con.execute("INSTALL fts")
         self._con.execute("LOAD fts")
         if self.count() == 0:

@@ -68,7 +68,7 @@ Open `~/.config/opencode/opencode.json` and add an entry under `mcp.servers`, ne
 }
 ```
 
-[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server indexes the folder on startup, then serves. The `environment` block projects the contextual tags that engineering-brain keeps in its sidematter files; drop it for a corpus without them, and see the [tagged retrieval workbook](tags-reference) for what these settings do.
+[`uvx`](https://docs.astral.sh/uv/) fetches and runs the latest [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand, so there is no install step. With `--index`, the server answers at once and indexes the folder in the background; `report` shows the progress of the job. The `environment` block projects the contextual tags that engineering-brain keeps in its sidematter files; drop it for a corpus without them, and see the [tagged retrieval workbook](tags-reference) for what these settings do.
 
 A few things to get right:
 
@@ -111,7 +111,7 @@ $ uvx duckdb-vectors status --database /Users/you/.config/opencode/knowledge/eng
 
 ## First start
 
-The first launch downloads the package, the default local embedding model, and two DuckDB extensions, then indexes the whole folder. In the run behind this page, the first connection attempt failed while that first index was running, and `opencode mcp list` showed `failed` with a message about the protocol handshake. The next connection, once the index existed, succeeded with the default `protocol` setting. If you see this on a first start, wait for the index to complete and list the servers again. The [Kiro procedure](setup-kiro-knowledge-base-procedure.md) and the [performance workbook](performance-workbook.md) give measured indexing times for this corpus.
+The first launch downloads the package, the default local embedding model, and two DuckDB extensions, then indexes the whole folder. Before background indexing, the server answered only once that first index was complete, and OpenCode could give up on the protocol handshake. The server now answers at once and indexes in the background: until the job ends, `report` shows its progress and `search` says that its results may be incomplete. If the first connection still fails, as it can while the package and the model download, list the servers again. The [Kiro procedure](setup-kiro-knowledge-base-procedure.md) and the [performance workbook](performance-workbook.md) give measured indexing times for this corpus.
 
 ## Asking without naming the knowledge base
 

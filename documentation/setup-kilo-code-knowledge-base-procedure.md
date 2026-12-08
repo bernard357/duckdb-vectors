@@ -50,7 +50,8 @@ Kilo Code reads MCP servers from a JSON config. Add a server launched with
 [`uvx`](https://docs.astral.sh/uv/), which fetches and runs the latest published
 [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) on demand — no
 manual `pip install`. Point it at your folder with `--index` and at the database
-with `--database`; the server indexes on startup, then serves:
+with `--database`; the server answers at once and indexes the folder in the
+background:
 
 ```json
 {

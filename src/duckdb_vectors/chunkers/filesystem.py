@@ -119,6 +119,15 @@ class FilesystemChunker:
         """
         return f"{source}:{chunk.position}"
 
+    def files(self, folder: Path, recursive: bool = True) -> list[Path]:
+        """The files of ``folder`` that this chunker handles, in walk order."""
+        pattern = "**/*" if recursive else "*"
+        return [
+            path
+            for path in sorted(Path(folder).glob(pattern))
+            if path.is_file() and self.handles(path)
+        ]
+
     def chunk_folder(self, folder: Path, recursive: bool = True) -> Iterator[Chunk]:
         """Walk ``folder`` and yield chunks for every handled file.
 
@@ -134,12 +143,7 @@ class FilesystemChunker:
         used.
         """
         folder = Path(folder)
-        pattern = "**/*" if recursive else "*"
-        candidates = [
-            path
-            for path in sorted(folder.glob(pattern))
-            if path.is_file() and self.handles(path)
-        ]
+        candidates = self.files(folder, recursive)
         # Group handled files by parent directory so each directory's hooks
         # fire exactly once, even when lexical sort order interleaves a
         # subdirectory's files between a parent's (e.g. "a/b/d.md" sorts before

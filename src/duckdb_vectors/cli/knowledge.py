@@ -443,10 +443,17 @@ def mcp(
     database: str | None = DATABASE_OPTION,
     embeddings: str | None = EMBEDDINGS_OPTION,
     index: str | None = typer.Option(
-        None, "--index", help="Folder to index into the database before serving."
+        None,
+        "--index",
+        help="Folder to index into the database, in the background by default.",
     ),
     recursive: bool = typer.Option(
         False, "--recursive", help="Recurse into sub-folders when indexing."
+    ),
+    foreground: bool = typer.Option(
+        False,
+        "--foreground",
+        help="Index the --index folder completely before serving.",
     ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -455,15 +462,17 @@ def mcp(
 
     With --manifest, the server takes its database, embeddings model and tags
     from the manifest. With --index FOLDER it indexes that folder into the
-    database before serving, so a client can launch a self-contained server.
-    Indexing is incremental: an unchanged folder is re-chunked but nothing is
-    re-embedded or rewritten, and the database file is locked only for the
-    brief lookup and writes.
+    database in the background, so a client can launch a self-contained server
+    that answers at once; the report tool shows the progress of the job. With
+    --foreground it indexes the folder completely before serving. Indexing is
+    incremental: an unchanged folder is re-chunked but nothing is re-embedded
+    or rewritten, and the database file is locked only for the brief lookups
+    and writes.
     """
     from duckdb_vectors.mcp_server import run_stdio
 
     settings = settings_for(ctx, first(database, db), first(embeddings, backend))
-    run_stdio(settings, index_folder=index, recursive=recursive)
+    run_stdio(settings, index_folder=index, recursive=recursive, foreground=foreground)
 
 
 @app.command(hidden=True)

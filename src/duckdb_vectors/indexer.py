@@ -17,7 +17,7 @@ the database, so the file lock covers only the lookups and the writes. A row's
 import datetime
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -31,6 +31,23 @@ from duckdb_vectors.skos import SKOS_KEY, Scheme, graph_rows, load_scheme, subje
 from duckdb_vectors.store import VectorStore
 
 logger = logging.getLogger(__name__)
+
+
+# Chunks per write batch; a batch ends at the first file boundary past it.
+BATCH_CHUNKS = 256
+
+
+class IndexProgress(BaseModel):
+    """Counts of an :func:`index_folder` run so far, passed to ``progress``.
+
+    ``files_total`` is 0 when the chunker cannot list its files ahead.
+    """
+
+    files_done: int = 0
+    files_total: int = 0
+    chunks: int = 0
+    embedded: int = 0
+    reused: int = 0
 
 
 class IndexReport(BaseModel):
@@ -62,6 +79,8 @@ def index_folder(
     chunker: Chunker | None = None,
     recursive: bool = False,
     exclude: Iterable[str | Path] = (),
+    batch_size: int | None = None,
+    progress: Callable[[IndexProgress], None] | None = None,
 ) -> IndexReport:
     """Index every file ``chunker`` handles under ``folder`` into ``store``.
 
@@ -77,86 +96,135 @@ def index_folder(
     walk; this function wraps it in the run-level ``begin_indexing`` /
     ``end_indexing`` hook pair and guarantees ``end_indexing`` runs even if
     indexing raises.
+
+    Chunks are written in batches of whole files, of at least ``batch_size``
+    chunks (default :data:`BATCH_CHUNKS`), so another store sees the files of
+    a finished batch before the run ends. The keyword index is rebuilt once,
+    at the end; a keyword search during the run repairs it first. ``progress``
+    receives the counts of the run when it starts, with the number of files to
+    index, then after each batch.
     """
     chunker = chunker or resolve_chunker("composite")
     folder = Path(folder)
-    model_id = store.embedder.model_identifier
-    dimension = store.dimensions
-
-    prepared: list[Chunk] = []
-    sources: set[str] = set()
+    size = BATCH_CHUNKS if batch_size is None else batch_size
     skipped = [Path(item).resolve() for item in exclude]
+    scheme = _scheme(store)
+    stamp = datetime.datetime.now(datetime.UTC)
+    report = IndexReport()
+    status = IndexProgress(files_total=_count_files(chunker, folder, recursive))
+    written: list[Chunk] = []
+    pending: list[Chunk] = []
+    done: set[str] = set()
+
+    def flush() -> None:
+        _write_batch(store, pending, scheme, stamp, report)
+        written.extend(pending)
+        done.update(chunk.source for chunk in pending)
+        pending.clear()
+        status.files_done = len(done)
+        status.chunks = report.chunks
+        status.embedded = report.embedded
+        status.reused = report.reused
+        if progress is not None:
+            progress(status.model_copy())
+
+    if progress is not None:
+        progress(status.model_copy())
     chunker.begin_indexing()
     try:
         for chunk in chunker.chunk_folder(folder, recursive=recursive):
             if _is_excluded(folder, chunk.source, skipped):
                 continue
-            sources.add(chunk.source)
-            prepared.append(chunk)
+            if pending and len(pending) >= size and chunk.source != pending[-1].source:
+                flush()
+            pending.append(chunk)
+        if pending:
+            flush()
     finally:
         chunker.end_indexing()
-    scheme = _scheme(store)
+
+    report.files = getattr(chunker, "_files_seen", len(done))
+    graph = graph_rows(scheme, written) if scheme is not None else None
+    namespace = scheme.namespace if scheme is not None else ""
+    if not written:
+        report.pruned = _purge_all(store)
+    else:
+        current = {chunk.chunk_id for chunk in written}
+        rows = store._con.execute("SELECT chunk_id FROM chunks").fetchall()
+        stored = [row[0] for row in rows]
+        report.pruned = _delete_chunks(
+            store, [chunk_id for chunk_id in stored if chunk_id not in current]
+        )
+        if report.written or report.pruned or store.keyword_fields_changed():
+            store._rebuild_fts()
+    store.refresh_graph(graph, namespace)
+    if status.files_done != report.files and progress is not None:
+        status.files_done = report.files
+        progress(status.model_copy())
+    return report
+
+
+def _count_files(chunker: Chunker, folder: Path, recursive: bool) -> int:
+    """How many files the walk of ``chunker`` visits, or 0 when it cannot say."""
+    files = getattr(chunker, "files", None)
+    return len(files(folder, recursive)) if files is not None else 0
+
+
+def _write_batch(
+    store: VectorStore,
+    chunks: list[Chunk],
+    scheme: Scheme | None,
+    stamp: datetime.datetime,
+    report: IndexReport,
+) -> None:
+    """Embed and write the new or changed chunks of one batch.
+
+    The store connects only for the lookups and the writes, and is released
+    while the batch embeds and after it is written, so other processes can
+    open the file between batches. The release keeps the keyword index marked
+    stale: the end of the run rebuilds it once.
+    """
     if scheme is not None:
-        resolve_concepts(prepared, scheme)
+        resolve_concepts(chunks, scheme)
     # The etag fingerprints the text that is embedded: the raw text, or the
     # raw text behind its tags when tagging is on.
+    model_id = store.embedder.model_identifier
     embedded = dict(
         zip(
-            (chunk.chunk_id for chunk in prepared),
-            store.embedded_texts(prepared),
+            (chunk.chunk_id for chunk in chunks),
+            store.embedded_texts(chunks),
             strict=True,
         )
     )
-    for chunk in prepared:
-        chunk.etag = compute_etag(embedded[chunk.chunk_id], model_id, dimension)
+    for chunk in chunks:
+        chunk.etag = compute_etag(embedded[chunk.chunk_id], model_id, store.dimensions)
+    report.chunks += len(chunks)
 
-    files_seen = getattr(chunker, "_files_seen", len(sources))
-    report = IndexReport(files=files_seen, chunks=len(prepared))
-    graph = graph_rows(scheme, prepared) if scheme is not None else None
-    namespace = scheme.namespace if scheme is not None else ""
-    if not prepared:
-        report.pruned = _purge_all(store)
-        store.refresh_graph(graph, namespace)
-        return report
-
-    # Everything above ran without the database. From here the store connects
-    # (taking the file lock), so keep the locked work to lookups and writes.
-    current = {chunk.chunk_id: chunk for chunk in prepared}
-    stored = _stored_signatures(store)
+    stored = _stored_signatures(store, [chunk.chunk_id for chunk in chunks])
     changed = [
-        chunk
-        for chunk in current.values()
-        if stored.get(chunk.chunk_id) != _signature(chunk)
+        chunk for chunk in chunks if stored.get(chunk.chunk_id) != _signature(chunk)
     ]
-    stale = [chunk_id for chunk_id in stored if chunk_id not in current]
-
     reusable = _reusable_vectors(store, {chunk.etag for chunk in changed})
     to_embed = [chunk for chunk in changed if chunk.etag not in reusable]
     unique_missing = list({chunk.etag: chunk for chunk in to_embed}.values())
     if unique_missing:
         # Embedding needs no database: release the lock while it runs so other
         # sessions can query; the store reconnects lazily for the writes.
-        store.close()
+        store.release()
         vectors = store.embedder.embed(
             [embedded[chunk.chunk_id] for chunk in unique_missing]
         )
         for chunk, vector in zip(unique_missing, vectors, strict=True):
             reusable[chunk.etag] = vector
+    report.embedded += len(unique_missing)
+    report.reused += len(chunks) - len(unique_missing)
 
-    report.embedded = len(unique_missing)
-    report.reused = len(prepared) - len(unique_missing)
-
-    stamp = datetime.datetime.now(datetime.UTC)
-    store._write_rows(
-        [(chunk, chunk.etag, reusable[chunk.etag]) for chunk in changed], stamp
-    )
-    report.written = len(changed)
-    report.pruned = _delete_chunks(store, stale)
-
-    if changed or stale or store.keyword_fields_changed():
-        store._rebuild_fts()
-    store.refresh_graph(graph, namespace)
-    return report
+    if changed:
+        store._write_rows(
+            [(chunk, chunk.etag, reusable[chunk.etag]) for chunk in changed], stamp
+        )
+        report.written += len(changed)
+    store.release()
 
 
 def _scheme(store: VectorStore) -> Scheme | None:
@@ -195,10 +263,15 @@ def _signature(chunk: Chunk) -> tuple:
     return (chunk.etag, chunk.source, chunk.position, chunk.title, chunk.metadata)
 
 
-def _stored_signatures(store: VectorStore) -> dict[str, tuple]:
-    """Map each stored ``chunk_id`` to its signature, without loading vectors."""
+def _stored_signatures(store: VectorStore, chunk_ids: list[str]) -> dict[str, tuple]:
+    """Map each stored ``chunk_id`` of ``chunk_ids`` to its signature.
+
+    Vectors are not loaded.
+    """
     rows = store._con.execute(
-        "SELECT chunk_id, etag, source, position, title, metadata FROM chunks"
+        "SELECT chunk_id, etag, source, position, title, metadata FROM chunks "
+        "WHERE chunk_id IN (SELECT unnest(?))",
+        [chunk_ids],
     ).fetchall()
     return {
         row[0]: (row[1], row[2], row[3], row[4], json.loads(row[5]) if row[5] else {})
@@ -209,11 +282,12 @@ def _stored_signatures(store: VectorStore) -> dict[str, tuple]:
 def _delete_chunks(store: VectorStore, chunk_ids: list[str]) -> int:
     """Delete rows by ``chunk_id``; return how many were removed."""
     if chunk_ids:
-        store._mark_stale()
-        store._con.executemany(
-            "DELETE FROM chunks WHERE chunk_id = ?",
-            [[chunk_id] for chunk_id in chunk_ids],
-        )
+        with store.writing():
+            store._mark_stale()
+            store._con.executemany(
+                "DELETE FROM chunks WHERE chunk_id = ?",
+                [[chunk_id] for chunk_id in chunk_ids],
+            )
     return len(chunk_ids)
 
 
@@ -233,7 +307,8 @@ def _reusable_vectors(store: VectorStore, etags: set[str]) -> dict[str, list]:
 
 
 def _purge_all(store: VectorStore) -> int:
-    store._mark_stale()
-    removed = store._con.execute("DELETE FROM chunks RETURNING chunk_id").fetchall()
+    with store.writing():
+        store._mark_stale()
+        removed = store._con.execute("DELETE FROM chunks RETURNING chunk_id").fetchall()
     store._rebuild_fts()
     return len(removed)
