@@ -114,6 +114,9 @@ lint-python:
 	@echo "Running mypy type check..."
 	.venv/bin/mypy
 
+print-markdown-files:
+	@echo ${MARKDOWN_FILES}
+
 lint-markdown:
 	@echo "Validating Markdown files..."
 	markdownlint ${MARKDOWN_FILES}

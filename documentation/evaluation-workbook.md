@@ -118,6 +118,8 @@ The figures above illustrate the layout and are not measured. The campaign:
 
 The scenarios of the annotation family are in [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios): `title`, `path`, `breadcrumbs`, `notes`, `context`, `topics`, `skos-labels`, `skos-hierarchy` and `breadcrumbs-notes-context`. Each sets only its projection; the baseline manifest owns the rest.
 
+To score the whole annotation matrix, every method before and after the text, with and without the keyword index, on several embedders, run [`scripts/benchmark_annotations.py`](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_annotations.py) from a clone of the repository. It writes the scenarios, runs one campaign per model with the same functions as `evaluate-campaign`, each model with its own Holm correction, and prints one table; `--dry-run` lists the matrix and runs nothing.
+
 A campaign is a family of tests. Run the dev campaign as often as you like. Run the test campaign once, with the scenarios chosen on dev, and do not add a scenario to it afterwards: a second test campaign on the same questions is a new family, and its results must say so.
 
 ## What must a report carry?
