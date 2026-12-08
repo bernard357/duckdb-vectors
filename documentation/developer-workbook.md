@@ -180,14 +180,14 @@ steps to reproduce, and your Python version plus how the store was configured
 
 ## What are the prerequisites?
 
-Install these before running `make setup`. The first three are genuine
-prerequisites `make setup` cannot install for you; it checks they are present
-and installs the rest.
+Install these before running `make setup`. uv is the one prerequisite
+`make setup` cannot do without: it checks the others are present and installs
+the rest. The same `Makefile` runs on Linux, macOS and Windows.
 
 | Tool | Why | How to install |
 | --- | --- | --- |
-| [Python](https://www.python.org/) 3.12+ | Runs the package and the tests | python.org, pyenv, or your package manager |
-| [uv](https://docs.astral.sh/uv/) | Creates the venv, installs deps, builds | `curl -LsSf https://astral.sh/uv/install.sh \| sh` or `brew install uv` |
+| [uv](https://docs.astral.sh/uv/) | Installs Python 3.12, creates the venv from `uv.lock`, runs the tools, builds | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, `brew install uv`, or `winget install astral-sh.uv` |
+| Git Bash and GNU make (Windows only) | Run the `Makefile` with the same shell as Linux and macOS | [Git for Windows](https://gitforwindows.org/), then `choco install make` or `winget install ezwinports.make`; run `make` from Git Bash |
 | [Docker](https://docs.docker.com/get-docker/) | Builds and runs the example container agents | Docker Desktop, or your package manager |
 | [Node.js](https://nodejs.org/) + npm | Provides markdownlint-cli for Markdown linting | nodejs.org, nvm, or your package manager |
 | [hadolint](https://github.com/hadolint/hadolint) | Lints the example Dockerfiles | Per your platform — see the [hadolint install guide](https://github.com/hadolint/hadolint#install) (binary release, `hadolint/hadolint` Docker image, or a native package) |
@@ -231,7 +231,7 @@ $ cd duckdb-vectors
 $ make setup   # checks prerequisites, creates the venv, installs tooling
 ```
 
-`make setup` runs `check-prerequisites`, then `setup-python` (uv venv + the package with all extras) and `setup-markdownlint` (npm). `setup-hadolint` checks whether hadolint is present and, if not, points you at the official install guide — hadolint has no pip or npm package, so install it for your platform (binary release, Docker image, or a native package). Run `make setup-python` for just the Python environment if you manage the linters yourself.
+`make setup` runs `check-prerequisites`, then `setup-python` (`uv sync` from `uv.lock` with the `bedrock` and `dev` extras, on the Python of `.python-version` unless you pass `PYTHON_VERSION=3.13`) and `setup-markdownlint` (npm). `setup-hadolint` checks whether hadolint is present and, if not, points you at the official install guide — hadolint has no pip or npm package, so install it for your platform (binary release, Docker image, or a native package). Run `make setup-python` for just the Python environment if you manage the linters yourself.
 
 ## What does the lint cover?
 
@@ -250,6 +250,13 @@ Python formatting. All checks should pass before you open a pull request.
 ```shell
 $ make test        # pytest -q
 ```
+
+Every target runs its tools with `uv run`, which finds them in `.venv/bin` or
+`.venv/Scripts`, and exports `UV_NO_SYNC=1` so a target never changes the
+environment: run `make setup` again after you edit the dependencies. The
+`integrate` workflow runs `make setup`, `make lint` and `make test` on Ubuntu
+with Python 3.12 and 3.13, and on Windows with 3.12 in Git Bash. The Windows leg
+reports its failures without failing the build until it passes (#111).
 
 The suite uses the dependency-free `hashing` backend, so it needs no model
 download and no network and runs in a few seconds. Add a test for any behavior
@@ -280,7 +287,7 @@ exercise the real download, external-data co-location, ONNX session, tokenizer,
 position_ids / empty-KV-cache plumbing, and last-token-pooling path:
 
 ```shell
-$ .venv/bin/pytest -m model   # downloads the model once (HF-cached), then embeds
+$ uv run pytest -m model   # downloads the model once (HF-cached), then embeds
 ```
 
 It downloads a multi-hundred-MB model on first run and is skipped (not failed)

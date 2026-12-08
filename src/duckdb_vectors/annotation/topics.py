@@ -385,7 +385,7 @@ def stale_topics(
             key, found = _derived(path, chunker, matcher, chunking)
             wanted = {str(name): value for name, value in found.items()}
             if _stored(read_sidematter(path), key) != wanted:
-                stale.append(str(path.relative_to(folder)))
+                stale.append(path.relative_to(folder).as_posix())
     finally:
         chunker.end_indexing()
     return stale

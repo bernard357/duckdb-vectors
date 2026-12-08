@@ -22,9 +22,10 @@ restate them here. The binding principles are in the
 
 ## Verification gate
 
-- Drive tasks through `make` (run `make` alone to list targets). Call venv
-  binaries directly (`.venv/bin/pytest`, `.venv/bin/ruff`), never
-  `source .venv/bin/activate`.
+- Drive tasks through `make` (run `make` alone to list targets). Run venv
+  tools with `UV_NO_SYNC=1 uv run` (`uv run pytest`, `uv run ruff`), never
+  `.venv/bin/` paths or `source .venv/bin/activate`: the same command works on
+  Linux, macOS and Windows.
 - Never claim a change is done before `make lint` and `make test` pass.
 - For a behavioural change, also run an end-to-end check: index a folder, then
   `search` or `status`, or exercise the affected code path.

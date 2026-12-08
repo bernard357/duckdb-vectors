@@ -395,3 +395,11 @@ def test_annotate_refreshes_breadcrumbs_with_current_contexts_and_a_pack(kb, tmp
     pack = work / "contexts.json"
     assert cli(kb, work, "annotate", "--from-pack", str(pack)).exit_code == 0
     assert read_sidematter(page)["sections"] == sections
+
+
+def test_stale_pages_names_a_page_of_a_subfolder_with_a_slash(tmp_path):
+    """Stale entries use ``/`` on every system, Windows included (#111)."""
+    page = tmp_path / "sub" / "page.md"
+    page.parent.mkdir()
+    page.write_text("# Page\n\nNo context yet.\n", encoding="utf-8")
+    assert kb_context.stale_pages(tmp_path) == ["sub/page.md"]

@@ -4,6 +4,11 @@ import os
 import shutil
 from pathlib import Path
 
+# Plain CLI output in tests: Typer forces a colour terminal when GITHUB_ACTIONS
+# is set, and its escape codes split the option names that tests look for. It
+# reads the variable once, at import, so it is set before anything imports Typer.
+os.environ["_TYPER_FORCE_DISABLE_TERMINAL"] = "1"
+
 import pytest
 
 from duckdb_vectors.config import Settings

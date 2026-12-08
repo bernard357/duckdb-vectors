@@ -4,9 +4,11 @@ The fixtures under ``fixtures/pdf/`` are born-digital PDFs with a committed
 companion ``*.md`` baseline produced by ``scripts/transcode_pdf_fixtures.py``.
 Each test re-runs the real :class:`PdfChunker` and asserts its output still
 reconstructs the committed markdown, so any drift in text extraction,
-windowing, or page handling is caught. OCR is not exercised here (these pages
-all carry a text layer); the OCR fallback is covered by the stubbed unit tests
-in ``tests/test_duckdb_vectors_chunkers_pdf.py``.
+windowing, or page handling is caught. The image-only ``synthetic-scanned.pdf``
+runs the real RapidOCR engine, and so loads ``onnxruntime``: it is the smoke
+test of the native OCR stack on every CI runner, Windows included (#111). The
+routing of the OCR fallback is covered by the stubbed unit tests in
+``tests/test_duckdb_vectors_chunkers_pdf.py``.
 
 The suite skips cleanly when the PDF dependencies are not installed.
 """

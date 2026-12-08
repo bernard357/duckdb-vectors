@@ -37,8 +37,9 @@ You do not need to understand the whole codebase to help:
 
 The [developer workbook](documentation/developer-workbook.md) explains how to do
 each of these, how to set up your environment (`make setup`), and how to run the
-checks (`make lint`, `make test`) before you open a pull request. If you are
-unsure where to start, open an issue describing what you want to do.
+checks (`make lint`, `make test`) before you open a pull request. The same
+`Makefile` runs on Linux, macOS and Windows; on Windows, run it from Git Bash.
+If you are unsure where to start, open an issue describing what you want to do.
 
 ## Promote a release
 Spreading the word is a maintainer task, and the copy-paste material lives in the [communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit). This section holds the submission mechanics and the registry of venues.

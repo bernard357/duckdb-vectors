@@ -83,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         before, after = project_placed([c.metadata for c in chunks], prefix, suffix)
         for chunk, head, tail in zip(chunks, before, after, strict=True):
-            name = f"{path.relative_to(folder)}#{chunk.metadata.get('section_path')}"
+            page = path.relative_to(folder).as_posix()
+            name = f"{page}#{chunk.metadata.get('section_path')}"
             sections.setdefault(name, chunk.metadata)
             tokens = len(projected_text(chunk.text, head, tail)) // CHARS_PER_TOKEN
             if tokens > longest[0]:
@@ -130,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"- {page}: stale; run `duckdb-vectors annotate`")
     clashes = [(p, c) for p in pages(folder) for c in collisions(p)]
     for path, clash in clashes:
-        where = path.relative_to(folder)
+        where = path.relative_to(folder).as_posix()
         print(f"- {where}: front matter and sidematter differ on {clash}")
     problems += len(stale) + len(clashes)
     if window is not None and longest[0] > window:

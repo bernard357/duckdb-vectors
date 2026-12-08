@@ -190,5 +190,5 @@ def stale_attributes(
     stale = []
     for path in pages(folder, exclude):
         if _stored(read_sidematter(path)) != _attributes_of(path, chunking):
-            stale.append(str(path.relative_to(folder)))
+            stale.append(path.relative_to(folder).as_posix())
     return stale

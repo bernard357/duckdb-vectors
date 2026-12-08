@@ -271,7 +271,7 @@ def contextualize_folder(
     with ThreadPoolExecutor(workers) as pool:
         results = list(pool.map(one, files))
     return {
-        str(path.relative_to(folder)): contexts
+        path.relative_to(folder).as_posix(): contexts
         for path, contexts in zip(files, results, strict=True)
         if contexts is not None
     }
@@ -344,7 +344,7 @@ def stale_pages(
         else:
             current = is_current(path.read_text(encoding="utf-8"), True, stored)
         if not current:
-            stale.append(str(path.relative_to(folder)))
+            stale.append(path.relative_to(folder).as_posix())
     return stale
 
 

@@ -1,0 +1,12 @@
+# LF in the working tree on every system, Windows included, so fixtures,
+# expected outputs and content hashes are the same as in CI (#111).
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.docx binary
+*.gz binary
+*.odp binary
+*.odt binary
+*.pdf binary
+*.png binary
+*.pptx binary

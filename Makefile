@@ -48,10 +48,11 @@ DUCKDB_VECTORS_DATABASE ?= vectors.duckdb
 PYTHONPATH ?= .
 # source locations for static analysis
 PYTHON_PATHS := src/ tests/ scripts/ skills/
-# markdown files for static analysis
-MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts src/duckdb_vectors/generation/prompts -name '*.md') $(shell find documentation -name '*.md') $(shell find specs -name '*.md' 2>/dev/null)
+# markdown files for static analysis; patterns in double quotes, which Windows
+# keeps when GNU make runs $(shell) there, where single quotes are lost
+MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts src/duckdb_vectors/generation/prompts -name "*.md") $(shell find documentation -name "*.md") $(shell find specs -name "*.md" 2>/dev/null)
 # Dockerfiles for static analysis
-DOCKERFILES := $(shell find . -name 'Dockerfile' -not -path './.venv/*')
+DOCKERFILES := $(shell find . -name "Dockerfile" -not -path "./.venv/*")
 
 # Serve htmlcov/ over a local HTTP server and open it in the browser. HTTP (not
 # file://) is required: coverage's per-file pages touch localStorage on load,

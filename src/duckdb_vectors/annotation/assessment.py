@@ -330,7 +330,7 @@ def collect(
 ) -> tuple[list[Candidate], int, int]:
     """Every candidate of a folder, its page count and the spellings folded."""
     texts = {
-        str(path.relative_to(folder)): path.read_text(
+        path.relative_to(folder).as_posix(): path.read_text(
             encoding="utf-8", errors="replace"
         )
         for path in documents(folder, exclude)
@@ -431,7 +431,7 @@ def coverage(
         if path.suffix.lower() not in {".md", ".markdown"}:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        name = str(path.relative_to(folder))
+        name = path.relative_to(folder).as_posix()
         if pattern and pattern.search(text):
             matched.append(name)
         else:

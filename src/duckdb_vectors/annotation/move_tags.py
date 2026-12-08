@@ -86,7 +86,7 @@ def migrate(
     """Move the keys of every page of ``folder``; returns a report."""
     report: dict = {"moved": {}, "collisions": {}, "unchanged": 0}
     for path in pages(folder, exclude):
-        name = str(path.relative_to(folder))
+        name = path.relative_to(folder).as_posix()
         keys, found = move_page(path, reverse, dry_run)
         if found:
             report["collisions"][name] = found

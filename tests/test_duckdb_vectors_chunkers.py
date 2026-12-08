@@ -168,7 +168,7 @@ def test_chunk_folder_recursive_covers_tree_and_skips_non_markdown():
     assert all(not chunk.source.endswith(".txt") for chunk in chunks)
     for chunk in chunks:
         path = TREE / chunk.source
-        assert chunk.source == str(path.relative_to(TREE))
+        assert chunk.source == path.relative_to(TREE).as_posix()
         assert chunk.chunk_id == f"{chunk.source}:{chunk.position}"
 
 

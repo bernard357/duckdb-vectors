@@ -80,7 +80,7 @@ def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> 
     manifest = state_of(ctx).manifest()
     folder = pages_of(ctx)
     skip = excluded(ctx, settings)
-    found = [str(path.relative_to(folder)) for path in documents(folder, skip)]
+    found = [path.relative_to(folder).as_posix() for path in documents(folder, skip)]
     block: dict = {"folder": str(folder), "documents": len(found)}
     if resolve_setting("annotation_model", None, manifest).value:
         target = manifest.annotation.write_to if manifest else "sidematter"

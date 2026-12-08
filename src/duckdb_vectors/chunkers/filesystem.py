@@ -136,7 +136,8 @@ class FilesystemChunker:
         that contains at least one handled file, in first-appearance order;
         ``begin_folder`` precedes the first file of a directory and
         ``end_folder`` follows its last. Each yielded chunk's ``source`` is set
-        to the file's path relative to ``folder`` (``str(path.relative_to(...))``)
+        to the file's path relative to ``folder``, with ``/`` on every system
+        (``path.relative_to(folder).as_posix()``),
         and its ``chunk_id`` is re-derived through :meth:`_chunk_id` (default
         ``{source}:{position}``) so ids and sources are owned here and stay
         stable across runs regardless of the placeholder source ``chunk_file``
@@ -158,7 +159,7 @@ class FilesystemChunker:
             for path in paths:
                 self._files_seen += 1
                 self.begin_file(path)
-                source = str(path.relative_to(folder))
+                source = path.relative_to(folder).as_posix()
                 for chunk in self.chunk_file(path):
                     chunk.source = source
                     reserve(
