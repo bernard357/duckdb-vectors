@@ -41,7 +41,7 @@ Run `duckdb-vectors init` in the folder of your pages, then uncomment the `annot
 | `openai:<model>` | OpenAI Chat Completions | With `openai_base_url`, any OpenAI-compatible server, local ones included. |
 | `fake` | none | Tests only. |
 
-The [manifest reference](manifest-reference#models-and-provider-attributes) lists the attributes. A key is never written in the file, only as a `${VAR}` reference. Without `annotation.model`, `annotate` stops and tells you what to set.
+The [manifest reference](manifest-reference#models-and-provider-attributes) lists the attributes. A key is never written in the file, only as a `${VAR}` reference. Without `annotation.model`, `annotate` writes only the annotations that need no model, and says that it skipped the contexts.
 
 ## Step 2: write the section contexts
 Start with a dry run. It writes the contexts to `work/contexts.json` only, so that you can read them and count the calls:

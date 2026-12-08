@@ -41,7 +41,7 @@ Pages with no footnotes get nothing, at no cost.
 
 The [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) is the canonical sequence. In short:
 
-1. Run `duckdb-vectors annotate`, which writes the notes with the breadcrumbs.
+1. Run `duckdb-vectors annotate`, which writes the notes with the breadcrumbs, with no model call; add `--no-context` when an `annotation.model` is set and you want no contexts.
 2. Add `notes: $.notes` to `suffix.fields`, with `bm25: true`, and run `index`.
 3. Run `annotate --check` in review: it lists the pages whose notes changed.
 

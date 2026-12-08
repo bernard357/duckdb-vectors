@@ -16,7 +16,7 @@ Replay it on a copy, with the offline embedder of the manifest:
 ```shell
 cp -r fixtures/topics /tmp/topics && cd /tmp/topics
 duckdb-vectors assess-topics pages --check
-duckdb-vectors annotate --model fake
+duckdb-vectors annotate
 duckdb-vectors index
 duckdb-vectors search "return label" --output yaml
 ```

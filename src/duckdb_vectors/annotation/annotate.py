@@ -65,9 +65,9 @@ from duckdb_vectors.annotation.documents import (
     target_for,
     write_sidematter,
 )
-from duckdb_vectors.annotation.sections import apply_attributes
-from duckdb_vectors.annotation.skos import apply_subjects
-from duckdb_vectors.annotation.topics import TopicList, apply_topics
+from duckdb_vectors.annotation.sections import apply_attributes, stale_attributes
+from duckdb_vectors.annotation.skos import apply_subjects, stale_subjects
+from duckdb_vectors.annotation.topics import TopicList, apply_topics, stale_topics
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries
@@ -443,16 +443,71 @@ def apply_pack(
         report["pages_changed"] = apply_contexts(
             folder, contexts, stamp=False, target=target
         )
-        report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
-        if scheme is not None:
-            report["subjects_changed"] = apply_subjects(
-                folder, scheme, chunking, exclude
-            )
-        if topics is not None:
-            report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
+        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
+
+
+def apply_derived(
+    folder: Path,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+    scheme: Scheme | None = None,
+    topics: TopicList | None = None,
+) -> dict:
+    """Write the annotations that need no model; returns the pages changed.
+
+    The breadcrumbs and notes of every section, its concept subjects when there
+    is a scheme, and its topics when there is a topic list.
+    """
+    report = {"attributes_changed": apply_attributes(folder, chunking, exclude)}
+    if scheme is not None:
+        report["subjects_changed"] = apply_subjects(folder, scheme, chunking, exclude)
+    if topics is not None:
+        report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
+    return report
+
+
+def stale_derived(
+    folder: Path,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+    scheme: Scheme | None = None,
+    topics: TopicList | None = None,
+) -> list[str]:
+    """The pages whose model-free annotations are out of date."""
+    stale = set(stale_attributes(folder, chunking, exclude))
+    if scheme is not None:
+        stale |= set(stale_subjects(folder, scheme, chunking, exclude))
+    if topics is not None:
+        stale |= set(stale_topics(folder, topics, chunking, exclude))
+    return sorted(stale)
+
+
+def annotate_derived(
+    folder: Path,
+    work: Path,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+    scheme: Scheme | None = None,
+    topics: TopicList | None = None,
+    dry_run: bool = False,
+) -> dict:
+    """Refresh only the annotations that need no model; returns a report.
+
+    No section context is written or removed. With ``dry_run``, nothing is
+    written and the report lists the pages that a run would change.
+    """
+    report: dict = {"model": None, "contexts": "skipped"}
+    if dry_run:
+        report["would_change"] = stale_derived(
+            folder, chunking, exclude, scheme, topics
+        )
+    else:
+        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
+        write_json(work / "context-report.json", report)
+    return report
 
 
 def annotate(
@@ -505,12 +560,6 @@ def annotate(
     write_json(work / "contexts.json", {**report, "contexts": contexts})
     if not dry_run:
         report["pages_changed"] = apply_contexts(folder, contexts, target=write_to)
-        report["attributes_changed"] = apply_attributes(folder, chunking, exclude)
-        if scheme is not None:
-            report["subjects_changed"] = apply_subjects(
-                folder, scheme, chunking, exclude
-            )
-        if topics is not None:
-            report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
+        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
     write_json(work / "context-report.json", report)
     return report

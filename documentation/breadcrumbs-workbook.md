@@ -41,7 +41,7 @@ They are the first thing to try, because they cost nothing. When they do not clo
 
 The [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) is the canonical sequence. In short:
 
-1. Run `duckdb-vectors annotate`. It needs an `annotation.model` for the contexts, but the breadcrumbs themselves cost no call, and a page whose `crc` is current is not sent to the model again.
+1. Run `duckdb-vectors annotate`. Without `annotation.model`, it writes the breadcrumbs, notes, concepts and topics and calls no model; with one, add `--no-context` to skip the contexts.
 2. Add `breadcrumbs: $.breadcrumbs` to `prefix.fields`, with `bm25: true`, and run `index`.
 3. Run `annotate --check` in review: it lists the pages whose breadcrumbs no longer match their headings.
 

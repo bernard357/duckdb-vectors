@@ -77,14 +77,15 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### mcp
 `duckdb-vectors mcp` serves retrieval as an MCP server over stdio; see the [MCP reference](mcp-reference). With `--manifest`, the server takes its database, embeddings model and tags from the manifest. With `--index FOLDER`, it indexes that folder into the database before serving, so a client can launch a self-contained server. Indexing is incremental, and the database file is locked only for the brief lookup and writes. Options: `--database`, `--embeddings`, `--index`, `--recursive`.
 ### annotate
-`duckdb-vectors annotate` writes the context of every section of each Markdown page and of every page of each PDF file, in one run. It also writes the `breadcrumbs` and the `notes` of every section, without a model, on every run; the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains them. With `skos.scheme`, it writes the concepts of every section and PDF page too, under `skos.subject`. It needs `annotation.model`; see the [generation procedure](generate-contextual-tags-procedure).
+`duckdb-vectors annotate` writes, without a model and on every run, the `breadcrumbs` and the `notes` of every section, which the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains; with `skos.scheme`, the concepts of every section and PDF page under `skos.subject`; and with `.topics.yaml`, their `topics`. With `annotation.model`, it also writes the context of every section of each Markdown page and of every page of each PDF file, in the same run; see the [generation procedure](generate-contextual-tags-procedure). Without a model, or with `--no-context`, it skips the contexts, says so, and sends nothing.
 
 | Option | Meaning |
 | --- | --- |
-| `--check` | List the pages whose `crc`, breadcrumbs, notes or concept subjects are missing or stale, with no model call. Exit 1 if there are any. |
+| `--check` | List the pages whose breadcrumbs, notes, concept subjects or topics are missing or stale, and, when contexts are in use, whose `crc` is, with no model call. Exit 1 if there are any. |
+| `--no-context` | Skip the section contexts and the model, even when `annotation.model` is set. Not with `--model` or `--from-pack`. |
 | `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
 | `--from-pack PACK` | Apply the contexts of an earlier run, a `contexts.json` that may be gzipped, instead of calling the model. |
-| `--dry-run` | Write the contexts to `contexts.json` in the work folder only. |
+| `--dry-run` | Write the contexts to `contexts.json` in the work folder only; without contexts, list the pages a run would change. |
 | `--force` | Ignore the page `crc` and write every page again. |
 | `--no-batch` | Send the requests online for one run. |
 | `--write-to` | `sidematter` (default) or `frontmatter`. |

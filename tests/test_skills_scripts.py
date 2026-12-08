@@ -34,8 +34,7 @@ def topics(tmp_path):
     shutil.copytree(FIXTURES / "topics", folder)
     done = CliRunner().invoke(
         app,
-        ["--manifest", str(folder / ".duckdb-vectors.yaml"), "annotate"]
-        + ["--model", "fake"],
+        ["--manifest", str(folder / ".duckdb-vectors.yaml"), "annotate"],
     )
     assert done.exit_code == 0, done.output
     return folder

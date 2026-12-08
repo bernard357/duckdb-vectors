@@ -88,7 +88,7 @@ batch:
 | `annotation` | `openai:<model>` | `openai_api_key` (default `${OPENAI_API_KEY}`), `openai_base_url` | `openai` |
 | `annotation` | `fake` | none | none |
 
-`openai_base_url` reaches any OpenAI-compatible server: Azure OpenAI, OpenRouter, Mistral, Ollama, vLLM or LM Studio. `fake` is a deterministic stand-in with no network, for tests. The former `fastembed:` and `hf:` prefixes stay accepted as aliases of `local:` and `huggingface:`; see the [embedders reference](embedders-reference). Without `annotation.model`, `annotate`, `generate-questions` and `judge-passages` stop and explain how to configure one.
+`openai_base_url` reaches any OpenAI-compatible server: Azure OpenAI, OpenRouter, Mistral, Ollama, vLLM or LM Studio. `fake` is a deterministic stand-in with no network, for tests. The former `fastembed:` and `hf:` prefixes stay accepted as aliases of `local:` and `huggingface:`; see the [embedders reference](embedders-reference). Without `annotation.model`, `generate-questions` and `judge-passages` stop and explain how to configure one, and `annotate` writes only the annotations that need no model.
 
 ## Batch
 When the `batch` section is set, the commands that call Bedrock batch their own requests, with no separate command: the embeddings of `index` when `embeddings.model` starts with `bedrock:`, and the generation of `annotate` and `judge-passages` when `annotation.model` starts with `bedrock:`.

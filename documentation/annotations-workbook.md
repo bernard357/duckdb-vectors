@@ -73,7 +73,7 @@ flowchart LR
 1. __Questions first.__ Write or import the reference questions, judge them and freeze the split before any vocabulary exists, so the vocabulary cannot shape the test. The [evaluation workbook](evaluation-workbook) says why.
 2. __Assess,__ only for SKOS and topics. `assess-skos` and `assess-topics` read the pages and propose a bounded vocabulary, with no model, and report the pages that match nothing. An existing file is printed, never replaced, without `--force`.
 3. __Review.__ A person rewrites the descriptions, merges or drops candidates, and checks the result with `--check`.
-4. __Annotate.__ `annotate` writes the contexts, breadcrumbs, notes, concept subjects and topics to the sidematter. Only the contexts call a model.
+4. __Annotate.__ `annotate` writes the breadcrumbs, notes, concept subjects and topics to the sidematter with no model, and the contexts too when `annotation.model` is set. `--no-context` skips the contexts and the model.
 5. __Index__ with the projection under test.
 6. __Evaluate.__ `evaluate-campaign` scores every scenario against one baseline, on one reference set, with one correction.
 

@@ -56,10 +56,12 @@ it.
    of the pages, or run `duckdb-vectors assess-skos PAGES` and replace its
    `.skos.ttl` with the reviewed one, and run `duckdb-vectors assess-topics
    --check` or `assess-skos --check` until it exits 0.
-4. __Annotate.__ Run `duckdb-vectors annotate --dry-run`, show the count of
-   calls, then `duckdb-vectors annotate`. Only the section contexts call the
-   model; with no `annotation.model`, say what to set instead of inventing one.
-   Exit status 3 means batch jobs are running: run it again later.
+4. __Annotate.__ For breadcrumbs, notes, topics or SKOS alone, run
+   `duckdb-vectors annotate --no-context`: no model is called. For section
+   contexts, `annotation.model` must be set: never invent one. Run
+   `duckdb-vectors annotate --dry-run`, show the count of calls, then
+   `duckdb-vectors annotate`. Exit status 3 means batch jobs are running: run
+   it again later.
 5. __Check.__ Run `python scripts/inspect_annotations.py`. Fix every problem it
    reports before going on: stale pages, collisions between the front matter and
    the sidematter, text past the window of the model.

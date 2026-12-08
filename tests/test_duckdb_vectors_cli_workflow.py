@@ -96,12 +96,53 @@ def test_the_whole_workflow_runs_offline_from_the_manifest(base):
     assert read_target(base / "refund-policy.md", "sidematter")["sections"]
 
 
-def test_annotate_without_a_model_explains_how_to_configure_one(base):
+def _sections(page):
+    return read_target(page, "sidematter").get("sections", {})
+
+
+def test_annotate_without_a_model_writes_the_free_annotations_only(base):
     (base / ".duckdb-vectors.yaml").write_text("version: 1\n")
-    result = run(base, "annotate", ok=False)
-    assert result.exit_code == 2
+    (base / ".topics.yaml").write_text(
+        "version: 1\ntopics:\n  - id: refunds\n    label: Refund\n"
+        "    description: Money back.\n"
+    )
+    assert run(base, "annotate", "--check", ok=False).exit_code == 1
+    result = run(base, "annotate")
+    assert "contexts skipped" in result.output
     assert "annotation.model" in result.output
-    assert "duckdb-vectors init" in result.output
+    sections = _sections(base / "refund-policy.md")
+    assert any("breadcrumbs" in entry for entry in sections.values())
+    assert any("topics" in entry for entry in sections.values())
+    assert not any("retrieval" in entry for entry in sections.values())
+    assert run(base, "annotate", "--check").exit_code == 0
+
+
+def test_no_context_skips_the_model_that_is_configured(base):
+    result = run(base, "annotate", "--no-context")
+    assert "contexts skipped" in result.output
+    sections = _sections(base / "refund-policy.md")
+    assert sections and not any("retrieval" in e for e in sections.values())
+    assert run(base, "annotate", "--check", "--no-context").exit_code == 0
+    assert run(base, "annotate", "--check", ok=False).exit_code == 1
+
+
+def test_a_dry_run_without_a_model_writes_nothing(base):
+    (base / ".duckdb-vectors.yaml").write_text("version: 1\n")
+    run(base, "annotate", "--dry-run")
+    assert _sections(base / "refund-policy.md") == {}
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--no-context", "--model", "fake"),
+        ("--no-context", "--from-pack", "contexts.json"),
+    ],
+)
+def test_no_context_refuses_a_model_or_a_pack(base, args):
+    result = run(base, "annotate", *args, ok=False)
+    assert result.exit_code == 2
+    assert "--no-context" in result.output
 
 
 def test_a_command_without_its_input_names_the_command_that_produces_it(base):

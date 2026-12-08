@@ -25,6 +25,7 @@ from duckdb_vectors.cli._common import (
     usage_errors,
     work_of,
 )
+from duckdb_vectors.config import resolve_setting
 
 
 @app.command()
@@ -64,17 +65,24 @@ def annotate(
         "--max-document-chars",
         help="For longer pages, send the opening and the section's neighbours.",
     ),
+    no_context: bool = typer.Option(
+        False,
+        "--no-context",
+        help="Skip the section contexts and the model: refresh only the "
+        "breadcrumbs, notes, concept subjects and topics.",
+    ),
     skos_scheme: str | None = SKOS_SCHEME_OPTION,
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
-    """Write the context of every section of each page and every page of each PDF.
+    """Annotate every section of each page and every page of each PDF.
 
-    A model reads each page once and writes the short context that situates each
-    section within it. Pages whose crc is current are skipped. The breadcrumbs
-    and notes of every section, the concepts it is about with a SKOS scheme, and
-    the topics it is about with a topic vocabulary, are refreshed on each run,
-    with no model call.
+    The breadcrumbs and notes of every section, the concepts it is about with a
+    SKOS scheme, and the topics it is about with a topic vocabulary, are
+    refreshed on each run, with no model call. With annotation.model set, a
+    model also reads each page once and writes the short context that situates
+    each section within it; pages whose crc is current are skipped. Without a
+    model, or with --no-context, the contexts are skipped and nothing is sent.
     With a `batch` section and a bedrock: model, the requests run as batch jobs
     and the command exits with status 3 until they are done: run it again.
     """
@@ -92,22 +100,23 @@ def annotate(
     skip = excluded(ctx)
     scheme = scheme_of(ctx, skos_scheme)
     topics = topics_of(ctx)
+    if no_context and (model or from_pack is not None):
+        raise typer.BadParameter(
+            "--no-context skips the model: drop --model and --from-pack"
+        )
+    contexts = not no_context and bool(
+        resolve_setting("annotation_model", model, manifest).value
+    )
+    options = chunking_of(ctx).options()
     if check:
-        from duckdb_vectors.annotation.sections import stale_attributes
-        from duckdb_vectors.annotation.skos import stale_subjects
-        from duckdb_vectors.annotation.topics import stale_topics
-
-        options = chunking_of(ctx).options()
-        stale = set(annotation.stale_pages(folder, target, skip))
-        stale |= set(stale_attributes(folder, options, skip))
-        if scheme is not None:
-            stale |= set(stale_subjects(folder, scheme, options, skip))
-        if topics is not None:
-            stale |= set(stale_topics(folder, topics, options, skip))
+        stale = set(annotation.stale_derived(folder, options, skip, scheme, topics))
+        if contexts:
+            stale |= set(annotation.stale_pages(folder, target, skip))
         for name in sorted(stale):
             typer.echo(name)
+        kinds = "a current crc, " if contexts else ""
         say(
-            f"{len(stale)} pages without a current crc, breadcrumbs, notes, "
+            f"{len(stale)} pages without {kinds}current breadcrumbs, notes, "
             "subjects or topics"
         )
         exit_with(1 if stale else 0)
@@ -120,12 +129,25 @@ def annotate(
                 from_pack,
                 dry_run,
                 target,
-                chunking=chunking_of(ctx).options(),
+                chunking=options,
                 exclude=skip,
                 scheme=scheme,
                 topics=topics,
             )
         exit_with(code)
+        return
+    if not contexts:
+        reason = (
+            "--no-context"
+            if no_context
+            else "no annotation.model is set; set one in .duckdb-vectors.yaml or "
+            "pass --model to write them"
+        )
+        say(f"section contexts skipped: {reason}")
+        derived = annotation.annotate_derived(
+            folder, work_folder, options, skip, scheme, topics, dry_run
+        )
+        emit(derived, output)
         return
     spec, attributes = annotation_model(ctx, model)
     chars = max_document_chars or (config.max_document_chars if config else None)
@@ -144,7 +166,7 @@ def annotate(
                 write_to=target,
                 dry_run=dry_run,
                 exclude=skip,
-                chunking=chunking_of(ctx).options(),
+                chunking=options,
                 scheme=scheme,
                 topics=topics,
             )
