@@ -62,6 +62,7 @@ Re-check after design: no violation, so Complexity Tracking stays empty.
 specs/110-annotations-federation/
 ├── spec.md              # /speckit.specify output
 ├── plan.md              # This file
+├── research.md          # The three inventories of the issue
 ├── tasks.md             # /speckit.tasks output
 └── checklists/
     └── requirements.md  # Spec quality checklist
