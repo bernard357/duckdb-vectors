@@ -34,6 +34,8 @@ DEFAULT_EMBEDDER = "potion-256"
 SHORT = {
     "local:minishlab/potion-multilingual-128M": "potion-256",
     "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": ("MiniLM-384"),
+    "local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2": "mpnet-768",
+    "local:google/embeddinggemma-300m": "gemma-768",
     "local:BAAI/bge-small-en-v1.5": "bge-small-384",
 }
 

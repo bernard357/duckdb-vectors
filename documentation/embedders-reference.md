@@ -28,16 +28,19 @@ register_embedder("mybackend", lambda variant: MyEmbedder(variant))
 
 The `local:` prefix runs a bundled ONNX model with no torch dependency. Pick the dimension tier that fits your relevance/size budget:
 
-| Backend | Spec | Dimensions | Use for |
-| --- | --- | --- | --- |
-| fastembed potion (static, multilingual) | `local:minishlab/potion-multilingual-128M` | 256 | default; smallest DB, international docs |
-| fastembed MiniLM (multilingual) | `local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | balanced multilingual relevance |
-| fastembed mpnet (multilingual) | `local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | higher multilingual relevance |
-| fastembed e5-large (multilingual) | `local:intfloat/multilingual-e5-large` | 1024 | strongest multilingual relevance |
-| fastembed bge-small (English) | `local:BAAI/bge-small-en-v1.5` | 384 | English-only, compact |
-| fastembed bge-large (English) | `local:BAAI/bge-large-en-v1.5` | 1024 | English-only, strongest |
-| Hugging Face ONNX (any repo) | `huggingface:<repo-id>`, e.g. `huggingface:Qwen/Qwen3-Embedding-0.6B` | probed | any HF repo shipping ONNX weights |
-| Bedrock Titan | `bedrock:titan` | 1024 | cloud embedding |
+| Backend | Spec | Dimensions | Window | Use for |
+| --- | --- | --- | --- | --- |
+| fastembed potion (static, multilingual) | `local:minishlab/potion-multilingual-128M` | 256 | 512 | default; smallest DB, international docs |
+| fastembed MiniLM (multilingual) | `local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 | 128 | short passages only: it never reads past 128 tokens |
+| fastembed mpnet (multilingual) | `local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 | 512 | multilingual relevance; replaces MiniLM in our benchmarks |
+| fastembed e5-large (multilingual) | `local:intfloat/multilingual-e5-large` | 1024 | 512 | strongest multilingual relevance |
+| fastembed embeddinggemma (multilingual) | `local:google/embeddinggemma-300m` | 768 | 2,048 | long chunks in many languages; Gemma licence |
+| fastembed bge-small (English) | `local:BAAI/bge-small-en-v1.5` | 384 | 512 | English-only, compact |
+| fastembed bge-large (English) | `local:BAAI/bge-large-en-v1.5` | 1024 | 512 | English-only, strongest |
+| Hugging Face ONNX (any repo) | `huggingface:<repo-id>`, e.g. `huggingface:Qwen/Qwen3-Embedding-0.6B` | probed | 512 | any HF repo shipping ONNX weights |
+| Bedrock Titan | `bedrock:titan` | 1024 | 8,192 | cloud embedding |
+
+The window is the number of tokens the model reads; the rest of a chunk is cut and never embedded, a suffix field included. Run the `tags` report to count the chunks of a collection that pass it. embeddinggemma is trained with a prompt for queries and another for passages; the `local:` backend adds both.
 | Hashing (deterministic, no deps) | `hashing` | 384 | tests and CI only, not relevance |
 
 The `huggingface:<repo-id>` prefix is core (no extra install): it downloads a repository's ONNX weights and `tokenizer.json` via `huggingface_hub`, runs them through the ONNX runtime fastembed already vendors, mean-pools by default, and uses last-token pooling for Qwen3-style repos. Use it to load a model fastembed does not bundle. It now loads the large majority of ONNX embedding exports on the Hub, not just single-file sentence-transformer encoders. A repo must publish ONNX weights (for example `onnx/model.onnx`) for this backend to load it.

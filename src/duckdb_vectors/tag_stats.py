@@ -32,6 +32,7 @@ The thresholds are fitted to those same 17 tags, so treat them as provisional
 until other corpora confirm them.
 """
 
+import functools
 import math
 import random
 import re
@@ -104,19 +105,44 @@ class TagsReport(BaseModel):
     warnings: list[str]
 
 
+_TRUNCATION = re.compile(r"(\d+) input tokens truncation", re.IGNORECASE)
+
+
+@functools.cache
+def _catalogue_window(model: str) -> int | None:
+    """The window fastembed's catalogue gives a model, with no download."""
+    try:
+        from fastembed import TextEmbedding
+    except ImportError:  # pragma: no cover - fastembed ships with the base install
+        return None
+    from duckdb_vectors.embedders.fastembed import DEFAULT_MODEL
+
+    for entry in TextEmbedding.list_supported_models():
+        if entry["model"] == (model or DEFAULT_MODEL):
+            found = _TRUNCATION.search(entry.get("description") or "")
+            return int(found.group(1)) if found else None
+    return None
+
+
 def input_window(backend: str) -> int | None:
     """Return the model's input window in tokens, or ``None`` when unlimited
     or unknown.
 
-    Under fastembed 0.9.1 every model truncates at 512 tokens, the static
-    default included; the ``huggingface`` loader defaults to 512; Titan v2
-    accepts 8,192 tokens. The legacy ``fastembed:`` and ``hf:`` prefixes name
-    the same loaders. The hashing backend has no limit, and an unrecognised
-    backend gives no warning rather than a guess.
+    A ``local:`` model reads the window that fastembed's catalogue gives it:
+    128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion and
+    the bge models, 2,048 for embeddinggemma. A model outside the catalogue
+    gets 512. The ``huggingface`` loader cuts at 512; Titan v2 accepts 8,192
+    tokens. The legacy ``fastembed:`` and ``hf:`` prefixes name the same
+    loaders. The hashing backend has no limit, and an unrecognised backend
+    gives no warning rather than a guess.
     """
     if backend in _UNLIMITED:
         return None
-    return _WINDOWS.get(backend.partition(":")[0])
+    loader, _, model = backend.partition(":")
+    window = _WINDOWS.get(loader)
+    if loader in ("local", "fastembed"):
+        return _catalogue_window(model) or window
+    return window
 
 
 def _document_values(
@@ -298,26 +324,53 @@ def _notes(stat: TagStat) -> list[str]:
     return notes
 
 
+def _token_counts(embedder, texts: list[str]) -> list[float] | None:
+    """Tokens per text, counted by the model when it can; ``None`` otherwise."""
+    count = getattr(embedder, "count_tokens", None)
+    if count is None:
+        return None
+    try:
+        return [float(n) for n in count(texts)]
+    except (AttributeError, NotImplementedError):
+        return None
+
+
 def _overflow_warning(
     store: VectorStore, chunks: list[Chunk], fields: list[TagField]
 ) -> list[str]:
-    """Warn when prefix plus chunk probably exceeds the model's input window."""
-    window = input_window(store.settings.backend)
+    """Warn when the model cuts chunks, alone or with their tags in front.
+
+    The window is the one the loaded model reports, else the one of its
+    backend. Tokens are counted with the tokenizer of the model when the
+    embedder offers one, else estimated from the length of the text. A chunk
+    over the window loses its end, and with it any suffix field.
+    """
+    window = getattr(store.embedder, "input_window", None) or input_window(
+        store.settings.backend
+    )
     if window is None or not chunks:
         return []
     tags = project_many([chunk.metadata for chunk in chunks], fields)
-    over = sum(
-        1
+    tagged = [
+        projected_text(chunk.text, chunk_tags, [])
         for chunk, chunk_tags in zip(chunks, tags, strict=True)
-        if len(projected_text(chunk.text, chunk_tags, [])) / _CHARS_PER_TOKEN > window
-    )
+    ]
+    plain = [chunk.text for chunk in chunks]
+    counted = _token_counts(store.embedder, tagged + plain)
+    if counted is None:
+        counted = [len(text) / _CHARS_PER_TOKEN for text in tagged + plain]
+        how = f"estimated at {_CHARS_PER_TOKEN} characters per token"
+    else:
+        how = "counted with the tokenizer of the model"
+    over = sum(1 for n in counted[: len(chunks)] if n > window)
+    bare = sum(1 for n in counted[len(chunks) :] if n > window)
     if not over:
         return []
     return [
-        f"{over} of {len(chunks)} chunks probably exceed the {window}-token input "
-        f"window of {store.settings.backend} once tagged (estimated at "
-        f"{_CHARS_PER_TOKEN} characters per token); the model cuts the end of "
-        "the text, not the prefix."
+        f"{over} of {len(chunks)} chunks exceed the {window}-token input window "
+        f"of {store.settings.backend} once tagged ({how}); the model cuts the "
+        f"end of the text, not the prefix. {bare} of them exceed it with no tag "
+        "at all: the model never reads a suffix field on those chunks."
     ]
 
 

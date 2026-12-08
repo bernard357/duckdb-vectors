@@ -35,6 +35,7 @@ from pathlib import Path
 from development.datasets import LOADERS, Dataset
 from development.paths import BENCHMARK_CACHE, BENCHMARK_RESULTS, REPO_ROOT
 from duckdb_vectors.config import Settings
+from duckdb_vectors.embedders.base import embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.evaluation import metrics
@@ -79,6 +80,10 @@ class CachedEmbedder:
             ):
                 self._cache[text] = vector
         return [self._cache[text] for text in texts]
+
+    def embed_query(self, texts: list[str]) -> list[list[float]]:
+        """Queries are embedded with the query prompt of the model, if any."""
+        return embed_queries(self._embedder, texts)
 
 
 def label_of(spec: str) -> str:

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from duckdb_vectors.config import DEFAULT_BACKEND
+from duckdb_vectors.embedders.base import embed_queries
 from duckdb_vectors.embedders.fastembed import (
     _KNOWN_DIMENSIONS,
     DEFAULT_MODEL,
@@ -110,12 +111,68 @@ def test_fastembed_known_dimensions_map():
         "BAAI/bge-small-en-v1.5": 384,
         "BAAI/bge-base-en-v1.5": 768,
         "BAAI/bge-large-en-v1.5": 1024,
+        "google/embeddinggemma-300m": 768,
     }
 
 
 def test_fastembed_model_identifier_prefix():
     assert FastembedEmbedder().model_identifier == f"fastembed:{DEFAULT_MODEL}"
     assert FastembedEmbedder().model_identifier.startswith("fastembed:")
+
+
+class _FakeModel:
+    """A loaded fastembed model: a tokenizer that cuts at 4 tokens, no download."""
+
+    def __init__(self):
+        from tokenizers import Tokenizer
+        from tokenizers.models import WordLevel
+        from tokenizers.pre_tokenizers import Whitespace
+
+        tokenizer = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+        tokenizer.pre_tokenizer = Whitespace()
+        tokenizer.enable_truncation(max_length=4)
+        tokenizer.enable_padding(pad_id=0, pad_token="[UNK]")
+        self.model = type("Inner", (), {"tokenizer": tokenizer})()
+        self.seen: list[str] = []
+
+    def embed(self, texts):
+        self.seen.extend(texts)
+        return [np.ones(3) for _ in texts]
+
+
+def _loaded(model_name: str | None = None) -> tuple[FastembedEmbedder, _FakeModel]:
+    embedder = FastembedEmbedder(model_name)
+    embedder._model = _FakeModel()
+    return embedder, embedder._model
+
+
+def test_fastembed_reports_the_window_the_model_cuts_at():
+    embedder, _ = _loaded()
+    assert embedder.input_window == 4
+
+
+def test_fastembed_counts_tokens_past_the_window():
+    embedder, model = _loaded()
+    assert embedder.count_tokens(["one two three four five six", "one"]) == [6, 1]
+    assert model.model.tokenizer.truncation["max_length"] == 4
+
+
+def test_embeddinggemma_gets_its_query_and_document_prompts():
+    embedder, model = _loaded("google/embeddinggemma-300m")
+    embedder.embed(["Le sol vivant."])
+    embed_queries(embedder, ["Qu'est-ce qu'un sol vivant ?"])
+    assert model.seen == [
+        "title: none | text: Le sol vivant.",
+        "task: search result | query: Qu'est-ce qu'un sol vivant ?",
+    ]
+
+
+def test_a_model_without_prompts_embeds_queries_as_they_are():
+    embedder, model = _loaded()
+    embedder.embed(["passage"])
+    embed_queries(embedder, ["query"])
+    embed_queries(HashingEmbedder(), ["query"])
+    assert model.seen == ["passage", "query"]
 
 
 def test_default_backend_resolves_to_potion_multilingual():

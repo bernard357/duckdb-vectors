@@ -32,6 +32,8 @@ K = "20"
 SHORT = {
     "minishlab/potion-multilingual-128M": "potion-256",
     "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": "MiniLM-384",
+    "sentence-transformers/paraphrase-multilingual-mpnet-base-v2": "mpnet-768",
+    "google/embeddinggemma-300m": "gemma-768",
     "BAAI/bge-small-en-v1.5": "bge-small-384",
     "intfloat/multilingual-e5-large": "e5-large-1024",
     "BAAI/bge-large-en-v1.5": "bge-large-1024",

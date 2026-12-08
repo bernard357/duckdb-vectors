@@ -19,7 +19,8 @@ import time
 from scripts import benchmark_tagged as run
 
 POTION = "local:minishlab/potion-multilingual-128M"
-MINILM = "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+# mpnet replaced MiniLM on 2026-12-08: MiniLM reads 128 tokens, and cut most chunks.
+MPNET = "local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
 BGE_SMALL = "local:BAAI/bge-small-en-v1.5"
 E5_LARGE = "local:intfloat/multilingual-e5-large"
 BGE_LARGE = "local:BAAI/bge-large-en-v1.5"
@@ -38,7 +39,7 @@ def jobs() -> list[tuple[str, str, bool]]:
         "multihop",
     ]
     plan = [(d, POTION, d in ABLATED) for d in datasets]
-    for backend in (MINILM, BGE_SMALL):
+    for backend in (MPNET, BGE_SMALL):
         plan += [(d, backend, False) for d in datasets]
     plan += [("anthropic", E5_LARGE, False), ("anthropic", BGE_LARGE, False)]
     return plan

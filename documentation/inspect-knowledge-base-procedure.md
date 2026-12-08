@@ -100,7 +100,7 @@ ORDER BY prefix_characters DESC
 LIMIT 5;
 ```
 
-Models cut input beyond their window, at 512 tokens for every model of fastembed 0.9.1, and at 128 for the two paraphrase-multilingual models. Four characters make about one token. A prefix of several hundred characters, added to a long chunk, pushes the end of the chunk out of the window. Shorten the prefix by dropping tags that the report calls decorative. See [How long can the prefix be?](tags-reference#how-long-can-the-prefix-be).
+Models cut input beyond their window: with fastembed 0.9.0, 128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion, paraphrase-multilingual-mpnet-base-v2, multilingual-e5-large and the bge models, and 2,048 for embeddinggemma-300m. The `tags` report reads the window of the loaded model and counts tokens with its tokenizer. A prefix of several hundred characters, added to a long chunk, pushes the end of the chunk out of the window. Shorten the prefix by dropping tags that the report calls decorative. See [How long can the prefix be?](tags-reference#how-long-can-the-prefix-be).
 
 ## Step 6: try searches
 

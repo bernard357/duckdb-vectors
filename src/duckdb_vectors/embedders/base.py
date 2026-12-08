@@ -25,3 +25,15 @@ class Embedder(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Embed a batch of texts, preserving input order."""
         ...
+
+
+def embed_queries(embedder: Embedder, texts: list[str]) -> list[list[float]]:
+    """Embed search queries: with ``embed_query`` when the backend has one.
+
+    Some models are trained with one prompt for a query and another for a
+    passage, such as embeddinggemma. A backend that knows them offers
+    ``embed_query`` next to ``embed``, which embeds passages; any other backend
+    embeds a query as it embeds a passage.
+    """
+    method = getattr(embedder, "embed_query", None)
+    return method(texts) if method is not None else embedder.embed(texts)

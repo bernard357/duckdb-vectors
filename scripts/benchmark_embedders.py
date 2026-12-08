@@ -38,17 +38,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from duckdb_vectors.embedders.base import embed_queries  # noqa: E402
 from duckdb_vectors.embedders.registry import resolve_embedder  # noqa: E402
 
 HARDWARE = "MacBook Pro M1 (2021)"
 
 CANDIDATES = (
     "local:minishlab/potion-multilingual-128M",
-    "local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
     "local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
     "local:intfloat/multilingual-e5-large",
     "local:BAAI/bge-small-en-v1.5",
     "local:BAAI/bge-large-en-v1.5",
+    "local:google/embeddinggemma-300m",
     "huggingface:onnx-community/Qwen3-Embedding-0.6B-ONNX",
     "huggingface:onnx-community/embeddinggemma-300m-ONNX",
 )
@@ -97,7 +98,7 @@ def _relevance(embedder) -> tuple[float, float]:
     """Return (hit@1, hit@3) over the fixed relevance bank."""
     docs = [doc for _, doc in RELEVANCE_PAIRS]
     doc_vectors = embedder.embed(docs)
-    query_vectors = embedder.embed(list(QUERIES))
+    query_vectors = embed_queries(embedder, list(QUERIES))
     hits_1 = 0
     hits_3 = 0
     for i, query_vector in enumerate(query_vectors):

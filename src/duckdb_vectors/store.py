@@ -21,7 +21,7 @@ import time
 import duckdb
 
 from duckdb_vectors.config import Settings
-from duckdb_vectors.embedders.base import Embedder
+from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.manifest import Manifest
@@ -713,7 +713,7 @@ class VectorStore:
         ``{top_k}``.
         """
         top_k = self.settings.top_k if top_k is None else top_k
-        embedding = self.embedder.embed([text])[0]
+        embedding = embed_queries(self.embedder, [text])[0]
         fetch = max(top_k * 4, top_k)
         vector_ranking = self._vector_ranking(embedding, fetch, filter, vector_sql)
         text_ranking = (

@@ -115,7 +115,7 @@ A tag is __decorative__ when its coverage is below 50%, when it has a single val
 
 The query-mention threshold is provisional. It was fitted on 17 tags from validation sets that later proved unable to show what tags restore, and the later runs did not re-test it. Use the verdict as a hint, and not as a decision. The report also judges page tags only: a section context differs on every section, so it counts one value per page and is always called decorative. Ignore the verdict for contexts.
 
-Its `warnings` list says when prefix and chunk probably exceed the input window of the model, estimated at four characters per token. Every fastembed model that we measured cuts at 512 tokens, so a long prefix pushes the end of the chunk out of the window. Keep the prefix to the few tags that matter.
+Its `warnings` list says how many chunks exceed the input window of the model with the tags in front, and how many exceed it with no tag at all, which never get a suffix field embedded. It reads the window of the loaded model, with fastembed 0.9.0, 128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion, paraphrase-multilingual-mpnet-base-v2, multilingual-e5-large and the bge models, and 2,048 for embeddinggemma-300m, and counts tokens with the tokenizer of the model; for another backend, it estimates four characters per token. A long prefix pushes the end of the chunk out of the window. Keep the prefix to the few tags that matter.
 
 ## Step 2: check the prefix
 

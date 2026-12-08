@@ -53,7 +53,7 @@ Constraints on reading the results:
 
 - The code set has native tags only through a join on the evaluation file (repository, path).
 - The `engineering-brain` corpus has one front matter key per page, `topic`, which is nearly an identifier, so its useful tags are derived by a language model and live under their own key.
-- Every fastembed 0.9.1 model truncates input at 512 tokens, so a long prefix can push chunk text out of the window.
+- Models truncate input at their window, with fastembed 0.9.0, 128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion, paraphrase-multilingual-mpnet-base-v2, multilingual-e5-large and the bge models, and 2,048 for embeddinggemma-300m. A long prefix pushes chunk text out of the window, and a chunk past the window loses its suffix.
 
 ## What does tagging cost?
 

@@ -134,6 +134,10 @@ def test_no_tags_declared_is_an_error(tmp_path, tagged_folder):
         ("local", 512),
         ("local:hashing", None),
         ("huggingface:Qwen/Qwen3-Embedding-0.6B", 512),
+        ("local:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", 128),
+        ("local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2", 512),
+        ("local:google/embeddinggemma-300m", 2048),
+        ("local:not/in-the-catalogue", 512),
     ],
 )
 def test_input_window_per_backend(backend, window):
@@ -149,6 +153,36 @@ def test_overflow_warning_when_prefix_and_chunk_exceed_the_window(
     assert len(warnings) == 1
     assert "16 of 16 chunks" in warnings[0]
     assert "10-token" in warnings[0]
+    assert "estimated at 4 characters per token" in warnings[0]
+
+
+class _Counted:
+    """The store's embedder, with the window and the tokenizer of a real model."""
+
+    def __init__(self, embedder, window, tokens):
+        self._embedder = embedder
+        self.input_window = window
+        self._tokens = tokens
+
+    def __getattr__(self, name):
+        return getattr(self._embedder, name)
+
+    def count_tokens(self, texts):
+        return [self._tokens(text) for text in texts]
+
+
+def test_overflow_counts_tokens_with_the_model_tokenizer(tagged_store):
+    tagged_store.embedder = _Counted(tagged_store.embedder, 50, lambda text: 100)
+    warnings = compute_tag_report(tagged_store, ALL_TAGS).warnings
+    assert len(warnings) == 1
+    assert "16 of 16 chunks exceed the 50-token input window" in warnings[0]
+    assert "counted with the tokenizer of the model" in warnings[0]
+    assert "16 of them exceed it with no tag at all" in warnings[0]
+
+
+def test_overflow_window_comes_from_the_loaded_model(tagged_store):
+    tagged_store.embedder = _Counted(tagged_store.embedder, 10_000, len)
+    assert compute_tag_report(tagged_store, ALL_TAGS).warnings == []
 
 
 def test_tags_verb_prints_the_report(tmp_path, tagged_folder):

@@ -163,7 +163,7 @@ If a language model proposes tags, compare them with the native tags before you 
 
 ## How long can the prefix be?
 
-The prefix has no length cap, because truncating it would silently drop a tag you chose. The limit that matters is the input window of the embedding model, and models cut input beyond it. With fastembed 0.9.1 every model cuts at 512 tokens, the default static model included, and the two paraphrase-multilingual models were trained on 128. A long prefix pushes the end of the chunk out of the window.
+The prefix has no length cap, because truncating it would silently drop a tag you chose. The limit that matters is the input window of the embedding model, and models cut input beyond it. With fastembed 0.9.0, MiniLM cuts at 128 tokens, embeddinggemma at 2,048, and the other models of the [embedders reference](embedders-reference) at 512. A long prefix pushes the end of the chunk out of the window.
 
 The `tags` report warns when prefix plus chunk probably exceeds the window of the active model, estimated at four characters per token. Keep the prefix to the few tags that matter. The benchmark found no reliable difference between putting the tags before or after the chunk text, except for transformers, as the last section explains.
 

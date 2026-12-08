@@ -8,6 +8,8 @@ compact 256-dimension multilingual vectors — the smallest vectors and database
 while still serving international documentation.
 """
 
+from typing import Any
+
 DEFAULT_MODEL = "minishlab/potion-multilingual-128M"
 
 # Dimensions for the models we name explicitly. Unknown models are probed once.
@@ -19,6 +21,16 @@ _KNOWN_DIMENSIONS = {
     "BAAI/bge-small-en-v1.5": 384,
     "BAAI/bge-base-en-v1.5": 768,
     "BAAI/bge-large-en-v1.5": 1024,
+    "google/embeddinggemma-300m": 768,
+}
+
+# The prompts a model was trained with, as (query, document) templates. fastembed
+# lists them in the description of the model but does not add them.
+_PROMPTS = {
+    "google/embeddinggemma-300m": (
+        "task: search result | query: {}",
+        "title: none | text: {}",
+    ),
 }
 
 
@@ -33,6 +45,8 @@ class FastembedEmbedder:
         self._model_name = model_name or DEFAULT_MODEL
         self._model = None
         self._dimensions: int | None = _KNOWN_DIMENSIONS.get(self._model_name)
+        self._query, self._document = _PROMPTS.get(self._model_name, ("{}", "{}"))
+        self._counter: Any = None
 
     def _load(self):
         if self._model is None:
@@ -62,7 +76,14 @@ class FastembedEmbedder:
         return self._dimensions
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Embed a batch, preserving order."""
+        """Embed a batch of passages, preserving order."""
+        return self._embed([self._document.format(text) for text in texts])
+
+    def embed_query(self, texts: list[str]) -> list[list[float]]:
+        """Embed a batch of search queries, with the query prompt of the model."""
+        return self._embed([self._query.format(text) for text in texts])
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
         model = self._load()
@@ -70,3 +91,24 @@ class FastembedEmbedder:
         if self._dimensions is None and vectors:
             self._dimensions = len(vectors[0])
         return vectors
+
+    def _tokenizer(self):
+        """The tokenizer of the loaded model, as fastembed configured it."""
+        return self._load().model.tokenizer
+
+    @property
+    def input_window(self) -> int | None:
+        """The tokens the model reads; the rest of a text is cut, unseen."""
+        truncation = self._tokenizer().truncation
+        return truncation["max_length"] if truncation else None
+
+    def count_tokens(self, texts: list[str]) -> list[int]:
+        """The tokens of each passage, prompt included, before any cut."""
+        if self._counter is None:
+            from tokenizers import Tokenizer
+
+            self._counter = Tokenizer.from_str(self._tokenizer().to_str())
+            self._counter.no_truncation()
+            self._counter.no_padding()
+        prompted = [self._document.format(text) for text in texts]
+        return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
