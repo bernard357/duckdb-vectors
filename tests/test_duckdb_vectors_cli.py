@@ -2,6 +2,7 @@
 
 import importlib.metadata
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -308,3 +309,69 @@ def test_mcp_indexes_in_the_background_unless_foreground(
     )
     assert result.exit_code == 0, result.output
     assert seen == {"index": "docs", "foreground": expected}
+
+
+KIM = (
+    Path(__file__).resolve().parent.parent
+    / "fixtures"
+    / "pdf"
+    / "20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf"
+)
+FOOTER = "v1.0 - www.itrevolution.com"
+
+
+def _footer_hits(tmp_path, args, env=None):
+    """Index the Kim PDF with ``args`` and count the hits that carry its footer."""
+    docs = tmp_path / "docs"
+    docs.mkdir(exist_ok=True)
+    (docs / KIM.name).write_bytes(KIM.read_bytes())
+    base = ["--database", str(tmp_path / "idx.duckdb"), "--embeddings", "hashing"]
+    done = runner.invoke(app, ["index", str(docs), *base, *args], env=env)
+    assert done.exit_code == 0, done.output
+    found = runner.invoke(app, ["search", FOOTER, *base, "--top-k", "50"])
+    return sum(FOOTER in hit["chunk"]["text"] for hit in json.loads(found.output))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("args", "env", "hits"),
+    [
+        ([], None, 0),
+        (["--keep-repeated-lines"], None, 22),
+        ([], {"DUCKDB_VECTORS_DROP_REPEATED_LINES": "false"}, 22),
+        (
+            ["--drop-repeated-lines"],
+            {"DUCKDB_VECTORS_DROP_REPEATED_LINES": "false"},
+            0,
+        ),
+    ],
+)
+def test_index_drops_repeated_pdf_lines_unless_told_to_keep_them(
+    tmp_path, args, env, hits
+):
+    assert _footer_hits(tmp_path, args, env) == hits
+
+
+def test_annotate_reads_pdf_pages_as_index_does(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / KIM.name).write_bytes(KIM.read_bytes())
+    (docs / ".topics.yaml").write_text(
+        "version: 1\ntopics:\n  - id: site\n    label: www.itrevolution.com\n"
+        "    description: The site named in the footer.\n"
+    )
+    manifest = tmp_path / ".duckdb-vectors.yaml"
+    manifest.write_text("version: 1\npages: docs\n")
+    sidematter = docs / f"{KIM.name}.sidematter.yaml"
+
+    def pages(*args):
+        done = runner.invoke(
+            app, ["--manifest", str(manifest), "annotate", "--no-context", *args]
+        )
+        assert done.exit_code == 0, done.output
+        if not sidematter.exists():
+            return {}
+        return (yaml.safe_load(sidematter.read_text()) or {}).get("pages") or {}
+
+    assert len(pages("--keep-repeated-lines")) == 22
+    assert pages() == {}

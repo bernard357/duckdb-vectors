@@ -25,6 +25,9 @@ from pathlib import Path
 from duckdb_vectors.chunkers.pdf import PdfChunker
 
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "pdf"
+# Its companion holds the text drawn into the image, written by
+# scripts/make_ocr_fixture.py: never overwrite it with OCR output.
+OCR_FIXTURE = FIXTURE_DIR / "synthetic-scanned.pdf"
 
 
 def transcode(pdf: Path) -> str:
@@ -50,7 +53,7 @@ def transcode(pdf: Path) -> str:
 
 
 def main() -> int:
-    pdfs = sorted(FIXTURE_DIR.glob("*.pdf"))
+    pdfs = sorted(p for p in FIXTURE_DIR.glob("*.pdf") if p != OCR_FIXTURE)
     if not pdfs:
         print(f"no PDFs found under {FIXTURE_DIR}")
         return 1

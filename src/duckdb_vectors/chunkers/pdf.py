@@ -6,7 +6,10 @@ layer — its text sits inside a rasterised image — so when a page's embedded
 text is shorter than ``min_chars`` the page is rendered to a bitmap with
 :mod:`pypdfium2` and read with a local RapidOCR engine. Either way the page's
 text is split into the same overlapping word windows the markdown chunker uses,
-and one :class:`~duckdb_vectors.models.Chunk` is emitted per window.
+and one :class:`~duckdb_vectors.models.Chunk` is emitted per window. Before
+that, the running headers and footers that the document repeats at the edge of
+its pages are dropped, see :mod:`duckdb_vectors.chunkers.page_lines`; pass
+``drop_repeated_lines=False`` to keep them.
 
 Each chunk records its 1-based ``page`` in ``metadata``, together with the
 document-information fields the file declares (``title``, ``author``,
@@ -37,6 +40,7 @@ from duckdb_vectors.chunkers.filesystem import (
     FilesystemChunker,
     reserve,
 )
+from duckdb_vectors.chunkers.page_lines import drop_repeated_lines
 from duckdb_vectors.chunkers.sidematter import (
     deep_merge,
     merge_native,
@@ -86,7 +90,8 @@ class PdfChunker(FilesystemChunker):
     windowed with ``overlap_words`` of overlap. ``min_chars`` is the embedded
     text length at or below which a page is treated as scanned and routed
     through OCR. ``ocr_scale`` is the render scale for rasterising a scanned
-    page before OCR.
+    page before OCR. ``drop_repeated_lines`` drops the running headers and
+    footers of the document before the pages are windowed.
 
     As a :class:`~duckdb_vectors.chunkers.filesystem.FilesystemChunker` it
     claims ``application/pdf`` files during a folder walk and reads each one in
@@ -94,6 +99,7 @@ class PdfChunker(FilesystemChunker):
     """
 
     mimetypes = frozenset({"application/pdf"})
+    options = frozenset({"drop_repeated_lines"})
 
     def __init__(
         self,
@@ -101,12 +107,32 @@ class PdfChunker(FilesystemChunker):
         overlap_words: int = DEFAULT_OVERLAP_WORDS,
         min_chars: int = DEFAULT_MIN_CHARS,
         ocr_scale: float = DEFAULT_OCR_SCALE,
+        drop_repeated_lines: bool = True,
     ) -> None:
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._min_chars = min_chars
         self._ocr_scale = ocr_scale
+        self.drop_repeated_lines = drop_repeated_lines
         self._engine: Any = None
+
+    @classmethod
+    def from_variant(cls, variant: str | None) -> "PdfChunker":
+        """A chunker from a variant such as ``drop_repeated_lines=false``.
+
+        Raises ``ValueError`` for an unknown key or a value other than ``true``
+        or ``false``.
+        """
+        options: dict = {}
+        for item in filter(None, (variant or "").split(",")):
+            key, _, value = item.partition("=")
+            key, value = key.strip(), value.strip().lower()
+            if key not in cls.options:
+                raise ValueError(f"unknown pdf chunker option {key!r}")
+            if value not in ("true", "false"):
+                raise ValueError(f"pdf chunker option {key!r} takes true or false")
+            options[key] = value == "true"
+        return cls(**options)
 
     def begin_indexing(self) -> None:
         """Build the local OCR engine once for the whole run.
@@ -163,7 +189,8 @@ class PdfChunker(FilesystemChunker):
         """The text of each page, ``{page_number: text}`` with 1-based numbers.
 
         The same reading :meth:`chunk_file` indexes: the embedded text layer,
-        or local OCR for a page shorter than ``min_chars``. The OCR engine is
+        or local OCR for a page shorter than ``min_chars``, without the running
+        headers and footers unless ``drop_repeated_lines`` is off. The OCR engine is
         built on the first scanned page, so a caller outside an indexing run
         should bracket the call with :meth:`begin_indexing` and
         :meth:`end_indexing` to release it.
@@ -171,15 +198,30 @@ class PdfChunker(FilesystemChunker):
         import pypdf
 
         reader = pypdf.PdfReader(str(path))
-        return dict(self._lazy_pages(path, reader))
+        return self._read_pages(path, reader)
 
-    def _lazy_pages(self, path: Path, reader: Any) -> Iterator[tuple[int, str]]:
-        """Yield ``(page_number, text)`` one page at a time."""
+    def _read_pages(self, path: Path, reader: Any) -> dict[int, str]:
+        """The text of every page, cleaned of its running headers and footers.
+
+        Every page is read before any is windowed, since a repeated line is
+        only known once the whole document has been seen.
+        """
+        pages: dict[int, str] = {}
         for index, reader_page in enumerate(reader.pages):
             text = reader_page.extract_text() or ""
             if len(text.strip()) < self._min_chars:
                 text = self._ocr_page(path, index)
-            yield index + 1, text
+            pages[index + 1] = text
+        if not self.drop_repeated_lines:
+            return pages
+        cleaned, removed = drop_repeated_lines(pages)
+        if removed:
+            logger.info(
+                "%s: dropped repeated lines: %s",
+                path,
+                "; ".join(repr(line) for line in removed),
+            )
+        return cleaned
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Read a PDF and yield one chunk per page window, in page order.
@@ -207,7 +249,7 @@ class PdfChunker(FilesystemChunker):
                 )
         document_title = native.get("title") or path.stem
         position = 0
-        for page, text in self._lazy_pages(path, reader):
+        for page, text in self._read_pages(path, reader).items():
             for local_pos, window in enumerate(
                 split_windows(text, self._target_words, self._overlap_words)
             ):

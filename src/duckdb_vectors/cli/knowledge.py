@@ -12,6 +12,7 @@ from duckdb_vectors.cli._common import (
     BM25_OPTION,
     DATABASE_OPTION,
     DB_ALIAS,
+    DROP_REPEATED_LINES_OPTION,
     EMBEDDINGS_OPTION,
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
@@ -221,6 +222,7 @@ def index(
     suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
     bm25: bool | None = BM25_OPTION,
     skos_scheme: str | None = SKOS_SCHEME_OPTION,
+    drop_repeated_lines: bool | None = DROP_REPEATED_LINES_OPTION,
     no_batch: bool = NO_BATCH_OPTION,
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -245,7 +247,7 @@ def index(
         bm25,
         skos_scheme=skos_scheme,
     )
-    chunker = resolve_chunker(chunking_of(ctx).spec())
+    chunker = resolve_chunker(chunking_of(ctx, drop_repeated_lines).spec())
     manifest = state_of(ctx).manifest()
     pages = pages_of(ctx, folder)
     if recursive is None:

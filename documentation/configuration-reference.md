@@ -21,6 +21,7 @@ Each setting resolves with the precedence flag or explicit argument > `DUCKDB_VE
 | Fields embedded before each chunk | `prefix_fields` | `DUCKDB_VECTORS_PREFIX_FIELDS` | `prefix.fields` | none (off) |
 | Fields embedded after each chunk | `suffix_fields` | `DUCKDB_VECTORS_SUFFIX_FIELDS` | `suffix.fields` | none (off) |
 | Match projected fields in keyword search | `bm25` | `DUCKDB_VECTORS_BM25` | `bm25` | `false` |
+| Drop the running headers and footers of PDF pages | none | `DUCKDB_VECTORS_DROP_REPEATED_LINES` | `chunking.drop_repeated_lines` | `true` |
 | SKOS concept scheme | `skos_scheme` | `DUCKDB_VECTORS_SKOS_SCHEME` | `skos.scheme` | none (off) |
 | Results returned per search | `top_k` | `DUCKDB_VECTORS_TOP_K` | `top_k` | `20` |
 | Ranking SQL of the vector signal | `vector_sql` | `DUCKDB_VECTORS_VECTOR_SQL` | none | none (built-in) |

@@ -258,6 +258,8 @@ def test_a_home_path_in_the_manifest_is_not_joined_to_its_folder(tmp_path):
     [
         ("max_depth: 3", "composite"),
         ("max_depth: 5", "composite:max_depth=5"),
+        ("drop_repeated_lines: true", "composite"),
+        ("drop_repeated_lines: false", "composite:drop_repeated_lines=false"),
     ],
 )
 def test_the_chunking_section_sets_the_heading_depth(tmp_path, body, spec):
@@ -271,4 +273,24 @@ def test_the_heading_depth_is_between_one_and_six(tmp_path, depth):
     path = tmp_path / MANIFEST_NAME
     path.write_text(f"version: 1\nchunking:\n  max_depth: {depth}\n", encoding="utf-8")
     with pytest.raises(ManifestError, match="chunking.max_depth"):
+        load_manifest(path, env={})
+
+
+def test_the_markdown_options_leave_out_the_pdf_key(tmp_path):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(
+        "version: 1\nchunking:\n  max_depth: 5\n  drop_repeated_lines: false\n",
+        encoding="utf-8",
+    )
+    chunking = load_manifest(path, env={}).chunking
+    assert chunking.spec() == "composite:max_depth=5,drop_repeated_lines=false"
+    assert chunking.options() == {"max_depth": 5}
+
+
+def test_a_wrong_drop_repeated_lines_fails_with_its_path(tmp_path):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(
+        "version: 1\nchunking:\n  drop_repeated_lines: sometimes\n", encoding="utf-8"
+    )
+    with pytest.raises(ManifestError, match="chunking.drop_repeated_lines"):
         load_manifest(path, env={})

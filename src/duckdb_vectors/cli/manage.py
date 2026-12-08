@@ -42,6 +42,7 @@ embeddings:
 # the sidematter, from these sections. Rebuild the index after a change.
 # chunking:
 #   max_depth: 3                  # deepest heading that opens a section
+#   drop_repeated_lines: true     # drop running headers and footers of PDF pages
 
 # A generation model turns on `annotate`, `generate-questions` and
 # `judge-passages`. The attributes of one provider are ignored while the model

@@ -28,6 +28,7 @@ suffix:                         # embedded after the chunk text
 bm25: true                      # match the projected words in keyword search
 chunking:
   max_depth: 3                  # deepest heading that opens a section
+  drop_repeated_lines: true     # drop running headers and footers of PDF pages
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
   bedrock_region: ${AWS_REGION:-eu-central-1}
@@ -60,6 +61,7 @@ batch:
 | `suffix.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_SUFFIX_FIELDS` | `--suffix-field` |
 | `bm25` | boolean | `false` | `DUCKDB_VECTORS_BM25` | `--bm25/--no-bm25` |
 | `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
+| `chunking.drop_repeated_lines` | boolean | `true` | `DUCKDB_VECTORS_DROP_REPEATED_LINES` | `--drop-repeated-lines/--keep-repeated-lines` |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
@@ -69,7 +71,7 @@ batch:
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
-`chunking` applies to Markdown pages, wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes.
+`chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.

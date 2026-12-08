@@ -10,7 +10,7 @@ from duckdb_vectors.config import (
     Settings,
     resolve_setting,
 )
-from duckdb_vectors.manifest import load_manifest
+from duckdb_vectors.manifest import MANIFEST_NAME, load_manifest
 
 
 def test_defaults_apply_when_nothing_set():
@@ -238,3 +238,33 @@ def test_only_the_active_provider_attributes_reach_the_backend(tmp_path):
         assert settings.embedder_attributes == {"region": "eu-west-3"}
         overridden = Settings(manifest=file, embeddings="local:hashing")
         assert overridden.embedder_attributes == {}
+
+
+def test_drop_repeated_lines_is_on_unless_a_flag_variable_or_manifest_says_no(
+    tmp_path,
+):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text("version: 1\nchunking:\n  drop_repeated_lines: false\n")
+    manifest = load_manifest(path, env={})
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert resolve_setting("drop_repeated_lines").model_dump() == {
+            "value": True,
+            "origin": "default",
+        }
+        assert resolve_setting("drop_repeated_lines", None, manifest).model_dump() == {
+            "value": False,
+            "origin": "manifest",
+        }
+        assert resolve_setting("drop_repeated_lines", True, manifest).value is True
+    variable = "DUCKDB_VECTORS_DROP_REPEATED_LINES"
+    for raw, expected in (("false", False), ("0", False), ("TRUE", True)):
+        with mock.patch.dict("os.environ", {variable: raw}, clear=True):
+            resolved = resolve_setting("drop_repeated_lines", None, manifest)
+            assert (resolved.value, resolved.origin) == (expected, "environment")
+
+
+def test_a_wrong_drop_repeated_lines_variable_fails():
+    variable = "DUCKDB_VECTORS_DROP_REPEATED_LINES"
+    with mock.patch.dict("os.environ", {variable: "sometimes"}, clear=True):
+        with pytest.raises(ValueError, match=variable):
+            resolve_setting("drop_repeated_lines")

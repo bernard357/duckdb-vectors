@@ -98,3 +98,32 @@ def test_pdf_chunks_carry_page_metadata(pdf: Path):
         page = chunk.metadata["page"]
         local = chunk.metadata["local_pos"]
         assert chunk.chunk_id == f"{chunk.source}#p{page}:{local}"
+
+
+_KIM = FIXTURE_DIR / "20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf"
+
+
+_FOOTER = "The Top 11 Things You Need To Know About DevOps - v1.0"
+
+
+@pytest.mark.parametrize(("drop", "matches"), [(True, 3), (False, 22)])
+def test_keyword_search_matches_the_footer_only_when_it_is_kept(
+    tmp_path, drop, matches
+):
+    """The footer names the site on all 22 pages; three pages also link it."""
+    from duckdb_vectors.chunkers.pdf import PdfChunker
+    from duckdb_vectors.indexer import index_folder
+    from duckdb_vectors.store import VectorStore
+
+    folder = tmp_path / "pdf"
+    folder.mkdir()
+    (folder / _KIM.name).write_bytes(_KIM.read_bytes())
+    store = VectorStore(db_path=str(tmp_path / "kim.duckdb"), backend="hashing")
+    try:
+        index_folder(store, folder, chunker=PdfChunker(drop_repeated_lines=drop))
+        results = store.query("itrevolution.com", top_k=50)
+    finally:
+        store.close()
+    matched = [result.chunk for result in results if result.text_rank is not None]
+    assert len(matched) == matches
+    assert all((_FOOTER in chunk.text) is not drop for chunk in matched)

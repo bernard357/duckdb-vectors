@@ -90,7 +90,7 @@ The composite chunker indexes a mixed folder in one pass; see the [chunkers refe
 
 ### PDF ingestion
 
-PDF files are read page by page, with a local OCR fallback; see the [chunkers reference](chunkers-reference#pdf-ingestion).
+PDF files are read page by page, with a local OCR fallback, and the running headers and footers are dropped; see the [chunkers reference](chunkers-reference#pdf-ingestion).
 
 ## How to keep the index fresh?
 

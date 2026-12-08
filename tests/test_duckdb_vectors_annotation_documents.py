@@ -1,5 +1,7 @@
 """Pages and PDF files as the annotation commands read them: front matter, crc."""
 
+from pathlib import Path
+
 from duckdb_vectors.annotation import documents as curation
 from duckdb_vectors.annotation.documents import (
     read_front_matter,
@@ -83,3 +85,24 @@ def test_document_crc_hashes_the_bytes_of_a_pdf_and_the_body_of_a_page(kb_pdf):
     page = kb_pdf / "notes.md"
     page.write_text("---\ntitle: x\n---\nBody\n", encoding="utf-8")
     assert curation.document_crc(page) == curation.page_crc("Body\n")
+
+
+KIM = (
+    Path(__file__).resolve().parent.parent
+    / "fixtures"
+    / "pdf"
+    / "20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf"
+)
+
+
+def test_pdf_page_texts_follow_the_chunking_options():
+    footer = "www.itrevolution.com"
+    dropped = curation.pdf_page_texts(KIM)
+    kept = curation.pdf_page_texts(KIM, {"drop_repeated_lines": False})
+    assert sum(footer in text for text in dropped.values()) == 0
+    assert sum(footer in text for text in kept.values()) == 22
+
+
+def test_the_markdown_chunker_ignores_the_pdf_options():
+    chunker = curation.markdown_chunker({"max_depth": 5, "drop_repeated_lines": False})
+    assert chunker._max_depth == 5

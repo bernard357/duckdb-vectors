@@ -89,6 +89,12 @@ BM25_OPTION = typer.Option(
     help="Also match the projected fields in keyword search "
     "(default: DUCKDB_VECTORS_BM25, then the manifest).",
 )
+DROP_REPEATED_LINES_OPTION = typer.Option(
+    None,
+    "--drop-repeated-lines/--keep-repeated-lines",
+    help="Drop the running headers and footers of PDF pages "
+    "(default: DUCKDB_VECTORS_DROP_REPEATED_LINES, then the manifest, then drop).",
+)
 SKOS_SCHEME_OPTION = typer.Option(
     None,
     "--skos-scheme",
@@ -232,10 +238,21 @@ def manifest_with_key(
     return f"{head}{note}\n{section}:\n  scheme: {value}\n"
 
 
-def chunking_of(ctx: typer.Context) -> ChunkingConfig:
-    """The ``chunking`` section of the manifest in use, or its defaults."""
+def chunking_of(
+    ctx: typer.Context, drop_repeated_lines: bool | None = None
+) -> ChunkingConfig:
+    """The ``chunking`` section of the manifest in use, or its defaults.
+
+    ``drop_repeated_lines`` is the flag, which wins over the environment, which
+    wins over the manifest.
+    """
     manifest = state_of(ctx).manifest()
-    return manifest.chunking if manifest else ChunkingConfig()
+    chunking = manifest.chunking if manifest else ChunkingConfig()
+    try:
+        drop = resolve_setting("drop_repeated_lines", drop_repeated_lines, manifest)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    return chunking.model_copy(update={"drop_repeated_lines": drop.value})
 
 
 def pages_of(ctx: typer.Context, folder: str | None = None) -> Path:

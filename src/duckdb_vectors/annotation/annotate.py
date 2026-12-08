@@ -54,6 +54,7 @@ from duckdb_vectors.annotation.documents import (
     documents,
     is_current,
     is_pdf,
+    markdown_chunker,
     page_crc,
     pdf_is_current,
     pdf_page_texts,
@@ -173,6 +174,7 @@ def contexts_for_pdf(
     model: Model,
     cache: AnswerCache,
     max_document_chars: int | None = None,
+    chunking: dict | None = None,
 ) -> dict[str, str]:
     """The context of every page of a PDF, keyed by its 1-based page number.
 
@@ -181,7 +183,7 @@ def contexts_for_pdf(
     """
     texts = {
         str(number): text.strip()
-        for number, text in pdf_page_texts(path).items()
+        for number, text in pdf_page_texts(path, chunking).items()
         if text.strip()
     }
     return contexts_for_units(texts, model, cache, max_document_chars)
@@ -256,9 +258,9 @@ def contextualize_folder(
         if is_pdf(path):
             if not force and pdf_is_up_to_date(path):
                 return None
-            return contexts_for_pdf(path, model, cache, max_document_chars)
+            return contexts_for_pdf(path, model, cache, max_document_chars, chunking)
         text = path.read_text(encoding="utf-8")
-        chunker = MarkdownChunker(**(chunking or {}))
+        chunker = markdown_chunker(chunking)
         try:
             if not force and page_is_current(path, text, chunker, target):
                 return None
@@ -417,7 +419,7 @@ def apply_pack(
     """
     pack = load_pack(pack_path)
     contexts: dict[str, dict[str, str]] = pack["contexts"]
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     missing = []
     for name, page_contexts in contexts.items():
         path = folder / name

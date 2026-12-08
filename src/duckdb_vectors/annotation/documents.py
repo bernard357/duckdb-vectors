@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 
@@ -78,14 +79,33 @@ def is_pdf(path: Path) -> bool:
     return path.suffix.lower() == ".pdf"
 
 
-def pdf_page_texts(path: Path) -> dict[int, str]:
+def markdown_chunker(chunking: dict | None = None) -> MarkdownChunker:
+    """The Markdown chunker for the options of the manifest's ``chunking`` section.
+
+    The options of PDF pages, such as ``drop_repeated_lines``, are left out.
+    """
+    options = chunking or {}
+    return MarkdownChunker(
+        **{
+            key: value
+            for key, value in options.items()
+            if key not in PdfChunker.options
+        }
+    )
+
+
+def pdf_page_texts(path: Path, chunking: dict | None = None) -> dict[int, str]:
     """The text of each page of a PDF, ``{page_number: text}``, 1-based.
 
     It goes through :class:`~duckdb_vectors.chunkers.pdf.PdfChunker`, so the
     scripts read a page as the indexer does: the embedded text layer, or a local
-    OCR for a scanned page. The PDF is never modified.
+    OCR for a scanned page, without the running headers and footers unless
+    ``chunking`` sets ``drop_repeated_lines`` to false. The PDF is never modified.
     """
-    chunker = PdfChunker()
+    options = chunking or {}
+    chunker = PdfChunker(
+        **{key: value for key, value in options.items() if key in PdfChunker.options}
+    )
     try:
         return chunker.page_texts(path)
     finally:

@@ -28,6 +28,7 @@ from typing import Any
 from duckdb_vectors.annotation.documents import (
     documents,
     is_pdf,
+    markdown_chunker,
     pdf_page_texts,
     read_front_matter,
     write_sidematter,
@@ -82,12 +83,14 @@ def page_subjects(
     return {key: value for key, value in derived.items() if key not in owned}
 
 
-def pdf_subjects(path: Path, scheme: Scheme, matcher: Matcher) -> dict[int, list[str]]:
+def pdf_subjects(
+    path: Path, scheme: Scheme, matcher: Matcher, chunking: dict | None = None
+) -> dict[int, list[str]]:
     """``{page_number: [subject, ...]}`` of one PDF file; pages with none are
     left out."""
     found = {
         number: _names(scheme, matcher.find(text))
-        for number, text in pdf_page_texts(path).items()
+        for number, text in pdf_page_texts(path, chunking).items()
     }
     return {number: names for number, names in found.items() if names}
 
@@ -137,11 +140,15 @@ def _stored(meta: dict, key: str) -> dict[str, list[str]]:
 
 
 def _derived(
-    path: Path, chunker: MarkdownChunker, scheme: Scheme, matcher: Matcher
+    path: Path,
+    chunker: MarkdownChunker,
+    scheme: Scheme,
+    matcher: Matcher,
+    chunking: dict | None = None,
 ) -> tuple[str, dict]:
     """The key, ``sections`` or ``pages``, and the subjects of one document."""
     if is_pdf(path):
-        return "pages", pdf_subjects(path, scheme, matcher)
+        return "pages", pdf_subjects(path, scheme, matcher, chunking)
     return "sections", page_subjects(path, chunker, scheme, matcher)
 
 
@@ -164,11 +171,11 @@ def apply_subjects(
     sidematter files changed."""
     matcher = scheme.matcher()
     _report_shared(matcher)
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     changed = 0
     try:
         for path in documents(folder, exclude):
-            key, subjects = _derived(path, chunker, scheme, matcher)
+            key, subjects = _derived(path, chunker, scheme, matcher, chunking)
             existing = read_sidematter(path).get(key)
             if key == "pages":
                 existing = page_entries(existing, str(path))
@@ -189,11 +196,11 @@ def stale_subjects(
 ) -> list[str]:
     """Documents whose stored subjects differ from those the scheme gives now."""
     matcher = scheme.matcher()
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     stale = []
     try:
         for path in documents(folder, exclude):
-            key, subjects = _derived(path, chunker, scheme, matcher)
+            key, subjects = _derived(path, chunker, scheme, matcher, chunking)
             wanted = {str(name): value for name, value in subjects.items()}
             if _stored(read_sidematter(path), key) != wanted:
                 stale.append(str(path.relative_to(folder)))

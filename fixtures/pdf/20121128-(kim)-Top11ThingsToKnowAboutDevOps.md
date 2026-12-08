@@ -3,7 +3,6 @@
 ## Page 1
 
 by Gene Kim, Founder of IT Revolution Press
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 presents
 Top 11 Things You Need 
 to Know About DevOps
@@ -27,7 +26,6 @@ ComputerWorld added Gene to the “40 Innovative IT People Under The
 Age Of 40” list, and was given the Outstanding Alumnus Award by the 
 Department of Computer Sciences at Purdue University for achievement 
 and leadership in the profession.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 3
 
@@ -43,7 +41,6 @@ Table of Contents
 9.My DevOps Favorite Pattern #1
 10.My DevOps Favorite Pattern #2
 11.My DevOps Favorite Pattern #3
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 4
 
@@ -69,7 +66,6 @@ technologies (e.g., Amazon Web Services).
 One of the DevOps Cookbook co-authors, John Willis, wrote a fantastic 
 piece on the “Convergence of DevOps” here:
 http://itrevolution.com/the-convergence-of-devops/
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 5
 
@@ -98,7 +94,6 @@ flow of work and local measurements of Development and IT Operations.
 John Willis and Damon Edwards (both DevOps Cookbook co-authors) write 
 extensively about this here:
 http://itrevolution.com/devops-culture-part-1/
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 6
 
@@ -118,7 +113,6 @@ successfully deploy features into production without causing chaos and
 disrupting other services, while quickly detecting and correcting incidents 
 when they occur.  This brings in the ITIL disciplines of service design, 
 incident and problem management.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 7
 
@@ -135,7 +129,6 @@ Operations.  However, DevOps also has a more holistic approach to
 systematic eradication of unplanned work, addressing principles of resilient 
 engineering, and the responsible management and reduction of technical 
 debt.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 8
 
@@ -164,7 +157,6 @@ feedback loops so necessary corrections can be continually made.
 The outcomes of the Second Way include understanding and responding to 
 all customers, internal and external, shortening and amplifying all feedback 
 loops, and embedding knowledge where we need it.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 9
 
@@ -179,7 +171,6 @@ that can help us retreat out of the danger zone when we’ve gone too far.
 The outcomes of the Third Way include allocating time for the improvement 
 of daily work, creating rituals that reward the team for taking risks, and 
 introducing faults into the system to increase resilience.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 10
 
@@ -210,7 +201,6 @@ defining the non-functional requirements that can be used across all
 projects.
 Patrick Debois, one of my “DevOps Cookbook” co-authors, wrote more 
 about this here.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 11
 
@@ -241,7 +231,6 @@ absolutely happening in area of deploy rates.  Organizations who are
 employing DevOps practices are out-performing our fastest high-performer 
 by orders of magnitude.  Accenture recently did a study about what Internet 
 companies are doing, and Amazon has gone on record stating that they’re 
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 12
 
@@ -270,7 +259,6 @@ they now do 165 experiments in the three months of tax season.
 Business result? Conversion rate of the website is up 50 percent. 
 Employee result? The folks just love it, because now their ideas can 
 make it to market.”
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 13
 
@@ -298,7 +286,6 @@ children will inherit.  The potential economic impact to productivity,
 standards of living, and prosperity almost makes this a moral imperative.
 However, there’s an even greater cost.  Working in most IT organizations is 
 often thankless and frustrating. People feel as if they’re trapped in an ever-
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 14
 
@@ -321,7 +308,6 @@ million IT workers by 2017.  We hope that "The Phoenix Project: A Novel
 About IT, DevOps, and Helping Your Business Win" can help the business 
 and IT gain a shared understanding of the problem, and that the "DevOps 
 Cookbook" can help people fix the problem.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 15
 
@@ -351,7 +337,6 @@ production processes.
 A genuine concern is that static code analysis tools take too long to run to 
 integrate into a continuous integration and testing process, often requiring 
 hours or even days to complete.  In these cases, infosec should designate 
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 16
 
@@ -378,7 +363,6 @@ recovery -- instead, it must be tested before code is deployed, because a
 production failure would generate a genuine security incident.
 We’ll be writing more about how we’re codifying the new patterns of QA 
 and infosec testing on the blog in the future.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 17
 
@@ -407,7 +391,6 @@ Instead of having IT Operations responsible for creating the specifications
 of the production environment, instead, they will build an automated 
 environment creation process.  This mechanism will create the production 
 environment, but also the environments for Dev and QA.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 18
 
@@ -422,7 +405,6 @@ long before production deployment.
 Ideally, the deployment mechanism we build is completely automated.  
 Tools that can be used include shell scripts, Puppet, Chef, Solaris 
 Jumpstart, Redhat Kickstart, Debian Preseed, etc.  
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 19
 
@@ -452,7 +434,6 @@ The goal is not to have IT Operations replaced by Development.  Instead,
 it’s to ensure that Development sees the downstream effects of their work 
 and changes, and has walked in the shoes of IT Operations enough to be 
 motivated to fix issues quickly to help with the achievement of global goals.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 20
 
@@ -481,7 +462,6 @@ Recognizing that certain software projects require unique environments
 that IT Operations doesn’t officially support, we can allow for exceptions 
 where these environments are allowed in production, but are supported by 
 someone outside of IT Operations (i.e., unsupported environments).
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 21
 
@@ -490,7 +470,6 @@ reduced production variance, fewer snowflakes in production, increased
 ability for IT Operations to reliably support and maintain, etc.) while 
 allowing for special cases that allow the nimbleness that business 
 sometimes requires.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com
 
 ## Page 22
 
@@ -518,4 +497,3 @@ relevant domains with a common sense of purpose and passion to help us
 achieve our goal and improve IT for generations to come.
 Visit the IT Revolution website to read our blog, download more 
 whitepapers and signup for our newsletter.
-The Top 11 Things You Need To Know About DevOps - v1.0 - www.itrevolution.com

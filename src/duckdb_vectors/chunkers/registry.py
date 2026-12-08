@@ -3,9 +3,11 @@
 A chunker string is either a bare name (``"markdown"``) or a ``name:variant``
 pair. Factories are registered by name; the variant (the part after the first
 colon) is passed through to the factory. The markdown chunker reads options
-from it, such as ``markdown:max_depth=5``, and the composite passes its own
-variant to the markdown chunker, so ``composite:max_depth=5`` cuts Markdown
-pages at H5 in a mixed folder.
+from it, such as ``markdown:max_depth=5``. The composite passes each option of
+its own variant to the chunker that declared it at registration, and the other
+options to the chunkers that declared none, so
+``composite:max_depth=5,drop_repeated_lines=false`` cuts Markdown pages at H5
+and keeps the running headers and footers of PDF pages in a mixed folder.
 
 Contributors add their own splitters by calling :func:`register_chunker` with a
 factory, keeping the core free of heavy dependencies.
@@ -14,19 +16,41 @@ factory, keeping the core free of heavy dependencies.
 from collections.abc import Callable
 
 from duckdb_vectors.chunkers.base import Chunker
+from duckdb_vectors.chunkers.pdf import PdfChunker
 
 ChunkerFactory = Callable[[str | None], Chunker]
 
 _REGISTRY: dict[str, ChunkerFactory] = {}
+_OPTIONS: dict[str, frozenset[str]] = {}
 
 
-def register_chunker(name: str, factory: ChunkerFactory) -> None:
+def register_chunker(
+    name: str, factory: ChunkerFactory, options: frozenset[str] | None = None
+) -> None:
     """Register a chunker factory under ``name``.
 
     The factory receives the variant string (the part after the first colon in
-    the chunker spec) or ``None`` when no variant is given.
+    the chunker spec) or ``None`` when no variant is given. ``options`` names
+    the variant keys the chunker reads, so that the composite gives it these
+    keys only; a chunker that declares none gets every key no other claims.
     """
     _REGISTRY[name] = factory
+    if options is None:
+        _OPTIONS.pop(name, None)
+    else:
+        _OPTIONS[name] = frozenset(options)
+
+
+def _variant_for(name: str, variant: str | None, claimed: frozenset[str]) -> str:
+    """The items of a composite variant that go to the chunker ``name``."""
+    items = [item for item in (variant or "").split(",") if item.strip()]
+
+    def key(item: str) -> str:
+        return item.partition("=")[0].strip()
+
+    if name in _OPTIONS:
+        return ",".join(item for item in items if key(item) in _OPTIONS[name])
+    return ",".join(item for item in items if key(item) not in claimed)
 
 
 def resolve_chunker(spec: str) -> Chunker:
@@ -49,10 +73,8 @@ def _markdown_factory(variant: str | None) -> Chunker:
     return MarkdownChunker.from_variant(variant)
 
 
-def _pdf_factory(variant: str | None) -> Chunker:  # variant: markdown options
-    from duckdb_vectors.chunkers.pdf import PdfChunker
-
-    return PdfChunker()
+def _pdf_factory(variant: str | None) -> Chunker:
+    return PdfChunker.from_variant(variant)
 
 
 def _composite_factory(variant: str | None) -> Chunker:
@@ -69,15 +91,17 @@ def _composite_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 
     members: list[FilesystemChunker] = []
+    claimed = frozenset().union(*_OPTIONS.values())
     for name in sorted(_REGISTRY):
         if name == "composite":
             continue
-        chunker = resolve_chunker(f"{name}:{variant}" if variant else name)
+        own = _variant_for(name, variant, claimed)
+        chunker = resolve_chunker(f"{name}:{own}" if own else name)
         if isinstance(chunker, FilesystemChunker):
             members.append(chunker)
     return CompositeChunker(members)
 
 
 register_chunker("markdown", _markdown_factory)
-register_chunker("pdf", _pdf_factory)
+register_chunker("pdf", _pdf_factory, options=PdfChunker.options)
 register_chunker("composite", _composite_factory)

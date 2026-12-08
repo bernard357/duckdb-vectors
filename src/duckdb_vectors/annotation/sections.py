@@ -27,6 +27,7 @@ sidematter: the front matter owns it, and it prevails at chunking.
 from pathlib import Path
 
 from duckdb_vectors.annotation.documents import (
+    markdown_chunker,
     pages,
     read_front_matter,
     split_front_matter,
@@ -161,7 +162,7 @@ def _stored(meta: dict) -> dict[str, dict[str, str]]:
 
 
 def _attributes_of(path: Path, chunking: dict | None) -> dict[str, dict[str, str]]:
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     try:
         return page_attributes(path.read_text(encoding="utf-8"), chunker)
     finally:

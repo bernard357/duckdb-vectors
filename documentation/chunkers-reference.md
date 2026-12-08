@@ -78,6 +78,27 @@ Each chunk is page-scoped: `metadata["page"]` carries the 1-based page number an
 
 A born-digital page carries an embedded text layer that is extracted directly. A scanned page has no usable text layer, so when a page's embedded text is shorter than the __min-chars threshold__ (default 16, tunable on the chunker) the page is rasterised and read with a local OCR engine. OCR runs __locally__ through `onnxruntime` — the same runtime `fastembed` already uses — so there is no cloud call on the indexing path. RapidOCR may fetch its ONNX models once on first real use; bake them into your build image to keep indexing self-contained.
 
+### Running headers and footers
+
+Many PDFs repeat a header or a footer on every page: a document title, a chapter name, a notice, a page number. The `pdf` chunker drops these lines before it cuts the pages into windows, so they are not embedded, not matched by keyword search and not returned with every result.
+
+A line is a candidate when it is among the first three or the last three lines of a page that carry text. Digits and spaces are ignored when lines are compared, so `Page 3 of 50` and `Page 4 of 50` are the same line. A candidate is dropped from every page where it sits at the edge when it is found on at least three pages and on at least half of the pages of the document, or half of its odd pages, or half of its even pages, for headers that alternate. A document of fewer than four pages is left as it is, and a line in the middle of a page is never dropped. The `duckdb_vectors.chunkers.pdf` logger names the lines dropped from each document, at the `INFO` level.
+
+The `annotate` command reads the pages of a PDF as `index` does, so its topics, concepts and contexts follow the same setting. To keep the lines, use one of these; a flag wins over the variable, which wins over the manifest:
+
+- the flag `--keep-repeated-lines` of `index` and `annotate`, and `--drop-repeated-lines` to drop them again for one run;
+- the environment variable `DUCKDB_VECTORS_DROP_REPEATED_LINES=false`, which takes `true` or `false`;
+- the `chunking` section of the [manifest](manifest-reference):
+
+```yaml
+chunking:
+  drop_repeated_lines: false
+```
+
+In code, pass `PdfChunker(drop_repeated_lines=False)`. Run `index` and `annotate` again after a change: the text of the pages changes.
+
+### Another OCR engine
+
 To use a different OCR engine, register your own chunker. For example, a Tesseract-backed variant through `pytesseract` is a drop-in alternative you can register yourself:
 
 ```python

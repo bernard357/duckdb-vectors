@@ -64,6 +64,7 @@ Deprecated: `duckdb-vectors init-skos [FOLDER]` writes a blank scheme with one e
 | `--suffix-field` | Field to embed after each chunk, in the same form. Repeat for several fields. |
 | `--bm25` / `--no-bm25` | Also match the projected fields in keyword search. |
 | `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
+| `--keep-repeated-lines` | Keep the running headers and footers of PDF pages. |
 | `--no-batch` | Embed online for one run, even with a `batch` section. |
 
 With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
@@ -84,6 +85,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `--check` | List the pages whose breadcrumbs, notes, concept subjects or topics are missing or stale, and, when contexts are in use, whose `crc` is, with no model call. Exit 1 if there are any. |
 | `--no-context` | Skip the section contexts and the model, even when `annotation.model` is set. Not with `--model` or `--from-pack`. |
 | `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
+| `--keep-repeated-lines` | As for `index`. |
 | `--from-pack PACK` | Apply the contexts of an earlier run, a `contexts.json` that may be gzipped, instead of calling the model. |
 | `--dry-run` | Write the contexts to `contexts.json` in the work folder only; without contexts, list the pages a run would change. |
 | `--force` | Ignore the page `crc` and write every page again. |

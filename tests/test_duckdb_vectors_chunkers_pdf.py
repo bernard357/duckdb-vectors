@@ -297,3 +297,85 @@ def test_pdf_without_a_sidematter_file_has_the_same_metadata(tmp_path):
         "local_pos": 0,
         "document": {"title": "report"},
     }
+
+
+# Repeated page lines (issue #116)
+
+
+def _write_lines(path: Path, pages: list[list[str]]) -> Path:
+    """Write pages that each carry several lines of embedded text."""
+    writer = PdfWriter()
+    for lines in pages:
+        _add_text_page(writer, "")
+        page = writer.pages[-1]
+        shown = " T* ".join(f"({line}) Tj" for line in lines)
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 12 Tf 14 TL 72 700 Td {shown} ET".encode("latin-1"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    with open(path, "wb") as handle:
+        writer.write(handle)
+    return path
+
+
+def _footed(tmp_path: Path) -> Path:
+    pages = [
+        [f"Body of page {n} about {word}", f"Acme notice - page {n}"]
+        for n, word in enumerate(["ant", "bee", "cat", "dog", "eel", "fox"], 1)
+    ]
+    return _write_lines(tmp_path / "footed.pdf", pages)
+
+
+def test_the_footer_is_dropped_from_the_chunks(tmp_path, caplog):
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    with caplog.at_level("INFO", logger="duckdb_vectors.chunkers.pdf"):
+        chunks = list(chunker.chunk_file(_footed(tmp_path)))
+    assert len(chunks) == 6
+    assert all("Acme notice" not in chunk.text for chunk in chunks)
+    assert "Body of page 4" in chunks[3].text
+    assert "Acme notice - page 1" in caplog.text
+
+
+def test_the_footer_is_kept_when_the_option_is_off(tmp_path):
+    chunker = PdfChunker(drop_repeated_lines=False)
+    chunker._engine = _StubEngine()
+    chunks = list(chunker.chunk_file(_footed(tmp_path)))
+    assert all("Acme notice" in chunk.text for chunk in chunks)
+
+
+def test_page_texts_read_the_pages_as_the_chunks(tmp_path):
+    pdf = _footed(tmp_path)
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    texts = chunker.page_texts(pdf)
+    chunks = list(chunker.chunk_file(pdf))
+    assert {c.metadata["page"]: c.text for c in chunks} == {
+        n: t.strip() for n, t in texts.items()
+    }
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pdf", True),
+        ("pdf:drop_repeated_lines=false", False),
+        ("pdf:drop_repeated_lines=true", True),
+    ],
+)
+def test_the_pdf_spec_sets_the_option(spec, expected):
+    chunker = resolve_chunker(spec)
+    assert isinstance(chunker, PdfChunker)
+    assert chunker.drop_repeated_lines is expected
+
+
+@pytest.mark.parametrize("spec", ["pdf:drop_repeated_lines=maybe", "pdf:colour=blue"])
+def test_a_wrong_pdf_option_fails(spec):
+    with pytest.raises(ValueError, match="pdf chunker option"):
+        resolve_chunker(spec)
+
+
+def test_the_composite_gives_each_option_to_its_chunker():
+    composite = resolve_chunker("composite:max_depth=5,drop_repeated_lines=false")
+    members = {type(member).__name__: member for member in composite._chunkers}
+    assert members["PdfChunker"].drop_repeated_lines is False
+    assert members["MarkdownChunker"]._max_depth == 5

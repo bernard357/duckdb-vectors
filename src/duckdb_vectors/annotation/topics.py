@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 from duckdb_vectors.annotation.documents import (
     documents,
     is_pdf,
+    markdown_chunker,
     pdf_page_texts,
     read_front_matter,
     write_sidematter,
@@ -294,10 +295,13 @@ def page_topics(
     return {key: value for key, value in derived.items() if key not in owned}
 
 
-def pdf_topics(path: Path, matcher: Matcher) -> dict[int, list[str]]:
+def pdf_topics(
+    path: Path, matcher: Matcher, chunking: dict | None = None
+) -> dict[int, list[str]]:
     """``{page_number: [topic, ...]}`` of one PDF; pages with none are left out."""
     found = {
-        number: matcher.find(text) for number, text in pdf_page_texts(path).items()
+        number: matcher.find(text)
+        for number, text in pdf_page_texts(path, chunking).items()
     }
     return {number: labels for number, labels in found.items() if labels}
 
@@ -333,10 +337,10 @@ def _stored(meta: dict, key: str) -> dict[str, list[str]]:
 
 
 def _derived(
-    path: Path, chunker: MarkdownChunker, matcher: Matcher
+    path: Path, chunker: MarkdownChunker, matcher: Matcher, chunking: dict | None
 ) -> tuple[str, dict]:
     if is_pdf(path):
-        return "pages", pdf_topics(path, matcher)
+        return "pages", pdf_topics(path, matcher, chunking)
     return "sections", page_topics(path, chunker, matcher)
 
 
@@ -349,11 +353,11 @@ def apply_topics(
     """Write the topics of every document of ``folder``; returns the files changed."""
     matcher = Matcher(topics)
     _report_shared(matcher)
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     changed = 0
     try:
         for path in documents(folder, exclude):
-            key, found = _derived(path, chunker, matcher)
+            key, found = _derived(path, chunker, matcher, chunking)
             existing = read_sidematter(path).get(key)
             if key == "pages":
                 existing = page_entries(existing, str(path))
@@ -374,11 +378,11 @@ def stale_topics(
 ) -> list[str]:
     """Documents whose stored topics differ from those the vocabulary gives now."""
     matcher = Matcher(topics)
-    chunker = MarkdownChunker(**(chunking or {}))
+    chunker = markdown_chunker(chunking)
     stale = []
     try:
         for path in documents(folder, exclude):
-            key, found = _derived(path, chunker, matcher)
+            key, found = _derived(path, chunker, matcher, chunking)
             wanted = {str(name): value for name, value in found.items()}
             if _stored(read_sidematter(path), key) != wanted:
                 stale.append(str(path.relative_to(folder)))

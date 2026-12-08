@@ -106,9 +106,14 @@ class FieldsConfig(_Strict):
 
 
 class ChunkingConfig(_Strict):
-    """The ``chunking`` section: how Markdown pages are cut into chunks."""
+    """The ``chunking`` section: how pages are cut into chunks.
+
+    ``max_depth`` applies to Markdown pages, ``drop_repeated_lines`` to PDF
+    pages, whose running headers and footers are dropped by default.
+    """
 
     max_depth: int = 3
+    drop_repeated_lines: bool = True
 
     @field_validator("max_depth")
     @classmethod
@@ -123,12 +128,18 @@ class ChunkingConfig(_Strict):
         Only the options that differ from the defaults are written, so the
         default section gives the plain ``composite`` spec.
         """
+        options = []
         if self.max_depth != 3:
-            return f"composite:max_depth={self.max_depth}"
-        return "composite"
+            options.append(f"max_depth={self.max_depth}")
+        if not self.drop_repeated_lines:
+            options.append("drop_repeated_lines=false")
+        return f"composite:{','.join(options)}" if options else "composite"
 
     def options(self) -> dict:
-        """The keyword arguments of ``MarkdownChunker`` for this section."""
+        """The keyword arguments of ``MarkdownChunker`` for this section.
+
+        ``drop_repeated_lines`` is left out: it is an option of PDF pages.
+        """
         return {"max_depth": self.max_depth}
 
 

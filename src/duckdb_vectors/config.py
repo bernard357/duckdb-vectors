@@ -25,6 +25,7 @@ DEFAULT_BACKEND = DEFAULT_EMBEDDINGS
 DEFAULT_LOCK_TIMEOUT = 10.0
 DEFAULT_TOP_K = 20
 _TRUE = {"1", "true", "yes", "on"}
+_FALSE = {"0", "false", "no", "off"}
 FIELD_KEYS = ("prefix_fields", "suffix_fields")
 
 # Each overridable key: its environment variables (first one wins, the others are
@@ -38,6 +39,11 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "prefix_fields": (("PREFIX_FIELDS",), "prefix.fields", []),
     "suffix_fields": (("SUFFIX_FIELDS",), "suffix.fields", []),
     "bm25": (("BM25",), "bm25", False),
+    "drop_repeated_lines": (
+        ("DROP_REPEATED_LINES",),
+        "chunking.drop_repeated_lines",
+        True,
+    ),
     "annotation_model": (("ANNOTATION_MODEL",), "annotation.model", None),
     "skos_scheme": (("SKOS_SCHEME",), "skos.scheme", None),
     "topics_scheme": (("TOPICS_SCHEME",), "topics.scheme", None),
@@ -79,6 +85,13 @@ def _coerce(key: str, raw: str) -> Any:
         return int(raw)
     if key == "bm25":
         return raw.strip().lower() in _TRUE
+    if key == "drop_repeated_lines":
+        value = raw.strip().lower()
+        if value not in _TRUE | _FALSE:
+            raise ValueError(
+                f"{ENV_PREFIX}DROP_REPEATED_LINES is {raw!r}: use true or false"
+            )
+        return value in _TRUE
     if key in FIELD_KEYS:
         return [f"{f.label}: {f.path}" for f in parse_tag_fields(raw)]
     return raw

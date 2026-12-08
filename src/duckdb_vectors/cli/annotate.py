@@ -6,6 +6,7 @@ import typer
 
 from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
+    DROP_REPEATED_LINES_OPTION,
     NO_BATCH_OPTION,
     OUTPUT_OPTION,
     SKOS_SCHEME_OPTION,
@@ -72,6 +73,7 @@ def annotate(
         "breadcrumbs, notes, concept subjects and topics.",
     ),
     skos_scheme: str | None = SKOS_SCHEME_OPTION,
+    drop_repeated_lines: bool | None = DROP_REPEATED_LINES_OPTION,
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
@@ -107,7 +109,11 @@ def annotate(
     contexts = not no_context and bool(
         resolve_setting("annotation_model", model, manifest).value
     )
-    options = chunking_of(ctx).options()
+    chunking = chunking_of(ctx, drop_repeated_lines)
+    options = {
+        **chunking.options(),
+        "drop_repeated_lines": chunking.drop_repeated_lines,
+    }
     if check:
         stale = set(annotation.stale_derived(folder, options, skip, scheme, topics))
         if contexts:
