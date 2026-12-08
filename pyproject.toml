@@ -222,6 +222,11 @@ markers = [
     "FR-059: requirement 59 of specs/110-annotations-federation/spec.md",
     "FR-060: requirement 60 of specs/110-annotations-federation/spec.md",
     "FR-061: requirement 61 of specs/110-annotations-federation/spec.md",
+    "FR-080: requirement 80 of specs/116-pdf-repeated-lines/spec.md",
+    "FR-081: requirement 81 of specs/116-pdf-repeated-lines/spec.md",
+    "FR-082: requirement 82 of specs/116-pdf-repeated-lines/spec.md",
+    "FR-083: requirement 83 of specs/116-pdf-repeated-lines/spec.md",
+    "FR-084: requirement 84 of specs/116-pdf-repeated-lines/spec.md",
 ]
 
 [tool.coverage.run]
