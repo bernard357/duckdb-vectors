@@ -53,14 +53,14 @@ The annotation skill, `skills/annotate-duckdb-vectors/`, runs the same steps and
 
 __It helped on every English corpus measured, and hurt on a French book with English contexts.__ The canonical figures, with their intervals and the registration of each test, are in the [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval). In summary, hybrid search, Pass@20, test split, context in the embedding and the keyword index against the same index without it:
 
-| Corpus | Embedders | Gain, range of the three | Decision |
+| Corpus | Embedders | Gain, range of the two | Decision |
 | --- | --- | --- | --- |
-| Engineering pages, private, context-dependent questions | potion-256, MiniLM-384, bge-small-384 | +0.071 to +0.088 | helps with all three |
-| Contracts and policies, LegalBench-RAG | same | +0.037 to +0.147 | helps with two |
-| SEC filings, FinanceBench | same | +0.050 to +0.242 | helps with two |
+| Engineering pages, private, context-dependent questions | potion-256, bge-small-384 | +0.074 to +0.088 | helps with both |
+| Contracts and policies, LegalBench-RAG | same | +0.037 to +0.121 | helps with bge-small-384 |
+| SEC filings, FinanceBench | same | +0.050 to +0.124 | helps with bge-small-384 |
 | Code, Anthropic cookbook | same | 33% to 62% less failure@20 | reproduces Anthropic's 35% to 49% |
 
-Seven of the nine registered tests help after a Holm correction. The two that do not are the default static model on the two public corpora, where the interval excludes zero but the p-value does not survive the correction.
+Four of these six tests help after a Holm correction over the nine registered tests; the results workbook says why a third embedder is left out. The two that do not are the default static model on the two public corpora, where the interval excludes zero but the p-value does not survive the correction.
 
 On a French book of 268,000 words, contexts written in English cost 0.030 to 0.034 of Pass@10 in hybrid search, as the [footnotes results](footnotes-results-workbook#do-contextual-tags-help-on-this-book) show. A context in the language of the page was not measured.
 

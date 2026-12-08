@@ -103,11 +103,11 @@ __Not measured as a first-class method.__ No campaign has scored a topics projec
 
 | Corpus | Native tags | Effect |
 | --- | --- | --- |
-| SEC filings, FinanceBench | Company, document type, period, sector | +0.105 and +0.127 with MiniLM-384 and bge-small-384; nothing with potion-256 |
-| Contracts and policies, LegalBench-RAG | Collection and document names | +0.055 to +0.141 |
-| Code, Anthropic cookbook | Repository, directory, extension | Nothing, and -0.095 for MiniLM-384 in vector search |
+| SEC filings, FinanceBench | Company, document type, period, sector | +0.127 with bge-small-384; nothing with potion-256 |
+| Contracts and policies, LegalBench-RAG | Collection and document names | +0.055 with potion-256, +0.141 with bge-small-384 |
+| Code, Anthropic cookbook | Repository, directory, extension | Nothing |
 
-The lesson carries over: a topic helps when it names what the questions ask about, and does nothing, or harm, when it names the form of a page. The campaign that will measure topics scores `topics.yaml` against the baseline on a reference set with a contextual stratum.
+The lesson carries over: a topic helps when it names what the questions ask about, and does nothing when it names the form of a page. The campaign that will measure topics scores `topics.yaml` against the baseline on a reference set with a contextual stratum.
 
 ## What does it cost?
 

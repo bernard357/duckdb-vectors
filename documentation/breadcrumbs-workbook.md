@@ -49,14 +49,14 @@ The repository ships the scenario `fixtures/scenarios/breadcrumbs.yaml`, and `br
 
 ## What gain can you expect?
 
-__Never measurably against, often for, and not often enough to become a default.__ The breadcrumbs were measured through their predecessor, the `section.headings` key, which held the same titles; the issue that renamed it changed the key, not the text. The canonical table, with all 96 tests, is in the [results workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help). In summary, hybrid search, Pass@20, test split, headings against no tag:
+__Never measurably against, often for, and not often enough to become a default.__ The breadcrumbs were measured through their predecessor, the `section.headings` key, which held the same titles; the issue that renamed it changed the key, not the text. The canonical table, with every test, is in the [results workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help). In summary, hybrid search, Pass@20, test split, headings against no tag:
 
-| Corpus | potion-256 | MiniLM-384 | bge-small-384 |
-| --- | --- | --- | --- |
-| Engineering pages, context-dependent questions | +0.055 * | +0.071 * | +0.056 * |
-| Contracts and policies, LegalBench-RAG | +0.066 * | +0.116 * | +0.140 * |
-| SEC filings, FinanceBench | +0.014 | +0.045 | +0.155 * |
-| Code, Anthropic cookbook | +0.040 | +0.032 | +0.010 |
+| Corpus | potion-256 | bge-small-384 |
+| --- | --- | --- |
+| Engineering pages, context-dependent questions | +0.055 * | +0.056 * |
+| Contracts and policies, LegalBench-RAG | +0.066 * | +0.140 * |
+| SEC filings, FinanceBench | +0.014 | +0.155 * |
+| Code, Anthropic cookbook | +0.040 | +0.010 |
 
 `*` marks a gain that survives the Holm correction over the 96 tests. Every point estimate is positive, and no interval lies below zero. The registered rule for a default asked for a counted gain on three corpora with two embedders: the headings reached three corpora with one embedder, and two with the others, so the default projection stays empty. The title alone gained +0.009 to +0.142, and the title with the headings +0.014 to +0.151, as the [free tags results](metainformation-results-workbook#decision) show.
 

@@ -44,7 +44,6 @@ Then score the baseline and the section tags with each embedding model, and prin
 
 ```shell
 $ for model in minishlab/potion-multilingual-128M \
-      sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
       BAAI/bge-small-en-v1.5; do
     make kb-evaluate KB=tmp/kb/anthropic/pages WORK=tmp/kb/anthropic \
       TAGS='context=context: $.retrieval.context' \
@@ -57,12 +56,11 @@ $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/anthropic/results/bar-
 The last command prints one row per model, with the baseline failure rate in hybrid search, then the gain in Pass@20 with its 95% interval, then the share of failures avoided. You should get the following:
 
 ```text
-| anthropic-codebases / MiniLM-384    | 248 | 0.235 | +0.136 [+0.095, +0.179] * | 58% |
 | anthropic-codebases / bge-small-384 | 248 | 0.124 | +0.070 [+0.040, +0.102] * | 56% |
 | anthropic-codebases / potion-256    | 248 | 0.199 | +0.065 [+0.029, +0.102] * | 33% |
 ```
 
-On a laptop, the pages and the tags take a few seconds, and the evaluation 87 seconds with potion, 111 seconds with MiniLM and 261 seconds with bge-small. The six figures of the comparison with Anthropic are 33%, 46% and 62% in vector search, and 33%, 58% and 56% in hybrid search.
+On a laptop, the pages and the tags take a few seconds, and the evaluation 87 seconds with potion and 261 seconds with bge-small. The four figures of the comparison with Anthropic are 33% and 62% in vector search, and 33% and 56% in hybrid search.
 
 ## Step 3: run LegalBench-RAG at no cost
 
@@ -78,17 +76,16 @@ $ make kb-evaluate KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
     KB_ARGS="--backend fastembed:BAAI/bge-small-en-v1.5"
 ```
 
-The split of the questions is frozen by page, and each result file records its digest under `split_digest`. You should find `3a12ea0599e4425b`, with 208 questions for development and 374 for test. If the digest differs, then your pages differ from ours, and the scores cannot be compared. Repeat the evaluation with the other two models, then run `benchmark_kb_analyze` on `tmp/kb/legalbench/results/*-test.json`. You should get the following:
+The split of the questions is frozen by page, and each result file records its digest under `split_digest`. You should find `3a12ea0599e4425b`, with 208 questions for development and 374 for test. If the digest differs, then your pages differ from ours, and the scores cannot be compared. Repeat the evaluation with potion, then run `benchmark_kb_analyze` on `tmp/kb/legalbench/results/*-test.json`. You should get the following:
 
 ```text
-| legalbench-rag-mini / MiniLM-384    | 374 | 0.384 | +0.147 [+0.101, +0.192] * | 38% |
 | legalbench-rag-mini / bge-small-384 | 374 | 0.286 | +0.121 [+0.081, +0.162] * | 42% |
 | legalbench-rag-mini / potion-256    | 374 | 0.417 | +0.037 [+0.000, +0.074] * |  9% |
 ```
 
-The evaluation takes about 3 minutes with potion, 8 minutes with MiniLM and 33 minutes with bge-small, for 7,199 chunks embedded twice.
+The evaluation takes about 3 minutes with potion and 33 minutes with bge-small, for 7,199 chunks embedded twice.
 
-Note that the script prints "helps" for potion here, while the published decision says that it does not pass. This is expected: run on one corpus, the script corrects for three tests, while the published decision corrects for all nine tests of the three corpora. Give it the result files of every corpus, and it applies the same correction.
+Note that the script prints "helps" for potion here, while the published decision says that it does not pass. This is expected: run on one corpus, the script corrects for two tests, while the published decision corrects for the nine registered tests of three corpora and three embedders. The [results workbook](tagged-retrieval-results-workbook) says why the third embedder is left out.
 
 ## Step 4: run FinanceBench with section tags written in batch
 
@@ -121,7 +118,7 @@ To apply the same measurement to your own pages, follow the [evaluation procedur
 - Code: measured at release v261119, reproduced from release v261127, with the curation scripts in `scripts/kb_*.py`. The method, the pre-registration and the results are recorded in [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65).
 - Data: Anthropic's cookbook at commit `ce8b2629`, MIT. LegalBench-RAG subsets privacy_qa, contractnli and cuad, 194 questions each; code MIT, data CC BY 4.0 and MIT. FinanceBench open sample at commit `cc39aeb4`, CC BY-NC 4.0. The [benchmark README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md) has the sources and licences.
 - Splits, frozen by page: engineering pages `b0389e706464bead`, LegalBench-RAG `3a12ea0599e4425b`, FinanceBench `a67fb18cc0c6ca02`, code set `da768fde2106de04`.
-- Embedding models through fastembed: `minishlab/potion-multilingual-128M`, `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` and `BAAI/bge-small-en-v1.5`.
+- Embedding models through fastembed: `minishlab/potion-multilingual-128M` and `BAAI/bge-small-en-v1.5`. A third model of the runs reads 128 tokens of each chunk, and its results are left out.
 - Section tags, questions, page tags and judgements: `eu.anthropic.claude-haiku-4-5-20251001-v1:0` on Amazon Bedrock, temperature 0.
 - Prompts, versioned in `fixtures/prompts/`: `contextual-header.v1`, Anthropic's prompt; `query-local.v1`; `query-contextual.v1`; `relevance-judge.v1`; `schema-discovery.v2`; `tagging.v2`.
 

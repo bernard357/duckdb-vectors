@@ -132,18 +132,18 @@ Then replay your failing questions with `duckdb-vectors search`, and compare the
 
 ## What gain can you expect?
 
-Two measurements, both with no model call at indexing time. The headings were measured as one line joined with `>`, the projection that `breadcrumbs` replaced. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder MiniLM-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
+Two measurements, both with no model call at indexing time. The headings were measured as one line joined with `>`, the projection that `breadcrumbs` replaced. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder bge-small-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
 
 | Corpus (test questions) | Baseline Pass@20 | Title | Headings |
 | --- | --- | --- | --- |
-| Engineering pages, private (180) | 0.655 | +0.061 * | +0.071 * |
-| Contracts and policies, LegalBench-RAG (374) | 0.616 | +0.100 * | +0.116 * |
-| SEC filings, FinanceBench (110) | 0.262 | +0.041 | +0.045 |
-| Code, Anthropic cookbook (162) | 0.768 | +0.043 | +0.032 |
+| Engineering pages, private (180) | 0.746 | +0.045 * | +0.056 * |
+| Contracts and policies, LegalBench-RAG (374) | 0.714 | +0.142 * | +0.140 * |
+| SEC filings, FinanceBench (110) | 0.380 | +0.132 * | +0.155 * |
+| Code, Anthropic cookbook (162) | 0.898 | +0.017 | +0.010 |
 
-Native page tags written by people did better when they named what the questions ask for. On contracts, the collection and the document name gained +0.055 to +0.141. On SEC filings, the company, the type, the period and the sector gained +0.105 and +0.127 for two of the three embedders, and nothing for the default static model.
+Native page tags written by people did better when they named what the questions ask for. On contracts, the collection and the document name gained +0.055 with the default static model and +0.141 with bge-small-384. On SEC filings, the company, the type, the period and the sector gained +0.127 with bge-small-384, and nothing with the default static model.
 
-Title and headings are positive for every embedder on every corpus, and none of the 96 intervals lies below zero. On the two small sets, the intervals are too wide for most gains to count. At the end of the day, no tag set is good enough to become a default, and `prefix_fields` stays empty until you set it. We recommend title and headings as a cheap first try when a corpus has no other metadata, and the metadata that people name in their questions as the better one.
+Title and headings are positive for both embedders on every corpus, and none of their intervals lies below zero. On the two small sets, the intervals are too wide for most gains to count. At the end of the day, no tag set is good enough to become a default, and `prefix_fields` stays empty until you set it. We recommend title and headings as a cheap first try when a corpus has no other metadata, and the metadata that people name in their questions as the better one.
 
 Embedding the texts takes at most 12% longer with the default static model for these tag sets. A sentence written by a model takes 17% to 21% longer, as the next layer shows.
 
