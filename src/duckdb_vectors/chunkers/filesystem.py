@@ -165,7 +165,7 @@ class FilesystemChunker:
                     reserve(
                         chunk.metadata,
                         DOCUMENT_KEY,
-                        {"path": str(Path(source).with_suffix(""))},
+                        {"path": Path(source).with_suffix("").as_posix()},
                     )
                     chunk.chunk_id = self._chunk_id(source, chunk)
                     yield chunk

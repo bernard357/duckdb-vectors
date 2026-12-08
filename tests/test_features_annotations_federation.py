@@ -73,18 +73,19 @@ def _names(value: str) -> list[str]:
 
 def _files(folder: Path) -> dict[str, bytes]:
     return {
-        str(path.relative_to(folder)): path.read_bytes()
+        path.relative_to(folder).as_posix(): path.read_bytes()
         for path in sorted(folder.rglob("*"))
         if path.is_file()
     }
 
 
 def _expand(world: dict, text: str) -> str:
+    """Fill the paths of a command line with ``/``, which ``shlex`` keeps on Windows."""
     return text.format(
-        kb=world["kb"],
-        reference=REFERENCE,
-        results=world["tmp"] / "results",
-        root=ROOT,
+        kb=world["kb"].as_posix(),
+        reference=REFERENCE.as_posix(),
+        results=(world["tmp"] / "results").as_posix(),
+        root=ROOT.as_posix(),
     )
 
 
@@ -204,7 +205,8 @@ def output_says(world: dict, text: str) -> None:
 
 @then(parsers.re(r'the file "(?P<name>[^"]+)" equals "(?P<expected>[^"]+)"$'))
 def file_equals(world: dict, name: str, expected: str) -> None:
-    assert (world["kb"] / name).read_text() == (ROOT / expected).read_text()
+    actual = (world["kb"] / name).read_text(encoding="utf-8")
+    assert actual == (ROOT / expected).read_text(encoding="utf-8")
 
 
 @then(parsers.re(r'the file "(?P<name>[^"]+)" is unchanged$'))
@@ -320,7 +322,7 @@ def chunks_read_as(world: dict, folder: str, field: str, expected: str) -> None:
 
 @then("the questions of the work folder keep the split of the reference set")
 def split_kept(world: dict) -> None:
-    validation = json.loads((_work(world) / "validation.json").read_text())
+    validation = json.loads((_work(world) / "validation.json").read_text("utf-8"))
     expected = {q.id: q.split for q in load_reference_set(REFERENCE).questions}
     assert {item["id"]: item["split"] for item in validation["items"]} == expected
 
@@ -334,11 +336,11 @@ def same_digest(world: dict, name: str) -> None:
 @when("the split of the work folder is removed")
 def remove_split(world: dict) -> None:
     path = _work(world) / "validation.json"
-    validation = json.loads(path.read_text())
+    validation = json.loads(path.read_text("utf-8"))
     validation.pop("split", None)
     for item in validation["items"]:
         item.pop("split", None)
-    path.write_text(json.dumps(validation))
+    path.write_text(json.dumps(validation), "utf-8")
 
 
 @given("the reference set of the fixture")
@@ -432,14 +434,14 @@ def embedder_scenario(world: dict, name: str, model: str) -> None:
 def run_campaign(world: dict) -> None:
     run_command(
         world,
-        f"evaluate-campaign --reference-set {REFERENCE} --scenarios "
-        f"{_scenarios(world)} --split all --results {{results}} --index-dir "
-        f"{world['tmp'] / 'indexes'}",
+        f"evaluate-campaign --reference-set {REFERENCE.as_posix()} --scenarios "
+        f"{_scenarios(world).as_posix()} --split all --results {{results}} "
+        f"--index-dir {(world['tmp'] / 'indexes').as_posix()}",
     )
 
 
 def _campaign(world: dict) -> dict:
-    return json.loads((world["tmp"] / "results" / "campaign.json").read_text())
+    return json.loads((world["tmp"] / "results" / "campaign.json").read_text("utf-8"))
 
 
 @then(

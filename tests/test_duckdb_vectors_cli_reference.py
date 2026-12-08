@@ -1,6 +1,7 @@
 """import-reference-set and export-reference-set: a portable, checked file."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -30,10 +31,15 @@ def run(*args):
     return runner.invoke(app, [*args])
 
 
+def flat(output: str) -> str:
+    """The words of an error panel, whatever its width and the length of its paths."""
+    return " ".join(re.sub("[\u2500-\u257f]", " ", output).split())
+
+
 def test_import_then_export_round_trips(work, tmp_path):
     imported = run("import-reference-set", str(REFERENCE), "--work", str(work))
     assert imported.exit_code == 0, imported.output
-    validation = json.loads((work / "validation.json").read_text())
+    validation = json.loads((work / "validation.json").read_text(encoding="utf-8"))
     assert {item["split"] for item in validation["items"]} == {"dev", "test"}
     target = tmp_path / "out.yaml"
     exported = run(
@@ -45,7 +51,7 @@ def test_import_then_export_round_trips(work, tmp_path):
 
 def test_the_frozen_split_is_kept(work):
     run("import-reference-set", str(REFERENCE), "--work", str(work))
-    validation = json.loads((work / "validation.json").read_text())
+    validation = json.loads((work / "validation.json").read_text(encoding="utf-8"))
     expected = {q.id: q.split for q in load_reference_set(REFERENCE).questions}
     assert {item["id"]: item["split"] for item in validation["items"]} == expected
     assert validation["split"]["digest"]
@@ -60,11 +66,11 @@ def test_nothing_is_replaced_without_force(work, tmp_path):
     forced = run("import-reference-set", str(REFERENCE), "--work", str(work), "--force")
     assert forced.exit_code == 0
     target = tmp_path / "out.yaml"
-    target.write_text("keep me")
+    target.write_text("keep me", encoding="utf-8")
     refused = run(
         "export-reference-set", str(target), "--licence", "MIT", "--work", str(work)
     )
-    assert refused.exit_code == 1 and target.read_text() == "keep me"
+    assert refused.exit_code == 1 and target.read_text(encoding="utf-8") == "keep me"
     assert (
         run(
             "export-reference-set",
@@ -80,13 +86,13 @@ def test_nothing_is_replaced_without_force(work, tmp_path):
 
 
 def test_a_malformed_set_is_refused(work, tmp_path):
-    data = yaml.safe_load(REFERENCE.read_text())
+    data = yaml.safe_load(REFERENCE.read_text(encoding="utf-8"))
     data["questions"][0]["valid"] = None
     broken = tmp_path / "broken.yaml"
-    broken.write_text(yaml.safe_dump(data))
+    broken.write_text(yaml.safe_dump(data), encoding="utf-8")
     result = run("import-reference-set", str(broken), "--work", str(work))
     assert result.exit_code == 2
-    assert "not rated" in result.output
+    assert "not rated" in flat(result.output)
     assert not (work / "validation.json").exists()
 
 
@@ -109,7 +115,7 @@ def pages(tmp_path):
     folder = tmp_path / "tagged"
     shutil.copytree(TAGGED, folder)
     (folder / ".duckdb-vectors.yaml").write_text(
-        "version: 1\nembeddings: local:hashing\n"
+        "version: 1\nembeddings: local:hashing\n", encoding="utf-8"
     )
     return folder
 
@@ -132,7 +138,9 @@ def test_a_fresh_file_passes_the_check(pages):
 
 def test_an_edited_page_makes_its_questions_stale(pages):
     page = pages / "refund-policy.md"
-    page.write_text(page.read_text().replace("30 days", "31 days"))
+    page.write_text(
+        page.read_text(encoding="utf-8").replace("30 days", "31 days"), encoding="utf-8"
+    )
     (pages / "rotate-keys.md").unlink()
     result = check(pages)
     assert result.exit_code == 1

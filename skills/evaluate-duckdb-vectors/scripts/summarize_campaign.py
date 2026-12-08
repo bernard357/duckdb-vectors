@@ -12,6 +12,7 @@ Exit 1 when the folder holds no campaign.json.
 """
 
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
@@ -28,6 +29,10 @@ def verdict(row: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, help="The campaign folder.")
     parser.add_argument("--stratum", help="Also print this stratum's gains.")

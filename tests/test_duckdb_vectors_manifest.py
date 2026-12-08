@@ -101,12 +101,13 @@ def test_variables_default_and_escape(tmp_path):
         "pages: ${WHERE}\n"
         "database: ${DB:-fallback.duckdb}\n"
         "work: $${literal}\n"
-        "prefix:\n  fields: ['context: $.retrieval.context']\n"
+        "prefix:\n  fields: ['context: $.retrieval.context']\n",
+        encoding="utf-8",
     )
     manifest = load_manifest(file, env={"WHERE": "docs"})
-    assert manifest.pages.endswith("/docs")
-    assert manifest.database.endswith("/fallback.duckdb")
-    assert manifest.work.endswith("/${literal}")
+    assert Path(manifest.pages).name == "docs"
+    assert Path(manifest.database).name == "fallback.duckdb"
+    assert Path(manifest.work).name == "${literal}"
     assert manifest.prefix.fields == ["context: $.retrieval.context"]
 
 

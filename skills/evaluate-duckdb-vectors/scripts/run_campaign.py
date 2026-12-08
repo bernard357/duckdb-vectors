@@ -13,6 +13,7 @@ Exit 1 when a check fails, else the exit status of the command.
 """
 
 import argparse
+import io
 import subprocess
 import sys
 from pathlib import Path
@@ -75,6 +76,10 @@ def check(args: argparse.Namespace) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reference-set", type=Path, required=True)
     parser.add_argument("--scenarios", type=Path, required=True)

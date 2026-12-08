@@ -18,6 +18,7 @@ Exit 0 when clean, 1 on a problem (stale page, collision, text past the window),
 """
 
 import argparse
+import io
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -59,6 +60,10 @@ def collisions(path: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "manifest", nargs="?", default=".", help="Manifest, or its folder."

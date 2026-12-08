@@ -123,7 +123,7 @@ def profile_paths(paths: list[Path]) -> Profile:
     for path in paths:
         if path.is_dir():
             files.extend(
-                (f, str(f.relative_to(path))) for f in sorted(path.rglob("*.md"))
+                (f, f.relative_to(path).as_posix()) for f in sorted(path.rglob("*.md"))
             )
         else:
             files.append((path, path.name))

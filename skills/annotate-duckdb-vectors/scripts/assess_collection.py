@@ -13,6 +13,7 @@ are written, 1 when nothing was written or a curated file would be replaced.
 """
 
 import argparse
+import io
 import sys
 from pathlib import Path
 
@@ -66,6 +67,10 @@ def write(target: Path, text: str, pages: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pages", type=Path, help="Folder of Markdown pages.")
     parser.add_argument("--topics", action="store_true", help="Propose topics.")

@@ -60,13 +60,18 @@ def test_llms_txt_check_passes_on_the_committed_fixture() -> None:
 
 
 def test_llms_txt_check_fails_when_the_file_is_stale(site: Path) -> None:
-    (site / "public" / "llms.txt").write_text("stale\n")
+    (site / "public" / "llms.txt").write_text("stale\n", encoding="utf-8")
     assert docs_llms_txt.main(["--root", str(site), "--check"]) == 1
 
 
 def test_llms_txt_check_fails_when_a_description_changes(site: Path) -> None:
     page = site / "connect-guide.md"
-    page.write_text(page.read_text().replace("Connect an agent", "Plug in an agent"))
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "Connect an agent", "Plug in an agent"
+        ),
+        encoding="utf-8",
+    )
     assert docs_llms_txt.main(["--root", str(site), "--check"]) == 1
 
 
@@ -82,19 +87,23 @@ def test_structure_passes_on_the_valid_site() -> None:
 
 def test_structure_reports_a_page_missing_from_the_sidebar(site: Path) -> None:
     (site / "orphan-guide.md").write_text(
-        '---\ndescription: "Orphan."\n---\n# Orphan\n## Next steps\n'
+        '---\ndescription: "Orphan."\n---\n# Orphan\n## Next steps\n', encoding="utf-8"
     )
     problems = docs_structure_check.check_structure(site)
     assert problems == ["orphan-guide.md: not in the sidebar"]
 
 
 def test_structure_skips_fragments_and_redirect_stubs(site: Path) -> None:
-    (site / "_include-other.md").write_text("Fragment without description.\n")
+    (site / "_include-other.md").write_text(
+        "Fragment without description.\n", encoding="utf-8"
+    )
     assert docs_structure_check.check_structure(site) == []
 
 
 def test_structure_reports_a_missing_description(site: Path) -> None:
-    (site / "connect-guide.md").write_text("# Connect to an agent\n## Next steps\n")
+    (site / "connect-guide.md").write_text(
+        "# Connect to an agent\n## Next steps\n", encoding="utf-8"
+    )
     problems = docs_structure_check.check_structure(site)
     assert problems == ["connect-guide.md: no description in the front matter"]
 
@@ -113,7 +122,9 @@ def test_structure_reports_a_page_over_its_budget(
     site: Path, name: str, limit: int
 ) -> None:
     page = site / name
-    page.write_text(page.read_text() + "word " * (limit + 1))
+    page.write_text(
+        page.read_text(encoding="utf-8") + "word " * (limit + 1), encoding="utf-8"
+    )
     problems = docs_structure_check.check_structure(site)
     assert len(problems) == 1
     assert problems[0].startswith(f"{name}: ")
@@ -122,19 +133,19 @@ def test_structure_reports_a_page_over_its_budget(
 
 def test_structure_accepts_a_page_at_its_budget(site: Path) -> None:
     page = site / "connect-guide.md"
-    page.write_text(page.read_text() + "word " * 2400)
+    page.write_text(page.read_text(encoding="utf-8") + "word " * 2400, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
 def test_structure_honours_the_budget_override(site: Path) -> None:
     page = site / "connect-guide.md"
-    text = page.read_text().replace("---\n#", "budget: 4000\n---\n#", 1)
-    page.write_text(text + "word " * 3000)
+    text = page.read_text(encoding="utf-8").replace("---\n#", "budget: 4000\n---\n#", 1)
+    page.write_text(text + "word " * 3000, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
 def test_structure_counts_the_words_of_includes(site: Path) -> None:
-    (site / "_include-step.md").write_text("word " * 1300)
+    (site / "_include-step.md").write_text("word " * 1300, encoding="utf-8")
     problems = docs_structure_check.check_structure(site)
     assert problems == ["first-tutorial.md: 1316 words, over the budget of 1200"]
 
@@ -147,7 +158,9 @@ def write_connect(site: Path, body: str) -> None:
         '---\ndescription: "Connect an agent to the mini site."\n---\n'
         "# Connect to an agent\n"
     )
-    (site / "connect-guide.md").write_text(head + body + "\n## Next steps\n")
+    (site / "connect-guide.md").write_text(
+        head + body + "\n## Next steps\n", encoding="utf-8"
+    )
 
 
 def test_structure_reports_a_table_of_contents_in_the_body(site: Path) -> None:
@@ -175,7 +188,7 @@ def test_structure_skips_the_table_of_contents_of_a_redirect_stub(
     site: Path,
 ) -> None:
     stub = site / "old-procedure.md"
-    stub.write_text(stub.read_text() + TOC)
+    stub.write_text(stub.read_text(encoding="utf-8") + TOC, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
@@ -203,7 +216,7 @@ def test_link_check_exit_code(name: str, code: int) -> None:
 
 def write_guide(site: Path, body: str, h1: str = "Connect to an agent") -> None:
     head = f'---\ndescription: "Connect an agent to the mini site."\n---\n# {h1}\n'
-    (site / "connect-guide.md").write_text(head + body)
+    (site / "connect-guide.md").write_text(head + body, encoding="utf-8")
 
 
 def test_structure_reports_a_step_heading_with_a_dash(site: Path) -> None:
@@ -232,7 +245,10 @@ def test_structure_reports_a_missing_closing_section(
     site: Path, name: str, closing: str
 ) -> None:
     page = site / name
-    page.write_text(page.read_text().replace(f"## {closing}", "## Follow-up"))
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(f"## {closing}", "## Follow-up"),
+        encoding="utf-8",
+    )
     problems = docs_structure_check.check_structure(site)
     assert problems == [
         f"{name}: the last section is 'Follow-up', expected '{closing}'"
@@ -241,14 +257,15 @@ def test_structure_reports_a_missing_closing_section(
 
 def test_structure_expects_see_also_on_a_reference(site: Path) -> None:
     (site / "cli-reference.md").write_text(
-        '---\ndescription: "The CLI."\n---\n# CLI\n## Next steps\n'
+        '---\ndescription: "The CLI."\n---\n# CLI\n## Next steps\n', encoding="utf-8"
     )
     sidebar = site / ".vitepress" / "sidebar.json"
     sidebar.write_text(
-        sidebar.read_text().replace(
+        sidebar.read_text(encoding="utf-8").replace(
             '{ "text": "Source"',
             '{ "text": "CLI", "link": "/cli-reference" },\n      { "text": "Source"',
-        )
+        ),
+        encoding="utf-8",
     )
     problems = docs_structure_check.check_structure(site)
     assert problems == [
@@ -272,7 +289,7 @@ def test_structure_accepts_a_declared_sidebar_label(site: Path) -> None:
         '---\ndescription: "Connect an agent."\nsidebar_label: Connect to an agent\n'
         "---\n# Connect your agent to the mini site\n## Next steps\n"
     )
-    (site / "connect-guide.md").write_text(head)
+    (site / "connect-guide.md").write_text(head, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
@@ -281,10 +298,11 @@ def test_structure_compares_the_h1_with_the_label_without_its_badge(
 ) -> None:
     sidebar = site / ".vitepress" / "sidebar.json"
     sidebar.write_text(
-        sidebar.read_text().replace(
+        sidebar.read_text(encoding="utf-8").replace(
             "Connect to an agent",
             'Connect to an agent <span class=\\"VPBadge\\">New</span>',
-        )
+        ),
+        encoding="utf-8",
     )
     assert docs_structure_check.check_structure(site) == []
 
@@ -302,7 +320,7 @@ def test_structure_reports_a_stub_section(site: Path) -> None:
 
 def test_structure_accepts_stub_sections_on_a_redirect_page(site: Path) -> None:
     stub = site / "old-procedure.md"
-    stub.write_text(stub.read_text() + STUB)
+    stub.write_text(stub.read_text(encoding="utf-8") + STUB, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
@@ -316,7 +334,7 @@ def test_structure_accepts_a_moved_to_sentence_inside_a_real_section(
 
 def write_redirects(tmp_path: Path, mapping: dict[str, str]) -> Path:
     path = tmp_path / "redirects.json"
-    path.write_text(json.dumps(mapping))
+    path.write_text(json.dumps(mapping), encoding="utf-8")
     return path
 
 

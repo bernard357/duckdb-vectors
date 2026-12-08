@@ -14,6 +14,7 @@ method is unknown or a manifest does not load.
 """
 
 import argparse
+import io
 import sys
 from pathlib import Path
 
@@ -75,6 +76,10 @@ def scenario(name: str, methods: list[str], placed: dict, bm25: bool) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--method",

@@ -13,6 +13,7 @@ Exit 0 when the set is usable, 1 on a rejection or a dangling page.
 """
 
 import argparse
+import io
 import sys
 from collections import Counter
 from pathlib import Path
@@ -26,6 +27,10 @@ def page_of(chunk: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # UTF-8 on a pipe of any code page, such as cp1252 on Windows (#111)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("file", type=Path, help="The reference set (YAML).")
     parser.add_argument("--pages", type=Path, help="Check the evidence pages here.")

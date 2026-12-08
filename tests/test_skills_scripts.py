@@ -1,5 +1,6 @@
 """The scripts of the annotate and evaluate skills, run as an agent runs them."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -46,7 +47,7 @@ def tagged(tmp_path):
     folder = tmp_path / "tagged"
     shutil.copytree(FIXTURES / "tagged", folder)
     (folder / ".duckdb-vectors.yaml").write_text(
-        "version: 1\nembeddings: local:hashing\n"
+        "version: 1\nembeddings: local:hashing\n", encoding="utf-8"
     )
     return folder
 
@@ -57,16 +58,20 @@ def test_assess_collection_writes_proposals_and_never_a_curated_file(tmp_path):
         ANNOTATE / "assess_collection.py", FIXTURES / "assessment", "--out", out
     )
     assert done.returncode == 0, done.stderr
-    expected = (FIXTURES / "assessment" / "expected.topics.yaml").read_text()
-    assert (out / ".topics.yaml").read_text() == expected
+    expected = (FIXTURES / "assessment" / "expected.topics.yaml").read_text(
+        encoding="utf-8"
+    )
+    assert (out / ".topics.yaml").read_text(encoding="utf-8") == expected
     assert (out / ".skos.ttl").is_file()
-    assert "Pages that match no candidate" in (out / "coverage.md").read_text()
+    assert "Pages that match no candidate" in (out / "coverage.md").read_text(
+        encoding="utf-8"
+    )
     pages = tmp_path / "pages"
     shutil.copytree(FIXTURES / "topics" / "pages", pages)
-    before = (pages / ".topics.yaml").read_text()
+    before = (pages / ".topics.yaml").read_text(encoding="utf-8")
     done = script(ANNOTATE / "assess_collection.py", pages, "--topics", "--out", pages)
     assert done.returncode == 1 and "refused" in done.stdout
-    assert (pages / ".topics.yaml").read_text() == before
+    assert (pages / ".topics.yaml").read_text(encoding="utf-8") == before
 
 
 def test_inspect_annotations_passes_then_finds_a_stale_page(topics):
@@ -74,7 +79,10 @@ def test_inspect_annotations_passes_then_finds_a_stale_page(topics):
     assert done.returncode == 0, done.stdout + done.stderr
     assert "| topics | 4 | 100% |" in done.stdout
     page = topics / "pages" / "shipping.md"
-    page.write_text(page.read_text() + "\n## Insure a parcel\n\nAsk the carrier.\n")
+    page.write_text(
+        page.read_text(encoding="utf-8") + "\n## Insure a parcel\n\nAsk the carrier.\n",
+        encoding="utf-8",
+    )
     done = script(ANNOTATE / "inspect_annotations.py", topics)
     assert done.returncode == 1
     assert "shipping.md: stale" in done.stdout
@@ -86,7 +94,7 @@ def test_write_scenarios_writes_valid_manifests_once(tmp_path):
     done = script(ANNOTATE / "write_scenarios.py", *args)
     assert done.returncode == 0, done.stdout + done.stderr
     assert sorted(p.name for p in out.iterdir()) == ["context.yaml", "topics.yaml"]
-    assert "topics: $.topics[*]" in (out / "topics.yaml").read_text()
+    assert "topics: $.topics[*]" in (out / "topics.yaml").read_text(encoding="utf-8")
     assert "evaluate-campaign" in done.stdout
     assert script(ANNOTATE / "write_scenarios.py", *args).returncode == 1
 
@@ -98,7 +106,10 @@ def test_validate_reference_set_accepts_the_fixture_and_rejects_a_broken_set(
     assert done.returncode == 0, done.stdout
     assert "digest: ddec5195" in done.stdout
     broken = tmp_path / "broken.yaml"
-    broken.write_text(REFERENCE.read_text().replace("valid: true", "valid:", 1))
+    broken.write_text(
+        REFERENCE.read_text(encoding="utf-8").replace("valid: true", "valid:", 1),
+        encoding="utf-8",
+    )
     done = script(EVALUATE / "validate_reference_set.py", broken)
     assert done.returncode == 1 and "not rated" in done.stdout
     done = script(
@@ -125,7 +136,7 @@ def test_run_campaign_checks_then_runs_and_summarize_prints_every_row(tagged, tm
     assert "| title | hybrid |" in done.stdout
     assert "## Provenance" in done.stdout and "ddec5195" in done.stdout
     (scenarios / "other.yaml").write_text(
-        "version: 1\nembeddings: local:other\nbm25: true\n"
+        "version: 1\nembeddings: local:other\nbm25: true\n", encoding="utf-8"
     )
     done = script(EVALUATE / "run_campaign.py", *common, "--check-only")
     assert done.returncode == 1 and "embeddings" in done.stdout
@@ -161,3 +172,15 @@ def test_the_two_skills_have_six_scripts():
         "summarize_campaign.py",
         "validate_reference_set.py",
     ]
+
+
+def test_inspect_annotations_writes_utf_8_to_a_pipe_of_another_code_page(topics):
+    """A pipe on Windows takes the code page of the system, cp1252 for one (#111)."""
+    done = subprocess.run(
+        [sys.executable, str(ANNOTATE / "inspect_annotations.py"), str(topics)],
+        capture_output=True,
+        check=False,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
+    assert "Longest text \u2248" in done.stdout.decode("utf-8")
