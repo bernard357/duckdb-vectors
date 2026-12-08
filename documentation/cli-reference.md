@@ -36,8 +36,12 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 ## Commands
 ### init
 `duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `prefix.fields` and `suffix.fields` filled with the reserved keys found in existing sidematter files (`breadcrumbs` and `retrieval.context` before the text, `notes` after it) and `bm25: true` when any is found, a commented `annotation` block with the attributes of each provider, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
+### assess-skos
+`duckdb-vectors assess-skos [FOLDER]` proposes the SKOS concept scheme of a collection from its pages: `FOLDER`, else the pages of the manifest, else the current folder. Candidates come from the front matter, the page titles, the headings, the bold terms and the link texts, with the pages each one covers; case variants fold into the label and plural variants into aliases, and `broader` comes from the heading hierarchy. The proposal is deterministic, calls no model, and is bounded to 20 concepts of depth three. It writes `.skos.ttl` and its policy `.skos.yaml` at the root of the pages and adds `skos.scheme` to the manifest. When either file exists, it prints the proposal, writes nothing and exits 1; `--force` replaces them, `--dry-run` only prints. `--check` checks the scheme in use against its policy instead, and exits 1 on a finding. `--name` sets the namespace `urn:local:<name>:`. It needs the `skos` extra; the [SKOS procedure](organize-concepts-with-skos-procedure) shows the whole path.
+### assess-topics
+`duckdb-vectors assess-topics [FOLDER]` proposes the topic vocabulary of a collection, `.topics.yaml`, the same way, as a flat list bounded by `--max-topics` (20 by default), and adds `topics.scheme` to the manifest. A curated file is never replaced without `--force`; `--dry-run` only prints. `--check` validates the vocabulary in use: identifiers, unique labels, aliases that do not repeat a label, non-empty descriptions, the cap, and page `topics` that the vocabulary does not define. It exits 1 on a finding.
 ### init-skos
-`duckdb-vectors init-skos [FOLDER]` writes a SKOS concept scheme, `skos.ttl`, and its policy, `skos.yaml`, at the root of the knowledge base: `FOLDER`, else the folder of the manifest, else the current folder. The scheme has a `urn:local:<name>:` namespace, where `--name` defaults to the folder name, and one example concept. It refuses to overwrite either file, and adds `skos.scheme` to the manifest, leaving the rest of the file as it is. `--check` checks the scheme in use against its policy instead, prints each finding, and exits 1 if there is one. It needs the `skos` extra; the [SKOS procedure](organize-concepts-with-skos-procedure) shows the whole path.
+Deprecated: `duckdb-vectors init-skos [FOLDER]` writes a blank scheme with one example concept, `.skos.ttl` and `.skos.yaml`, and warns on stderr. It stays one release as `assess-skos --template`; use `assess-skos`, which reads the pages.
 ### config
 `duckdb-vectors config` prints the resolved settings, the origin of each value (flag, environment, manifest or default) and the provider attributes that are active. `--schema` prints the JSON Schema of the manifest.
 ### status
@@ -106,8 +110,6 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors score-audit` measures the agreement of the person with the judge, as Cohen's kappa. Option: `--sheet`.
 ### evaluate-retrieval
 `duckdb-vectors evaluate-retrieval` scores one scenario against a baseline, on the judged questions, and writes the results to `results/` in the work folder. A scenario is the projection that `index` would use: `prefix.fields`, `suffix.fields` and `bm25`, from the manifest given with `--manifest`, overridden by the same flags as `index`. The baseline projects nothing. The result file is named after the stem of the manifest, with `+flags` when a flag changed it, so two scenario manifests give two files that `compare-results` pairs. When the knowledge base is in a git work tree, it records the git state.
-### compare-results
-`duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
 
 | Option | Meaning |
 | --- | --- |
@@ -117,6 +119,15 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `--time-embedding` | Record the uncached time to embed the texts of each condition. |
 | `--strata`, `--top-k` | Strata to score, and the values of k. |
 | `--results PATH` | Write the result file here. |
+
+### compare-results
+`duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
+### export-reference-set
+`duckdb-vectors export-reference-set FILE --licence ID` writes the judged and split questions of the work folder as a reference set: one YAML file with each question, its answer, stratum, split, validity and graded evidence, under a licence, with a SHA-256 digest. It refuses a valid question without golden evidence, and an existing file without `--force`.
+### import-reference-set
+`duckdb-vectors import-reference-set FILE` makes a reference set the questions of the work folder, with its frozen split as it is. It refuses an unrated question, a valid question without golden evidence, a duplicate id, an unknown stratum and a split other than `dev` or `test`, and never replaces existing questions without `--force`. `fixtures/evaluation/reference-set.template.yaml` explains every field.
+### evaluate-campaign
+`duckdb-vectors evaluate-campaign --reference-set FILE --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on one reference set. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that sets one of them to another value is refused before anything runs, with the key and both values. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), and one Holm correction is applied across the scenarios. The run writes one result file per scenario, which `compare-results` reads, and `campaign.json`, with the reference-set digest, the digest of each manifest, the git state, the model, the chunker, the prompt versions, the unadjusted and adjusted p-values and the gains per stratum. Options: `--split`, `--index-dir`, `--results DIR`, `--time-embedding`.
 
 ## Which command replaces which?
 
@@ -136,6 +147,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `make kb-validation STEP=audit` | `audit-judge` |
 | `make kb-validation STEP=kappa` | `score-audit` |
 | `make kb-evaluate` | `evaluate-retrieval` |
+| `duckdb-vectors init-skos` | `assess-skos` |
 | `make kb-batch STEP=submit\|status\|fetch` | none: run the command that queued the requests again, and read `status` |
 | `make kb-tags` | none: page-level tag classification was removed |
 

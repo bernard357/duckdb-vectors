@@ -1,0 +1,8 @@
+# Scenario: the labels of the concepts of each chunk before its text. Needs
+# .skos.ttl at the root of the pages, and annotate run first. Used by
+# `evaluate-campaign --scenarios`.
+version: 1
+prefix:
+  fields:
+    - "concepts: $.skos.labels[*]"
+bm25: true

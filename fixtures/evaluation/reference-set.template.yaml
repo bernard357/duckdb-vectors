@@ -1,0 +1,48 @@
+# A reference set: the questions of a corpus, verified by a person, in a file
+# that travels with the corpus. Fill every field marked with a person's
+# judgement, then check it with `duckdb-vectors import-reference-set FILE`.
+version: 1
+# corpus: the name of the collection the chunk ids point into.
+corpus: my-corpus
+# licence: the licence of the questions and answers, such as CC-BY-4.0. A set
+# without one cannot be shared, and is refused.
+licence:
+# provenance: who wrote the questions, who judged them, who verified them, and
+# the prompt versions used, if a model helped. Not part of the digest.
+provenance:
+  written_by:
+  judged_by:
+  verified_by:
+  chunking: composite
+  prompts: {}
+# strata: every stratum a question may name. A question with another one is
+# refused. local: one passage answers it. contextual: the page around the
+# passage is needed to tell it from a look-alike. real: a query from a user.
+strata: [local, contextual, real]
+# split: the rule that assigned each question to dev or test. Tune on dev,
+# report on test, never the other way round.
+split:
+  dev_share: 0.3
+  seed: 0
+questions:
+  # id: unique in the set, stable across versions of the file.
+  - id: local-0001
+    # question: the text a user would type.
+    question:
+    # answer: the reference answer the evidence was graded against.
+    answer:
+    # stratum: one of the strata above.
+    stratum: local
+    # source: the page the question was written from, if any.
+    source:
+    # split: dev or test.
+    split: test
+    # valid: true when a person accepts the question, false to keep it out of
+    # every score. Left blank, the question is not rated and the set is refused.
+    valid:
+    # evidence: the passages graded against the question. 2 answers it, 1 helps,
+    # 0 was looked at and does not. The golden chunks are the ones graded 1 or
+    # 2; a valid question needs at least one.
+    evidence:
+      - chunk: page.md:0
+        grade: 2

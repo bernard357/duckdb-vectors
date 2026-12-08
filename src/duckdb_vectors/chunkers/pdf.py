@@ -43,7 +43,9 @@ from duckdb_vectors.chunkers.sidematter import (
     page_entries,
     read_sidematter,
     union_subjects,
+    union_topics,
     with_subjects,
+    with_topics,
 )
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
@@ -214,7 +216,10 @@ class PdfChunker(FilesystemChunker):
                 entry = entries.get(page, {})
                 merged = merge_native(native, deep_merge(side, entry), source)
                 metadata = {
-                    **with_subjects(merged, union_subjects(side, entry)),
+                    **with_topics(
+                        with_subjects(merged, union_subjects(side, entry)),
+                        union_topics(side, entry),
+                    ),
                     "page": page,
                     "local_pos": local_pos,
                 }

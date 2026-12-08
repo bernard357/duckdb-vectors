@@ -1,0 +1,12 @@
+# Scenario: the concept labels before each chunk, the broader and narrower
+# concepts after it. Needs .skos.ttl at the root of the pages, and annotate run
+# first. Used by `evaluate-campaign --scenarios`.
+version: 1
+prefix:
+  fields:
+    - "concepts: $.skos.labels[*]"
+suffix:
+  fields:
+    - "broader: $.skos.broader[*]"
+    - "narrower: $.skos.narrower[*]"
+bm25: true

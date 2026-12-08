@@ -23,6 +23,8 @@ SIDEMATTER_SUFFIX = ".sidematter.yaml"
 # The concepts a page, a section or a PDF page is about: ``skos.subject``.
 SKOS_KEY = "skos"
 SUBJECT = "subject"
+# The topics of a page, a section or a PDF page, from ``.topics.yaml``.
+TOPICS_KEY = "topics"
 
 logger = logging.getLogger(__name__)
 
@@ -148,10 +150,26 @@ def with_subjects(metadata: dict, subjects: list[str] | None) -> dict:
     return {**metadata, SKOS_KEY: {**kept, SUBJECT: subjects}}
 
 
-def _subjects(metadata: Any) -> list[str]:
-    """The ``skos.subject`` list of a mapping: a list, or one name."""
-    block = metadata.get(SKOS_KEY) if isinstance(metadata, dict) else None
-    value = block.get(SUBJECT) if isinstance(block, dict) else None
+def union_topics(page: dict, entry: dict) -> list[str] | None:
+    """The ``topics`` of a chunk: those of the page, then those of its section
+    or PDF page, without duplicates; ``None`` when neither has any.
+
+    Like :func:`union_subjects`, a section adds to the page rather than
+    replacing it, so the chunkers call this before the two mappings are merged.
+    """
+    names = [*_topics(page), *_topics(entry)]
+    return list(dict.fromkeys(names)) or None
+
+
+def with_topics(metadata: dict, topics: list[str] | None) -> dict:
+    """``metadata`` with ``topics`` set to ``topics``, when there are any."""
+    if topics is None:
+        return metadata
+    return {**metadata, TOPICS_KEY: topics}
+
+
+def _names(value: Any) -> list[str]:
+    """A list of names from a list, or from one name."""
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, list):
@@ -159,6 +177,17 @@ def _subjects(metadata: Any) -> list[str]:
     return [
         str(item).strip() for item in value if item is not None and str(item).strip()
     ]
+
+
+def _subjects(metadata: Any) -> list[str]:
+    """The ``skos.subject`` list of a mapping: a list, or one name."""
+    block = metadata.get(SKOS_KEY) if isinstance(metadata, dict) else None
+    return _names(block.get(SUBJECT) if isinstance(block, dict) else None)
+
+
+def _topics(metadata: Any) -> list[str]:
+    """The ``topics`` list of a mapping: a list, or one label."""
+    return _names(metadata.get(TOPICS_KEY) if isinstance(metadata, dict) else None)
 
 
 def orphans(folder: Path, recursive: bool = True) -> list[Path]:

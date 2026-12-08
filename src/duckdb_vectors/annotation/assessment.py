@@ -18,6 +18,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+import yaml
 from pydantic import BaseModel
 
 from duckdb_vectors.annotation.documents import documents, read_front_matter
@@ -157,7 +158,9 @@ def terms_of(text: str) -> list[Term]:
         parent = stack[-1][1] if stack else ""
         stack.append((level, title))
         if _usable(title):
-            terms.append(Term(text=title, kind="heading", level=level, parent=parent))
+            # The one top heading of a page is its title, not a section heading.
+            kind = "title" if level == 1 else "heading"
+            terms.append(Term(text=title, kind=kind, level=level, parent=parent))
     for match in _BOLD.finditer(body):
         if _usable(match.group(1)):
             terms.append(Term(text=match.group(1).strip(), kind="bold"))
@@ -170,6 +173,11 @@ def terms_of(text: str) -> list[Term]:
         if _usable(text_of):
             terms.append(Term(text=text_of.strip(), kind="link"))
     return terms
+
+
+def _spelling(text: str) -> str:
+    """The key under which two spellings are the same word for a reader."""
+    return " ".join(text.casefold().split())
 
 
 class _Group:
@@ -193,7 +201,14 @@ class _Group:
     def candidate(self) -> Candidate:
         ordered = sorted(self.spellings.items(), key=lambda item: (-item[1], item[0]))
         label = ordered[0][0]
-        aliases = [text for text, _ in ordered[1:]]
+        # A spelling that differs from the label only in case or spacing is the
+        # label, not an alias: the topics check rejects an alias that repeats it.
+        seen = {_spelling(label)}
+        aliases = []
+        for text, _ in ordered[1:]:
+            if _spelling(text) not in seen:
+                seen.add(_spelling(text))
+                aliases.append(text)
         return Candidate(
             label=label,
             aliases=aliases,
@@ -387,17 +402,25 @@ def description_of(candidate: Candidate, pages: int) -> str:
     )
 
 
+def _scalar(text: str) -> str:
+    """``text`` as a YAML flow scalar, quoted only where YAML needs it."""
+    dumped = yaml.safe_dump(
+        [text], default_flow_style=True, allow_unicode=True, width=1_000_000
+    )
+    return dumped.strip()[1:-1]
+
+
 def topics_yaml(proposal: Proposal) -> str:
     """The YAML of a ``.topics.yaml`` draft."""
     lines = ["version: 1", "topics:"]
     for candidate in proposal.candidates:
         lines.append(f"  - id: {slug(candidate.label)}")
-        lines.append(f"    label: {_quote(candidate.label)}")
+        lines.append(f"    label: {_scalar(candidate.label)}")
         if candidate.aliases:
-            aliases = ", ".join(_quote(alias) for alias in candidate.aliases)
+            aliases = ", ".join(_scalar(alias) for alias in candidate.aliases)
             lines.append(f"    aliases: [{aliases}]")
         lines.append(
-            f"    description: {_quote(description_of(candidate, proposal.pages))}"
+            f"    description: {_scalar(description_of(candidate, proposal.pages))}"
         )
     return "\n".join(lines) + "\n"
 

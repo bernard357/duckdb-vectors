@@ -301,6 +301,38 @@ def run_evaluation(
     scenario, embeds only the chunks whose etag is not in it. Without it,
     indexes are temporary.
     """
+    return run_conditions(
+        folder,
+        items,
+        backend,
+        conditions_for(scenario),
+        ks,
+        embedder,
+        time_embedding,
+        index_dir,
+        chunker_spec,
+    )
+
+
+def run_conditions(
+    folder: Path,
+    items: list[Item],
+    backend: str,
+    conditions: dict[str, Scenario],
+    ks: tuple[int, ...] = DEFAULT_KS,
+    embedder=None,
+    time_embedding: bool = False,
+    index_dir: Path | None = None,
+    chunker_spec: str = "composite",
+) -> dict:
+    """Index and search every condition once; the first must be the baseline.
+
+    A campaign passes the baseline and all its scenarios here, so the baseline
+    is built and searched once and every scenario is scored on the same chunks
+    and the same embedder cache.
+    """
+    if next(iter(conditions), None) != BASELINE:
+        raise ValueError("the first condition must be the baseline")
     chunks = chunk_folder(folder, chunker_spec)
     plain = embedder or resolve_embedder(backend)
     embedder = embedder or CachedEmbedder(plain)
@@ -311,9 +343,7 @@ def run_evaluation(
     if index_dir:
         index_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
-        for index, (condition, projection) in enumerate(
-            conditions_for(scenario).items()
-        ):
+        for index, (condition, projection) in enumerate(conditions.items()):
             started = time.perf_counter()
             if index_dir:
                 path = index_path(index_dir, model_name, projection.name)

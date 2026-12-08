@@ -1,0 +1,11 @@
+# Scenario: the headings and the section context before each chunk, the notes
+# after it. Run annotate first. Used by `evaluate-campaign --scenarios`.
+version: 1
+prefix:
+  fields:
+    - "breadcrumbs: $.breadcrumbs"
+    - "context: $.retrieval.context"
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true

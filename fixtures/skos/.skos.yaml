@@ -1,4 +1,4 @@
-# The policy of skos.ttl: `init-skos --check` and `status` check the scheme
+# The policy of .skos.ttl: `assess-skos --check` and `status` check the scheme
 # against it.
 namespace: "urn:local:fixture:"
 language: en

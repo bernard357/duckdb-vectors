@@ -1,0 +1,7 @@
+# Scenario: the notes that a section calls, after its chunks. Run annotate
+# first. Used by `evaluate-campaign --scenarios`.
+version: 1
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true

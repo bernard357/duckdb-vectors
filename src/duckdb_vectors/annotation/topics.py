@@ -19,7 +19,8 @@ vocabulary yield unchanged files.
 
 The vocabulary never owns a page that carries its own ``topics``: page front
 matter wins and is inherited by every section, and a section entry of the page's
-front matter wins over the page. Those sections are left out of the sidematter.
+front matter adds its topics to those of the page. Those sections are left out
+of the sidematter.
 ``index`` copies the list into the metadata of every chunk under the reserved
 ``topics`` key, which ``prefix.fields`` and ``suffix.fields`` project like any
 other list.
@@ -241,10 +242,16 @@ def section_topics(
     text: str, chunker: MarkdownChunker, matcher: Matcher
 ) -> dict[str, list[str]]:
     """``{section_path: [topic, ...]}`` of one page; sections with none are left
-    out. A path the page repeats is described once."""
+    out. A path the page repeats is described once.
+
+    A section is matched on its breadcrumbs, the headings above it and its own,
+    then on its body, so a topic named by the title of the page reaches every
+    section of the page.
+    """
     found: dict[str, list[str]] = {}
     for section in chunker.outline(text):
-        labels = matcher.find(f"{section.title}\n{section.body}")
+        heads = "\n".join(section.breadcrumbs) or section.title
+        labels = matcher.find(f"{heads}\n{section.body}")
         merged = found.setdefault(section.path, [])
         merged += [label for label in labels if label not in merged]
     return {path: labels for path, labels in found.items() if labels}

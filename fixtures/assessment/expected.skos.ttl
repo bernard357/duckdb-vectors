@@ -1,0 +1,57 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix kb: <urn:local:assessment:> .
+
+# Proposed by `duckdb-vectors assess-skos`; curate it, then run `annotate`.
+# Check it with `duckdb-vectors assess-skos --check`.
+
+kb:scheme a skos:ConceptScheme ;
+  dct:title "assessment concepts"@en ;
+  skos:hasTopConcept kb:search ;
+  skos:hasTopConcept kb:chunking ;
+  skos:hasTopConcept kb:hybrid-retrieval ;
+  skos:hasTopConcept kb:keyword .
+
+kb:search a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Search"@en ;
+  skos:definition "Proposed from the pages: found in 2 tag on 2 of 3. Rewrite this description."@en .
+
+kb:chunking a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Chunking"@en ;
+  skos:definition "Proposed from the pages: found in 2 link, 1 title on 3 of 3. Rewrite this description."@en .
+
+kb:hybrid-retrieval a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Hybrid retrieval"@en ;
+  skos:definition "Proposed from the pages: found in 2 link, 2 title on 3 of 3. Rewrite this description."@en .
+
+kb:embedding-model a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:vector-search ;
+  skos:prefLabel "Embedding model"@en ;
+  skos:altLabel "Embedding models"@en ;
+  skos:definition "Proposed from the pages: found in 2 heading on 2 of 3. Rewrite this description."@en .
+
+kb:vector-search a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:chunking ;
+  skos:prefLabel "Vector search"@en ;
+  skos:definition "Proposed from the pages: found in 2 heading on 2 of 3. Rewrite this description."@en .
+
+kb:keyword a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Keyword"@en ;
+  skos:altLabel "keywords"@en ;
+  skos:definition "Proposed from the pages: found in 2 bold on 2 of 3. Rewrite this description."@en .
+
+kb:exact-tokens a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:hybrid-retrieval ;
+  skos:prefLabel "Exact tokens"@en ;
+  skos:definition "Proposed from the pages: found in 1 heading on 1 of 3. Rewrite this description."@en .

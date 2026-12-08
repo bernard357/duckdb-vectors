@@ -1,0 +1,11 @@
+# The policy of .skos.ttl: `assess-skos --check` and `status` check the scheme
+# against it.
+namespace: "urn:local:documentation:"
+language: en                    # the language of the labels that are projected
+required:                       # skos:prefLabel, skos:inScheme, skos:definition
+  - skos:prefLabel
+  - skos:inScheme
+relations:
+  allowed: [broader, narrower, related]
+  forbid_cycles: true
+  max_depth: 3

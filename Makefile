@@ -15,6 +15,10 @@ help:
 	@echo "$$ make ping-lambda    - End-to-end ping: deploy and invoke on AWS Lambda"
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
 	@echo "$$ make lint-documentation - Check the documentation structure, budgets and llms.txt"
+	@echo "$$ make assess-skos   - Propose the SKOS scheme of documentation/ (never overwrites)"
+	@echo "$$ make assess-topics - Propose the topics of documentation/ (never overwrites)"
+	@echo "$$ make lint-skos     - Check the curated SKOS scheme of documentation/"
+	@echo "$$ make lint-topics   - Check the curated topics of documentation/"
 	@echo "$$ make serve-documentation - Serve the VitePress documentation site locally"
 	@echo "$$ make build-documentation - Build the VitePress documentation site"
 	@echo "$$ make check-quickstart - Run the code blocks of the quickstart tutorial"
@@ -100,7 +104,7 @@ setup-hadolint:
 		echo "package). Needed only for 'make lint-dockerfile'."; \
 	}
 
-lint: lint-python lint-markdown lint-documentation lint-dockerfile
+lint: lint-python lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile
 
 lint-python:
 	@echo "Running Ruff linter..."
@@ -118,6 +122,25 @@ lint-documentation:
 	@echo "Checking the documentation structure and llms.txt..."
 	.venv/bin/python scripts/docs_llms_txt.py --check
 	.venv/bin/python scripts/docs_structure_check.py
+
+VOCABULARY_PAGES = documentation
+
+assess-skos:
+	@echo "Proposing the SKOS scheme of $(VOCABULARY_PAGES)/..."
+	.venv/bin/duckdb-vectors assess-skos $(VOCABULARY_PAGES) --name documentation
+
+assess-topics:
+	@echo "Proposing the topics of $(VOCABULARY_PAGES)/..."
+	.venv/bin/duckdb-vectors assess-topics $(VOCABULARY_PAGES)
+
+lint-skos:
+	@echo "Checking the SKOS scheme of $(VOCABULARY_PAGES)/..."
+	.venv/bin/duckdb-vectors assess-skos $(VOCABULARY_PAGES) --check > /dev/null
+
+lint-topics:
+	@echo "Checking the topics of $(VOCABULARY_PAGES)/..."
+	.venv/bin/duckdb-vectors assess-topics $(VOCABULARY_PAGES) --check > /dev/null
+
 lint-dockerfile:
 	@echo "Validating Dockerfiles..."
 	hadolint ${DOCKERFILES}

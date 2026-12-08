@@ -1,0 +1,8 @@
+# Scenario: the section context written by `annotate` before each chunk.
+# Used by `evaluate-campaign --scenarios`, which takes pages, work and
+# embeddings from the baseline manifest. Run annotate first.
+version: 1
+prefix:
+  fields:
+    - "context: $.retrieval.context"
+bm25: true

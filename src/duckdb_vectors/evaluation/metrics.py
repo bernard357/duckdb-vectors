@@ -127,3 +127,20 @@ def holm(pvalues: dict[str, float], alpha: float = 0.05) -> dict[str, bool]:
             break
         rejected[name] = True
     return rejected
+
+
+def holm_adjusted(pvalues: dict[str, float]) -> dict[str, float]:
+    """Holm-Bonferroni adjusted p-values: compare each with the family alpha.
+
+    The adjusted value of the i-th smallest p of m is the running maximum of
+    ``(m - j) * p_j`` for j up to i, capped at 1, so a hypothesis is rejected at
+    level alpha by :func:`holm` exactly when its adjusted value is at most alpha.
+    """
+    ordered = sorted(pvalues.items(), key=lambda kv: kv[1])
+    m = len(ordered)
+    adjusted: dict[str, float] = {}
+    running = 0.0
+    for index, (name, p) in enumerate(ordered):
+        running = max(running, min(1.0, (m - index) * p))
+        adjusted[name] = running
+    return adjusted

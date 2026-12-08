@@ -643,3 +643,47 @@ def test_the_markdown_variant_sets_the_heading_depth():
     deep = resolve_chunker("markdown:max_depth=4").chunk(text, "x")
     assert len(deep) == len(shallow) + 1
     assert deep[-1].metadata["section_path"].endswith("/d")
+
+
+TOPICS_PAGE = """---
+topics: [Retrieval]
+sections:
+  guide/setup:
+    topics: [Install, Retrieval]
+---
+# Guide
+
+## Setup
+
+Install the package.
+
+## Usage
+
+Call it.
+"""
+
+
+def test_page_topics_are_inherited_and_section_topics_add_to_them():
+    chunks = MarkdownChunker().chunk(TOPICS_PAGE, "doc.md")
+    by_path = {chunk.metadata["section_path"]: chunk for chunk in chunks}
+    assert by_path["guide/setup"].metadata["topics"] == ["Retrieval", "Install"]
+    assert by_path["guide/usage"].metadata["topics"] == ["Retrieval"]
+
+
+def test_sidematter_section_topics_add_to_the_page_topics():
+    text = "---\ntopics: Retrieval\n---\n# Guide\n\n## Setup\n\nInstall it.\n"
+    side = {"sections": {"guide/setup": {"topics": ["Install"]}}}
+    chunk = MarkdownChunker().chunk(text, "doc.md", sidematter=side)[0]
+    assert chunk.metadata["topics"] == ["Retrieval", "Install"]
+
+
+def test_a_topics_collision_keeps_the_native_value(caplog):
+    text = "---\ntopics: [Retrieval]\n---\n# Guide\n\nBody.\n"
+    chunk = MarkdownChunker().chunk(text, "doc.md", sidematter={"topics": ["Other"]})[0]
+    assert chunk.metadata["topics"] == ["Retrieval"]
+    assert "topics" in caplog.text
+
+
+def test_a_page_without_topics_has_no_topics_key():
+    chunk = MarkdownChunker().chunk("# Guide\n\nBody.\n", "doc.md")[0]
+    assert "topics" not in chunk.metadata

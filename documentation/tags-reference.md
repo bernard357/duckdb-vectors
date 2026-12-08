@@ -132,7 +132,7 @@ The sections are those of the chunker, so `chunking.max_depth` sets them, and ev
 
 ## Which keys are reserved?
 
-Some keys of the metadata have a meaning for the chunkers and the scripts, so do not use them for other purposes.
+These keys mean something to the chunkers and the scripts; use them for nothing else.
 
 | Key | Where | Meaning |
 | --- | --- | --- |
@@ -145,8 +145,9 @@ Some keys of the metadata have a meaning for the chunkers and the scripts, so do
 | `breadcrumbs` | Entry of `sections`, written by `annotate` | The titles of the headings above the section and of its own heading, one per line, from the top. |
 | `notes` | Entry of `sections`, written by `annotate` | The GFM footnotes that the section calls, one `[^label]: text` per line, the calls of the heading first. |
 | `skos` | `annotate`, then `index` | The concepts of a [SKOS scheme](organize-concepts-with-skos-procedure) and their labels. |
+| `topics` | Front matter, or `annotate` | Labels from `.topics.yaml`; a section adds to its page. |
 
-The name `document` is reserved: it wins over a front matter key of the same name. For example, `--prefix-field "title: $.document.title" --prefix-field "breadcrumbs: $.breadcrumbs"` puts the title and the position of each section in front of its text. A mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. The [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) reports which of these tags improve retrieval. The keys added by the chunkers and by `annotate` cost nothing to produce, and the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) shows how to use them as tags.
+The name `document` is reserved: it wins over a front matter key of the same name. For example, `--prefix-field "title: $.document.title" --prefix-field "breadcrumbs: $.breadcrumbs"` puts the title and the position of each section in front of its text. A mapping that a page keeps under `document` keeps its other keys. Without a tag field, the embedded text, the etag and the vector of a chunk do not change; only the stored `metadata` of the chunk gains these keys. These keys cost nothing to produce; the [projection procedure](project-tags-in-embeddings-procedure#where-do-the-values-come-from) uses them as tags, and the [results workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) measures them.
 
 ## Who should write the tags?
 

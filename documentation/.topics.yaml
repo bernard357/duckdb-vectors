@@ -1,0 +1,56 @@
+# Curated from `make assess-topics`: the subjects of the documentation, not its
+# page names. Check it with `make lint-topics`.
+version: 1
+topics:
+  - id: hybrid-search
+    label: Hybrid search
+    aliases: [BM25, full-text search, vector search]
+    description: Ranking passages by vector similarity and exact tokens together.
+  - id: chunking
+    label: Chunking
+    aliases: [chunker, chunkers]
+    description: Splitting pages into the windows that are embedded and returned.
+  - id: embeddings
+    label: Embeddings
+    aliases: [embedding model, embedder]
+    description: The models and backends that turn a window of text into a vector.
+  - id: tags
+    label: Tags
+    aliases: [front matter, sidematter, prefix fields, suffix fields]
+    description: Metadata attached to pages and sections, and projected into chunks.
+  - id: annotation
+    label: Annotation
+    aliases: [annotate, breadcrumbs, section context, notes]
+    description: Producing tags for a collection, by rule or with a model.
+  - id: skos-concepts
+    label: SKOS
+    aliases: [concept scheme, concepts]
+    description: Organizing a collection with a curated SKOS concept scheme.
+  - id: topics
+    label: Topics
+    aliases: [topic vocabulary]
+    description: The bounded list of subjects a collection is about.
+  - id: evaluation
+    label: Evaluation
+    aliases: [benchmark, reference questions, retrieval evaluation]
+    description: Measuring retrieval quality against reference questions.
+  - id: mcp-server
+    label: MCP
+    aliases: [MCP server, Model Context Protocol]
+    description: Serving a knowledge base to agents over the Model Context Protocol.
+  - id: agent-frameworks
+    label: Agent frameworks
+    aliases: [LangChain, Strands, Pydantic AI]
+    description: Using the knowledge base from an agent framework.
+  - id: deployment
+    label: Deployment
+    aliases: [Docker, AWS Lambda, Bedrock AgentCore]
+    description: Running the knowledge base in a container or in the cloud.
+  - id: pdf-ingestion
+    label: PDF
+    aliases: [PDF ingestion]
+    description: Reading PDF documents page by page into chunks.
+  - id: performance
+    label: Performance
+    aliases: [write path, batch embedding]
+    description: The cost and the speed of indexing and of search.

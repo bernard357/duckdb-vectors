@@ -1,0 +1,148 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix kb: <urn:local:documentation:> .
+
+# Curated from `make assess-skos`: the subjects of the documentation, three
+# top concepts and a depth of three. Check it with `make lint-skos`.
+
+kb:scheme a skos:ConceptScheme ;
+  dct:title "duckdb-vectors documentation concepts"@en ;
+  skos:hasTopConcept kb:retrieval ;
+  skos:hasTopConcept kb:annotation ;
+  skos:hasTopConcept kb:integration ;
+  skos:hasTopConcept kb:performance .
+
+kb:retrieval a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Retrieval"@en ;
+  skos:definition "Finding the passages of a knowledge base that answer a question."@en .
+
+kb:hybrid-search a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:retrieval ;
+  skos:prefLabel "Hybrid search"@en ;
+  skos:altLabel "BM25"@en ;
+  skos:altLabel "vector search"@en ;
+  skos:altLabel "full-text search"@en ;
+  skos:definition "Ranking passages by vector similarity and exact tokens together."@en .
+
+kb:chunking a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:retrieval ;
+  skos:prefLabel "Chunking"@en ;
+  skos:altLabel "chunker"@en ;
+  skos:definition "Splitting pages into the windows that are embedded and returned."@en .
+
+kb:pdf a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:chunking ;
+  skos:prefLabel "PDF"@en ;
+  skos:altLabel "PDF ingestion"@en ;
+  skos:definition "Reading PDF documents page by page into chunks."@en .
+
+kb:embeddings a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:retrieval ;
+  skos:prefLabel "Embeddings"@en ;
+  skos:altLabel "embedding model"@en ;
+  skos:altLabel "embedder"@en ;
+  skos:definition "The models and backends that turn a window of text into a vector."@en .
+
+kb:evaluation a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:retrieval ;
+  skos:prefLabel "Evaluation"@en ;
+  skos:altLabel "benchmark"@en ;
+  skos:altLabel "reference questions"@en ;
+  skos:definition "Measuring retrieval quality against reference questions."@en .
+
+kb:annotation a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Annotation"@en ;
+  skos:altLabel "annotate"@en ;
+  skos:definition "Producing tags for a collection, by rule or with a model."@en .
+
+kb:tags a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "Tags"@en ;
+  skos:altLabel "front matter"@en ;
+  skos:altLabel "sidematter"@en ;
+  skos:definition "Metadata attached to pages and sections, and projected into chunks."@en .
+
+kb:breadcrumbs a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "Breadcrumbs"@en ;
+  skos:definition "The heading path of a section, projected into its chunks."@en .
+
+kb:section-context a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "Section context"@en ;
+  skos:altLabel "contextual retrieval"@en ;
+  skos:definition "A short model-written context that situates a section in its page."@en .
+
+kb:notes a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "Notes"@en ;
+  skos:altLabel "footnotes"@en ;
+  skos:definition "Remarks attached to a section and projected after its text."@en .
+
+kb:skos a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "SKOS"@en ;
+  skos:altLabel "concept scheme"@en ;
+  skos:altLabel "concepts"@en ;
+  skos:definition "Organizing a collection with a curated SKOS concept scheme."@en .
+
+kb:topics a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:annotation ;
+  skos:prefLabel "Topics"@en ;
+  skos:altLabel "topic vocabulary"@en ;
+  skos:definition "The bounded list of subjects a collection is about."@en .
+
+kb:integration a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Integration"@en ;
+  skos:definition "Putting a knowledge base in the hands of an agent."@en .
+
+kb:mcp a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:integration ;
+  skos:prefLabel "MCP"@en ;
+  skos:altLabel "MCP server"@en ;
+  skos:altLabel "Model Context Protocol"@en ;
+  skos:definition "Serving a knowledge base to agents over the Model Context Protocol."@en .
+
+kb:agent-frameworks a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:integration ;
+  skos:prefLabel "Agent frameworks"@en ;
+  skos:altLabel "LangChain"@en ;
+  skos:altLabel "Strands"@en ;
+  skos:altLabel "Pydantic AI"@en ;
+  skos:definition "Using the knowledge base from an agent framework."@en .
+
+kb:deployment a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:broader kb:integration ;
+  skos:prefLabel "Deployment"@en ;
+  skos:altLabel "Docker"@en ;
+  skos:altLabel "AWS Lambda"@en ;
+  skos:altLabel "Bedrock AgentCore"@en ;
+  skos:definition "Running the knowledge base in a container or in the cloud."@en .
+
+kb:performance a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "Performance"@en ;
+  skos:altLabel "write path"@en ;
+  skos:altLabel "batch embedding"@en ;
+  skos:definition "The cost and the speed of indexing and of search."@en .

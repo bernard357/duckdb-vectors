@@ -36,7 +36,9 @@ annotation:
   workers: 8
   max_document_chars: 12000
 skos:
-  scheme: skos.ttl              # SKOS concept scheme, written by init-skos
+  scheme: .skos.ttl             # SKOS concept scheme, proposed by assess-skos
+topics:
+  scheme: .topics.yaml          # topic vocabulary, proposed by assess-topics
 batch:
   bedrock_bucket: ${BATCH_BUCKET}
   bedrock_role_arn: ${BATCH_ROLE_ARN}
@@ -62,11 +64,13 @@ batch:
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
 | `annotation.max_document_chars` | integer | none | none | `--max-document-chars` |
-| `skos.scheme` | Turtle file | none | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
+| `skos.scheme` | Turtle file | `.skos.ttl` in `pages`, when it exists | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
+| `topics.scheme` | YAML file | `.topics.yaml` in `pages`, when it exists | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
 `chunking` applies to Markdown pages, wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes.
+`skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.

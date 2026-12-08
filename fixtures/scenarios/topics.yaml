@@ -1,0 +1,7 @@
+# Scenario: the topics of each chunk, from .topics.yaml or the front matter,
+# before its text. Run annotate first. Used by `evaluate-campaign --scenarios`.
+version: 1
+prefix:
+  fields:
+    - "topics: $.topics"
+bm25: true

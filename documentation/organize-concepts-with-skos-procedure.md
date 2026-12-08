@@ -18,33 +18,35 @@ $ pip install 'duckdb-vectors[skos]'
 
 - The definitions of tag, prefix and sidematter are in the [tags reference](tags-reference). This page does not repeat them.
 
-## Step 1: initialize the scheme
+## Step 1: assess the pages
 
-Run `init-skos` in the folder of the manifest:
+Run `assess-skos` on the pages, before any annotation, so the scheme describes the collection you have rather than the one you expect:
 
 ```shell
-$ duckdb-vectors init-skos --name cedar
-wrote ./skos.ttl and ./skos.yaml
+$ duckdb-vectors assess-skos --name cedar
+Proposed 18 concepts from 42 pages; 3 pages match no concept; 6 aliases folded
+wrote pages/.skos.ttl
+wrote pages/.skos.yaml
 set skos.scheme in ./.duckdb-vectors.yaml
 ```
 
-It writes two files at the root of the knowledge base, and refuses to overwrite either:
+The proposal reads the front matter, the page titles, the headings, the bold terms and the link texts. Each candidate carries the pages it covers, case variants fold into its label and plurals into its aliases, and `broader` comes from the heading above it. The proposal calls no model, gives the same result on every run, and stops at 20 concepts and a depth of three. It writes two files at the root of the pages, so the scheme travels with them:
 
-- `skos.ttl`, the concept scheme, with the namespace `urn:local:cedar:` and one example concept. It is the only source of labels.
-- `skos.yaml`, the policy that the scheme is checked against: the namespace, the language of the labels to project, the properties every concept must have, the relations it may use, and the deepest level of the tree.
+- `.skos.ttl`, the concept scheme, with the namespace `urn:local:cedar:`. It is the only source of labels.
+- `.skos.yaml`, the policy that the scheme is checked against: the namespace, the language of the labels to project, the properties every concept must have, the relations it may use, and the deepest level of the tree.
 
-The manifest gains the key that names the scheme, and keeps its comments:
+Review the proposal before you go on: drop the candidates that name the furniture of the pages rather than their subject, merge the ones that mean the same thing, and rewrite every definition. A second run prints the new proposal and leaves your files alone; `--force` replaces them, and `--dry-run` only prints. The manifest gains the key that names the scheme, and keeps its comments:
 
 ```yaml
 skos:
-  scheme: skos.ttl
+  scheme: pages/.skos.ttl
 ```
 
-A `urn:local:` namespace needs no web server. If you publish the scheme one day, set an HTTP namespace in `skos.yaml` and in the `@prefix` line of the scheme.
+A `urn:local:` namespace needs no web server. If you publish the scheme one day, set an HTTP namespace in `.skos.yaml` and in the `@prefix` line of the scheme.
 
 ## Step 2: write the concepts
 
-Replace the example concept with yours. Each concept has one preferred label per language, as many alternative labels as searchers use, and hidden labels for misspellings:
+Curate the proposed concepts. Each concept has one preferred label per language, as many alternative labels as searchers use, and hidden labels for misspellings:
 
 ```turtle
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
@@ -76,7 +78,7 @@ kb:parquet a skos:Concept ;
 State `skos:broader` or `skos:narrower`, not both: `duckdb-vectors` reads each as the inverse of the other. `skos:related` works both ways too. Then check the scheme against its policy:
 
 ```shell
-$ duckdb-vectors init-skos --check
+$ duckdb-vectors assess-skos --check
 kb:alpha: is in a cycle of broader: kb:alpha > kb:beta > kb:alpha
 1 findings
 ```
@@ -107,7 +109,7 @@ Matching needs no model: labels are matched on whole words, with no regard to ca
 - A page-level list, under the top-level `skos.subject` of the front matter or the sidematter, applies to every chunk of the page. Write it when the whole page is about a concept that its text does not name.
 - A section whose subjects the front matter of the page sets is left out of the sidematter: the front matter wins.
 
-`annotate --check` lists the pages whose stored subjects differ from what the scheme and the page give now, so a renamed label shows up like a renamed heading. Run it in CI next to `init-skos --check`.
+`annotate --check` lists the pages whose stored subjects differ from what the scheme and the page give now, so a renamed label shows up like a renamed heading. Run it in CI next to `assess-skos --check`, or `make lint-skos` in this repository.
 
 ## Step 4: project the concepts
 
@@ -165,4 +167,4 @@ Mermaid draws a broader concept above its narrower ones, a related pair with a d
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): query the graph tables.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each scenario.
 - [Tags reference](tags-reference#which-keys-are-reserved): the reserved keys, `skos` among them.
-- [CLI reference](cli-reference#init-skos): every option of `init-skos`, `annotate`, `index` and `graph`.
+- [CLI reference](cli-reference#assess-skos): every option of `assess-skos`, `annotate`, `index` and `graph`.

@@ -1,0 +1,25 @@
+version: 1
+topics:
+  - id: search
+    label: Search
+    description: 'Proposed from the pages: found in 2 tag on 2 of 3. Rewrite this description.'
+  - id: chunking
+    label: Chunking
+    description: 'Proposed from the pages: found in 2 link, 1 title on 3 of 3. Rewrite this description.'
+  - id: hybrid-retrieval
+    label: Hybrid retrieval
+    description: 'Proposed from the pages: found in 2 link, 2 title on 3 of 3. Rewrite this description.'
+  - id: embedding-model
+    label: Embedding model
+    aliases: [Embedding models]
+    description: 'Proposed from the pages: found in 2 heading on 2 of 3. Rewrite this description.'
+  - id: vector-search
+    label: Vector search
+    description: 'Proposed from the pages: found in 2 heading on 2 of 3. Rewrite this description.'
+  - id: keyword
+    label: Keyword
+    aliases: [keywords]
+    description: 'Proposed from the pages: found in 2 bold on 2 of 3. Rewrite this description.'
+  - id: exact-tokens
+    label: Exact tokens
+    description: 'Proposed from the pages: found in 1 heading on 1 of 3. Rewrite this description.'
