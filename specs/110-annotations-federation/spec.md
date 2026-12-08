@@ -197,5 +197,6 @@ A maintainer measures every method, before and after the text, with and without 
 ## Assumptions
 
 - #108 and #109 are on the trunk: `prefix.fields`, `suffix.fields`, scenario manifests, `skos.subject` and the `skos` extra.
+- #109 was closed before the rename to `.skos.ttl`, `.skos.yaml` and `assess-skos`, with two todos left open: a concept scheme for one corpus of the results workbooks, reviewed by a person who knows the domain, and its measurement with `skos-labels.yaml` and `skos-hierarchy.yaml`. #110 carries both, under the names of this spec, in its measurement of the unmeasured methods. Nothing is posted on #109.
 - The public-corpus campaigns that would measure topics, SKOS and the projected notes are run separately; until they are, the method pages say "not measured".
 - One vocabulary of each kind per collection.
