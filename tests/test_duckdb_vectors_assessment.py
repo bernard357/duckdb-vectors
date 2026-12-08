@@ -97,3 +97,97 @@ def test_the_assess_pass_writes_nothing_and_calls_no_model(pages, monkeypatch):
     assessment.assess_topics(pages)
     assessment.assess_skos(pages)
     assert sorted(path.name for path in pages.iterdir()) == before
+
+
+# A book split into a few long chapters
+
+
+def _book(folder: Path, chapters: dict[str, str]) -> Path:
+    folder.mkdir()
+    for number, (name, body) in enumerate(chapters.items(), start=1):
+        (folder / f"{number:02d}-{name}.md").write_text(
+            f"---\ntitle: Homo hortus — {name.capitalize()}\n---\n\n{body}",
+            encoding="utf-8",
+        )
+    return folder
+
+
+def test_a_comment_in_a_code_block_is_not_a_heading():
+    text = "## Soil\n\n```r\n# calcul de la fourchette\nx <- 1 # **bold**\n```\n"
+    labels = [term.text for term in assessment.terms_of(text)]
+    assert labels == ["Soil"]
+
+
+def test_the_number_of_a_heading_is_not_part_of_its_label():
+    text = "### 2 Température\n\n#### 2.2.4 Vernalisation et montaison\n"
+    terms = assessment.terms_of(text)
+    assert [term.text for term in terms] == [
+        "Température",
+        "Vernalisation et montaison",
+    ]
+    assert terms[1].parent == "Température"
+
+
+def test_a_title_prefix_shared_by_every_page_is_dropped(tmp_path):
+    folder = _book(
+        tmp_path / "book",
+        {name: "Text.\n" for name in ("lumière", "vent", "sol", "eau")},
+    )
+    page = folder / "02-vent.md"
+    page.write_text(page.read_text().replace("— Vent", "— 4 Vent"))
+    labels = _labels(assessment.assess_topics(folder))
+    assert {"Lumière", "Vent", "Sol", "Eau"} <= set(labels)
+    assert not any("hortus" in label for label in labels)
+
+
+def test_a_short_collection_counts_the_sections_a_term_covers(tmp_path):
+    folder = _book(
+        tmp_path / "book",
+        {
+            "température": (
+                "## Vernalisation\n\nCold makes a plant bolt.\n\n"
+                "## Montaison\n\nVernalisation explains bolting.\n\n"
+                "## Gel\n\nA frost is cold.\n"
+            ),
+            "lumière": "## Photopériode\n\nDay length.\n",
+            "vent": "## Brise\n\nAir.\n",
+            "sol": "## Texture\n\nSand and clay.\n",
+        },
+    )
+    proposal = assessment.assess_topics(folder)
+    by_label = {candidate.label: candidate for candidate in proposal.candidates}
+    assert by_label["Vernalisation"].sections == 2
+    assert by_label["Vernalisation"].pages == ["01-température.md"]
+    assert "Gel" not in by_label
+
+
+def test_a_long_collection_still_counts_pages(tmp_path):
+    folder = tmp_path / "docs"
+    folder.mkdir()
+    for number in range(assessment.SECTION_PAGES):
+        (folder / f"page-{number:02d}.md").write_text(
+            f"# Page {number}\n\n## Retention\n\nRetention, again.\n"
+            if number == 0
+            else f"# Page {number}\n\nText.\n",
+            encoding="utf-8",
+        )
+    labels = _labels(assessment.assess_topics(folder))
+    assert "Retention" not in labels
+
+
+def test_a_short_collection_ranks_by_the_sections_covered(tmp_path):
+    folder = _book(
+        tmp_path / "book",
+        {
+            "température": (
+                "## Introduction\n\nCold.\n\n## Gel\n\nGel and gel.\n\n"
+                "## Abri\n\nAgainst gel.\n\n## Serre\n\nNo gel here.\n"
+            ),
+            "lumière": "## Photopériode\n\nGel at night.\n",
+            "vent": "## Brise\n\nAir.\n",
+            "sol": "## Texture\n\nSand.\n",
+        },
+    )
+    labels = _labels(assessment.assess_topics(folder))
+    assert labels[0] == "Gel"
+    assert "Introduction" not in labels

@@ -27,6 +27,11 @@ from duckdb_vectors.skos import slug
 MAX_TOPICS = 20
 MAX_DEPTH = 3
 MIN_PAGES = 2
+# Below this many pages, a collection is a few long chapters rather than many
+# short pages, and a term rarely names two of them: there the unit of coverage
+# is the section, and a candidate qualifies when it covers MIN_SECTIONS.
+SECTION_PAGES = 30
+MIN_SECTIONS = 2
 MAX_WORDS = 5
 # A heading that navigates rather than names a subject, at any frequency.
 FURNITURE = frozenset(
@@ -43,6 +48,15 @@ FURNITURE = frozenset(
         "index",
         "what do you need",
         "what you will build",
+        "introduction",
+        "conclusion",
+        "definition",
+        "definitions",
+        "avant propos",
+        "définition",
+        "définitions",
+        "références",
+        "bibliographie",
     }
 )
 # A heading-only candidate that opens more than this share of the pages is
@@ -61,6 +75,11 @@ _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*$", re.MULTILINE)
 _BOLD = re.compile(r"(?<!\*)\*\*(?!\s)(.{1,60}?)(?<!\s)\*\*(?!\*)")
 _LINK = re.compile(r"\[([^\]\n]{1,60})\]\(([^)\s]+)\)")
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
+_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+# The number of a numbered heading, as in "2.2.4 Vernalisation".
+_NUMBER = re.compile(r"^\d+(?:[.\-]\d+)*[.)]?\s+(?=\S)")
+# What may close a prefix shared by every page title: "Book — Chapter".
+_SEPARATORS = (" — ", " – ", " - ", ": ", " | ")
 
 
 class Term(BaseModel):
@@ -81,6 +100,7 @@ class Candidate(BaseModel):
     kinds: dict[str, int] = {}
     parents: list[str] = []
     weight: int = 0
+    sections: int = 0
 
     @property
     def score(self) -> int:
@@ -127,17 +147,79 @@ def _usable(text: str) -> bool:
     return bool(content) and len(" ".join(words)) <= 60
 
 
-def terms_of(text: str) -> list[Term]:
+def body_of(text: str) -> str:
+    """The body of a page, its front matter cut and its code blocks blanked.
+
+    A comment in a code block, such as ``# compute the range`` in R or Python,
+    reads like a heading; blanking the lines of every fenced block keeps it, and
+    any bold or link inside the code, out of the candidates.
+    """
+    body = text.split("---\n", 2)[-1] if text.startswith("---\n") else text
+    lines = body.split("\n")
+    fence = ""
+    for index, line in enumerate(lines):
+        match = _FENCE.match(line)
+        if fence:
+            if match and match.group(1) == fence:
+                fence = ""
+            lines[index] = ""
+        elif match:
+            fence = match.group(1)
+            lines[index] = ""
+    return "\n".join(lines)
+
+
+def heading_text(title: str) -> str:
+    """A heading without its number: "2.2.4 Vernalisation" is "Vernalisation"."""
+    return _NUMBER.sub("", title.strip(), count=1)
+
+
+def sections_of(body: str) -> list[str]:
+    """The text of each section of a body, its heading line included."""
+    starts = [match.start() for match in _HEADING.finditer(body)]
+    if not starts or starts[0] > 0:
+        starts.insert(0, 0)
+    ends = [*starts[1:], len(body)]
+    return [body[start:end] for start, end in zip(starts, ends, strict=True)]
+
+
+def title_prefix(titles: list[str]) -> str:
+    """The prefix every page title shares, up to a separator, or "".
+
+    A book split into chapters often titles each one "Book — Chapter": the book
+    name names nothing a page is about, and pushes a chapter title past the
+    length of a label.
+    """
+    if len(titles) < 2:
+        return ""
+    common = titles[0]
+    for title in titles[1:]:
+        while not title.startswith(common):
+            common = common[:-1]
+    end = max(
+        (common.rfind(sep) + len(sep) for sep in _SEPARATORS if sep in common),
+        default=0,
+    )
+    prefix = common[:end]
+    return prefix if all(len(title) > len(prefix) for title in titles) else ""
+
+
+def terms_of(text: str, prefix: str = "") -> list[Term]:
     """The candidate terms of one page, with the heading each sits under.
 
     A term comes from the front matter (``title``, ``tags``, ``topics``), a
-    heading, a bold span or the text of a link to another page. The heading
-    stack gives each term the nearest heading above it that opens its section,
-    which is what ``broader`` is proposed from.
+    heading, a bold span or the text of a link to another page; code blocks are
+    left out, the number of a numbered heading is dropped, and so is ``prefix``
+    from the title. The heading stack gives each term the nearest heading above
+    it that opens its section, which is what ``broader`` is proposed from.
     """
     terms: list[Term] = []
     front = read_front_matter(text)
     title = front.get("title")
+    if isinstance(title, str) and prefix and title.startswith(prefix):
+        title = title[len(prefix) :]
+    if isinstance(title, str):
+        title = heading_text(title)
     if isinstance(title, str) and _usable(title):
         terms.append(Term(text=title.strip(), kind="title"))
     for key in ("tags", "topics", "keywords"):
@@ -148,11 +230,11 @@ def terms_of(text: str) -> list[Term]:
             for item in value:
                 if isinstance(item, str) and _usable(item):
                     terms.append(Term(text=item.strip(), kind="tag"))
-    body = text.split("---\n", 2)[-1] if text.startswith("---\n") else text
+    body = body_of(text)
     stack: list[tuple[int, str]] = []
     for match in _HEADING.finditer(body):
         level = len(match.group(1))
-        title = match.group(2).strip()
+        title = heading_text(match.group(2))
         while stack and stack[-1][0] >= level:
             stack.pop()
         parent = stack[-1][1] if stack else ""
@@ -246,25 +328,58 @@ def collect(
     folder: Path, exclude: tuple[Path, ...] = ()
 ) -> tuple[list[Candidate], int, int]:
     """Every candidate of a folder, its page count and the spellings folded."""
+    texts = {
+        str(path.relative_to(folder)): path.read_text(
+            encoding="utf-8", errors="replace"
+        )
+        for path in documents(folder, exclude)
+        if path.suffix.lower() in {".md", ".markdown"}
+    }
+    pages = len(texts)
+    titles = [read_front_matter(text).get("title") for text in texts.values()]
+    prefix = title_prefix([t for t in titles if isinstance(t, str)])
     groups: dict[str, _Group] = {}
-    pages = 0
-    for path in documents(folder, exclude):
-        if path.suffix.lower() not in {".md", ".markdown"}:
-            continue
-        pages += 1
-        name = str(path.relative_to(folder))
-        for term in terms_of(path.read_text(encoding="utf-8", errors="replace")):
+    for name, text in texts.items():
+        for term in terms_of(text, prefix):
             key = normalize(term.text)
             if not key:
                 continue
             groups.setdefault(key, _Group()).add(term, name)
     groups, folded = _plural_fold(groups)
     candidates = [group.candidate() for group in groups.values()]
-    candidates = [c for c in candidates if len(c.pages) >= MIN_PAGES or pages <= 3]
+    if 3 < pages < SECTION_PAGES:
+        sections = [s for text in texts.values() for s in sections_of(body_of(text))]
+        for candidate in candidates:
+            candidate.sections = _sections_covered(candidate, sections)
+    candidates = [c for c in candidates if _qualifies(c, pages)]
     limit = max(MIN_PAGES, round(pages * FURNITURE_SHARE))
     candidates = [c for c in candidates if not _structural(c, limit)]
-    candidates.sort(key=lambda c: (-c.score, -len(c.pages), c.label.casefold()))
+    candidates.sort(
+        key=lambda c: (-c.sections, -c.score, -len(c.pages), c.label.casefold())
+    )
     return candidates, pages, folded
+
+
+def _sections_covered(candidate: Candidate, sections: list[str]) -> int:
+    """How many sections name the candidate, in a heading or in their text."""
+    pattern = _pattern([candidate])
+    return sum(1 for text in sections if pattern and pattern.search(text))
+
+
+def _qualifies(candidate: Candidate, pages: int) -> bool:
+    """Whether a candidate spreads enough to describe the collection.
+
+    Up to three pages, every candidate does. Up to SECTION_PAGES, a title or a
+    tag names a whole chapter and qualifies alone, and any other candidate needs
+    MIN_SECTIONS sections; beyond, a candidate needs MIN_PAGES pages.
+    """
+    if pages <= 3 or len(candidate.pages) >= MIN_PAGES:
+        return True
+    if pages < SECTION_PAGES:
+        if {"tag", "title"} & set(candidate.kinds):
+            return True
+        return candidate.sections >= MIN_SECTIONS
+    return False
 
 
 def _structural(candidate: Candidate, limit: int) -> bool:
@@ -396,9 +511,10 @@ def _quote(text: str) -> str:
 
 def description_of(candidate: Candidate, pages: int) -> str:
     """The draft description of a candidate; a person rewrites it."""
+    sections = f", {candidate.sections} sections" if candidate.sections else ""
     return (
         f"Proposed from the pages: found in {candidate.detail} on "
-        f"{len(candidate.pages)} of {pages}. Rewrite this description."
+        f"{len(candidate.pages)} of {pages}{sections}. Rewrite this description."
     )
 
 

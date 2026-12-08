@@ -61,6 +61,7 @@ wrote pages/.topics.yaml
 ```
 
 - __Candidates__ come from the front matter, the page titles, the headings, the bold terms and the link texts, each with the pages it covers. Spelling variants fold into aliases.
+- __Spread.__ A candidate qualifies when it covers two pages. A collection of fewer than 30 pages, such as a book split into chapters, is counted in sections instead: a candidate qualifies when it covers two sections, ranked by the sections it covers, and a chapter title qualifies alone. Code blocks, the numbers of numbered headings and a title prefix that every page shares, such as the name of the book, are left out.
 - __The bound__ is `--max-topics`, 20 by default, from 1 to 50. A list that covers every page with everything retrieves nothing.
 - __Page furniture__, such as "Next steps", is dropped, however often it appears.
 - __The report__ names the pages that match no label: they are the gaps of the list.
