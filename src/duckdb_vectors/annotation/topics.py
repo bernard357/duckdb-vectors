@@ -47,7 +47,9 @@ from duckdb_vectors.chunkers.sidematter import page_entries, read_sidematter
 
 TOPICS_NAME = ".topics.yaml"
 TOPICS_KEY = "topics"
-MAX_TOPICS = 20
+# The largest list `assess-topics --max-topics` proposes: a curated book can
+# keep every topic of its proposal.
+MAX_TOPICS = 50
 MIN_TOPICS = 1
 _ID = re.compile(r"\A[a-z][a-z0-9-]*\Z")
 

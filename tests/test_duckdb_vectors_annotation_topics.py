@@ -89,9 +89,18 @@ def test_validation_enforces_the_cap():
         {"id": f"t{n}", "label": f"Topic {n}", "description": "d"}
         for n in range(MAX_TOPICS + 1)
     ]
-    with pytest.raises(TopicsError, match="keep between"):
+    with pytest.raises(TopicsError, match="keep between 1 and 50"):
         validate_topics({"version": 1, "topics": topics})
     assert validate_topics({"version": 1, "topics": topics[:3]}, cap=3)
+
+
+def test_the_cap_admits_the_largest_proposal():
+    """A book curated from `assess-topics --max-topics 50` passes the check."""
+    assert MAX_TOPICS == 50
+    topics = [
+        {"id": f"t{n}", "label": f"Topic {n}", "description": "d"} for n in range(30)
+    ]
+    assert len(validate_topics({"version": 1, "topics": topics}).topics) == 30
 
 
 def test_matching_is_whole_word_case_insensitive_and_reads_aliases(folder):

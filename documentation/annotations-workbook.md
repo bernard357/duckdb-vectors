@@ -42,7 +42,7 @@ Read the failing hits first, as the [troubleshooting procedure](troubleshoot-ret
 | A short section that only makes sense with its page | Section context | One model call per page, 17% to 21% more time to embed | Measured: 7 of 9 tests help | [Model contexts](model-context-workbook) |
 | The answer sits in a footnote | Notes | None | Measured as the `attach` chunker option, not as a projected suffix | [Notes](notes-workbook) |
 | Queries use a broader or a synonym term the page never says | SKOS concepts | A curated scheme | Not measured | [SKOS concepts](skos-concepts-workbook) |
-| Queries name a theme that spans many pages | Topics | A curated list of at most 20 topics | Not measured; native page tags as a proxy | [Topics](topics-workbook) |
+| Queries name a theme that spans many pages | Topics | A curated list of 20 topics, at most 50 | Not measured; native page tags as a proxy | [Topics](topics-workbook) |
 
 A method whose evidence says "not measured" may help on your pages. Nobody has shown it yet, so measure it before you keep it.
 

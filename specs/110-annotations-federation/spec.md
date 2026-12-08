@@ -151,7 +151,7 @@ A maintainer measures every method, before and after the text, with and without 
 ### Functional Requirements
 
 - **FR-036**: `assess-topics` and `assess-skos` MUST propose a vocabulary from the front matter, titles, headings, bold terms and link texts of the pages, with no model call, and give the same proposal on every run.
-- **FR-037**: The proposal MUST be bounded: `--max-topics`, 20 by default, from 1 to 50; a SKOS proposal at 20 concepts and a depth of three.
+- **FR-037**: The proposal MUST be bounded: `--max-topics`, 20 by default, from 1 to 50, and `--check` MUST accept a curated list of up to 50 topics; a SKOS proposal at 20 concepts and a depth of three.
 - **FR-038**: An existing vocabulary file MUST NOT be replaced without `--force`; `--dry-run` MUST write nothing.
 - **FR-039**: `--check` MUST validate the vocabulary in use and exit with status 1 on a finding.
 - **FR-040**: `.topics.yaml`, `.skos.ttl` and `.skos.yaml` MUST be read from the root of the pages, and MUST never be indexed or listed as pages.

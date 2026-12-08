@@ -10,8 +10,9 @@ The proposals are deterministic. No model runs, no page is edited, and the same
 folder gives the same proposal on every run, so a person can review it as they
 would review code. The two vocabularies differ only in their shape: topics are a
 flat list, a scheme carries ``broader`` from the heading hierarchy. Both stop at
-a documented maximum—20 topics, a scheme depth of three—because an unbounded
-vocabulary annotates every page with everything and retrieves nothing.
+a documented bound—20 topics by default, a scheme depth of three—because an
+unbounded vocabulary annotates every page with everything and retrieves
+nothing.
 """
 
 import re

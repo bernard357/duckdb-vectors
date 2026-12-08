@@ -4,7 +4,7 @@ description: "A short, reviewed list of the themes of a collection, put in front
 ---
 # Topics
 
-Searchers often ask about a theme, "invoicing" or "returns", that runs through many pages under many words. A topic list names at most 20 themes of the collection, each with its aliases. `annotate` finds them in each section, and a projection puts their labels in front of the chunk. This page says when to use topics, how to draft the list from the pages, and what is known of their effect. The [annotations hub](annotations-workbook) compares them with the other methods.
+Searchers often ask about a theme, "invoicing" or "returns", that runs through many pages under many words. A topic list names the main themes of the collection, 20 by default and at most 50, each with its aliases. `annotate` finds them in each section, and a projection puts their labels in front of the chunk. This page says when to use topics, how to draft the list from the pages, and what is known of their effect. The [annotations hub](annotations-workbook) compares them with the other methods.
 
 ## How do topics work?
 
@@ -62,7 +62,7 @@ wrote pages/.topics.yaml
 
 - __Candidates__ come from the front matter, the page titles, the headings, the bold terms and the link texts, each with the pages it covers. Spelling variants fold into aliases.
 - __Spread.__ A candidate qualifies when it covers two pages. A collection of fewer than 30 pages, such as a book split into chapters, is counted in sections instead: a candidate qualifies when it covers two sections, ranked by the sections it covers, and a chapter title qualifies alone. Code blocks, the numbers of numbered headings and a title prefix that every page shares, such as the name of the book, are left out.
-- __The bound__ is `--max-topics`, 20 by default, from 1 to 50. A list that covers every page with everything retrieves nothing.
+- __The bound__ is `--max-topics`, 20 by default, from 1 to 50. A book of many chapters can keep up to 50 topics: `--check` accepts the largest proposal. A list that covers every page with everything retrieves nothing.
 - __Page furniture__, such as "Next steps", is dropped, however often it appears.
 - __The report__ names the pages that match no label: they are the gaps of the list.
 - __Nothing is replaced.__ An existing `.topics.yaml` is printed, never overwritten, without `--force`; `--dry-run` only prints.
