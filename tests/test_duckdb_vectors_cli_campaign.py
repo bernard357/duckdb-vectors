@@ -132,3 +132,56 @@ def test_the_vocabularies_are_recorded_by_digest(kb, scenarios, tmp_path):
     ]
     assert list(vocabularies) == [".topics.yaml"]
     assert len(vocabularies[".topics.yaml"]) == 64
+
+
+def test_without_a_reference_set_the_file_of_the_pages_is_used(kb, scenarios, tmp_path):
+    result = runner.invoke(
+        app,
+        [
+            "--manifest",
+            str(kb / ".duckdb-vectors.yaml"),
+            "evaluate-campaign",
+            "--scenarios",
+            str(scenarios),
+            "--split",
+            "all",
+            "--results",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    campaign = json.loads((tmp_path / "out" / "campaign.json").read_text())
+    assert campaign["questions_from"]["version"] == 2
+    assert campaign["questions_from"]["path"].endswith(".questions-and-answers.yaml")
+    assert campaign["excluded"] == {"stale": [], "unreachable": []}
+
+
+def test_a_given_reference_set_wins_in_a_campaign(kb, scenarios, tmp_path):
+    result = run(
+        kb,
+        "--scenarios",
+        str(scenarios),
+        "--split",
+        "all",
+        "--results",
+        str(tmp_path / "out"),
+    )
+    assert result.exit_code == 0, result.output
+    campaign = json.loads((tmp_path / "out" / "campaign.json").read_text())
+    assert campaign["questions_from"]["version"] == 1
+
+
+def test_a_campaign_without_questions_is_a_usage_error(kb, scenarios):
+    (kb / ".questions-and-answers.yaml").unlink()
+    result = runner.invoke(
+        app,
+        [
+            "--manifest",
+            str(kb / ".duckdb-vectors.yaml"),
+            "evaluate-campaign",
+            "--scenarios",
+            str(scenarios),
+        ],
+    )
+    assert result.exit_code == 2
+    assert "no questions" in result.output

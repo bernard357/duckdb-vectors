@@ -1,8 +1,12 @@
 # A reference set: the questions of a corpus, verified by a person, in a file
 # that travels with the corpus. Fill every field marked with a person's
 # judgement, then check it with `duckdb-vectors import-reference-set FILE`.
+# version: 1 names each passage by its chunk id, which holds for one chunking.
+# 2 names it by its page and a quote, which scores any chunking: keep it as
+# .questions-and-answers.yaml at the root of the pages, and check it with
+# `duckdb-vectors check-questions-and-answers`.
 version: 1
-# corpus: the name of the collection the chunk ids point into.
+# corpus: the name of the collection the questions are about.
 corpus: my-corpus
 # licence: the licence of the questions and answers, such as CC-BY-4.0. A set
 # without one cannot be shared, and is refused.
@@ -41,8 +45,14 @@ questions:
     # every score. Left blank, the question is not rated and the set is refused.
     valid:
     # evidence: the passages graded against the question. 2 answers it, 1 helps,
-    # 0 was looked at and does not. The golden chunks are the ones graded 1 or
-    # 2; a valid question needs at least one.
+    # 0 was looked at and does not. The golden passages are the ones graded 1
+    # or 2; a valid question needs at least one.
     evidence:
+      # version 1: the chunk id.
       - chunk: page.md:0
         grade: 2
+      # version 2, in place of chunk: the page and one or two sentences of it,
+      # quoted as written. Every evidence item of a file has the same form.
+      # - page: page.md
+      #   quote: The sentence that carries the answer.
+      #   grade: 2

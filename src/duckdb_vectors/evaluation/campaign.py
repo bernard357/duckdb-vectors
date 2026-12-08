@@ -34,10 +34,11 @@ from duckdb_vectors.evaluation.evaluate import (
     Scenario,
     git_state,
     run_conditions,
+    scored_questions,
     select_items,
 )
-from duckdb_vectors.evaluation.reference import ReferenceSet, to_validation
-from duckdb_vectors.evaluation.support import write_json
+from duckdb_vectors.evaluation.reference import ReferenceSet
+from duckdb_vectors.evaluation.support import chunk_folder, write_json
 from duckdb_vectors.manifest import Manifest, load_manifest
 
 SHARED_KEYS = ("pages", "work", "embeddings", "chunking", "annotation")
@@ -185,18 +186,30 @@ def run_campaign(
     results: Path | None = None,
     time_embedding: bool = False,
     embedder=None,
+    reference_path: Path | None = None,
 ) -> tuple[dict, Path]:
     """Score every scenario against one baseline; returns the campaign and its
-    folder."""
-    validation = to_validation(reference)
-    items = select_items(validation, split, None)
-    if not items:
-        raise CampaignError(f"no valid question with golden evidence in {split!r}")
-    if int(k) not in ks:
-        ks = tuple(sorted({*ks, int(k)}))
+    folder.
+
+    A version 2 set is resolved on the chunks of the baseline: its stale and
+    unreachable questions are left out and listed in ``campaign.json``.
+    """
     folder = Path(baseline.pages)
     backend = baseline.embeddings.model
     chunker = baseline.chunking.spec()
+    chunks = chunk_folder(folder, chunker) if reference.version == 2 else None
+    questions = scored_questions(reference, folder, chunks, reference_path)
+    validation = questions.validation
+    excluded = questions.excluded(split, None)
+    items = select_items(validation, split, None)
+    if not items:
+        raise CampaignError(
+            f"no valid question with golden evidence in {split!r} "
+            f"({len(excluded['stale'])} stale, "
+            f"{len(excluded['unreachable'])} unreachable)"
+        )
+    if int(k) not in ks:
+        ks = tuple(sorted({*ks, int(k)}))
     conditions = {BASELINE: Scenario(name=BASELINE)}
     conditions.update({entry.name: entry.scenario for entry in entries})
     report = run_conditions(
@@ -209,6 +222,7 @@ def run_campaign(
         time_embedding=time_embedding,
         index_dir=index_dir,
         chunker_spec=chunker,
+        chunks=chunks,
     )
     git = git_state(folder)
     digest = reference.digest()
@@ -229,6 +243,8 @@ def run_campaign(
         "split": split,
         "split_digest": validation.split.get("digest"),
         "reference_digest": digest,
+        "questions_from": questions.origin,
+        "excluded": excluded,
         "strata": sorted({item.stratum for item in items}),
         "queries": len(items),
         "items": [item.id for item in items],
@@ -291,6 +307,8 @@ def run_campaign(
     campaign = {
         **{key: meta[key] for key in ("git", "corpus", "backend", "chunker", "split")},
         "split_digest": meta["split_digest"],
+        "questions_from": meta["questions_from"],
+        "excluded": meta["excluded"],
         "reference_set": {
             "digest": digest,
             "licence": reference.licence,
@@ -338,4 +356,10 @@ def summary(campaign: dict) -> str:
         f"{campaign['tests']} tests, Holm at {campaign['alpha']}; reference set "
         f"{campaign['reference_set']['digest'][:16]}"
     )
+    excluded = campaign.get("excluded") or {}
+    if any(excluded.values()):
+        lines.append(
+            f"left out: {len(excluded.get('stale', []))} stale, "
+            f"{len(excluded.get('unreachable', []))} unreachable"
+        )
     return "\n".join(lines)

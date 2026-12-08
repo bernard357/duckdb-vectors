@@ -146,6 +146,7 @@ def test_no_context_refuses_a_model_or_a_pack(base, args):
 
 
 def test_a_command_without_its_input_names_the_command_that_produces_it(base):
+    (base / ".questions-and-answers.yaml").unlink()
     result = run(base, "split-questions", ok=False)
     assert result.exit_code == 2 and "generate-questions" in result.output
     result = run(base, "evaluate-retrieval", ok=False)

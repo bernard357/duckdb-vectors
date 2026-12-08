@@ -36,6 +36,8 @@ Expected: 528 questions written, no stale question, and the number of fallback q
 
 Then score the baseline under two chunkings, with one manifest each, and check that each Pass@20 falls within the interval of the earlier chunk-id result in `pot42/fixtures/questions/HSVH-3.0.2/<chunking>/results/`.
 
+Measured on 2026-12-08, dev split, potion-multilingual-128M, `composite:max_depth=5`: the same 174 questions as `keep/results/dev.json`, Pass@20 0.678 vector and 0.946 hybrid from quotes, against 0.676 and 0.942 from chunk ids; paired differences +0.002 [0.000, +0.005] and +0.003 [0.000, +0.010]. The second chunking of that folder, `footnotes=attach`, is no longer a chunker option, so no second comparison was run.
+
 ## 3. engineering-brain (story 4)
 
 ```shell
@@ -48,6 +50,8 @@ $ cd ~/Public/engineering-brain && duckdb-vectors check-questions-and-answers
 ```
 
 Expected: 617 questions written; the check exits 1 and lists the stale questions, around 195 or more, since 37 source pages are gone and 34 changed. The licence is the user's choice for a private corpus.
+
+Measured on 2026-12-09, licence "private, no reuse": 617 questions and 4,489 quotes written, 303 quotes kept by fallback; the check finds 305 of 615 valid questions stale, 170 of them on a page that is gone. The manifest of `chunking/` no longer loads, so the conversion used a manifest with the default chunking, which resolved every chunk id.
 
 ## 4. Gate
 

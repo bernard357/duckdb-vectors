@@ -122,6 +122,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `--time-embedding` | Record the uncached time to embed the texts of each condition. |
 | `--strata`, `--top-k` | Strata to score, and the values of k. |
 | `--results PATH` | Write the result file here. |
+| `--reference-set FILE` | The questions; default `.questions-and-answers.yaml` of the pages, else `validation.json`. Stale and unreachable ones are left out. |
 
 ### compare-results
 `duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
@@ -130,7 +131,9 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### import-reference-set
 `duckdb-vectors import-reference-set FILE` makes a reference set the questions of the work folder, with its frozen split as it is. It refuses an unrated question, a valid question without golden evidence, a duplicate id, an unknown stratum and a split other than `dev` or `test`, and never replaces existing questions without `--force`. `fixtures/evaluation/reference-set.template.yaml` explains every field.
 ### evaluate-campaign
-`duckdb-vectors evaluate-campaign --reference-set FILE --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on one reference set. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that sets one of them to another value is refused before anything runs, with the key and both values. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), and one Holm correction is applied across the scenarios. The run writes one result file per scenario, which `compare-results` reads, and `campaign.json`, with the reference-set digest, the digest of each manifest, the git state, the model, the chunker, the prompt versions, the unadjusted and adjusted p-values and the gains per stratum. Options: `--split`, `--index-dir`, `--results DIR`, `--time-embedding`.
+`duckdb-vectors evaluate-campaign --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on `--reference-set FILE` or `.questions-and-answers.yaml` of the pages. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that changes one of them is refused before anything runs. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), with one Holm correction across the scenarios. It writes one result file per scenario and `campaign.json`, with digests, git state, model, chunker, p-values and gains. Options: `--split`, `--index-dir`, `--results DIR`, `--time-embedding`.
+### check-questions-and-answers
+`duckdb-vectors check-questions-and-answers [FILE]` lists the questions whose quotes left their pages, read from the folder of `FILE` (default: `.questions-and-answers.yaml` of the pages), and exits with status 1 if any.
 
 ## Which command replaces which?
 

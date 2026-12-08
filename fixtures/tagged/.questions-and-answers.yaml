@@ -1,0 +1,179 @@
+# Questions and answers of tagged; digest 1176d1e884ca1ba0411c1b08b03241de40bacfd88e8b8bd7c1c77c51a63a5bd3
+# Score them with `duckdb-vectors evaluate-retrieval` or
+# `evaluate-campaign`; check them with
+# `duckdb-vectors check-questions-and-answers`.
+version: 2
+corpus: tagged
+licence: MIT
+provenance:
+  written_by: by hand from fixtures/evaluation/tagged/reference-set.yaml; each golden chunk
+    is one sentence, quoted whole
+  verified_by: 'pending: a maintainer checks every grade before the set is used as evidence'
+strata:
+- local
+- contextual
+split:
+  dev_share: 0.3
+  seed: 0
+  rule: by page, chosen by hand
+questions:
+- id: local-c9759b7730
+  question: How soon must the on-call engineer acknowledge a page?
+  answer: Within 5 minutes.
+  stratum: local
+  source: incident-response.md
+  split: dev
+  valid: true
+  evidence:
+  - page: incident-response.md
+    quote: The on-call engineer acknowledges a page within 5 minutes.
+    grade: 2
+- id: local-2319f78104
+  question: When does an incident need a written review?
+  answer: When it lasted longer than one hour.
+  stratum: local
+  source: incident-response.md
+  split: dev
+  valid: true
+  evidence:
+  - page: incident-response.md
+    quote: A written review follows every incident that lasted longer than one hour.
+    grade: 2
+- id: local-afd5aef551
+  question: How long after an account is closed is personal data deleted?
+  answer: 90 days after the account is closed.
+  stratum: local
+  source: data-retention.md
+  split: test
+  valid: true
+  evidence:
+  - page: data-retention.md
+    quote: Personal data is deleted 90 days after an account is closed.
+    grade: 2
+  - page: data-retention.md
+    quote: Backups age out after a further 30 days and are never restored for analysis.
+    grade: 1
+- id: local-ba64ce5917
+  question: Which branch do deployments run from?
+  answer: The main branch, after the test suite passes.
+  stratum: local
+  source: deploy-runbook.md
+  split: test
+  valid: true
+  evidence:
+  - page: deploy-runbook.md
+    quote: Deployments run from the main branch after the test suite passes.
+    grade: 2
+- id: local-185e252d75
+  question: How do you roll back a bad deployment?
+  answer: Redeploy the previous release tag, within 15 minutes.
+  stratum: local
+  source: deploy-runbook.md
+  split: test
+  valid: true
+  evidence:
+  - page: deploy-runbook.md
+    quote: Roll back by redeploying the previous release tag within 15 minutes.
+    grade: 2
+- id: local-834e7a5f5d
+  question: Who reviews the first tickets of a new agent?
+  answer: A mentor reviews the first ten tickets.
+  stratum: local
+  source: onboarding.md
+  split: dev
+  valid: true
+  evidence:
+  - page: onboarding.md
+    quote: A mentor reviews the first ten tickets with each new agent.
+    grade: 2
+- id: local-c6848e8360
+  question: What does a new agent complete in the first week?
+  answer: The product tour.
+  stratum: local
+  source: onboarding.md
+  split: dev
+  valid: true
+  evidence:
+  - page: onboarding.md
+    quote: New agents complete the product tour during their first week.
+    grade: 2
+- id: local-ee9cfe2e5d
+  question: What does annual billing give on the consumer plan?
+  answer: Two months free.
+  stratum: local
+  source: pricing.md
+  split: dev
+  valid: true
+  evidence:
+  - page: pricing.md
+    quote: Annual billing gives two months free on every consumer plan.
+    grade: 2
+  - page: pricing.md
+    quote: The consumer plan is billed monthly and can be cancelled at any time.
+    grade: 1
+- id: local-2e8da1e49c
+  question: How often must access keys be rotated?
+  answer: Every 90 days, revoking the old key after the cutover.
+  stratum: local
+  source: rotate-keys.md
+  split: test
+  valid: true
+  evidence:
+  - page: rotate-keys.md
+    quote: Rotate access keys every 90 days and revoke the old key after the cutover.
+    grade: 2
+- id: local-c8b4a7c5d1
+  question: Where does the key rotation automation report its result?
+  answer: In the audit channel.
+  stratum: local
+  source: rotate-keys.md
+  split: test
+  valid: true
+  evidence:
+  - page: rotate-keys.md
+    quote: Automation rotates keys at night and posts the result to the audit channel.
+    grade: 2
+- id: contextual-39939ca7e4
+  question: How long is the refund window for enterprise customers?
+  answer: 30 days from the invoice date.
+  stratum: contextual
+  source: refund-policy.md
+  split: test
+  valid: true
+  evidence:
+  - page: refund-policy.md
+    quote: The refund window is 30 days from the invoice date.
+    grade: 2
+- id: contextual-b4852f365d
+  question: How long is the refund window on the consumer plan?
+  answer: 14 days from the purchase date.
+  stratum: contextual
+  source: refund-policy-consumer.md
+  split: test
+  valid: true
+  evidence:
+  - page: refund-policy-consumer.md
+    quote: The refund window is 14 days from the purchase date.
+    grade: 2
+- id: contextual-2c132f17b7
+  question: How is a consumer refund paid out?
+  answer: As store credit, unless the customer asks for a card refund.
+  stratum: contextual
+  source: refund-policy-consumer.md
+  split: test
+  valid: true
+  evidence:
+  - page: refund-policy-consumer.md
+    quote: Refunds are issued as store credit unless the customer asks for a card refund.
+    grade: 2
+- id: contextual-399b467718
+  question: How is an enterprise refund paid?
+  answer: To the original payment method, after finance approval.
+  stratum: contextual
+  source: refund-policy.md
+  split: test
+  valid: true
+  evidence:
+  - page: refund-policy.md
+    quote: Refunds are issued to the original payment method after finance approval.
+    grade: 2

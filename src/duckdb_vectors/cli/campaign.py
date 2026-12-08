@@ -12,6 +12,7 @@ from duckdb_vectors.cli._common import (
     OutputFormat,
     emit,
     exit_with,
+    pages_of,
     say,
     settings_for,
     state_of,
@@ -88,16 +89,58 @@ def import_reference_set(
         exit_with(1)
         return
     folder.mkdir(parents=True, exist_ok=True)
-    save_set(folder, r.to_validation(reference))
+    with usage_errors():
+        validation = r.to_validation(reference)
+    save_set(folder, validation)
     say(f"imported {len(reference.questions)} questions into {folder}")
     emit({"work": str(folder), **reference.summary()}, output)
+
+
+@app.command("check-questions-and-answers")
+def check_questions_and_answers(
+    ctx: typer.Context,
+    file: Path | None = typer.Argument(
+        None,
+        help="The questions to check (default: .questions-and-answers.yaml at the "
+        "root of the pages).",
+    ),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """List the questions whose quotes are no longer in their pages.
+
+    Every golden quote must still be in the text of its page, front matter
+    aside, after case and whitespace are normalized. The pages are read from
+    the folder of the file. Nothing is indexed and nothing is scored. Exits
+    with status 1 when a question is stale, so that CI can catch an edit that
+    breaks the questions.
+    """
+    from duckdb_vectors.evaluation import reference as r
+    from duckdb_vectors.evaluation.quotes import FILE_NAME, stale_questions
+
+    path = file or pages_of(ctx) / FILE_NAME
+    with usage_errors():
+        reference = r.load_reference_set(path)
+        if reference.version != 2:
+            raise ValueError(
+                f"{path} is a version 1 reference set: it names chunk ids and "
+                "has no quotes to check"
+            )
+    stale = stale_questions(reference, path.parent)
+    valid = sum(1 for question in reference.questions if question.valid)
+    say(f"{len(stale)} stale of {valid} valid questions in {path}")
+    emit({"file": str(path), "questions": valid, "stale": stale}, output)
+    if stale:
+        exit_with(1)
 
 
 @app.command("evaluate-campaign")
 def evaluate_campaign(
     ctx: typer.Context,
-    reference_set: Path = typer.Option(
-        ..., "--reference-set", help="The reference set every scenario is scored on."
+    reference_set: Path | None = typer.Option(
+        None,
+        "--reference-set",
+        help="The reference set every scenario is scored on (default: "
+        ".questions-and-answers.yaml at the root of the pages).",
     ),
     scenarios: Path = typer.Option(
         ..., "--scenarios", help="Folder of scenario manifests (*.yaml)."
@@ -133,18 +176,25 @@ def evaluate_campaign(
     """
     from duckdb_vectors.evaluation import campaign as c
     from duckdb_vectors.evaluation import reference as r
+    from duckdb_vectors.evaluation.quotes import FILE_NAME
     from duckdb_vectors.manifest import load_manifest
 
     if split not in ("dev", "test", "all"):
         raise typer.BadParameter("--split takes dev, test or all")
     with usage_errors():
-        reference = r.load_reference_set(reference_set)
         base = load_manifest(baseline) if baseline else state_of(ctx).manifest()
         if base is None:
             raise ValueError(
                 "no baseline: pass --baseline FILE or --manifest FILE, a manifest "
                 "that sets pages and embeddings"
             )
+        if reference_set is None:
+            reference_set = Path(base.pages) / FILE_NAME
+            if not reference_set.is_file():
+                raise ValueError(
+                    f"no questions: give --reference-set, or write {reference_set}"
+                )
+        reference = r.load_reference_set(reference_set)
         if work:
             base.work = str(Path(work).expanduser().resolve())
         fallback = settings_for(ctx).skos_scheme if not baseline else None
@@ -158,6 +208,7 @@ def evaluate_campaign(
             index_dir=index_dir,
             results=results,
             time_embedding=time_embedding,
+            reference_path=reference_set,
         )
     say(c.summary(campaign))
     emit(

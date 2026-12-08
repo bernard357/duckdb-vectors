@@ -1,6 +1,6 @@
 # Contract: commands and conversion script
 
-Every command takes the global `--manifest`, and `--output text|json` where it emits a summary. Exit status: 0 on success, 1 on a refused or failed check, 2 on a usage error, as elsewhere in the CLI.
+Every command takes the global `--manifest`, and `--output json|yaml` where it emits a summary. Exit status: 0 on success, 1 on a refused or failed check, 2 on a usage error, as elsewhere in the CLI.
 
 ## Where the questions come from
 
@@ -9,7 +9,7 @@ Every command takes the global `--manifest`, and `--output text|json` where it e
 ## `check-questions-and-answers` (new command)
 
 ```text
-duckdb-vectors [--manifest M] check-questions-and-answers [FILE] [--output text|json]
+duckdb-vectors [--manifest M] check-questions-and-answers [FILE] [--output json|yaml]
 ```
 
 - `FILE` defaults to `<pages of M>/.questions-and-answers.yaml`; pages are read from the folder of `FILE`.

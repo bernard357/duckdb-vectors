@@ -97,3 +97,76 @@ def test_the_template_is_refused_until_it_is_filled(work):
         "import-reference-set", str(work.parent / "t.yaml"), "--work", str(work)
     )
     assert result.exit_code == 2
+
+
+# check-questions-and-answers (#117)
+
+TAGGED = Path(__file__).resolve().parent.parent / "fixtures" / "tagged"
+
+
+@pytest.fixture
+def pages(tmp_path):
+    folder = tmp_path / "tagged"
+    shutil.copytree(TAGGED, folder)
+    (folder / ".duckdb-vectors.yaml").write_text(
+        "version: 1\nembeddings: local:hashing\n"
+    )
+    return folder
+
+
+def check(pages, *args):
+    return run(
+        "--manifest",
+        str(pages / ".duckdb-vectors.yaml"),
+        "check-questions-and-answers",
+        *args,
+    )
+
+
+def test_a_fresh_file_passes_the_check(pages):
+    result = check(pages)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["stale"] == {}
+    assert not (pages / "chunks.duckdb").exists()
+
+
+def test_an_edited_page_makes_its_questions_stale(pages):
+    page = pages / "refund-policy.md"
+    page.write_text(page.read_text().replace("30 days", "31 days"))
+    (pages / "rotate-keys.md").unlink()
+    result = check(pages)
+    assert result.exit_code == 1
+    stale = json.loads(result.stdout)["stale"]
+    assert set(stale) == {
+        "contextual-39939ca7e4",
+        "local-2e8da1e49c",
+        "local-c8b4a7c5d1",
+    }
+    assert "refund window is 30 days" in stale["contextual-39939ca7e4"][0]
+    assert "3 stale" in result.stderr
+
+
+def test_a_file_given_is_checked_against_its_own_folder(pages, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    shutil.copy(pages / ".questions-and-answers.yaml", other)
+    result = check(pages, str(other / ".questions-and-answers.yaml"))
+    assert result.exit_code == 1
+    assert len(json.loads(result.stdout)["stale"]) == 14
+
+
+def test_a_version_1_file_cannot_be_checked(pages):
+    result = check(pages, str(REFERENCE))
+    assert result.exit_code == 2
+    assert "version 1" in result.output
+
+
+def test_a_version_2_file_cannot_become_a_work_folder(pages, work):
+    result = run(
+        "import-reference-set",
+        str(pages / ".questions-and-answers.yaml"),
+        "--work",
+        str(work),
+    )
+    assert result.exit_code == 2
+    assert "version 2" in result.output

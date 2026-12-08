@@ -39,8 +39,9 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from duckdb_vectors.evaluation.quotes import normalize
 from duckdb_vectors.evaluation.validation import (
     Item,
     ValidationSet,
@@ -60,10 +61,36 @@ class _Strict(BaseModel):
 
 
 class Evidence(_Strict):
-    """One passage graded against a question: 0, 1 or 2."""
+    """One passage graded against a question: 0, 1 or 2.
 
-    chunk: str
+    Version 1 names the passage by its chunk id; version 2 by its page and a
+    quote of its text, so that any chunking of the pages can be scored.
+    """
+
+    chunk: str = ""
+    page: str = ""
+    quote: str = ""
     grade: int = Field(ge=0, le=2)
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> "Evidence":
+        if self.chunk and (self.page or self.quote):
+            raise ValueError("evidence names a chunk or a page and a quote, not both")
+        if not self.chunk:
+            if not self.page.strip():
+                raise ValueError("evidence needs a chunk, or a page and a quote")
+            if not self.quote.strip():
+                raise ValueError(f"evidence on {self.page} has an empty quote")
+        return self
+
+    @property
+    def quoted(self) -> bool:
+        return bool(self.quote)
+
+    def canonical(self) -> tuple:
+        if self.quoted:
+            return (self.page, normalize(self.quote), self.grade)
+        return (self.chunk, self.grade)
 
 
 class ReferenceQuestion(_Strict):
@@ -82,7 +109,12 @@ class ReferenceQuestion(_Strict):
     @property
     def golden(self) -> list[str]:
         """The chunks graded 1 or more, in the order of the evidence."""
-        return [e.chunk for e in self.evidence if e.grade >= GOLDEN_GRADE]
+        return [e.chunk for e in self.evidence if e.grade >= GOLDEN_GRADE and e.chunk]
+
+    @property
+    def golden_quotes(self) -> list[Evidence]:
+        """The quoted passages graded 1 or more, in the order of the evidence."""
+        return [e for e in self.evidence if e.grade >= GOLDEN_GRADE and e.quoted]
 
     def canonical(self) -> dict:
         """The fields that change a score, in a stable shape."""
@@ -93,7 +125,7 @@ class ReferenceQuestion(_Strict):
             "stratum": self.stratum,
             "split": self.split,
             "valid": self.valid,
-            "evidence": sorted((e.chunk, e.grade) for e in self.evidence),
+            "evidence": sorted(e.canonical() for e in self.evidence),
             "alternatives": sorted(sorted(group) for group in self.alternatives),
         }
 
@@ -101,7 +133,7 @@ class ReferenceQuestion(_Strict):
 class ReferenceSet(_Strict):
     """A portable, manually verified set of questions over one corpus."""
 
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 1
     corpus: str
     licence: str
     provenance: dict = {}
@@ -152,7 +184,15 @@ class ReferenceSet(_Strict):
                 raise ReferenceError(
                     f"{where}: split {question.split!r} is not dev or test"
                 )
-            if question.valid and not (question.golden or question.alternatives):
+            for evidence in question.evidence:
+                if evidence.quoted != (self.version == 2):
+                    kind = "quotes" if self.version == 2 else "chunk ids"
+                    raise ReferenceError(
+                        f"{where}: a version {self.version} set names its "
+                        f"evidence by {kind}"
+                    )
+            golden = question.golden or question.golden_quotes
+            if question.valid and not (golden or question.alternatives):
                 raise ReferenceError(
                     f"{where} is valid but has no golden evidence "
                     f"(no passage graded {GOLDEN_GRADE} or more)"
@@ -200,18 +240,41 @@ def dump_reference_set(reference: ReferenceSet, path: Path) -> None:
     for question in data["questions"]:
         if not question["alternatives"]:
             del question["alternatives"]
-    header = (
-        f"# Reference set of {reference.corpus}; digest {reference.digest()}\n"
-        "# Replay it with `duckdb-vectors import-reference-set` or\n"
-        "# `duckdb-vectors evaluate-campaign --reference-set`.\n"
-    )
+    for question in data["questions"]:
+        question["evidence"] = [
+            {key: value for key, value in evidence.items() if value != ""}
+            for evidence in question["evidence"]
+        ]
+    if reference.version == 2:
+        header = (
+            f"# Questions and answers of {reference.corpus}; "
+            f"digest {reference.digest()}\n"
+            "# Score them with `duckdb-vectors evaluate-retrieval` or\n"
+            "# `evaluate-campaign`; check them with\n"
+            "# `duckdb-vectors check-questions-and-answers`.\n"
+        )
+    else:
+        header = (
+            f"# Reference set of {reference.corpus}; digest {reference.digest()}\n"
+            "# Replay it with `duckdb-vectors import-reference-set` or\n"
+            "# `duckdb-vectors evaluate-campaign --reference-set`.\n"
+        )
     text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(header + text, encoding="utf-8")
 
 
 def to_validation(reference: ReferenceSet) -> ValidationSet:
-    """The :class:`ValidationSet` that ``evaluate-retrieval`` scores."""
+    """The :class:`ValidationSet` that ``evaluate-retrieval`` scores.
+
+    Only version 1 sets name chunks; a version 2 set is resolved against the
+    chunks of a run by :func:`duckdb_vectors.evaluation.quotes.resolve`.
+    """
+    if reference.version != 1:
+        raise ReferenceError(
+            "a version 2 set quotes its evidence and has no chunk ids: "
+            "score it with evaluate-retrieval or evaluate-campaign"
+        )
     items = [
         Item(
             id=q.id,

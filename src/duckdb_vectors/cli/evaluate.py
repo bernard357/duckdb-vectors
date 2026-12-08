@@ -52,10 +52,21 @@ def evaluate_retrieval(
     strata: list[str] | None = typer.Option(None, "--strata", help="Strata to score."),
     top_k: list[int] | None = typer.Option(None, "--top-k", help="Values of k."),
     results: Path | None = typer.Option(None, "--results", help="Result file."),
+    reference_set: Path | None = typer.Option(
+        None,
+        "--reference-set",
+        help="The questions to score (default: .questions-and-answers.yaml at "
+        "the root of the pages, else validation.json of the work folder).",
+    ),
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
     """Score one scenario against the baseline, on the judged questions.
+
+    The questions come from --reference-set, else from .questions-and-answers.yaml
+    at the root of the pages, else from validation.json of the work folder.
+    Questions whose quotes left their page (stale) or that no chunk can match
+    (unreachable) are left out and listed in the result.
 
     A scenario is the projection that `index` would use: prefix.fields,
     suffix.fields and bm25, from the flags, the environment, then the manifest
@@ -69,9 +80,13 @@ def evaluate_retrieval(
     if split not in ("dev", "test", "all"):
         raise typer.BadParameter("--split takes dev, test or all")
     folder = work_of(ctx, work)
-    if not (folder / "validation.json").exists():
+    pages = pages_of(ctx)
+    if reference_set is None and not (
+        (pages / ev.FILE_NAME).is_file() or (folder / "validation.json").exists()
+    ):
         raise typer.BadParameter(
-            "no questions yet: run `duckdb-vectors generate-questions` or "
+            f"no questions yet: write {pages / ev.FILE_NAME}, or run "
+            "`duckdb-vectors generate-questions` or "
             "`duckdb-vectors import-questions FILE`, then `split-questions`, "
             "`pool-passages` and `judge-passages`"
         )
@@ -94,7 +109,7 @@ def evaluate_retrieval(
     )
     with usage_errors():
         report, path = ev.evaluate_retrieval(
-            pages_of(ctx),
+            pages,
             folder,
             settings.backend,
             scenario=scenario,
@@ -105,6 +120,7 @@ def evaluate_retrieval(
             time_embedding=time_embedding,
             results=results,
             chunker_spec=chunking_of(ctx).spec(),
+            reference_set=reference_set,
         )
     say(ev.summary(report))
     emit(
@@ -114,6 +130,8 @@ def evaluate_retrieval(
             "split": split,
             "scenario": scenario.name,
             "git": report["git"],
+            "questions_from": report["questions_from"],
+            "excluded": report["excluded"],
         },
         output,
     )

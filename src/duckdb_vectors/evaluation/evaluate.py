@@ -38,13 +38,19 @@ from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.evaluation import metrics
+from duckdb_vectors.evaluation.quotes import FILE_NAME, resolve, stale_questions
+from duckdb_vectors.evaluation.reference import (
+    ReferenceSet,
+    load_reference_set,
+    to_validation,
+)
 from duckdb_vectors.evaluation.support import (
     CachedEmbedder,
     chunk_folder,
     read_json,
     write_json,
 )
-from duckdb_vectors.evaluation.validation import Item, ValidationSet
+from duckdb_vectors.evaluation.validation import Item, ValidationSet, split_digest
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
@@ -73,6 +79,83 @@ class Scenario(BaseModel):
 def conditions_for(scenario: Scenario) -> dict[str, Scenario]:
     """Condition name to its projection: the baseline, then the scenario."""
     return {BASELINE: Scenario(name=BASELINE), SCENARIO: scenario}
+
+
+class Questions(BaseModel):
+    """The questions of one run, where they came from, and those left out."""
+
+    validation: ValidationSet
+    origin: dict
+    stale: list[str] = []
+    unreachable: list[str] = []
+    placement: dict[str, tuple[str, str]] = {}  # id: (split, stratum)
+
+    def excluded(self, split: str, strata: list[str] | None) -> dict:
+        """The stale and unreachable ids in the split and strata asked for."""
+
+        def keep(ids: list[str]) -> list[str]:
+            return [
+                i
+                for i in ids
+                if (split == "all" or self.placement[i][0] == split)
+                and (not strata or self.placement[i][1] in strata)
+            ]
+
+        return {"stale": keep(self.stale), "unreachable": keep(self.unreachable)}
+
+
+def questions_file(folder: Path, reference_set: Path | None = None) -> Path | None:
+    """The reference set given, else ``.questions-and-answers.yaml`` of the
+    pages when it exists."""
+    if reference_set is not None:
+        return Path(reference_set)
+    path = Path(folder) / FILE_NAME
+    return path if path.is_file() else None
+
+
+def scored_questions(
+    reference: ReferenceSet,
+    folder: Path,
+    chunks: list[Chunk] | None,
+    path: Path | None = None,
+) -> Questions:
+    """The questions a run scores from a reference set.
+
+    A version 1 set names its chunks. A version 2 set is checked against the
+    pages under ``folder``, then its quotes are resolved into ``chunks``; the
+    stale and the unreachable questions are left out and listed.
+    """
+    origin = {
+        "path": str(path) if path else None,
+        "version": reference.version,
+        "digest": reference.digest(),
+    }
+    placement = {q.id: (q.split, q.stratum) for q in reference.questions}
+    if reference.version == 1:
+        return Questions(
+            validation=to_validation(reference), origin=origin, placement=placement
+        )
+    stale = stale_questions(reference, folder)
+    fresh = reference.model_copy(
+        update={"questions": [q for q in reference.questions if q.id not in stale]}
+    )
+    items, unreachable = resolve(fresh, chunks or [])
+    every = ValidationSet(
+        corpus=reference.corpus,
+        items=[
+            Item(id=q.id, text=q.question, stratum=q.stratum, split=q.split)
+            for q in reference.questions
+        ],
+    )
+    rule = {k: v for k, v in reference.split.items() if k in ("dev_share", "seed")}
+    split = {**rule, "digest": split_digest(every)}
+    return Questions(
+        validation=ValidationSet(corpus=reference.corpus, items=items, split=split),
+        origin=origin,
+        stale=sorted(stale),
+        unreachable=unreachable,
+        placement=placement,
+    )
 
 
 def select_items(
@@ -291,6 +374,7 @@ def run_evaluation(
     time_embedding: bool = False,
     index_dir: Path | None = None,
     chunker_spec: str = "composite",
+    chunks: list[Chunk] | None = None,
 ) -> dict:
     """Index and search the baseline and the scenario; returns the report
     without metadata.
@@ -311,6 +395,7 @@ def run_evaluation(
         time_embedding,
         index_dir,
         chunker_spec,
+        chunks,
     )
 
 
@@ -324,6 +409,7 @@ def run_conditions(
     time_embedding: bool = False,
     index_dir: Path | None = None,
     chunker_spec: str = "composite",
+    chunks: list[Chunk] | None = None,
 ) -> dict:
     """Index and search every condition once; the first must be the baseline.
 
@@ -333,7 +419,8 @@ def run_conditions(
     """
     if next(iter(conditions), None) != BASELINE:
         raise ValueError("the first condition must be the baseline")
-    chunks = chunk_folder(folder, chunker_spec)
+    if chunks is None:
+        chunks = chunk_folder(folder, chunker_spec)
     plain = embedder or resolve_embedder(backend)
     embedder = embedder or CachedEmbedder(plain)
     if time_embedding:
@@ -385,6 +472,12 @@ def summary(report: dict, k: str = "20") -> str:
             reduction = versus.get(mode, {}).get(k, {}).get("all", {})
             text = f"{reduction['failure_reduction']:.0%}" if reduction else ""
             lines.append(f"{condition:24} {mode:7} {failure:11.3f} {text:>10}")
+    excluded = report.get("excluded") or {}
+    if any(excluded.values()):
+        lines.append(
+            f"left out: {len(excluded.get('stale', []))} stale, "
+            f"{len(excluded.get('unreachable', []))} unreachable"
+        )
     return "\n".join(lines)
 
 
@@ -400,18 +493,28 @@ def evaluate_retrieval(
     time_embedding: bool = False,
     results: Path | None = None,
     chunker_spec: str = "composite",
+    reference_set: Path | None = None,
 ) -> tuple[dict, Path]:
-    """Score one scenario against the baseline on the judged questions of ``work``.
+    """Score one scenario against the baseline on the judged questions.
 
-    Returns the report and the path of the result file, in ``work/results/``
-    unless ``results`` is given; its name carries the scenario name. Raises
-    ``ValueError`` when no valid item with golden chunks is in the split.
+    The questions come from ``reference_set``, else from
+    ``.questions-and-answers.yaml`` at the root of ``folder``, else from
+    ``validation.json`` in ``work``. Returns the report and the path of the
+    result file, in ``work/results/`` unless ``results`` is given; its name
+    carries the scenario name. Raises ``ValueError`` when no questions are found,
+    or when no valid item with golden evidence is left in the split.
     """
     scenario = scenario or Scenario()
-    validation = ValidationSet.model_validate(read_json(work / "validation.json"))
+    questions, chunks = load_questions(folder, work, chunker_spec, reference_set)
+    validation = questions.validation
+    excluded = questions.excluded(split, strata)
     items = select_items(validation, split, strata)
     if not items:
-        raise ValueError("no valid items with golden chunks in that split")
+        raise ValueError(
+            "no valid items with golden evidence in that split "
+            f"({len(excluded['stale'])} stale, "
+            f"{len(excluded['unreachable'])} unreachable)"
+        )
     report = run_evaluation(
         folder,
         items,
@@ -421,11 +524,14 @@ def evaluate_retrieval(
         time_embedding=time_embedding,
         index_dir=index_dir,
         chunker_spec=chunker_spec,
+        chunks=chunks,
     )
     git = git_state(folder)
     report = {
         "git": git,
         "corpus": validation.corpus,
+        "questions_from": questions.origin,
+        "excluded": excluded,
         "backend": embeddings,
         "chunker": chunker_spec,
         "split": split,
@@ -445,6 +551,30 @@ def evaluate_retrieval(
     )
     write_json(path, report)
     return report, path
+
+
+def load_questions(
+    folder: Path,
+    work: Path,
+    chunker_spec: str = "composite",
+    reference_set: Path | None = None,
+) -> tuple[Questions, list[Chunk] | None]:
+    """The questions of a run and, for quoted evidence, the chunks they were
+    resolved on."""
+    path = questions_file(folder, reference_set)
+    if path is not None:
+        reference = load_reference_set(path)
+        chunks = chunk_folder(folder, chunker_spec) if reference.version == 2 else None
+        return scored_questions(reference, folder, chunks, path), chunks
+    validation_file = Path(work) / "validation.json"
+    if validation_file.is_file():
+        validation = ValidationSet.model_validate(read_json(validation_file))
+        origin = {"path": str(validation_file), "version": None, "digest": None}
+        return Questions(validation=validation, origin=origin), None
+    raise ValueError(
+        f"no questions: give --reference-set, or write {Path(folder) / FILE_NAME}, "
+        f"or build {validation_file} with generate-questions"
+    )
 
 
 def compare_results(base: dict, other: dict) -> dict:

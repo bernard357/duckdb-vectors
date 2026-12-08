@@ -94,7 +94,17 @@ $ duckdb-vectors compare-results .duckdb-vectors/results/*-title-*-dev.json \
 The result file is named after the stem of the manifest, so the runs do not overwrite each other. The same flags as `index`, `--prefix-field`, `--suffix-field` and `--bm25`, override a scenario for one run, and its name then gains `+flags`. `--index-dir` keeps one index per projection, so the baseline is embedded once for every scenario.
 
 Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then copy the projection of the scenario into the main manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
-To compare two chunkings, such as two values of `chunking.max_depth`, give each its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
+To compare two chunkings, such as two values of `chunking.max_depth`, keep the questions in `.questions-and-answers.yaml` at the root of the pages. Its evidence is quoted, so each chunking scores the same file, with no new pooling or judging; give each chunking its own manifest and run `evaluate-retrieval` under both. Questions that a chunking cannot match are reported as unreachable and left out, and `compare-results` pairs the two runs on the questions they share.
+
+Questions judged by chunk id, in a work folder or a reference set of version 1, are converted once by a script of the repository, with no model:
+
+```shell
+$ python -m scripts.convert_questions_and_answers --manifest .duckdb-vectors.yaml \
+    --from reference-set.yaml
+$ duckdb-vectors check-questions-and-answers
+```
+
+Without a quoted file, give each chunking its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
 
 ```shell
 $ duckdb-vectors --manifest deep.yaml import-questions --from questions/shallow

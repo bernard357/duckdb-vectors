@@ -235,3 +235,114 @@ def test_a_scenario_with_a_scheme_projects_the_concepts(skos_kb, tmp_path):
     ).fetchone()[0]
     store.close()
     assert "database" in tags
+
+
+# Questions and answers at the root of the pages (#117)
+
+TAGGED = Path(__file__).parent.parent / "fixtures" / "tagged"
+TAGGED_V1 = (
+    Path(__file__).parent.parent / "fixtures" / "evaluation" / "tagged"
+) / "reference-set.yaml"
+
+
+@pytest.fixture
+def tagged(tmp_path):
+    import shutil
+
+    pages = tmp_path / "tagged"
+    shutil.copytree(TAGGED, pages)
+    return pages
+
+
+def test_the_file_at_the_root_of_the_pages_is_used_by_default(tagged, tmp_path):
+    report, _ = kb_evaluate.evaluate_retrieval(
+        tagged, tmp_path / "work", HASHING, split="dev", top_k=(5,)
+    )
+    origin = report["questions_from"]
+    assert origin["path"].endswith(".questions-and-answers.yaml")
+    assert origin["version"] == 2
+    assert report["queries"] == 5
+    assert report["excluded"] == {"stale": [], "unreachable": []}
+
+
+def test_a_given_reference_set_wins_over_the_file(tagged, tmp_path):
+    report, _ = kb_evaluate.evaluate_retrieval(
+        tagged, tmp_path / "work", HASHING, top_k=(5,), reference_set=TAGGED_V1
+    )
+    assert report["questions_from"]["version"] == 1
+
+
+def test_quotes_and_chunk_ids_give_the_same_scores(tagged, tmp_path):
+    quoted, _ = kb_evaluate.evaluate_retrieval(
+        tagged, tmp_path / "work", HASHING, split="all", top_k=(5,)
+    )
+    by_id, _ = kb_evaluate.evaluate_retrieval(
+        tagged,
+        tmp_path / "work",
+        HASHING,
+        split="all",
+        top_k=(5,),
+        reference_set=TAGGED_V1,
+        results=tmp_path / "v1.json",
+    )
+    assert quoted["items"] == by_id["items"]
+    for mode in ("vector", "hybrid"):
+        assert (
+            quoted["conditions"]["baseline"][mode]["k"]["5"]["scores"]
+            == by_id["conditions"]["baseline"][mode]["k"]["5"]["scores"]
+        )
+
+
+def test_two_chunkings_score_the_same_file(tagged, tmp_path):
+    reports = [
+        kb_evaluate.evaluate_retrieval(
+            tagged,
+            tmp_path / "work",
+            HASHING,
+            split="all",
+            top_k=(5,),
+            chunker_spec=spec,
+            results=tmp_path / f"{index}.json",
+        )[0]
+        for index, spec in enumerate((DEEP, SHALLOW))
+    ]
+    first, second = reports
+    assert first["questions_from"]["digest"] == second["questions_from"]["digest"]
+    for report in reports:
+        kept = set(report["items"]) | set(report["excluded"]["unreachable"])
+        assert len(kept) == 14
+
+
+def test_a_stale_question_is_left_out(tagged, tmp_path):
+    page = tagged / "refund-policy.md"
+    page.write_text(page.read_text().replace("30 days", "31 days"))
+    report, _ = kb_evaluate.evaluate_retrieval(
+        tagged, tmp_path / "work", HASHING, split="all", top_k=(5,)
+    )
+    assert report["excluded"]["stale"] == ["contextual-39939ca7e4"]
+    assert "contextual-39939ca7e4" not in report["items"]
+    assert "left out: 1 stale, 0 unreachable" in kb_evaluate.summary(report)
+
+
+def test_a_split_with_only_stale_questions_is_refused(tagged, tmp_path):
+    for name in ("incident-response.md", "onboarding.md", "pricing.md"):
+        (tagged / name).unlink()
+    with pytest.raises(ValueError, match="stale"):
+        kb_evaluate.evaluate_retrieval(
+            tagged, tmp_path / "work", HASHING, split="dev", top_k=(5,)
+        )
+
+
+def test_without_the_file_the_work_folder_is_used_then_refused(tagged, tmp_path):
+    (tagged / ".questions-and-answers.yaml").unlink()
+    with pytest.raises(ValueError, match="no questions"):
+        kb_evaluate.evaluate_retrieval(tagged, tmp_path / "work", HASHING)
+    from duckdb_vectors.evaluation.reference import (
+        load_reference_set,
+        to_validation,
+    )
+
+    work = tmp_path / "work"
+    kb_validation.save_set(work, to_validation(load_reference_set(TAGGED_V1)))
+    report, _ = kb_evaluate.evaluate_retrieval(tagged, work, HASHING, top_k=(5,))
+    assert report["questions_from"]["path"].endswith("validation.json")

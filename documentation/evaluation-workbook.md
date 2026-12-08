@@ -68,6 +68,21 @@ $ duckdb-vectors export-reference-set reference-set.yaml --licence CC-BY-4.0
 $ duckdb-vectors import-reference-set reference-set.yaml
 ```
 
+### Why quote the evidence?
+
+A chunk id holds for one chunking only. Version 2 of the format names each passage by its page and a quote of its text, so the same questions score any chunking of the same pages. Keep it as `.questions-and-answers.yaml` at the root of the pages: `evaluate-retrieval` and `evaluate-campaign` read it when `--reference-set` is not given.
+
+```yaml
+version: 2
+questions:
+  - id: local-0001
+    # question, answer, stratum, source, split and valid as in version 1
+    evidence:
+      - {page: refund-policy.md, quote: "The refund window is 30 days.", grade: 2}
+```
+
+Before a run, each quote becomes the group of chunks of its page that match it: a chunk that holds the whole quote, or a shorter chunk that lies inside it, after case and spacing are normalized. Matching reads the text cut from the page, never projected tags. A question whose quote left its page is stale, and one whose quote no chunk can match is unreachable under that chunking. Both are left out of the score and listed in the result. `check-questions-and-answers` lists the stale ones and exits with status 1, so CI can catch an edit that breaks a question.
+
 `import-reference-set` makes a set the questions of a work folder, keeps its frozen split, and refuses to replace existing questions without `--force`. The chunk ids depend on the chunking: a set made with one chunker needs pooling and judging again for another.
 
 ## Which metrics are reported?
