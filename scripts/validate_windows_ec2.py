@@ -1,0 +1,639 @@
+"""Check the offline Windows MSI on a disposable EC2 instance with no internet access.
+
+The procedure is in ``documentation/validate-windows-msi-procedure.md`` (#118):
+
+    AWS_PROFILE=sandbox uv run python -m scripts.validate_windows_ec2 \\
+        --msi tmp/duckdb-vectors-26.12.9.msi --region eu-west-1 \\
+        --bedrock-model MODEL_ID --pi-bundle tmp/pi-bundle
+
+It creates a VPC with one private subnet and no way out to the internet, VPC
+endpoints for Systems Manager, Bedrock and S3, an IAM role, a bucket and a
+Windows Server 2022 instance, all tagged ``duckdb-vectors:validation`` with
+the run ID. It uploads the MSI, the PDF files and the Pi folder to the bucket,
+creates a local standard user on the instance, runs the checks, and removes
+everything it created, after a failure too.
+
+``--cleanup RUN_ID`` removes what an interrupted run left, and ``--cleanup
+all`` removes every run of the region.
+"""
+
+import argparse
+import json
+import secrets
+import sys
+import time
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from botocore.exceptions import ClientError
+from pydantic import BaseModel
+
+TAG_KEY = "duckdb-vectors:validation"
+AMI_PARAMETER = "/aws/service/ami-windows-latest/Windows_Server-2022-English-Full-Base"
+SSM_POLICY = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+INSTANCE_TYPE = "t3.large"
+VPC_CIDR = "10.42.0.0/16"
+SUBNET_CIDR = "10.42.1.0/24"
+INTERFACE_ENDPOINTS = ("ssm", "ssmmessages", "ec2messages", "bedrock-runtime")
+DOCUMENTS = Path(__file__).parents[1] / "fixtures" / "pdf"
+STANDARD_USER = "dvuser"
+
+
+class Resources(BaseModel):
+    """What one run created; an ID stays ``None`` until its resource exists."""
+
+    vpc: str | None = None
+    subnet: str | None = None
+    route_table: str | None = None
+    security_group: str | None = None
+    endpoints: list[str] = []
+    role: str | None = None
+    instance_profile: str | None = None
+    bucket: str | None = None
+    instance: str | None = None
+
+
+class StandardUser(BaseModel):
+    """The local account that runs the checks, without admin rights."""
+
+    name: str
+    password: str
+
+
+def _say(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
+
+
+def new_run_id() -> str:
+    """A short, lowercase ID, valid in a bucket name and unique per run."""
+    return f"{time.strftime('%y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+
+
+def _name(run_id: str) -> str:
+    return f"duckdb-vectors-{run_id}"
+
+
+def _tags(run_id: str) -> list[dict[str, str]]:
+    return [
+        {"Key": TAG_KEY, "Value": run_id},
+        {"Key": "Name", "Value": _name(run_id)},
+    ]
+
+
+def _spec(resource_type: str, run_id: str) -> list[dict[str, Any]]:
+    return [{"ResourceType": resource_type, "Tags": _tags(run_id)}]
+
+
+def instance_policy(bucket: str) -> dict[str, Any]:
+    """The inline policy of the instance: read the run bucket, call Bedrock."""
+    return {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Action": ["s3:ListBucket"],
+                "Resource": [f"arn:aws:s3:::{bucket}"],
+            },
+            {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject"],
+                "Resource": [f"arn:aws:s3:::{bucket}/*"],
+            },
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream",
+                ],
+                "Resource": ["*"],
+            },
+        ],
+    }
+
+
+def _trust_policy() -> dict[str, Any]:
+    return {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {"Service": "ec2.amazonaws.com"},
+                "Action": "sts:AssumeRole",
+            }
+        ],
+    }
+
+
+def _network(ec2: Any, region: str, run_id: str, resources: Resources) -> None:
+    resources.vpc = ec2.create_vpc(
+        CidrBlock=VPC_CIDR, TagSpecifications=_spec("vpc", run_id)
+    )["Vpc"]["VpcId"]
+    # Private DNS of the interface endpoints needs both attributes.
+    ec2.modify_vpc_attribute(VpcId=resources.vpc, EnableDnsSupport={"Value": True})
+    ec2.modify_vpc_attribute(VpcId=resources.vpc, EnableDnsHostnames={"Value": True})
+    resources.subnet = ec2.create_subnet(
+        VpcId=resources.vpc,
+        CidrBlock=SUBNET_CIDR,
+        TagSpecifications=_spec("subnet", run_id),
+    )["Subnet"]["SubnetId"]
+    resources.route_table = ec2.create_route_table(
+        VpcId=resources.vpc, TagSpecifications=_spec("route-table", run_id)
+    )["RouteTable"]["RouteTableId"]
+    ec2.associate_route_table(
+        RouteTableId=resources.route_table, SubnetId=resources.subnet
+    )
+
+    group = ec2.create_security_group(
+        GroupName=_name(run_id),
+        Description="duckdb-vectors validation: HTTPS to VPC endpoints only",
+        VpcId=resources.vpc,
+        TagSpecifications=_spec("security-group", run_id),
+    )["GroupId"]
+    resources.security_group = group
+    ec2.revoke_security_group_egress(
+        GroupId=group,
+        IpPermissions=[{"IpProtocol": "-1", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}],
+    )
+    https: dict[str, Any] = {"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443}
+    egress = [{**https, "IpRanges": [{"CidrIp": VPC_CIDR}]}]
+    # The S3 gateway endpoint is reached through the public ranges of S3 in
+    # the region, listed in a managed prefix list, not through the VPC range.
+    lists = ec2.describe_prefix_lists(
+        Filters=[{"Name": "prefix-list-name", "Values": [f"com.amazonaws.{region}.s3"]}]
+    ).get("PrefixLists", [])
+    if lists:
+        egress.append(
+            {**https, "PrefixListIds": [{"PrefixListId": lists[0]["PrefixListId"]}]}
+        )
+    ec2.authorize_security_group_egress(GroupId=group, IpPermissions=egress)
+    ec2.authorize_security_group_ingress(
+        GroupId=group,
+        IpPermissions=[{**https, "UserIdGroupPairs": [{"GroupId": group}]}],
+    )
+
+    for service in INTERFACE_ENDPOINTS:
+        resources.endpoints.append(
+            ec2.create_vpc_endpoint(
+                VpcEndpointType="Interface",
+                VpcId=resources.vpc,
+                ServiceName=f"com.amazonaws.{region}.{service}",
+                SubnetIds=[resources.subnet],
+                SecurityGroupIds=[group],
+                PrivateDnsEnabled=True,
+                TagSpecifications=_spec("vpc-endpoint", run_id),
+            )["VpcEndpoint"]["VpcEndpointId"]
+        )
+    resources.endpoints.append(
+        ec2.create_vpc_endpoint(
+            VpcEndpointType="Gateway",
+            VpcId=resources.vpc,
+            ServiceName=f"com.amazonaws.{region}.s3",
+            RouteTableIds=[resources.route_table],
+            TagSpecifications=_spec("vpc-endpoint", run_id),
+        )["VpcEndpoint"]["VpcEndpointId"]
+    )
+
+
+def _role(iam: Any, run_id: str, bucket: str, resources: Resources) -> None:
+    name = _name(run_id)
+    iam.create_role(
+        RoleName=name,
+        AssumeRolePolicyDocument=json.dumps(_trust_policy()),
+        Description="duckdb-vectors validation instance",
+        Tags=_tags(run_id),
+    )
+    resources.role = name
+    iam.attach_role_policy(RoleName=name, PolicyArn=SSM_POLICY)
+    iam.put_role_policy(
+        RoleName=name,
+        PolicyName="validation",
+        PolicyDocument=json.dumps(instance_policy(bucket)),
+    )
+    iam.create_instance_profile(InstanceProfileName=name, Tags=_tags(run_id))
+    resources.instance_profile = name
+    iam.add_role_to_instance_profile(InstanceProfileName=name, RoleName=name)
+    iam.get_waiter("instance_profile_exists").wait(InstanceProfileName=name)
+
+
+def _bucket(s3: Any, region: str, run_id: str, resources: Resources) -> None:
+    bucket = _name(run_id)
+    if region == "us-east-1":
+        s3.create_bucket(Bucket=bucket)
+    else:
+        s3.create_bucket(
+            Bucket=bucket, CreateBucketConfiguration={"LocationConstraint": region}
+        )
+    resources.bucket = bucket
+    s3.put_public_access_block(
+        Bucket=bucket,
+        PublicAccessBlockConfiguration={
+            "BlockPublicAcls": True,
+            "IgnorePublicAcls": True,
+            "BlockPublicPolicy": True,
+            "RestrictPublicBuckets": True,
+        },
+    )
+    s3.put_bucket_tagging(Bucket=bucket, Tagging={"TagSet": _tags(run_id)})
+
+
+def _upload(s3: Any, bucket: str, msi: Path, documents: Path, pi_bundle: Path):
+    s3.upload_file(Filename=str(msi), Bucket=bucket, Key=f"msi/{msi.name}")
+    for pdf in sorted(documents.glob("*.pdf")):
+        s3.upload_file(Filename=str(pdf), Bucket=bucket, Key=f"documents/{pdf.name}")
+    for path in sorted(pi_bundle.rglob("*")):
+        if path.is_file():
+            key = f"pi/{path.relative_to(pi_bundle).as_posix()}"
+            s3.upload_file(Filename=str(path), Bucket=bucket, Key=key)
+
+
+def _instance(ec2: Any, ssm: Any, run_id: str, resources: Resources) -> None:
+    image = ssm.get_parameter(Name=AMI_PARAMETER)["Parameter"]["Value"]
+    request = {
+        "ImageId": image,
+        "InstanceType": INSTANCE_TYPE,
+        "MinCount": 1,
+        "MaxCount": 1,
+        "IamInstanceProfile": {"Name": resources.instance_profile},
+        "NetworkInterfaces": [
+            {
+                "DeviceIndex": 0,
+                "SubnetId": resources.subnet,
+                "Groups": [resources.security_group],
+                "AssociatePublicIpAddress": False,
+            }
+        ],
+        "MetadataOptions": {"HttpTokens": "required"},
+        "TagSpecifications": _spec("instance", run_id) + _spec("volume", run_id),
+    }
+    # A new instance profile takes a few seconds to reach EC2.
+    for attempt in range(10):
+        try:
+            reply = ec2.run_instances(**request)
+            break
+        except ClientError as error:
+            if "instance profile" not in str(error).lower() or attempt == 9:
+                raise
+            time.sleep(6)
+    resources.instance = reply["Instances"][0]["InstanceId"]
+    _say(f"instance {resources.instance}")
+    ec2.get_waiter("instance_running").wait(InstanceIds=[resources.instance])
+
+
+def provision(
+    session: Any,
+    region: str,
+    run_id: str,
+    msi: Path,
+    documents: Path,
+    pi_bundle: Path,
+) -> Resources:
+    """Create everything for one run; on a failure, remove it and raise."""
+    ec2 = session.client("ec2", region_name=region)
+    iam = session.client("iam", region_name=region)
+    s3 = session.client("s3", region_name=region)
+    ssm = session.client("ssm", region_name=region)
+    resources = Resources()
+    try:
+        _say("creating the network")
+        _network(ec2, region, run_id, resources)
+        _say("creating the bucket and uploading files")
+        _bucket(s3, region, run_id, resources)
+        assert resources.bucket
+        _upload(s3, resources.bucket, Path(msi), Path(documents), Path(pi_bundle))
+        _say("creating the role")
+        _role(iam, run_id, resources.bucket, resources)
+        _say("launching the instance")
+        _instance(ec2, ssm, run_id, resources)
+    except BaseException:
+        teardown(session, region, resources)
+        raise
+    return resources
+
+
+def _retry(action: Callable[[], Any], attempts: int = 30, delay: float = 10) -> None:
+    """Retry while AWS still sees a dependency, such as an endpoint interface."""
+    for attempt in range(attempts):
+        try:
+            action()
+            return
+        except ClientError as error:
+            code = error.response.get("Error", {}).get("Code", "")
+            if code != "DependencyViolation" or attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
+def _empty_bucket(s3: Any, bucket: str) -> None:
+    token: dict[str, str] = {}
+    while True:
+        page = s3.list_objects_v2(Bucket=bucket, **token)
+        keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+        if keys:
+            s3.delete_objects(Bucket=bucket, Delete={"Objects": keys})
+        if not page.get("IsTruncated"):
+            return
+        token = {"ContinuationToken": page["NextContinuationToken"]}
+
+
+def teardown(session: Any, region: str, resources: Resources) -> None:
+    """Delete what exists, in dependency order; report and go on after an error."""
+    ec2 = session.client("ec2", region_name=region)
+    iam = session.client("iam", region_name=region)
+    s3 = session.client("s3", region_name=region)
+    errors: list[str] = []
+
+    def step(label: str, action: Callable[[], Any]) -> None:
+        try:
+            action()
+        except Exception as error:  # noqa: BLE001 - keep removing the rest
+            errors.append(f"{label}: {error}")
+
+    if resources.instance:
+        instance = resources.instance
+
+        def terminate() -> None:
+            ec2.terminate_instances(InstanceIds=[instance])
+            ec2.get_waiter("instance_terminated").wait(InstanceIds=[instance])
+
+        step("instance", terminate)
+    if resources.endpoints:
+        endpoints = list(resources.endpoints)
+        step("endpoints", lambda: ec2.delete_vpc_endpoints(VpcEndpointIds=endpoints))
+    if resources.security_group:
+        group = resources.security_group
+        step(
+            "security group",
+            lambda: _retry(lambda: ec2.delete_security_group(GroupId=group)),
+        )
+    if resources.subnet:
+        subnet = resources.subnet
+        step("subnet", lambda: _retry(lambda: ec2.delete_subnet(SubnetId=subnet)))
+    if resources.route_table:
+        table = resources.route_table
+        step("route table", lambda: ec2.delete_route_table(RouteTableId=table))
+    if resources.vpc:
+        vpc = resources.vpc
+        step("vpc", lambda: _retry(lambda: ec2.delete_vpc(VpcId=vpc)))
+    if resources.instance_profile:
+        profile = resources.instance_profile
+        if resources.role:
+            role_name = resources.role
+            step(
+                "instance profile role",
+                lambda: iam.remove_role_from_instance_profile(
+                    InstanceProfileName=profile, RoleName=role_name
+                ),
+            )
+        step(
+            "instance profile",
+            lambda: iam.delete_instance_profile(InstanceProfileName=profile),
+        )
+    if resources.role:
+        role = resources.role
+        step(
+            "role policy",
+            lambda: iam.detach_role_policy(RoleName=role, PolicyArn=SSM_POLICY),
+        )
+        step(
+            "inline policy",
+            lambda: iam.delete_role_policy(RoleName=role, PolicyName="validation"),
+        )
+        step("role", lambda: iam.delete_role(RoleName=role))
+    if resources.bucket:
+        bucket = resources.bucket
+
+        def remove_bucket() -> None:
+            _empty_bucket(s3, bucket)
+            s3.delete_bucket(Bucket=bucket)
+
+        step("bucket", remove_bucket)
+
+    for error in errors:
+        _say(f"teardown: {error}")
+    if errors:
+        _say("some resources are left: rerun with --cleanup and the run ID")
+
+
+def find_resources(session: Any, region: str, run_id: str) -> Resources:
+    """Rebuild the resources of a run from its tag, for ``--cleanup``."""
+    ec2 = session.client("ec2", region_name=region)
+    iam = session.client("iam", region_name=region)
+    s3 = session.client("s3", region_name=region)
+    tag = [{"Name": f"tag:{TAG_KEY}", "Values": [run_id]}]
+    resources = Resources()
+
+    vpcs = ec2.describe_vpcs(Filters=tag).get("Vpcs", [])
+    resources.vpc = vpcs[0]["VpcId"] if vpcs else None
+    subnets = ec2.describe_subnets(Filters=tag).get("Subnets", [])
+    resources.subnet = subnets[0]["SubnetId"] if subnets else None
+    tables = ec2.describe_route_tables(Filters=tag).get("RouteTables", [])
+    resources.route_table = tables[0]["RouteTableId"] if tables else None
+    groups = ec2.describe_security_groups(Filters=tag).get("SecurityGroups", [])
+    resources.security_group = groups[0]["GroupId"] if groups else None
+    endpoints = ec2.describe_vpc_endpoints(Filters=tag).get("VpcEndpoints", [])
+    resources.endpoints = [
+        e["VpcEndpointId"] for e in endpoints if e.get("State") != "deleted"
+    ]
+    live = [
+        {"Name": "instance-state-name", "Values": ["pending", "running", "stopped"]}
+    ]
+    reservations = ec2.describe_instances(Filters=tag + live).get("Reservations", [])
+    instances = [i["InstanceId"] for r in reservations for i in r["Instances"]]
+    resources.instance = instances[0] if instances else None
+
+    name = _name(run_id)
+    try:
+        if "Role" in iam.get_role(RoleName=name):
+            resources.role = name
+    except ClientError:
+        pass
+    try:
+        if "InstanceProfile" in iam.get_instance_profile(InstanceProfileName=name):
+            resources.instance_profile = name
+    except ClientError:
+        pass
+    try:
+        tags = s3.get_bucket_tagging(Bucket=name).get("TagSet", [])
+        if {"Key": TAG_KEY, "Value": run_id} in tags:
+            resources.bucket = name
+    except ClientError:
+        pass
+    return resources
+
+
+def cleanup(session: Any, region: str, run_id: str) -> list[str]:
+    """Remove what a run left, or every run of the region with ``all``."""
+    if run_id == "all":
+        ec2 = session.client("ec2", region_name=region)
+        vpcs = ec2.describe_vpcs(
+            Filters=[{"Name": "tag-key", "Values": [TAG_KEY]}]
+        ).get("Vpcs", [])
+        runs = sorted(
+            {
+                tag["Value"]
+                for vpc in vpcs
+                for tag in vpc.get("Tags", [])
+                if tag["Key"] == TAG_KEY
+            }
+        )
+    else:
+        runs = [run_id]
+    for run in runs:
+        _say(f"cleaning up run {run}")
+        teardown(session, region, find_resources(session, region, run))
+    return runs
+
+
+def _wait_for_ssm(ssm: Any, instance: str, timeout: float = 1200) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        found = ssm.describe_instance_information(
+            Filters=[{"Key": "InstanceIds", "Values": [instance]}]
+        ).get("InstanceInformationList", [])
+        if found and found[0].get("PingStatus") == "Online":
+            return
+        time.sleep(15)
+    raise RuntimeError(f"{instance} did not reach Systems Manager in {timeout} s")
+
+
+def run_powershell(ssm: Any, instance: str, script: str, timeout: int = 1800) -> str:
+    """Run a script as SYSTEM through Run Command and return its output."""
+    command = ssm.send_command(
+        InstanceIds=[instance],
+        DocumentName="AWS-RunPowerShellScript",
+        Parameters={"commands": [script], "executionTimeout": [str(timeout)]},
+        TimeoutSeconds=600,
+    )["Command"]["CommandId"]
+    deadline = time.monotonic() + timeout + 120
+    while time.monotonic() < deadline:
+        time.sleep(5)
+        try:
+            reply = ssm.get_command_invocation(CommandId=command, InstanceId=instance)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") == "InvocationDoesNotExist":
+                continue
+            raise
+        status = reply["Status"]
+        if status in ("Pending", "InProgress", "Delayed"):
+            continue
+        if status == "Success":
+            return str(reply.get("StandardOutputContent", ""))
+        raise RuntimeError(
+            f"command {status}: {reply.get('StandardErrorContent', '')}".strip()
+        )
+    raise RuntimeError(f"command {command} did not end in {timeout} s")
+
+
+def create_standard_user(ssm: Any, instance: str) -> StandardUser:
+    """Create a local account in the Users group only, and prove it is no admin."""
+    # A throwaway password on a disposable instance; the complexity suffix
+    # meets the default policy of Windows Server.
+    user = StandardUser(name=STANDARD_USER, password=secrets.token_urlsafe(18) + "Aa1!")
+    run_powershell(
+        ssm,
+        instance,
+        "\n".join(
+            [
+                "$ErrorActionPreference = 'Stop'",
+                f"$password = ConvertTo-SecureString '{user.password}' "
+                "-AsPlainText -Force",
+                f"New-LocalUser -Name '{user.name}' -Password $password "
+                "-PasswordNeverExpires -AccountNeverExpires | Out-Null",
+                f"Add-LocalGroupMember -Group 'Users' -Member '{user.name}'",
+                "$admins = (Get-LocalGroupMember -Group 'Administrators').Name",
+                f"if ($admins -match '\\\\{user.name}$') "
+                "{ throw 'the user is an administrator' }",
+                f"Write-Output 'standard user {user.name} ready'",
+            ]
+        ),
+    )
+    return user
+
+
+def run_checks(
+    session: Any, region: str, resources: Resources, args: argparse.Namespace
+) -> dict[str, Any]:
+    """Run the checks on the instance and return what each one saw."""
+    assert resources.instance
+    ssm = session.client("ssm", region_name=region)
+    _say("waiting for Systems Manager on the instance")
+    _wait_for_ssm(ssm, resources.instance)
+    user = create_standard_user(ssm, resources.instance)
+    _say(f"standard user {user.name} ready")
+    return {"standard_user": user.name}
+
+
+def validate(session: Any, args: argparse.Namespace) -> int:
+    """Provision, check, and always tear down; return the exit status."""
+    run_id = new_run_id()
+    _say(f"run {run_id}")
+    resources = Resources()
+    try:
+        resources = provision(
+            session, args.region, run_id, args.msi, args.documents, args.pi_bundle
+        )
+        results = run_checks(session, args.region, resources, args)
+        print(json.dumps({"run": run_id, "checks": results}, indent=2))
+        return 0
+    except Exception as error:  # noqa: BLE001 - report, then tear down
+        _say(f"FAIL: {error}")
+        return 1
+    finally:
+        _say("tearing down")
+        teardown(session, args.region, resources)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m scripts.validate_windows_ec2", description=__doc__
+    )
+    parser.add_argument("--msi", type=Path, help="the MSI to check")
+    parser.add_argument("--region", required=True, help="the AWS region")
+    parser.add_argument("--bedrock-model", help="the Bedrock model that Pi uses")
+    parser.add_argument(
+        "--pi-bundle", type=Path, help="a folder with Node.js and a packed Pi"
+    )
+    parser.add_argument(
+        "--documents",
+        type=Path,
+        default=DOCUMENTS,
+        help="a folder of PDF files (default: fixtures/pdf)",
+    )
+    parser.add_argument(
+        "--cleanup",
+        metavar="RUN_ID",
+        help="remove what a run left, or every run of the region with 'all'",
+    )
+    args = parser.parse_args(argv)
+    if not args.cleanup:
+        missing = [
+            option
+            for option, value in (
+                ("--msi", args.msi),
+                ("--bedrock-model", args.bedrock_model),
+                ("--pi-bundle", args.pi_bundle),
+            )
+            if not value
+        ]
+        if missing:
+            parser.error(f"missing {', '.join(missing)}")
+    return args
+
+
+def main(argv: list[str] | None = None, session: Any = None) -> int:
+    args = parse_args(argv)
+    if session is None:
+        import boto3
+
+        session = boto3.Session(region_name=args.region)
+    if args.cleanup:
+        runs = cleanup(session, args.region, args.cleanup)
+        _say(f"cleaned up {len(runs)} run(s)")
+        return 0
+    return validate(session, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
