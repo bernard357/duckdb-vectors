@@ -167,7 +167,15 @@ class VectorStore:
         return self._connection
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
-        """Open the database file, waiting out a lock held by another process."""
+        """Open the database file, waiting out a lock held by another process.
+
+        The folder of the file is created first, so a server can point at a
+        per-user path that does not exist yet.
+        """
+        if self.settings.db_path != ":memory:":
+            folder = os.path.dirname(self.settings.db_path)
+            if folder:
+                os.makedirs(folder, exist_ok=True)
         timeout = self.settings.lock_timeout
         deadline = time.monotonic() + timeout
         delay = _FIRST_RETRY_DELAY

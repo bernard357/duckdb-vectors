@@ -8,6 +8,12 @@ and, before ``briefcase create windows``, on the model folder of the app:
 
     python -m scripts.prepare_windows_bundle --flatten-models MODELS
 
+and, once the bundle is prepared, to lay out the Claude Desktop extension (#115):
+
+    python -m scripts.prepare_windows_bundle BUNDLE --mcpb OUT --version 26.12.9
+
+then ``mcpb pack OUT``.
+
 A Hugging Face cache keeps each file once in ``blobs`` and links to it from
 ``snapshots``; a copy that follows the links would ship each model twice.
 Flattening puts the real file in the snapshot and drops the blob store and the
@@ -27,6 +33,12 @@ locks, a layout that both libraries still read offline.
 
 Every file it writes lands in the MSI, since the installer takes the whole
 folder.
+
+With ``--mcpb OUT``, it copies the prepared bundle to ``OUT/server`` instead,
+beside ``manifest.json`` with the version set, ``icon.png`` and ``LICENSE``: the
+layout of an MCP bundle of the ``binary`` type. The models come with the app,
+with their licences, and the frozen entry point already defaults to them and to
+the offline mode, so the manifest sets no environment.
 """
 
 import argparse
@@ -40,6 +52,10 @@ from pydantic import BaseModel
 COMMAND = "duckdb-vectors.exe"
 APP = "duckdb-vectors-app.exe"
 SYSTEM = Path("C:/Windows/System32")
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "src/windows_installer/mcpb/manifest.json"
+ICON = ROOT / "documentation/public/duckdb-vectors-square.png"
+LICENCE = ROOT / "LICENSE"
 
 # The Visual C++ 2015-2022 runtime, as Microsoft allows an app to carry it.
 VC_RUNTIME = (
@@ -91,6 +107,25 @@ def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
     )
 
 
+def assemble_mcpb(bundle: Path, out: Path, version: str) -> Path:
+    """Lay out the Claude Desktop extension of ``bundle`` in ``out``."""
+    if not (bundle / COMMAND).is_file():
+        raise FileNotFoundError(
+            f"{bundle / COMMAND} is not there: run prepare_windows_bundle first"
+        )
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    shutil.copytree(bundle, out / "server")
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest["version"] = version
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    shutil.copy2(ICON, out / "icon.png")
+    shutil.copy2(LICENCE, out / "LICENSE")
+    return out
+
+
 def flatten_models(models: Path) -> int:
     """Replace the snapshot links of a hub cache with files; return the count."""
     replaced = 0
@@ -117,6 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--flatten-models", type=Path, help="Flatten this model folder instead."
     )
+    parser.add_argument(
+        "--mcpb", type=Path, help="Lay out the Claude Desktop extension here instead."
+    )
+    parser.add_argument("--version", help="The version of the extension.")
     args = parser.parse_args(argv)
     if args.flatten_models:
         count = flatten_models(args.flatten_models)
@@ -124,6 +163,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.bundle is None:
         parser.error("give the BUNDLE folder, or --flatten-models MODELS")
+    if args.mcpb:
+        if not args.version:
+            parser.error("--mcpb needs --version")
+        try:
+            out = assemble_mcpb(args.bundle, args.mcpb, args.version)
+        except FileNotFoundError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 1
+        print(json.dumps({"mcpb": str(out), "version": args.version}))
+        return 0
     try:
         result = prepare(args.bundle, args.system)
     except FileNotFoundError as error:

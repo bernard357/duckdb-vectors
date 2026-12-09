@@ -51,6 +51,16 @@ def test_put_get_list_delete_roundtrip(db_path):
     store.close()
 
 
+def test_a_missing_folder_of_the_database_is_created(tmp_path):
+    # The Claude Desktop bundle (#115) points at a folder of the user profile
+    # that does not exist on first start.
+    db_path = tmp_path / "not" / "yet" / "there.duckdb"
+    store = _store(str(db_path))
+    store.add_texts(ids=["a"], texts=["alpha text"])
+    store.close()
+    assert db_path.is_file()
+
+
 def test_upsert_replaces_by_id(db_path):
     store = _store(db_path)
     store.add_texts(ids=["a"], texts=["first version"])
@@ -225,12 +235,13 @@ def test_open_gives_up_after_the_lock_timeout(db_path):
 
 
 def test_other_io_errors_are_not_retried(tmp_path):
-    missing = str(tmp_path / "no-such-dir" / "x.duckdb")
+    junk = tmp_path / "x.duckdb"
+    junk.write_text("not a database")
     store = VectorStore(
-        settings=Settings(db_path=missing, backend="hashing", lock_timeout=10.0)
+        settings=Settings(db_path=str(junk), backend="hashing", lock_timeout=10.0)
     )
     started = time.monotonic()
-    with pytest.raises(duckdb.IOException, match="Cannot open file"):
+    with pytest.raises(duckdb.IOException, match="not a valid DuckDB database"):
         store.count()
     assert time.monotonic() - started < 2.0
 

@@ -1,6 +1,7 @@
-# Build the offline Windows installer of duckdb-vectors (#114) and attach it to
-# the GitHub release of the tag. Run by hand on a branch, it only builds, checks
-# and keeps the MSI as a workflow artifact.
+# Build the offline Windows installer of duckdb-vectors (#114) and its Claude
+# Desktop extension (#115), and attach both to the GitHub release of the tag.
+# Run by hand on a branch, it only builds, checks and keeps them as workflow
+# artifacts.
 name: deploy-windows
 
 on:
@@ -19,6 +20,7 @@ jobs:
     env:
       APP: src/windows_installer
       MODELS: src/windows_installer/src/duckdb_vectors_app/models
+      MCPB: 2.1.2
     steps:
       - uses: actions/checkout@v5
         with:
@@ -90,16 +92,40 @@ jobs:
           "$EXE" search "ESRS alpha bravo" --database long.duckdb --top-k 1 \
             --embeddings "$LONG" | tee hits.json
           grep -q '"chunk_id": "synthetic-scanned.pdf' hits.json
+      - name: Pack the Claude Desktop extension (#115)
+        # The same frozen folder as the MSI: nothing is frozen twice.
+        run: |
+          uv run python -m scripts.prepare_windows_bundle \
+            "$APP/build/duckdb-vectors-app/windows/app/src" \
+            --mcpb mcpb --version "$VERSION"
+          npx -y "@anthropic-ai/mcpb@$MCPB" validate mcpb/manifest.json
+          npx -y "@anthropic-ai/mcpb@$MCPB" pack mcpb duckdb-vectors-windows.mcpb
+          npx -y "@anthropic-ai/mcpb@$MCPB" info duckdb-vectors-windows.mcpb
+      - name: Start the server of the extension as Claude Desktop would
+        run: |
+          rm -rf mcpb
+          npx -y "@anthropic-ai/mcpb@$MCPB" unpack duckdb-vectors-windows.mcpb unpacked
+          uv run python -m scripts.smoke_mcp_bundle "$(cygpath -m "$PWD/unpacked")" \
+            --documents "$(cygpath -m "$PWD/kb")" \
+            --home "$(cygpath -m "$RUNNER_TEMP/home")" \
+            --query "ESRS alpha bravo" --expect synthetic-scanned.pdf
+          ls -la "$RUNNER_TEMP/home/AppData/Local/duckdb-vectors"
       - uses: actions/upload-artifact@v4
         with:
           name: duckdb-vectors-msi
           path: ${{ env.APP }}/dist/*.msi
           retention-days: 7
-      - name: Attach the MSI to the release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duckdb-vectors-mcpb
+          path: duckdb-vectors-windows.mcpb
+          retention-days: 7
+      - name: Attach the MSI and the extension to the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag
-          gh release upload "$GITHUB_REF_NAME" "$APP"/dist/*.msi --clobber
+          gh release upload "$GITHUB_REF_NAME" "$APP"/dist/*.msi \
+            duckdb-vectors-windows.mcpb --clobber

@@ -1,0 +1,62 @@
+{
+  "manifest_version": "0.3",
+  "name": "duckdb-vectors",
+  "display_name": "duckdb-vectors",
+  "version": "0.0.0",
+  "description": "Search a folder of your documents from Claude, offline: hybrid vector and keyword search over a local DuckDB file.",
+  "long_description": "Indexes a folder of Markdown, text and PDF files, scanned pages included, into a DuckDB file under your user profile, and lets Claude search it. Everything runs on your machine with the bundled models: no network, no account, no external database. Indexing runs in the background when the extension starts, and Claude can refresh it after you add documents. No tool changes your documents.",
+  "author": {
+    "name": "Bernard Paques",
+    "url": "https://github.com/bernard357"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bernard357/duckdb-vectors"
+  },
+  "homepage": "https://github.com/bernard357/duckdb-vectors",
+  "documentation": "https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure#claude-desktop-extension",
+  "support": "https://github.com/bernard357/duckdb-vectors/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["search", "rag", "documents", "pdf", "offline", "duckdb"],
+  "compatibility": {
+    "platforms": ["win32"]
+  },
+  "server": {
+    "type": "binary",
+    "entry_point": "server/duckdb-vectors.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/duckdb-vectors.exe",
+      "args": [
+        "mcp",
+        "--index",
+        "${user_config.documents}",
+        "--recursive",
+        "--database",
+        "${HOME}/AppData/Local/duckdb-vectors/claude-desktop.duckdb"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "search",
+      "description": "Search the documents for passages relevant to a question or to exact keywords."
+    },
+    {
+      "name": "report",
+      "description": "Describe what the index contains, and the progress of indexing."
+    },
+    {
+      "name": "index",
+      "description": "Re-index the documents folder after files were added or changed."
+    }
+  ],
+  "user_config": {
+    "documents": {
+      "type": "directory",
+      "title": "Documents folder",
+      "description": "The folder of Markdown, text and PDF files to search. Its sub-folders are searched too.",
+      "required": true
+    }
+  }
+}

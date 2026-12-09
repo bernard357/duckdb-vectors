@@ -94,6 +94,21 @@ An agent reaches the same database through the MCP server. Add an entry like thi
 
 Restart the client and ask it a question about your documents.
 
+## Install it as a Claude Desktop extension {#claude-desktop-extension}
+
+If you only use `duckdb-vectors` from Claude Desktop, skip the MSI and the JSON above: install the extension instead. It carries the same program, models and offline mode, and Claude Desktop starts and stops the server for you.
+
+1. On a connected machine, download `duckdb-vectors-windows.mcpb` from the same [release](https://github.com/bernard357/duckdb-vectors/releases), about 0.9 GB, and copy it to the offline machine.
+2. Double-click the file, or drag it onto __Settings__, __Extensions__ in Claude Desktop. The extension is not signed, so Claude Desktop may ask you to confirm that you trust it.
+3. Choose your __Documents folder__ in the dialog. Sub-folders are searched too.
+4. Ask Claude a question about your documents.
+
+The server indexes the folder in the background when Claude Desktop starts it, and answers at once with what it has indexed so far. Ask Claude for the indexing progress, or to re-index the folder after you add documents: the `report` and `index` tools of the [MCP reference](mcp-reference) do that.
+
+The database is `%USERPROFILE%\AppData\Local\duckdb-vectors\claude-desktop.duckdb`. When you choose another folder in the settings of the extension, the chunks of the old folder stay in it and may come up in results: to start again, turn the extension off, delete the file, and turn it on.
+
+Prefer the MSI when you need the CLI, another MCP client, several folders, or EmbeddingGemma 2: the extension searches one folder with the default model. You can install both.
+
 ## Which model should I use? {#which-model}
 
 | Model | Reads | Speed on a laptop CPU | Use it for |
@@ -146,6 +161,8 @@ Downloads then go to the model folder. The [configuration reference](configurati
 ## How do I uninstall it? {#uninstall}
 
 Open __Settings__, __Apps__, select __duckdb-vectors__, then __Uninstall__. This removes the program, the bundled models and the `PATH` entry. Your databases and your documents stay where you put them.
+
+To remove the Claude Desktop extension, open __Settings__, __Extensions__ in Claude Desktop, select __duckdb-vectors__, then __Uninstall__. Delete its database file yourself if you no longer need it.
 
 ## Next steps {#next-steps}
 

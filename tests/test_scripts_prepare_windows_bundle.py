@@ -4,7 +4,14 @@ import json
 
 import pytest
 
-from scripts.prepare_windows_bundle import APP, COMMAND, VC_RUNTIME, main, prepare
+from scripts.prepare_windows_bundle import (
+    APP,
+    COMMAND,
+    VC_RUNTIME,
+    assemble_mcpb,
+    main,
+    prepare,
+)
 
 
 @pytest.fixture
@@ -57,6 +64,44 @@ def test_a_bundle_without_the_app_fails(tmp_path, system, capsys):
 def test_the_command_prints_what_it_wrote(bundle, system, capsys):
     assert main([str(bundle), "--system", str(system)]) == 0
     assert json.loads(capsys.readouterr().out)["command"] == COMMAND
+
+
+def test_the_claude_desktop_bundle_wraps_the_app(bundle, tmp_path):
+    (bundle / COMMAND).write_bytes(b"stub")
+    models = bundle / "app" / "duckdb_vectors_app" / "models"
+    models.mkdir(parents=True)
+    (models / "LICENSE").write_text("MIT")
+    out = tmp_path / "mcpb"
+    assemble_mcpb(bundle, out, "26.12.9")
+    assert (out / "server" / COMMAND).read_bytes() == b"stub"
+    assert (out / "server" / "app/duckdb_vectors_app/models/LICENSE").is_file()
+    assert (out / "icon.png").read_bytes().startswith(b"\x89PNG")
+    assert (out / "LICENSE").is_file()
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["version"] == "26.12.9"
+    assert manifest["server"]["entry_point"] == f"server/{COMMAND}"
+
+
+def test_the_bundle_needs_the_command(bundle, tmp_path):
+    with pytest.raises(FileNotFoundError, match="prepare_windows_bundle"):
+        assemble_mcpb(bundle, tmp_path / "mcpb", "26.12.9")
+
+
+def test_the_bundle_replaces_an_old_one(bundle, tmp_path):
+    (bundle / COMMAND).write_bytes(b"stub")
+    out = tmp_path / "mcpb"
+    (out / "server").mkdir(parents=True)
+    (out / "server" / "stale.txt").write_text("old")
+    assemble_mcpb(bundle, out, "26.12.9")
+    assert not (out / "server" / "stale.txt").exists()
+
+
+def test_the_command_assembles_the_bundle(bundle, tmp_path, capsys):
+    (bundle / COMMAND).write_bytes(b"stub")
+    out = tmp_path / "mcpb"
+    assert main([str(bundle), "--mcpb", str(out), "--version", "26.12.9"]) == 0
+    assert json.loads(capsys.readouterr().out)["mcpb"] == str(out)
+    assert (out / "manifest.json").is_file()
 
 
 def test_a_bundle_without_msvcp140_fails(bundle, tmp_path, capsys):
