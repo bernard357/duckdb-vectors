@@ -40,6 +40,14 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then STAMP="${GITHUB_REF_NAME#v}"
           else STAMP=$(date -u +%y%m%d); fi
           echo "VERSION=${STAMP:0:2}.$((10#${STAMP:2:2})).$((10#${STAMP:4:2}))" >> "$GITHUB_ENV"
+      - name: Pin the app's dependencies to uv.lock
+        # Briefcase installs with pip, which would take the newest releases. The
+        # models were fetched, and the tests passed, with the locked versions.
+        run: |
+          uv export --format requirements-txt --no-hashes --no-dev \
+            --no-emit-project --no-header -o constraints.txt
+          echo "PIP_CONSTRAINT=$(cygpath -m "$PWD/constraints.txt")" >> "$GITHUB_ENV"
+          grep -E "^(fastembed|huggingface-hub|onnxruntime)==" constraints.txt
       - name: Build the app with Briefcase
         working-directory: ${{ env.APP }}
         run: |
