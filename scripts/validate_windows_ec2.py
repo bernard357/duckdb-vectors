@@ -552,17 +552,192 @@ def create_standard_user(ssm: Any, instance: str) -> StandardUser:
     return user
 
 
+WORK = r"C:\validation"
+INSTALL_FOLDER = r"Programs\Bernard Paques\duckdb-vectors"
+
+# Each check runs in its own process as the standard user, and its script
+# fills ``$result``; the wrapper writes it as JSON, after an error too.
+INSTALL = rf"""
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]$identity
+$admin = [Security.Principal.WindowsBuiltInRole]::Administrator
+$result.elevated = $principal.IsInRole($admin)
+$msi = Get-ChildItem '{WORK}\msi\*.msi' | Select-Object -First 1
+$arguments = "/i `"$($msi.FullName)`" /qn /l*v `"{WORK}\out\install.log`""
+$process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
+$result.exit_code = $process.ExitCode
+$folder = Join-Path $env:LOCALAPPDATA '{INSTALL_FOLDER}'
+$result.folder = $folder
+$result.installed = Test-Path (Join-Path $folder 'duckdb-vectors.exe')
+$result.user_path = [Environment]::GetEnvironmentVariable('Path', 'User')
+"""
+
+# A new process reads the user PATH that the installer wrote, as a new
+# terminal would.
+PATH_CHECK = """
+$command = Get-Command duckdb-vectors
+$result.command = $command.Source
+$ErrorActionPreference = 'Continue'
+& $command.Source --help | Out-Null
+$result.help_ok = $LASTEXITCODE -eq 0
+"""
+
+
+def user_task(body: str) -> str:
+    """Wrap a check so that it always writes its ``$result`` as JSON."""
+    return "\n".join(
+        [
+            "param([string]$Out)",
+            "$ErrorActionPreference = 'Stop'",
+            "$ProgressPreference = 'SilentlyContinue'",
+            "$result = [ordered]@{ ok = $true }",
+            "try {",
+            body.strip(),
+            "} catch {",
+            "  $result.ok = $false",
+            '  $result.error = "$_"',
+            "}",
+            '$result | ConvertTo-Json -Depth 5 | Set-Content -Path "$Out.tmp" '
+            "-Encoding UTF8",
+            'Move-Item -Force -Path "$Out.tmp" -Destination $Out',
+        ]
+    )
+
+
+def as_user_script(
+    user: StandardUser, name: str, body: str, timeout: int = 1800
+) -> str:
+    """The SYSTEM script that runs ``body`` as a scheduled task of the user."""
+    script = rf"{WORK}\tasks\{name}.ps1"
+    out = rf"{WORK}\out\{name}.json"
+    task = f"duckdb-vectors-{name}"
+    return "\n".join(
+        [
+            "$ErrorActionPreference = 'Stop'",
+            f"$script = '{script}'",
+            f"$out = '{out}'",
+            "Set-Content -Path $script -Encoding UTF8 -Value @'",
+            user_task(body),
+            "'@",
+            "Remove-Item -Force -ErrorAction SilentlyContinue $out",
+            "$action = New-ScheduledTaskAction -Execute 'powershell.exe' "
+            '-Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass '
+            '-File `"$script`" -Out `"$out`""',
+            f"Register-ScheduledTask -TaskName '{task}' -Action $action "
+            f"-User '{user.name}' -Password '{user.password}' "
+            "-RunLevel Limited -Force | Out-Null",
+            f"Start-ScheduledTask -TaskName '{task}'",
+            f"$deadline = (Get-Date).AddSeconds({timeout})",
+            "while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) "
+            "{ Start-Sleep -Seconds 5 }",
+            f"Unregister-ScheduledTask -TaskName '{task}' -Confirm:$false",
+            "if (-not (Test-Path $out)) "
+            f"{{ throw 'task {name} did not end in {timeout} s' }}",
+            "Get-Content -Raw -Path $out",
+        ]
+    )
+
+
+def run_as_user(
+    ssm: Any,
+    instance: str,
+    user: StandardUser,
+    name: str,
+    body: str,
+    timeout: int = 1800,
+) -> dict[str, Any]:
+    """Run a check as the standard user and return its ``$result``."""
+    script = as_user_script(user, name, body, timeout)
+    output = run_powershell(ssm, instance, script, timeout=timeout + 300)
+    result: dict[str, Any] = json.loads(output.lstrip("\ufeff").strip())
+    return result
+
+
+def stage_files(
+    run: Callable[[str], str], region: str, bucket: str, user: StandardUser
+) -> None:
+    """Copy the uploads to the instance; the user reads them, writes ``out``."""
+    lines = [
+        "$ErrorActionPreference = 'Stop'",
+        rf"New-Item -ItemType Directory -Force -Path {WORK}\tasks, {WORK}\out "
+        "| Out-Null",
+    ]
+    for prefix in ("msi", "documents", "pi"):
+        lines.append(
+            f"Read-S3Object -BucketName '{bucket}' -KeyPrefix '{prefix}/' "
+            rf"-Folder '{WORK}\{prefix}' -Region '{region}' | Out-Null"
+        )
+    lines += [
+        rf'icacls {WORK} /grant "{user.name}:(OI)(CI)RX" /T | Out-Null',
+        rf'icacls {WORK}\out /grant "{user.name}:(OI)(CI)M" | Out-Null',
+        rf"(Get-ChildItem -Recurse -File {WORK}).Count",
+    ]
+    run("\n".join(lines))
+
+
+def _same_folder(left: str, right: str) -> bool:
+    return left.rstrip("\\").lower() == right.rstrip("\\").lower()
+
+
+def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]:
+    """What went wrong with the install as the standard user, if anything."""
+    if not install.get("ok"):
+        return [f"install failed: {install.get('error')}"]
+    problems = []
+    folder = str(install.get("folder", ""))
+    if install.get("elevated"):
+        problems.append("the install ran elevated, not as a standard user")
+    if install.get("exit_code") != 0:
+        problems.append(f"msiexec exited with {install.get('exit_code')}")
+    if not install.get("installed"):
+        problems.append(f"no duckdb-vectors.exe in {folder}")
+    entries = str(install.get("user_path") or "").split(";")
+    if not any(_same_folder(entry, folder) for entry in entries):
+        problems.append(f"{folder} is not on the user PATH")
+    if not path.get("ok"):
+        problems.append(f"duckdb-vectors is not found: {path.get('error')}")
+        return problems
+    command = str(path.get("command", ""))
+    if not _same_folder(command.rsplit("\\", 1)[0], folder):
+        problems.append(f"duckdb-vectors resolves to {command}, outside {folder}")
+    if not path.get("help_ok"):
+        problems.append("duckdb-vectors --help failed")
+    return problems
+
+
 def run_checks(
     session: Any, region: str, resources: Resources, args: argparse.Namespace
 ) -> dict[str, Any]:
     """Run the checks on the instance and return what each one saw."""
-    assert resources.instance
+    assert resources.instance and resources.bucket
+    instance = resources.instance
     ssm = session.client("ssm", region_name=region)
     _say("waiting for Systems Manager on the instance")
-    _wait_for_ssm(ssm, resources.instance)
-    user = create_standard_user(ssm, resources.instance)
+    _wait_for_ssm(ssm, instance)
+    user = create_standard_user(ssm, instance)
     _say(f"standard user {user.name} ready")
-    return {"standard_user": user.name}
+    stage_files(
+        lambda script: run_powershell(ssm, instance, script),
+        region,
+        resources.bucket,
+        user,
+    )
+
+    _say("installing the MSI as the standard user")
+    install = run_as_user(ssm, instance, user, "install", INSTALL)
+    path = run_as_user(ssm, instance, user, "path", PATH_CHECK)
+    problems = install_problems(install, path)
+    if problems:
+        raise RuntimeError("; ".join(problems))
+    _say("install: ok")
+    return {
+        "standard_user": user.name,
+        "install": {
+            "exit_code": install["exit_code"],
+            "folder": install["folder"],
+            "command": path["command"],
+        },
+    }
 
 
 def validate(session: Any, args: argparse.Namespace) -> int:

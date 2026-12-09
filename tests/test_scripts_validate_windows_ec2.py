@@ -386,3 +386,110 @@ def test_a_check_run_needs_the_msi_the_model_and_pi(capsys):
     with pytest.raises(SystemExit):
         parse_args(["--region", REGION])
     assert "--msi" in capsys.readouterr().err
+
+
+FOLDER = r"C:\Users\dvuser\AppData\Local\Programs\Bernard Paques\duckdb-vectors"
+CLEAN_INSTALL = {
+    "ok": True,
+    "elevated": False,
+    "exit_code": 0,
+    "folder": FOLDER,
+    "installed": True,
+    "user_path": rf"C:\Other;{FOLDER}\;",
+}
+CLEAN_PATH = {
+    "ok": True,
+    "command": FOLDER + r"\duckdb-vectors.exe",
+    "help_ok": True,
+}
+USER = validate_windows_ec2.StandardUser(name="dvuser", password="pw-Aa1!")
+
+
+def test_a_clean_install_has_no_problem():
+    assert validate_windows_ec2.install_problems(CLEAN_INSTALL, CLEAN_PATH) == []
+
+
+@pytest.mark.parametrize(
+    ("install", "path", "expected"),
+    [
+        ({"ok": False, "error": "boom"}, CLEAN_PATH, "boom"),
+        ({"elevated": True}, CLEAN_PATH, "elevated"),
+        ({"exit_code": 1603}, CLEAN_PATH, "1603"),
+        ({"installed": False}, CLEAN_PATH, "duckdb-vectors.exe"),
+        ({"user_path": r"C:\Other"}, CLEAN_PATH, "PATH"),
+        ({}, {"ok": False, "error": "not found"}, "not found"),
+        ({}, {"command": r"C:\elsewhere\duckdb-vectors.exe"}, "elsewhere"),
+        ({}, {"help_ok": False}, "--help"),
+    ],
+)
+def test_each_install_failure_is_reported(install, path, expected):
+    problems = validate_windows_ec2.install_problems(
+        {**CLEAN_INSTALL, **install}, {**CLEAN_PATH, **path}
+    )
+    assert len(problems) == 1
+    assert expected in problems[0]
+
+
+def test_the_task_runs_limited_as_the_user_and_is_removed():
+    script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
+    assert "-User 'dvuser'" in script
+    assert "-Password 'pw-Aa1!'" in script
+    assert "-RunLevel Limited" in script
+    assert "SYSTEM" not in script
+    assert "Unregister-ScheduledTask" in script
+    assert r"C:\validation\out\install.json" in script
+
+
+def test_the_user_task_writes_its_json_after_an_error_too():
+    script = validate_windows_ec2.user_task("throw 'boom'")
+    assert script.index("try {") < script.index("throw 'boom'")
+    assert "catch {" in script
+    assert "ConvertTo-Json" in script.split("catch {")[1]
+    assert "Move-Item" in script
+
+
+def test_staging_grants_the_user_read_and_out_only_write():
+    calls = []
+    validate_windows_ec2.stage_files(
+        lambda script: calls.append(script) or "", REGION, "bucket-1", USER
+    )
+    [script] = calls
+    for prefix in ("msi", "documents", "pi"):
+        assert f"-KeyPrefix '{prefix}/'" in script
+    assert "-BucketName 'bucket-1'" in script
+    assert r'icacls C:\validation /grant "dvuser:(OI)(CI)RX"' in script
+    assert r'icacls C:\validation\out /grant "dvuser:(OI)(CI)M"' in script
+
+
+def _patched_checks(monkeypatch, path=CLEAN_PATH):
+    ran = []
+    monkeypatch.setattr(validate_windows_ec2, "_wait_for_ssm", lambda *a, **k: None)
+    monkeypatch.setattr(
+        validate_windows_ec2, "create_standard_user", lambda *a, **k: USER
+    )
+    monkeypatch.setattr(validate_windows_ec2, "stage_files", lambda *a, **k: None)
+
+    def as_user(ssm, instance, user, name, body, timeout=1800):
+        ran.append((user.name, name))
+        return {"install": CLEAN_INSTALL, "path": path}[name]
+
+    monkeypatch.setattr(validate_windows_ec2, "run_as_user", as_user)
+    return ran
+
+
+def test_run_checks_installs_then_checks_the_path(files, monkeypatch):
+    ran = _patched_checks(monkeypatch)
+    resources = Resources(instance="i-1", bucket="bucket-1")
+    results = validate_windows_ec2.run_checks(
+        _FakeSession(), REGION, resources, _args(files)
+    )
+    assert ran == [("dvuser", "install"), ("dvuser", "path")]
+    assert results["install"]["exit_code"] == 0
+    assert results["install"]["command"] == CLEAN_PATH["command"]
+
+
+def test_run_checks_fails_on_an_install_problem(files, monkeypatch):
+    _patched_checks(monkeypatch, path={**CLEAN_PATH, "help_ok": False})
+    resources = Resources(instance="i-1", bucket="bucket-1")
+    with pytest.raises(RuntimeError, match="--help"):
+        validate_windows_ec2.run_checks(_FakeSession(), REGION, resources, _args(files))
