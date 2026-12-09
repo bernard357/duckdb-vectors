@@ -715,3 +715,36 @@ def test_bad_files_are_refused_before_anything_is_created(
     with pytest.raises(SystemExit):
         parse_args(argv)
     assert expected in capsys.readouterr().err
+
+
+def test_the_user_gets_the_batch_logon_right_only():
+    script = validate_windows_ec2.batch_logon_script("dvuser")
+    assert "SeBatchLogonRight" in script
+    assert "/areas USER_RIGHTS" in script
+    assert "Administrators" not in script
+    assert "could not grant dvuser" in script
+
+
+def test_a_task_that_never_starts_fails_fast_and_is_removed():
+    script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
+    tail = script.split("'@")[-1]
+    assert "LastTaskResult" in tail
+    assert "267011" in tail
+    assert tail.index("try {") < tail.index("Start-ScheduledTask")
+    assert tail.index("} finally {") < tail.index("Unregister-ScheduledTask")
+
+
+def test_windows_installer_is_started_before_the_task():
+    script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
+    tail = script.split("'@")[-1]
+    assert tail.index("Start-Service -Name msiserver") < tail.index(
+        "Start-ScheduledTask"
+    )
+
+
+def test_a_failed_msiexec_reports_the_end_of_its_log():
+    install = {**CLEAN_INSTALL, "exit_code": 1601, "log_tail": "MSI (s) error 1601"}
+    [problem, *_] = validate_windows_ec2.install_problems(install, CLEAN_PATH)
+    assert "1601" in problem
+    assert "MSI (s) error 1601" in problem
+    assert "install.log" in validate_windows_ec2.INSTALL

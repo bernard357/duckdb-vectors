@@ -546,11 +546,48 @@ def create_standard_user(ssm: Any, instance: str) -> StandardUser:
                 "$admins = (Get-LocalGroupMember -Group 'Administrators').Name",
                 f"if ($admins -match '\\\\{user.name}$') "
                 "{ throw 'the user is an administrator' }",
+                batch_logon_script(user.name),
                 f"Write-Output 'standard user {user.name} ready'",
             ]
         ),
     )
     return user
+
+
+def batch_logon_script(name: str) -> str:
+    """Grant the user the right to run scheduled tasks, and nothing more.
+
+    A task that runs under a stored password logs on as a batch job, which
+    Windows Server grants only to administrators, backup operators and
+    performance log users. Without it, the task never starts. A user on a
+    laptop runs the MSI interactively instead, so this right is a need of
+    the check, not of the installer, and it gives no admin power.
+    """
+    return "\n".join(
+        [
+            f"$sid = (Get-LocalUser -Name '{name}').SID.Value",
+            "$rights = 'C:\\validation-rights.inf'",
+            "secedit /export /areas USER_RIGHTS /cfg $rights | Out-Null",
+            "$lines = @(Get-Content $rights)",
+            "if ($lines -match '^SeBatchLogonRight') {",
+            "  $lines = $lines | ForEach-Object {",
+            "    if ($_ -match '^SeBatchLogonRight') { \"$_,*$sid\" } else { $_ } }",
+            "} else {",
+            "  $at = [array]::IndexOf($lines, '[Privilege Rights]')",
+            '  $lines = $lines[0..$at] + "SeBatchLogonRight = *$sid" + '
+            "$lines[($at + 1)..($lines.Count - 1)]",
+            "}",
+            "Set-Content -Path $rights -Value $lines -Encoding Unicode",
+            "secedit /configure /db C:\\validation-rights.sdb /cfg $rights "
+            "/areas USER_RIGHTS | Out-Null",
+            "secedit /export /areas USER_RIGHTS /cfg $rights | Out-Null",
+            '$granted = "SeBatchLogonRight.*($sid|\\b{name}\\b)"'.replace(
+                "{name}", name
+            ),
+            "if (-not (Select-String -Path $rights -Pattern $granted)) "
+            f"{{ throw 'could not grant {name} the batch logon right' }}",
+        ]
+    )
 
 
 WORK = r"C:\validation"
@@ -567,6 +604,9 @@ $msi = Get-ChildItem '{WORK}\msi\*.msi' | Select-Object -First 1
 $arguments = "/i `"$($msi.FullName)`" /qn /l*v `"{WORK}\out\install.log`""
 $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
 $result.exit_code = $process.ExitCode
+if ($process.ExitCode -ne 0 -and (Test-Path '{WORK}\out\install.log')) {{
+  $result.log_tail = (Get-Content '{WORK}\out\install.log' -Tail 15) -join "`n"
+}}
 $folder = Join-Path $env:LOCALAPPDATA '{INSTALL_FOLDER}'
 $result.folder = $folder
 $result.installed = Test-Path (Join-Path $folder 'duckdb-vectors.exe')
@@ -758,6 +798,9 @@ $msi = Get-ChildItem '__WORK__\\msi\\*.msi' | Select-Object -First 1
 $arguments = "/x `"$($msi.FullName)`" /qn /l*v `"__WORK__\\out\\uninstall.log`""
 $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
 $result.exit_code = $process.ExitCode
+if ($process.ExitCode -ne 0 -and (Test-Path '__WORK__\\out\\uninstall.log')) {
+  $result.log_tail = (Get-Content '__WORK__\\out\\uninstall.log' -Tail 15) -join "`n"
+}
 $folder = Join-Path $env:LOCALAPPDATA '__FOLDER__'
 $result.folder = $folder
 $result.folder_exists = Test-Path $folder
@@ -803,17 +846,35 @@ def as_user_script(
             user_task(body),
             "'@",
             "Remove-Item -Force -ErrorAction SilentlyContinue $out",
+            # Windows Installer starts on demand, but a batch logon may not
+            # start a service, which msiexec reports as 1601. An interactive
+            # user can, so SYSTEM starts it for the check.
+            "Start-Service -Name msiserver",
             "$action = New-ScheduledTaskAction -Execute 'powershell.exe' "
             '-Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass '
             '-File `"$script`" -Out `"$out`""',
             f"Register-ScheduledTask -TaskName '{task}' -Action $action "
             f"-User '{user.name}' -Password '{user.password}' "
             "-RunLevel Limited -Force | Out-Null",
-            f"Start-ScheduledTask -TaskName '{task}'",
-            f"$deadline = (Get-Date).AddSeconds({timeout})",
-            "while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) "
-            "{ Start-Sleep -Seconds 5 }",
-            f"Unregister-ScheduledTask -TaskName '{task}' -Confirm:$false",
+            "try {",
+            f"  Start-ScheduledTask -TaskName '{task}'",
+            "  $started = Get-Date",
+            f"  $deadline = $started.AddSeconds({timeout})",
+            "  while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) {",
+            "    Start-Sleep -Seconds 5",
+            # A task that is not running and wrote nothing will never write:
+            # fail now with its result code rather than wait for the timeout.
+            f"    $state = (Get-ScheduledTask -TaskName '{task}').State",
+            "    if ($state -ne 'Running' -and -not (Test-Path $out) -and "
+            "((Get-Date) - $started).TotalSeconds -gt 60) {",
+            f"      $code = (Get-ScheduledTaskInfo -TaskName '{task}').LastTaskResult",
+            f'      throw "task {name} is $state with result $code and wrote no '
+            'result; 267011 means it never started"',
+            "    }",
+            "  }",
+            "} finally {",
+            f"  Unregister-ScheduledTask -TaskName '{task}' -Confirm:$false",
+            "}",
             "if (-not (Test-Path $out)) "
             f"{{ throw 'task {name} did not end in {timeout} s' }}",
             "Get-Content -Raw -Path $out",
@@ -871,7 +932,14 @@ def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]
     if install.get("elevated"):
         problems.append("the install ran elevated, not as a standard user")
     if install.get("exit_code") != 0:
-        problems.append(f"msiexec exited with {install.get('exit_code')}")
+        problems.append(
+            f"msiexec exited with {install.get('exit_code')}"
+            + (
+                f"; log ends with:\n{install['log_tail']}"
+                if install.get("log_tail")
+                else ""
+            )
+        )
     if not install.get("installed"):
         problems.append(f"no duckdb-vectors.exe in {folder}")
     entries = str(install.get("user_path") or "").split(";")
@@ -963,7 +1031,14 @@ def uninstall_problems(result: dict[str, Any]) -> list[str]:
     problems = []
     folder = str(result.get("folder", ""))
     if result.get("exit_code") != 0:
-        problems.append(f"msiexec /x exited with {result.get('exit_code')}")
+        problems.append(
+            f"msiexec /x exited with {result.get('exit_code')}"
+            + (
+                f"; log ends with:\n{result['log_tail']}"
+                if result.get("log_tail")
+                else ""
+            )
+        )
     if result.get("folder_exists"):
         problems.append(f"{folder} still exists after the uninstall")
     if _on_path(folder, result.get("user_path")):
