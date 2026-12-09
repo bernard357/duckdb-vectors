@@ -1,6 +1,7 @@
 """Embedder registry, the hashing backend, and the fastembed/hf loaders."""
 
 import importlib.util
+import re
 
 import numpy as np
 import pytest
@@ -659,7 +660,7 @@ def test_hf_offline_without_a_snapshot_names_the_model(tmp_path):
         cache_dir=str(tmp_path),
         local_files_only=True,
     )
-    with pytest.raises(ModelNotAvailableError, match=str(tmp_path)):
+    with pytest.raises(ModelNotAvailableError, match=re.escape(str(tmp_path))):
         embedder.embed(["text"])
 
 
