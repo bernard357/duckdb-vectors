@@ -94,7 +94,7 @@ description: "Tasks for the offline Windows installer of #114"
 
 - [X] T020 [US4] Add the options and `_KNOWN_MODELS` to `HuggingFaceEmbedder` in `src/duckdb_vectors/embedders/huggingface.py`, per research R4 and data-model.md `HuggingFaceEmbedder`, promoting the working code of `tmp/embedder-2k/bench_backends.py` (depends on T012, T018)
 - [X] T021 [US4] Add the token window of EmbeddingGemma 2 to the catalogue of `src/duckdb_vectors/tag_stats.py`, next to the 2,048 of embeddinggemma
-- [ ] T022 [US4] Score EmbeddingGemma 2 against potion on the full HSVH reference set (511 questions) with `evaluate-campaign`, and post the results on #114 (FR-101, SC-006); stop before US1 if it fails more often than potion in vector mode
+- [x] T022 [US4] Score EmbeddingGemma 2 against potion on the full HSVH reference set (511 questions) with `evaluate-campaign`, and post the results on #114 (FR-101, SC-006); stop before US1 if it fails more often than potion in vector mode
 
 **Checkpoint**: quickstart.md step 2 passes with EmbeddingGemma 2; FR-101 results are on #114.
 

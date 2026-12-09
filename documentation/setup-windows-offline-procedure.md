@@ -99,7 +99,7 @@ Restart the client and ask it a question about your documents.
 | Model | Reads | Speed on a laptop CPU | Use it for |
 | --- | --- | --- | --- |
 | `local:minishlab/potion-multilingual-128M` (default) | 512 tokens | fast | most folders, in any language |
-| `huggingface:onnx-community/embeddinggemma-2-ONNX` | 2,048 tokens | about 50 times slower | long chunks, when quality matters more than time |
+| `huggingface:onnx-community/embeddinggemma-2-ONNX` | 2,048 tokens | about 450 times slower | long chunks, when quality matters more than time |
 
 Both give vectors of 256 values, so their databases have the same size. To use EmbeddingGemma 2, name it when you index:
 
