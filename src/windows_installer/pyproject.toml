@@ -1,0 +1,25 @@
+# Spike for #114: freeze duckdb-vectors with Briefcase and package it as an MSI.
+# The release workflow overrides `requires` with the wheel built from this repo:
+#   briefcase package windows -C "requires=['/abs/path/duckdb_vectors.whl']"
+[tool.briefcase]
+project_name = "duckdb-vectors"
+bundle = "io.github.bernard357"
+version = "0.0.1"
+url = "https://github.com/bernard357/duckdb-vectors"
+license.file = "../../LICENSE"
+author = "Bernard Paques"
+author_email = "noreply@example.com"
+
+[tool.briefcase.app.dvspike]
+formal_name = "duckdb-vectors"
+description = "duckdb-vectors frozen with Briefcase (spike)"
+sources = ["src/dvspike"]
+console_app = true
+requires = ["duckdb-vectors"]
+
+[tool.briefcase.app.dvspike.macOS]
+universal_build = false
+
+[tool.briefcase.app.dvspike.windows]
+# perUser: the MSI installs under %LOCALAPPDATA% and needs no admin rights.
+system_installer = false

@@ -1,0 +1,47 @@
+# Spike for #114: build the Briefcase MSI on Windows and run the three checks.
+name: spike-windows-msi
+
+on:
+  workflow_dispatch:
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the wheel
+        run: uv build --wheel -o dist
+      - name: Package the MSI with Briefcase
+        working-directory: src/windows_installer
+        run: |
+          WHEEL=$(cygpath -m "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)")
+          uvx --python 3.12 briefcase package windows --adhoc-sign --no-input \
+            -C "requires=['$WHEEL']"
+          ls -la dist
+      - name: Install the MSI per user
+        working-directory: src/windows_installer
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem dist\*.msi | Select-Object -First 1
+          Start-Process msiexec.exe -Wait -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v install.log"
+          Select-String -Path install.log -Pattern "ALLUSERS|MSIINSTALLPERUSER|Installation success" | Select-Object -First 10
+          Get-ChildItem -Recurse -Filter dvspike.exe "$env:LOCALAPPDATA\Programs" | Select-Object -ExpandProperty FullName
+      - name: Check onnxruntime and OCR, then index and search
+        run: |
+          EXE=$(find "$LOCALAPPDATA/Programs" -name dvspike.exe | head -1)
+          echo "$EXE"
+          "$EXE" selfcheck "$(cygpath -m fixtures/pdf/synthetic-scanned.pdf)"
+          mkdir kb && cp fixtures/pdf/synthetic-scanned.pdf fixtures/pdf/20121128-*.pdf kb/
+          "$EXE" index ./kb --database e2e.duckdb
+          "$EXE" search "ESRS alpha bravo" --database e2e.duckdb --top-k 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-msi
+          path: src/windows_installer/dist/*.msi
+          retention-days: 3
