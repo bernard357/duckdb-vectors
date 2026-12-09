@@ -461,7 +461,49 @@ def test_staging_grants_the_user_read_and_out_only_write():
     assert r'icacls C:\validation\out /grant "dvuser:(OI)(CI)M"' in script
 
 
-def _patched_checks(monkeypatch, path=CLEAN_PATH):
+SCANNED = r"C:\validation\documents\synthetic-scanned.pdf"
+OTHER = r"C:\validation\documents\20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf"
+CLEAN_OFFLINE = {
+    "ok": True,
+    "config_exit": 0,
+    "offline": True,
+    "offline_origin": "default",
+    "models_folder": FOLDER + r"\app\duckdb_vectors_app\models",
+    "folder": FOLDER,
+    "huggingface": "Unable to connect to the remote server",
+}
+CLEAN_SEARCH = {
+    "ok": True,
+    "models": {
+        name: {"index_exit": 0, "index_seconds": 12.5, "search_exit": 0, "top": SCANNED}
+        for name in ("potion", "gemma")
+    },
+}
+CLEAN_MCP = {
+    "ok": True,
+    "tools": ["index", "report", "search"],
+    "indexing": "idle",
+    "sources": [SCANNED, OTHER],
+}
+CLEAN_UNINSTALL = {
+    "ok": True,
+    "exit_code": 0,
+    "folder": FOLDER,
+    "folder_exists": False,
+    "user_path": r"C:\Other",
+}
+CLEAN = {
+    "install": CLEAN_INSTALL,
+    "path": CLEAN_PATH,
+    "offline": CLEAN_OFFLINE,
+    "search": CLEAN_SEARCH,
+    "mcp": CLEAN_MCP,
+    "uninstall": CLEAN_UNINSTALL,
+}
+ORDER = ["install", "path", "offline", "search", "mcp", "uninstall"]
+
+
+def _patched_checks(monkeypatch, **replies):
     ran = []
     monkeypatch.setattr(validate_windows_ec2, "_wait_for_ssm", lambda *a, **k: None)
     monkeypatch.setattr(
@@ -470,26 +512,206 @@ def _patched_checks(monkeypatch, path=CLEAN_PATH):
     monkeypatch.setattr(validate_windows_ec2, "stage_files", lambda *a, **k: None)
 
     def as_user(ssm, instance, user, name, body, timeout=1800):
-        ran.append((user.name, name))
-        return {"install": CLEAN_INSTALL, "path": path}[name]
+        ran.append(name)
+        reply = {**CLEAN, **replies}[name]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
     monkeypatch.setattr(validate_windows_ec2, "run_as_user", as_user)
     return ran
 
 
-def test_run_checks_installs_then_checks_the_path(files, monkeypatch):
-    ran = _patched_checks(monkeypatch)
+def _run_checks(files):
     resources = Resources(instance="i-1", bucket="bucket-1")
-    results = validate_windows_ec2.run_checks(
+    return validate_windows_ec2.run_checks(
         _FakeSession(), REGION, resources, _args(files)
     )
-    assert ran == [("dvuser", "install"), ("dvuser", "path")]
+
+
+def test_run_checks_runs_every_check_in_order(files, monkeypatch):
+    ran = _patched_checks(monkeypatch)
+    results = _run_checks(files)
+    assert ran == ORDER
     assert results["install"]["exit_code"] == 0
     assert results["install"]["command"] == CLEAN_PATH["command"]
+    assert results["search"]["gemma"]["top"] == SCANNED
+    assert results["offline"]["huggingface"] == CLEAN_OFFLINE["huggingface"]
+    assert results["mcp"]["indexing"] == "idle"
+    assert results["uninstall"]["exit_code"] == 0
 
 
 def test_run_checks_fails_on_an_install_problem(files, monkeypatch):
-    _patched_checks(monkeypatch, path={**CLEAN_PATH, "help_ok": False})
-    resources = Resources(instance="i-1", bucket="bucket-1")
+    ran = _patched_checks(monkeypatch, path={**CLEAN_PATH, "help_ok": False})
     with pytest.raises(RuntimeError, match="--help"):
-        validate_windows_ec2.run_checks(_FakeSession(), REGION, resources, _args(files))
+        _run_checks(files)
+    assert ran == ["install", "path"]
+
+
+def test_uninstall_runs_after_a_failed_search(files, monkeypatch):
+    wrong = {**CLEAN_SEARCH["models"]["potion"], "top": OTHER}
+    ran = _patched_checks(monkeypatch, search={"ok": True, "models": {"potion": wrong}})
+    with pytest.raises(RuntimeError) as failure:
+        _run_checks(files)
+    assert ran == ORDER
+    assert "potion" in str(failure.value)
+    assert "gemma" in str(failure.value)
+
+
+def test_uninstall_runs_after_a_check_that_times_out(files, monkeypatch):
+    ran = _patched_checks(monkeypatch, mcp=RuntimeError("task mcp did not end"))
+    with pytest.raises(RuntimeError, match="task mcp did not end"):
+        _run_checks(files)
+    assert ran == ORDER
+
+
+def test_a_failed_uninstall_is_reported_with_the_other_problems(files, monkeypatch):
+    _patched_checks(
+        monkeypatch,
+        offline={**CLEAN_OFFLINE, "huggingface": "reachable"},
+        uninstall={**CLEAN_UNINSTALL, "folder_exists": True},
+    )
+    with pytest.raises(RuntimeError) as failure:
+        _run_checks(files)
+    assert "huggingface.co" in str(failure.value)
+    assert "still exists" in str(failure.value)
+
+
+def test_clean_results_have_no_problem():
+    v = validate_windows_ec2
+    assert v.offline_problems(CLEAN_OFFLINE) == []
+    assert v.search_problems(CLEAN_SEARCH) == []
+    assert v.mcp_problems(CLEAN_MCP) == []
+    assert v.uninstall_problems(CLEAN_UNINSTALL) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"ok": False, "error": "boom"}, "boom"),
+        ({"config_exit": 2}, "config"),
+        ({"offline": False}, "offline"),
+        ({"offline_origin": "environment"}, "environment"),
+        ({"models_folder": r"C:\models"}, r"C:\models"),
+        ({"huggingface": "reachable"}, "huggingface.co"),
+    ],
+)
+def test_each_offline_failure_is_reported(change, expected):
+    problems = validate_windows_ec2.offline_problems({**CLEAN_OFFLINE, **change})
+    assert len(problems) == 1
+    assert expected in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"index_exit": 1}, "index"),
+        ({"search_exit": 1}, "search"),
+        ({"top": OTHER}, "Top11"),
+        ({"top": ""}, "no hit"),
+    ],
+)
+def test_each_search_failure_is_reported_per_model(change, expected):
+    models = {**CLEAN_SEARCH["models"]}
+    models["gemma"] = {**models["gemma"], **change}
+    problems = validate_windows_ec2.search_problems({"ok": True, "models": models})
+    assert len(problems) == 1
+    assert problems[0].startswith("gemma")
+    assert expected in problems[0]
+
+
+def test_a_search_task_error_is_reported():
+    problems = validate_windows_ec2.search_problems({"ok": False, "error": "boom"})
+    assert problems == ["search failed: boom"]
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"ok": False, "error": "the server closed its output"}, "closed"),
+        ({"tools": ["report"]}, "search tool"),
+        ({"indexing": "failed"}, "failed"),
+        ({"sources": [OTHER]}, "synthetic-scanned.pdf"),
+    ],
+)
+def test_each_mcp_failure_is_reported(change, expected):
+    problems = validate_windows_ec2.mcp_problems({**CLEAN_MCP, **change})
+    assert len(problems) == 1
+    assert expected in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"ok": False, "error": "boom"}, "boom"),
+        ({"exit_code": 1605}, "1605"),
+        ({"folder_exists": True}, "still exists"),
+        ({"user_path": rf"C:\Other;{FOLDER}"}, "PATH"),
+    ],
+)
+def test_each_uninstall_failure_is_reported(change, expected):
+    problems = validate_windows_ec2.uninstall_problems({**CLEAN_UNINSTALL, **change})
+    assert len(problems) == 1
+    assert expected in problems[0]
+
+
+def test_the_search_task_indexes_and_searches_with_both_models():
+    script = validate_windows_ec2.SEARCH
+    assert "local:minishlab/potion-multilingual-128M" in script
+    assert "huggingface:onnx-community/embeddinggemma-2-ONNX" in script
+    assert "'ESRS alpha bravo'" in script
+    assert r"C:\validation\documents" in script
+    assert "__" not in script
+
+
+def test_the_mcp_client_speaks_json_rpc_over_stdio():
+    script = validate_windows_ec2.MCP_CLIENT
+    for text in (
+        "'initialize'",
+        "notifications/initialized",
+        "'tools/list'",
+        "name = 'report'",
+        "name = 'search'",
+        "RedirectStandardInput",
+        "mcp --index",
+    ):
+        assert text in script, text
+    assert "__" not in script
+
+
+def test_the_offline_task_tries_huggingface_with_a_timeout():
+    script = validate_windows_ec2.OFFLINE
+    assert "https://huggingface.co" in script
+    assert "-TimeoutSec" in script
+    assert " config" in script
+
+
+def test_the_uninstall_task_removes_the_msi_quietly():
+    script = validate_windows_ec2.UNINSTALL
+    assert "/x " in script
+    assert "/qn" in script
+    assert "__" not in script
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "expected"),
+    [
+        ("--msi", "", "not a file"),
+        ("--msi", "missing.msi", "not a file"),
+        ("--pi-bundle", "missing", "not a folder"),
+        ("--documents", ".", "no PDF"),
+    ],
+)
+def test_bad_files_are_refused_before_anything_is_created(
+    files, option, value, expected, capsys
+):
+    msi, documents, pi_bundle = files
+    values = {"--msi": str(msi), "--pi-bundle": str(pi_bundle)}
+    values["--documents"] = str(documents)
+    values[option] = value
+    argv = ["--region", REGION, "--bedrock-model", "model-1"]
+    for name, given in values.items():
+        argv += [name, given]
+    with pytest.raises(SystemExit):
+        parse_args(argv)
+    assert expected in capsys.readouterr().err

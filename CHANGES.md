@@ -5,6 +5,10 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ## Unreleased
 
+### Added
+
+- __A check of the Windows MSI on an EC2 instance with no internet access.__ `scripts/validate_windows_ec2.py`, or `make ping-windows-ec2`, starts a disposable Windows Server 2022 instance in a private subnet that reaches only Systems Manager, S3 and Bedrock through VPC endpoints. As a local standard user, it installs the MSI with no admin rights, checks the user `PATH`, checks that `config` shows the offline mode and that `huggingface.co` cannot be reached, indexes `fixtures/pdf` and expects the scanned PDF first with potion and with EmbeddingGemma 2, drives `mcp --index` with a stdio MCP client, and uninstalls the MSI. Every resource is tagged `duckdb-vectors:validation` and removed at the end, after a failure too, and `--cleanup RUN_ID` or `--cleanup all` removes what an interrupted run left. It uses the `boto3` of the development environment: no new dependency. The agent-level check with Pi is not there yet. (#118)
+
 ## v261209
 Windows becomes a first-class platform: an offline MSI and a Claude Desktop extension carry Python, both embedding models and the OCR stack, CI runs on Windows, and the MCP server indexes in the background and offers an `index` tool. Retrieval gains annotations (breadcrumbs, notes, SKOS concepts, topics) with reference sets and campaigns to measure them, and PDF chunks lose their running headers and footers. __Upgrade notes:__ `mcp --index` now answers before indexing ends, so pass `--foreground` to keep the old behaviour; the MSI and the `.mcpb` are not signed, so Windows SmartScreen warns on first run; `tags.fields` and `tags.bm25` are replaced by `prefix.fields`, `suffix.fields` and `bm25`, with no alias; re-index PDF files and pages with deep headings or footnotes. This entry also covers the changes tagged as v261205, which had no section of its own.
 ### Added

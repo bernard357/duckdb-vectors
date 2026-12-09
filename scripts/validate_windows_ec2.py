@@ -19,6 +19,7 @@ all`` removes every run of the region.
 
 import argparse
 import json
+import re
 import secrets
 import sys
 import time
@@ -582,6 +583,188 @@ $ErrorActionPreference = 'Continue'
 $result.help_ok = $LASTEXITCODE -eq 0
 """
 
+QUERY = "ESRS alpha bravo"
+EXPECT = "synthetic-scanned.pdf"
+MODELS = {
+    "potion": "local:minishlab/potion-multilingual-128M",
+    "gemma": "huggingface:onnx-community/embeddinggemma-2-ONNX",
+}
+
+
+def _ps(text: str) -> str:
+    """Fill the placeholders of a PowerShell check, whose braces stay as is."""
+    models = "; ".join(f"{name} = '{model}'" for name, model in MODELS.items())
+    for placeholder, value in (
+        ("__WORK__", WORK),
+        ("__FOLDER__", INSTALL_FOLDER),
+        ("__QUERY__", QUERY),
+        ("__MODELS__", models),
+    ):
+        text = text.replace(placeholder, value)
+    return text
+
+
+_EXE = (
+    "$folder = Join-Path $env:LOCALAPPDATA '__FOLDER__'\n"
+    "$exe = Join-Path $folder 'duckdb-vectors.exe'\n"
+)
+
+# The bundled models and the offline mode are on by default, and the network
+# is closed: huggingface.co must not answer.
+OFFLINE = _ps(
+    _EXE
+    + """
+$result.folder = $folder
+$raw = & $exe config | Out-String
+$result.config_exit = $LASTEXITCODE
+$config = $raw | ConvertFrom-Json
+$result.offline = $config.settings.offline.value
+$result.offline_origin = $config.settings.offline.origin
+$result.models_folder = $config.settings.models_folder.value
+try {
+  Invoke-WebRequest -Uri 'https://huggingface.co' -UseBasicParsing -TimeoutSec 10 `
+    | Out-Null
+  $result.huggingface = 'reachable'
+} catch {
+  $result.huggingface = "$($_.Exception.Message)"
+}
+"""
+)
+
+# Index the PDF files with each model into its own database, then search.
+SEARCH = _ps(
+    _EXE
+    + """
+$models = [ordered]@{ __MODELS__ }
+$result.models = [ordered]@{}
+foreach ($name in @($models.Keys)) {
+  $database = "__WORK__\\out\\$name.duckdb"
+  $watch = [Diagnostics.Stopwatch]::StartNew()
+  & $exe index '__WORK__\\documents' --database $database `
+    --embeddings $models[$name] | Out-Null
+  $indexExit = $LASTEXITCODE
+  $seconds = [math]::Round($watch.Elapsed.TotalSeconds, 1)
+  $raw = & $exe search '__QUERY__' --database $database `
+    --embeddings $models[$name] --top-k 3 | Out-String
+  $searchExit = $LASTEXITCODE
+  $top = ''
+  if ($searchExit -eq 0) {
+    $hits = @($raw | ConvertFrom-Json)
+    if ($hits.Count -gt 0) { $top = $hits[0].chunk.source }
+  }
+  $result.models[$name] = [ordered]@{
+    index_exit = $indexExit
+    index_seconds = $seconds
+    search_exit = $searchExit
+    top = $top
+  }
+}
+"""
+)
+
+# A minimal MCP client over stdio: the instance has no Python of its own.
+MCP_CLIENT = _ps(
+    _EXE
+    + """
+$info = New-Object Diagnostics.ProcessStartInfo
+$info.FileName = $exe
+$info.Arguments = 'mcp --index "__WORK__\\documents" ' + `
+  '--database "__WORK__\\out\\mcp.duckdb"'
+$info.UseShellExecute = $false
+$info.RedirectStandardInput = $true
+$info.RedirectStandardOutput = $true
+$info.RedirectStandardError = $true
+$info.StandardOutputEncoding = New-Object Text.UTF8Encoding $false
+$server = [Diagnostics.Process]::Start($info)
+$server.StandardInput.NewLine = "`n"
+$stderr = $server.StandardError.ReadToEndAsync()
+$script:nextId = 0
+
+function Send-Message($message) {
+  $server.StandardInput.WriteLine(($message | ConvertTo-Json -Depth 10 -Compress))
+  $server.StandardInput.Flush()
+}
+
+function Invoke-Rpc($method, $params) {
+  $script:nextId += 1
+  $id = $script:nextId
+  Send-Message ([ordered]@{
+    jsonrpc = '2.0'; id = $id; method = $method; params = $params
+  })
+  while ($true) {
+    $read = $server.StandardOutput.ReadLineAsync()
+    if (-not $read.Wait(300000)) { throw "no answer to $($method)" }
+    if ($null -eq $read.Result) {
+      throw "the server closed its output during $($method)"
+    }
+    $message = $read.Result | ConvertFrom-Json
+    if ($message.id -eq $id) {
+      if ($message.error) { throw "$($method): $($message.error.message)" }
+      return $message.result
+    }
+  }
+}
+
+function Get-Payload($reply) {
+  if ($reply.isError) { throw "tool error: $($reply.content[0].text)" }
+  if ($reply.structuredContent) {
+    if ($null -ne $reply.structuredContent.result) {
+      return ,@($reply.structuredContent.result)
+    }
+    return ,@($reply.structuredContent)
+  }
+  $items = @()
+  foreach ($block in $reply.content) {
+    try { $items += ,($block.text | ConvertFrom-Json) } catch { }
+  }
+  return ,$items
+}
+
+try {
+  $client = [ordered]@{ name = 'duckdb-vectors-validation'; version = '1' }
+  $null = Invoke-Rpc 'initialize' ([ordered]@{
+    protocolVersion = '2025-06-18'; capabilities = [ordered]@{}; clientInfo = $client
+  })
+  Send-Message ([ordered]@{ jsonrpc = '2.0'; method = 'notifications/initialized' })
+  $tools = Invoke-Rpc 'tools/list' ([ordered]@{})
+  $result.tools = @($tools.tools | ForEach-Object { $_.name })
+  $deadline = (Get-Date).AddSeconds(1200)
+  do {
+    $call = [ordered]@{ name = 'report'; arguments = [ordered]@{} }
+    $report = (Get-Payload (Invoke-Rpc 'tools/call' $call))[0]
+    $state = $report.indexing.state
+    if ($state -ne 'running') { break }
+    Start-Sleep -Seconds 2
+  } while ((Get-Date) -lt $deadline)
+  $result.indexing = $state
+  $arguments = [ordered]@{ query = '__QUERY__'; top_k = 3 }
+  $call = [ordered]@{ name = 'search'; arguments = $arguments }
+  $hits = Get-Payload (Invoke-Rpc 'tools/call' $call)
+  $result.sources = @($hits | ForEach-Object { $_.source })
+} finally {
+  $server.StandardInput.Close()
+  if (-not $server.WaitForExit(10000)) { $server.Kill() }
+  if ($stderr.Wait(5000)) {
+    $tail = $stderr.Result -split "`n" | Select-Object -Last 5
+    $result.stderr_tail = $tail -join "`n"
+  }
+}
+"""
+)
+
+UNINSTALL = _ps(
+    """
+$msi = Get-ChildItem '__WORK__\\msi\\*.msi' | Select-Object -First 1
+$arguments = "/x `"$($msi.FullName)`" /qn /l*v `"__WORK__\\out\\uninstall.log`""
+$process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
+$result.exit_code = $process.ExitCode
+$folder = Join-Path $env:LOCALAPPDATA '__FOLDER__'
+$result.folder = $folder
+$result.folder_exists = Test-Path $folder
+$result.user_path = [Environment]::GetEnvironmentVariable('Path', 'User')
+"""
+)
+
 
 def user_task(body: str) -> str:
     """Wrap a check so that it always writes its ``$result`` as JSON."""
@@ -705,10 +888,97 @@ def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]
     return problems
 
 
+def _basename(path: str) -> str:
+    return re.split(r"[\\/]", path)[-1]
+
+
+def _on_path(folder: str, user_path: str | None) -> bool:
+    return any(_same_folder(entry, folder) for entry in (user_path or "").split(";"))
+
+
+def offline_problems(result: dict[str, Any]) -> list[str]:
+    """What shows that the installed command could reach the network."""
+    if not result.get("ok"):
+        return [f"offline check failed: {result.get('error')}"]
+    problems = []
+    if result.get("config_exit") != 0:
+        problems.append(f"config exited with {result.get('config_exit')}")
+    if result.get("offline") is not True:
+        problems.append(f"offline is {result.get('offline')}, not true")
+    elif result.get("offline_origin") != "default":
+        problems.append(
+            f"offline comes from {result.get('offline_origin')}, not the default"
+        )
+    models = str(result.get("models_folder") or "")
+    folder = str(result.get("folder", ""))
+    if not models.lower().startswith(folder.rstrip("\\").lower() + "\\"):
+        problems.append(f"models_folder is {models}, outside {folder}")
+    if result.get("huggingface") == "reachable":
+        problems.append("huggingface.co is reachable: the network is not closed")
+    return problems
+
+
+def search_problems(result: dict[str, Any]) -> list[str]:
+    """Which model did not rank the scanned PDF first."""
+    if not result.get("ok"):
+        return [f"search failed: {result.get('error')}"]
+    problems = []
+    models = result.get("models") or {}
+    for name in MODELS:
+        seen = models.get(name)
+        if not seen:
+            problems.append(f"{name}: not searched")
+        elif seen.get("index_exit") != 0:
+            problems.append(f"{name}: index exited with {seen.get('index_exit')}")
+        elif seen.get("search_exit") != 0:
+            problems.append(f"{name}: search exited with {seen.get('search_exit')}")
+        elif not seen.get("top"):
+            problems.append(f"{name}: no hit for '{QUERY}'")
+        elif _basename(str(seen["top"])) != EXPECT:
+            problems.append(
+                f"{name}: ranks {_basename(seen['top'])} first, not {EXPECT}"
+            )
+    return problems
+
+
+def mcp_problems(result: dict[str, Any]) -> list[str]:
+    """What the MCP client could not do with the local server."""
+    if not result.get("ok"):
+        return [f"MCP client failed: {result.get('error')}"]
+    problems = []
+    if "search" not in (result.get("tools") or []):
+        problems.append("the server offers no search tool")
+    if result.get("indexing") != "idle":
+        problems.append(f"indexing ended {result.get('indexing')}, not idle")
+    sources = [_basename(str(source)) for source in result.get("sources") or []]
+    if EXPECT not in sources:
+        problems.append(f"no MCP search hit from {EXPECT}: {sources}")
+    return problems
+
+
+def uninstall_problems(result: dict[str, Any]) -> list[str]:
+    """What the silent uninstall left behind."""
+    if not result.get("ok"):
+        return [f"uninstall failed: {result.get('error')}"]
+    problems = []
+    folder = str(result.get("folder", ""))
+    if result.get("exit_code") != 0:
+        problems.append(f"msiexec /x exited with {result.get('exit_code')}")
+    if result.get("folder_exists"):
+        problems.append(f"{folder} still exists after the uninstall")
+    if _on_path(folder, result.get("user_path")):
+        problems.append(f"{folder} is still on the user PATH")
+    return problems
+
+
 def run_checks(
     session: Any, region: str, resources: Resources, args: argparse.Namespace
 ) -> dict[str, Any]:
-    """Run the checks on the instance and return what each one saw."""
+    """Run the checks on the instance and return what each one saw.
+
+    A failed install stops the run. Once installed, every check runs and the
+    MSI is uninstalled last, whatever happened; all problems are raised at once.
+    """
     assert resources.instance and resources.bucket
     instance = resources.instance
     ssm = session.client("ssm", region_name=region)
@@ -723,14 +993,16 @@ def run_checks(
         user,
     )
 
-    _say("installing the MSI as the standard user")
-    install = run_as_user(ssm, instance, user, "install", INSTALL)
-    path = run_as_user(ssm, instance, user, "path", PATH_CHECK)
+    def check(name: str, body: str, timeout: int = 1800) -> dict[str, Any]:
+        _say(f"{name}: running as {user.name}")
+        return run_as_user(ssm, instance, user, name, body, timeout)
+
+    install = check("install", INSTALL)
+    path = check("path", PATH_CHECK)
     problems = install_problems(install, path)
     if problems:
         raise RuntimeError("; ".join(problems))
-    _say("install: ok")
-    return {
+    results: dict[str, Any] = {
         "standard_user": user.name,
         "install": {
             "exit_code": install["exit_code"],
@@ -738,6 +1010,30 @@ def run_checks(
             "command": path["command"],
         },
     }
+    try:
+        offline = check("offline", OFFLINE)
+        problems += offline_problems(offline)
+        results["offline"] = {
+            key: offline.get(key) for key in ("offline", "models_folder", "huggingface")
+        }
+        search = check("search", SEARCH, timeout=3600)
+        problems += search_problems(search)
+        results["search"] = search.get("models", {})
+        mcp = check("mcp", MCP_CLIENT)
+        problems += mcp_problems(mcp)
+        results["mcp"] = {key: mcp.get(key) for key in ("indexing", "sources")}
+    finally:
+        uninstall = check("uninstall", UNINSTALL)
+        problems += uninstall_problems(uninstall)
+        results["uninstall"] = {
+            key: uninstall.get(key) for key in ("exit_code", "folder_exists")
+        }
+    for name in ("offline", "search", "mcp", "uninstall"):
+        if name in results:
+            _say(f"{name}: seen")
+    if problems:
+        raise RuntimeError("; ".join(problems))
+    return results
 
 
 def validate(session: Any, args: argparse.Namespace) -> int:
@@ -794,6 +1090,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ]
         if missing:
             parser.error(f"missing {', '.join(missing)}")
+        # Check the files before anything is created on AWS: an empty MSI
+        # from the Makefile becomes Path("."), which is not a file.
+        if not args.msi.is_file():
+            parser.error(f"--msi {args.msi} is not a file")
+        if not args.pi_bundle.is_dir():
+            parser.error(f"--pi-bundle {args.pi_bundle} is not a folder")
+        if not any(args.documents.glob("*.pdf")):
+            parser.error(f"--documents {args.documents} holds no PDF file")
     return args
 
 

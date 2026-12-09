@@ -14,6 +14,7 @@ help:
 	@echo "$$ make ping-docker    - End-to-end ping: offline RAG container"
 	@echo "$$ make ping-lambda    - End-to-end ping: deploy and invoke on AWS Lambda"
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
+	@echo "$$ make ping-windows-ec2 - Check the Windows MSI on an offline EC2 instance"
 	@echo "$$ make lint-documentation - Check the documentation structure, budgets and llms.txt"
 	@echo "$$ make assess-skos   - Propose the SKOS scheme of documentation/ (never overwrites)"
 	@echo "$$ make assess-topics - Propose the topics of documentation/ (never overwrites)"
@@ -206,6 +207,17 @@ ping-lambda:
 
 ping-agentcore:
 	uv run bash scripts/ping_agentcore.sh
+
+# Check the Windows MSI on a disposable EC2 instance with no internet access
+# (#118). It creates billable resources for about an hour and removes them,
+# after a failure too. Pass MODEL, the Bedrock model that Pi uses.
+MSI ?= $(firstword $(wildcard tmp/duckdb-vectors-*.msi))
+REGION ?= eu-west-1
+MODEL ?=
+PI ?= tmp/pi-bundle
+ping-windows-ec2:
+	uv run python -m scripts.validate_windows_ec2 --msi "$(MSI)" \
+		--region "$(REGION)" --bedrock-model "$(MODEL)" --pi-bundle "$(PI)"
 
 # Documentation site (VitePress). Node-only targets, namespaced to avoid any
 # collision with the Python toolbox above. The site sources live in

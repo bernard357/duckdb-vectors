@@ -50,7 +50,7 @@ $ AWS_PROFILE=sandbox uv run python -m scripts.validate_windows_ec2 \
     --pi-bundle tmp/pi-bundle
 ```
 
-`make ping-windows-ec2 MSI=tmp/duckdb-vectors-26.12.9.msi` runs the same command with the defaults of the `Makefile`.
+`make ping-windows-ec2 MODEL=MODEL_ID` runs the same command with the first MSI found in `tmp/`, the region `eu-west-1` and the Pi folder `tmp/pi-bundle`; set `MSI`, `REGION` or `PI` to change them.
 
 The script prints the run ID and the instance ID first, so that you can find the resources in the console while it runs. It then:
 
@@ -66,14 +66,16 @@ The script prints one line per check, then a JSON summary, and exits with a non-
 | Check | Passes when |
 | --- | --- |
 | Install | `msiexec /qn` installs without admin rights, and `duckdb-vectors` is on the user `PATH` |
-| Offline | `config` shows `offline` from origin `default`, and `huggingface.co` cannot be reached |
-| Search, potion | `index` then `search "ESRS alpha bravo"` ranks `synthetic-scanned.pdf` first |
+| Offline | `config` shows `offline` true from origin `default` and a `models_folder` inside the install folder, and `huggingface.co` cannot be reached |
+| Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` ranks `synthetic-scanned.pdf` first |
 | Search, EmbeddingGemma 2 | the same with `--embeddings huggingface:onnx-community/embeddinggemma-2-ONNX` |
-| MCP client | a stdio client starts `mcp --index`, waits for indexing, and gets `synthetic-scanned.pdf` from the `search` tool |
-| Agent | Pi, on Bedrock through the VPC endpoint, answers a question about the PDF files with the local MCP server |
+| MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `report` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
+| Agent | not checked yet: Pi, on Bedrock through the VPC endpoint, answers a question about the PDF files with the local MCP server |
 | Uninstall | `msiexec /x /qn` removes the install folder and the `PATH` entry |
 
 The scanned PDF is read with the bundled OCR, so a pass also proves that RapidOCR and onnxruntime load on a clean Windows Server.
+
+A failed install stops the run. Once the MSI is installed, every check runs and the uninstall comes last, whatever happened, so one run reports all the problems at once. The logs of `msiexec` stay in `C:\validation\out\` on the instance until teardown.
 
 ## Step 4: report on the release {#step-4}
 
