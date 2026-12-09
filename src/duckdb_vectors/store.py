@@ -92,8 +92,23 @@ def _keyword_lock(db_path: str) -> threading.RLock:
 
 
 _LOCK_CONFLICT = "Could not set lock"
+_CANNOT_OPEN = "Cannot open file"
+_WINDOWS = os.name == "nt"
 _FIRST_RETRY_DELAY = 0.05
 _MAX_RETRY_DELAY = 0.5
+
+
+def _is_lock_conflict(message: str, path: str, windows: bool = _WINDOWS) -> bool:
+    """Whether DuckDB refused ``path`` because another process holds it.
+
+    On Linux and macOS DuckDB says so in its own words. On Windows it reports a
+    sharing violation as ``Cannot open file`` followed by the words of the
+    system, in the language of the system, so any refusal to open a file that
+    exists counts as a lock there; a missing folder still fails at once.
+    """
+    if _LOCK_CONFLICT in message:
+        return True
+    return windows and _CANNOT_OPEN in message and os.path.exists(path)
 
 
 class DatabaseLockedError(TimeoutError):
@@ -161,13 +176,15 @@ class VectorStore:
                 return duckdb.connect(self.settings.db_path)
             except duckdb.IOException as error:
                 remaining = deadline - time.monotonic()
-                if _LOCK_CONFLICT not in str(error):
+                if not _is_lock_conflict(
+                    str(error), self.settings.db_path, windows=_WINDOWS
+                ):
                     raise
                 if remaining <= 0:
                     raise DatabaseLockedError(
                         f"{self.settings.db_path} is locked by another process; "
                         f"gave up after {timeout:g}s (raise lock_timeout or "
-                        "DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer)"
+                        f"DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer): {error}"
                     ) from error
                 time.sleep(min(delay, remaining))
                 delay = min(delay * 2, _MAX_RETRY_DELAY)

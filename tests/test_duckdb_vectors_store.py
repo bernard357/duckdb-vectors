@@ -9,9 +9,14 @@ import time
 import duckdb
 import pytest
 
+from duckdb_vectors import store as store_module
 from duckdb_vectors.config import DEFAULT_BACKEND, Settings
 from duckdb_vectors.models import Chunk
-from duckdb_vectors.store import DatabaseLockedError, VectorStore
+from duckdb_vectors.store import (
+    DatabaseLockedError,
+    VectorStore,
+    _is_lock_conflict,
+)
 
 
 @pytest.fixture
@@ -225,9 +230,88 @@ def test_other_io_errors_are_not_retried(tmp_path):
         settings=Settings(db_path=missing, backend="hashing", lock_timeout=10.0)
     )
     started = time.monotonic()
-    with pytest.raises(duckdb.IOException, match="No such file"):
+    with pytest.raises(duckdb.IOException, match="Cannot open file"):
         store.count()
     assert time.monotonic() - started < 2.0
+
+
+# What DuckDB says when another process holds the file: its own words on Linux
+# and macOS, and on Windows its own prefix followed by the words of the system,
+# in the language of the system.
+_POSIX_LOCK = 'IO Error: Could not set lock on file "x.duckdb": Conflicting lock'
+_WINDOWS_LOCK = (
+    'IO Error: Cannot open file "x.duckdb": The process cannot access the file '
+    "because it is being used by another process."
+)
+_FRENCH_WINDOWS_LOCK = (
+    'IO Error: Cannot open file "x.duckdb": Le processus ne peut pas accéder au '
+    "fichier car ce fichier est utilisé par un autre processus."
+)
+_MISSING = 'IO Error: Cannot open file "x.duckdb": No such file or directory'
+
+
+@pytest.mark.parametrize(
+    ("message", "windows", "exists", "expected"),
+    [
+        (_POSIX_LOCK, False, True, True),
+        (_POSIX_LOCK, True, True, True),
+        (_WINDOWS_LOCK, True, True, True),
+        (_FRENCH_WINDOWS_LOCK, True, True, True),
+        (_WINDOWS_LOCK, True, False, False),
+        (_MISSING, False, True, False),
+        (_WINDOWS_LOCK, False, True, False),
+    ],
+    ids=[
+        "posix",
+        "posix-text-on-windows",
+        "windows",
+        "windows-in-french",
+        "windows-file-missing",
+        "posix-other-error",
+        "windows-text-elsewhere",
+    ],
+)
+def test_a_lock_is_recognised_on_every_system(
+    tmp_path, message, windows, exists, expected
+):
+    path = tmp_path / "x.duckdb"
+    if exists:
+        path.write_bytes(b"")
+    assert _is_lock_conflict(message, str(path), windows=windows) is expected
+
+
+def test_open_waits_for_a_lock_reported_the_windows_way(db_path, monkeypatch):
+    _seed(db_path)
+    connect = duckdb.connect
+    refusals = []
+
+    def held_twice(path, *args, **kwargs):
+        if len(refusals) < 2:
+            refusals.append(path)
+            raise duckdb.IOException(_FRENCH_WINDOWS_LOCK)
+        return connect(path, *args, **kwargs)
+
+    monkeypatch.setattr(store_module, "_WINDOWS", True)
+    monkeypatch.setattr(store_module.duckdb, "connect", held_twice)
+    store = _store(db_path)
+    assert store.count() == 1
+    store.close()
+    assert len(refusals) == 2
+
+
+def test_the_timeout_quotes_what_duckdb_said(db_path, monkeypatch):
+    _seed(db_path)
+
+    def always_held(path, *args, **kwargs):
+        raise duckdb.IOException(_FRENCH_WINDOWS_LOCK)
+
+    monkeypatch.setattr(store_module, "_WINDOWS", True)
+    monkeypatch.setattr(store_module.duckdb, "connect", always_held)
+    store = VectorStore(
+        settings=Settings(db_path=db_path, backend="hashing", lock_timeout=0.2)
+    )
+    with pytest.raises(DatabaseLockedError, match="Le processus ne peut pas"):
+        store.count()
 
 
 @pytest.mark.slow
