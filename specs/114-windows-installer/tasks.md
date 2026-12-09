@@ -123,7 +123,7 @@ description: "Tasks for the offline Windows installer of #114"
 
 - [X] T027 [US5] Write `.github/workflows/deploy-windows.yml` per research R9: on `v*` tags and by hand, build the wheel, run `fetch-models` for both models into the app's `models/`, run `scripts/prepare_windows_bundle.py`, package with `-C version=YY.MM.DD` (research R8), install per user, run the self-check, `index` and `search` on `fixtures/pdf/`, and `gh release upload` the MSI (depends on T017, T023 to T026)
 - [X] T028 [US5] Remove `.github/workflows/spike-windows-msi.yml`
-- [ ] T029 [US5] Run `deploy-windows.yml` by hand on `main` and check every step and the MSI size (SC-004)
+- [X] T029 [US5] Run `deploy-windows.yml` by hand on `main` and check every step and the MSI size (SC-004)
 
 ---
 
