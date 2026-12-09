@@ -255,8 +255,8 @@ Every target runs its tools with `uv run`, which finds them in `.venv/bin` or
 `.venv/Scripts`, and exports `UV_NO_SYNC=1` so a target never changes the
 environment: run `make setup` again after you edit the dependencies. The
 `integrate` workflow runs `make setup`, `make lint` and `make test` on Ubuntu
-with Python 3.12 and 3.13, and on Windows with 3.12 in Git Bash. The Windows leg
-reports its failures without failing the build until it passes (#111).
+with Python 3.12 and 3.13, and on Windows with 3.12 in Git Bash. A failure on
+any of them fails the build.
 
 The suite uses the dependency-free `hashing` backend, so it needs no model
 download and no network and runs in a few seconds. Add a test for any behavior

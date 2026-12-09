@@ -71,11 +71,12 @@ def _scenarios(world: dict) -> Path:
 
 
 def _expand(world: dict, text: str) -> str:
+    # POSIX paths: shlex.split drops the backslashes of Windows paths (#111)
     return text.format(
-        kb=_kb(world),
-        reference=REFERENCE,
-        manifest=_manifest(world),
-        scenarios=_scenarios(world),
+        kb=_kb(world).as_posix(),
+        reference=REFERENCE.as_posix(),
+        manifest=_manifest(world).as_posix(),
+        scenarios=_scenarios(world).as_posix(),
     )
 
 
@@ -97,7 +98,9 @@ def _campaign(world: dict) -> dict:
 
 def _edit(world: dict, page: str, old: str, new: str) -> None:
     path = _kb(world) / page
-    path.write_text(path.read_text(encoding="utf-8").replace(old, new))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+    )
 
 
 # Copies and edits
@@ -160,7 +163,9 @@ def a_quote_across_a_boundary(world: dict) -> None:
             question["evidence"][0]["quote"] = (
                 "is closed.\n\n## Details\n\nBackups age out"
             )
-    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    path.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
     world["question"] = DATA_RETENTION
 
 
@@ -192,7 +197,9 @@ def two_chunkings(world: dict) -> None:
     world["results"] = []
     for index, depth in enumerate((3, 1)):
         manifest = _kb(world) / f"depth-{depth}.yaml"
-        manifest.write_text(OFFLINE + f"chunking:\n  max_depth: {depth}\n")
+        manifest.write_text(
+            OFFLINE + f"chunking:\n  max_depth: {depth}\n", encoding="utf-8"
+        )
         target = world["tmp"] / f"result-{index}.json"
         result = runner.invoke(
             app,
@@ -209,7 +216,7 @@ def two_chunkings(world: dict) -> None:
             ],
         )
         assert result.exit_code == 0, result.output
-        world["results"].append(json.loads(target.read_text()))
+        world["results"].append(json.loads(target.read_text(encoding="utf-8")))
 
 
 @when(parsers.re(r'the folder "(?P<folder>[^"]+)" is indexed$'))

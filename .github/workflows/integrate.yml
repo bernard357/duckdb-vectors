@@ -9,19 +9,14 @@ jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    # The Windows leg is exploratory until it passes (#111): it reports its
-    # failures without failing the workflow.
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.12", "3.13"]
-        experimental: [false]
         include:
           - os: windows-latest
             python-version: "3.12"
-            experimental: true
     # Git Bash on Windows: the Makefile runs the same way on both runners.
     defaults:
       run:
