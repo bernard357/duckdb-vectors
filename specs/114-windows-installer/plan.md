@@ -73,10 +73,11 @@ src/duckdb_vectors/
     └── manage.py              # fetch-models, a flat command like the others
 
 src/windows_installer/
-├── pyproject.toml             # Briefcase app; template override for the MSI
-├── src/<app>/__main__.py      # defaults to bundled models and offline mode
-├── src/<app>/models/          # filled by the workflow, git-ignored
-└── templates/                 # MSI template override: exe name, PATH entry
+├── pyproject.toml             # Briefcase app duckdb-vectors-app, per-user MSI
+├── src/duckdb_vectors_app/__main__.py  # defaults to bundled models, offline
+└── src/duckdb_vectors_app/models/      # filled by the workflow, git-ignored
+
+scripts/prepare_windows_bundle.py  # duckdb-vectors.exe, VC++ DLLs, flat models
 
 .github/workflows/
 ├── deploy-windows.yml         # new: tag-driven MSI build, check, release upload

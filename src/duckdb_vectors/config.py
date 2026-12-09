@@ -52,6 +52,23 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
 }
 
 
+# Settings whose default a packaged install may change: a manifest that does not
+# set them leaves that default in place.
+_PACKAGED_DEFAULTS = ("models_folder", "offline")
+
+
+def use_bundled_models(folder: str | os.PathLike[str]) -> None:
+    """Make ``folder`` the default model folder, and the offline mode the default.
+
+    A packaged install, such as the Windows MSI, calls this at start-up for the
+    models it ships. Only the defaults change: a flag, a ``DUCKDB_VECTORS_*``
+    variable or a manifest key still wins over either.
+    """
+    for key, value in (("models_folder", str(folder)), ("offline", True)):
+        env_names, key_path, _ = SETTING_KEYS[key]
+        SETTING_KEYS[key] = (env_names, key_path, value)
+
+
 class Resolved(BaseModel):
     """A resolved value and where it came from.
 
@@ -107,7 +124,9 @@ def resolve_setting(
     raw = _env_first(env_names)
     if raw is not None:
         return Resolved(value=_coerce(key, raw), origin="environment")
-    if manifest is not None:
+    if manifest is not None and (
+        key not in _PACKAGED_DEFAULTS or key_path in manifest.explicit
+    ):
         value = _manifest_value(manifest, key_path)
         if value is not None or default is None:
             return Resolved(value=value, origin=manifest.origin(key_path))

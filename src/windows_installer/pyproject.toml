@@ -1,6 +1,8 @@
-# Spike for #114: freeze duckdb-vectors with Briefcase and package it as an MSI.
-# The release workflow overrides `requires` with the wheel built from this repo:
-#   briefcase package windows -C "requires=['/abs/path/duckdb_vectors.whl']"
+# The Windows installer of duckdb-vectors (#114): Briefcase freezes the package,
+# its models and a Python runtime into one per-user MSI. The release workflow
+# overrides `requires` with the wheel built from this repository and `version`
+# with the tag, and fills src/duckdb_vectors_app/models/ with fetch-models:
+#   briefcase package windows -C "requires=['/abs/dist/duckdb_vectors.whl']"
 [tool.briefcase]
 project_name = "duckdb-vectors"
 bundle = "io.github.bernard357"
@@ -10,16 +12,20 @@ license.file = "../../LICENSE"
 author = "Bernard Paques"
 author_email = "noreply@example.com"
 
-[tool.briefcase.app.dvspike]
+# The app name is not duckdb-vectors: its module would shadow the package. The
+# workflow copies the executable to duckdb-vectors.exe, and the stub reads the
+# module to run from its version resources, not from its file name.
+[tool.briefcase.app.duckdb-vectors-app]
 formal_name = "duckdb-vectors"
-description = "duckdb-vectors frozen with Briefcase (spike)"
-sources = ["src/dvspike"]
+description = "Hybrid vector and keyword search over local documents, offline"
+sources = ["src/duckdb_vectors_app"]
 console_app = true
 requires = ["duckdb-vectors"]
 
-[tool.briefcase.app.dvspike.macOS]
+[tool.briefcase.app.duckdb-vectors-app.macOS]
 universal_build = false
 
-[tool.briefcase.app.dvspike.windows]
-# perUser: the MSI installs under %LOCALAPPDATA% and needs no admin rights.
+[tool.briefcase.app.duckdb-vectors-app.windows]
+# perUser: the MSI installs under %LOCALAPPDATA% and needs no admin rights, and
+# adds the install folder to the user's PATH.
 system_installer = false

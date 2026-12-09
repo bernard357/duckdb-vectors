@@ -106,10 +106,10 @@ description: "Tasks for the offline Windows installer of #114"
 
 **Independent Test**: quickstart.md step 5 on a clean VM.
 
-- [ ] T023 [US1] Rename the app of `src/windows_installer/pyproject.toml` and its source package from `dvspike` to a final name that does not shadow `duckdb_vectors`, and pass `prog_name="duckdb-vectors"` to Typer in its `__main__.py` (research R5)
-- [ ] T024 [US1] Make the entry point default the model folder to its bundled `models/` and the offline mode on, unless the user set either, in `src/windows_installer/src/<app>/__main__.py`, and ignore `src/windows_installer/src/*/models/` in `.gitignore` (FR-094, research R7)
-- [ ] T025 [US1] Override the Briefcase Windows MSI template in `src/windows_installer/templates/` so WiX installs the stub as `duckdb-vectors.exe` and adds the install folder to the user's `PATH`, and point `template` at it in `src/windows_installer/pyproject.toml` (research R5)
-- [ ] T026 [US1] Add a build step script `scripts/windows_vc_runtime.py` that lists the DLL imports of the onnxruntime and OpenCV extension modules in the built app and copies any missing Visual C++ runtime DLLs beside them (research R6)
+- [X] T023 [US1] Rename the app of `src/windows_installer/pyproject.toml` and its source package from `dvspike` to `duckdb-vectors-app` (package `duckdb_vectors_app`), a name that does not shadow `duckdb_vectors`, and pass `prog_name="duckdb-vectors"` to Typer in its `__main__.py` (research R5)
+- [X] T024 [US1] Make the entry point default the model folder to its bundled `models/` and the offline mode on, unless the user set either, through `use_bundled_models()` in `src/duckdb_vectors/config.py`, called from `src/windows_installer/src/duckdb_vectors_app/__main__.py`, and ignore `src/windows_installer/src/*/models/` in `.gitignore` (FR-094, research R7)
+- [X] T025 [US1] Install the stub as `duckdb-vectors.exe` and put the install folder on the user's `PATH`: Briefcase's own template already adds the folder to the `PATH` of a per-user console app, so `scripts/prepare_windows_bundle.py` copies `duckdb-vectors-app.exe` to `duckdb-vectors.exe` between `briefcase build` and `briefcase package`, with no template override (research R5)
+- [X] T026 [US1] Copy the Visual C++ runtime DLLs that the built app lacks from the build machine's `System32` into the app folder, in `scripts/prepare_windows_bundle.py`, which also flattens the hub cache of the bundled models so each file ships once (research R6)
 
 **Checkpoint**: a hand-run build installs, `duckdb-vectors --help` works from a new terminal, and the self-check passes.
 
@@ -121,8 +121,8 @@ description: "Tasks for the offline Windows installer of #114"
 
 **Independent Test**: quickstart.md step 4.
 
-- [ ] T027 [US5] Write `.github/workflows/deploy-windows.yml` per research R9: on `v*` tags and by hand, build the wheel, run `fetch-models` for both models into the app's `models/`, run `scripts/windows_vc_runtime.py`, package with `-C version=YY.MM.DD` (research R8), install per user, run the self-check, `index` and `search` on `fixtures/pdf/`, and `gh release upload` the MSI (depends on T017, T023 to T026)
-- [ ] T028 [US5] Remove `.github/workflows/spike-windows-msi.yml`
+- [X] T027 [US5] Write `.github/workflows/deploy-windows.yml` per research R9: on `v*` tags and by hand, build the wheel, run `fetch-models` for both models into the app's `models/`, run `scripts/prepare_windows_bundle.py`, package with `-C version=YY.MM.DD` (research R8), install per user, run the self-check, `index` and `search` on `fixtures/pdf/`, and `gh release upload` the MSI (depends on T017, T023 to T026)
+- [X] T028 [US5] Remove `.github/workflows/spike-windows-msi.yml`
 - [ ] T029 [US5] Run `deploy-windows.yml` by hand on `main` and check every step and the MSI size (SC-004)
 
 ---

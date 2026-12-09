@@ -1,6 +1,5 @@
 """The embedder protocol every backend implements, and where models are found."""
 
-import os
 from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
 
@@ -47,17 +46,22 @@ class ModelLocation(BaseModel):
         """Read the attributes that settings passed, else the environment.
 
         Settings put ``models_folder`` and ``offline`` in the attributes from a
-        flag, the environment or the manifest; a caller with no settings, such
-        as the evaluation commands, still gets ``DUCKDB_VECTORS_MODELS_FOLDER``
-        and ``DUCKDB_VECTORS_OFFLINE``.
+        flag, the environment, the manifest or a default; a caller with no
+        settings, such as the evaluation commands, still gets
+        ``DUCKDB_VECTORS_MODELS_FOLDER``, ``DUCKDB_VECTORS_OFFLINE`` and the
+        defaults of a packaged install.
         """
+        from duckdb_vectors.config import resolve_setting
+
         attributes = attributes or {}
-        folder = attributes.get("models_folder") or os.environ.get(
-            "DUCKDB_VECTORS_MODELS_FOLDER"
-        )
-        raw = attributes.get("offline") or os.environ.get("DUCKDB_VECTORS_OFFLINE")
-        offline = str(raw or "").strip().lower() in _TRUE
-        return cls(folder=folder or None, offline=offline)
+        if "models_folder" in attributes or "offline" in attributes:
+            raw = str(attributes.get("offline", "")).strip().lower()
+            return cls(
+                folder=attributes.get("models_folder") or None, offline=raw in _TRUE
+            )
+        folder = resolve_setting("models_folder").value
+        offline = bool(resolve_setting("offline").value)
+        return cls(folder=str(folder) if folder else None, offline=offline)
 
 
 @runtime_checkable

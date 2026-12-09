@@ -305,3 +305,28 @@ def test_an_unclear_offline_value_is_refused():
     with mock.patch.dict("os.environ", {"DUCKDB_VECTORS_OFFLINE": "maybe"}):
         with pytest.raises(ValueError, match="DUCKDB_VECTORS_OFFLINE"):
             resolve_setting("offline")
+
+
+def test_bundled_models_are_a_default_below_the_manifest(tmp_path, monkeypatch):
+    from duckdb_vectors import config
+    from duckdb_vectors.embedders.base import ModelLocation
+
+    monkeypatch.setattr(config, "SETTING_KEYS", dict(config.SETTING_KEYS))
+    config.use_bundled_models(tmp_path / "bundled")
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert ModelLocation.resolve() == ModelLocation(
+            folder=str(tmp_path / "bundled"), offline=True
+        )
+        plain = tmp_path / "plain.yaml"
+        plain.write_text("top_k: 3\n")
+        assert Settings(manifest=plain).embedder_attributes == {
+            "models_folder": str(tmp_path / "bundled"),
+            "offline": "true",
+        }
+        online = tmp_path / "online.yaml"
+        online.write_text("embeddings:\n  offline: false\n")
+        assert Settings(manifest=online).embedder_attributes == {
+            "models_folder": str(tmp_path / "bundled")
+        }
+    with mock.patch.dict("os.environ", {"DUCKDB_VECTORS_OFFLINE": "false"}):
+        assert ModelLocation.resolve().offline is False

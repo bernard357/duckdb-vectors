@@ -30,14 +30,14 @@ Inputs: the spike of 2026-12-09 (comment on #114), the benchmark comment on #114
 
 ## R5. Executable name and PATH
 
-- **Decision**: keep a Briefcase app name that is not `duckdb-vectors` (its module would shadow `duckdb_vectors`), and override the Windows MSI template so that WiX installs the stub as `duckdb-vectors.exe` and adds the install folder to the user's `PATH` (per-user `Environment` element). The entry point passes `prog_name="duckdb-vectors"` to Typer.
+- **Decision**: name the Briefcase app `duckdb-vectors-app`, not `duckdb-vectors` (its module would shadow `duckdb_vectors`), and copy its executable to `duckdb-vectors.exe` in the app folder between `briefcase build` and `briefcase package`. The Briefcase stub reads the module to run from its version resources, not its file name, so the copy runs the same app. Briefcase's own MSI template already adds the install folder to the user's `PATH` for a per-user console app, so no template override is needed.
 - **Rationale**: users and MCP clients call `duckdb-vectors` by name, and a `.cmd` shim does not start from MCP clients that spawn without a shell.
 - **Alternatives considered**: a `.cmd` shim (fails for shell-less spawns); documenting the full path to `dvspike.exe` (fragile, names a spike).
-- **To verify in the first build**: that the Briefcase stub runs when installed under another file name.
+- **Alternatives considered**: a `.cmd` shim (fails for shell-less spawns); documenting the full path to `duckdb-vectors-app.exe`; overriding the WiX template (more to maintain across Briefcase releases).
 
 ## R6. Visual C++ runtime
 
-- **Decision**: the build lists the DLL imports of the onnxruntime and OpenCV extension modules, and copies any `msvcp140*.dll`, `vcruntime140*.dll` or `concrt140.dll` that the app folder lacks from the runner's Visual C++ redistributable into the app folder, before packaging.
+- **Decision**: `scripts/prepare_windows_bundle.py` copies `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll` and `vcomp140.dll` from the build machine's `System32` into the app folder when the folder lacks them, and fails if `msvcp140.dll` is still missing. Copying the whole set is simpler than reading the DLL imports of each extension module, and costs about 1 MB.
 - **Rationale**: the Python runtime of Briefcase ships `vcruntime140.dll` and `vcruntime140_1.dll`, but not `msvcp140.dll`; DLLs placed next to the program load before any system copy, which removes the conflict the user hit.
 - **Alternatives considered**: chaining the VC++ redistributable installer (needs admin rights, breaks FR-085).
 - **To verify**: on a clean VM without the redistributable (the GitHub runner has it preinstalled).
