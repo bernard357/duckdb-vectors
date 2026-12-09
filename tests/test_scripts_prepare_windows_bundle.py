@@ -31,6 +31,15 @@ def test_the_app_is_copied_as_the_command(bundle, system):
     assert (bundle / APP).exists()
 
 
+def test_the_wheel_launchers_are_removed(bundle, system):
+    launchers = bundle / "app_packages" / "bin"
+    launchers.mkdir(parents=True)
+    (launchers / COMMAND).write_bytes(b"pip launcher")
+    prepare(bundle, system)
+    assert not launchers.exists()
+    assert (bundle / "app_packages").is_dir()
+
+
 def test_missing_runtime_libraries_come_from_the_system(bundle, system):
     result = prepare(bundle, system)
     assert "msvcp140.dll" in result.runtime

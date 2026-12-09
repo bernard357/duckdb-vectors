@@ -16,6 +16,7 @@ locks, a layout that both libraries still read offline.
 ``BUNDLE`` is the folder that holds the app executable, such as
 ``src/windows_installer/build/duckdb-vectors-app/windows/app/src``. The script:
 
+- removes the console-script launchers that pip put in ``app_packages/bin``;
 - copies the executable to ``duckdb-vectors.exe``, the command users type: the
   Briefcase stub reads the module to run from its version resources, so the copy
   runs the same app under the name of the package;
@@ -68,6 +69,10 @@ def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
     if not executable.is_file():
         raise FileNotFoundError(f"{executable} is not there: run briefcase build")
     shutil.copy2(executable, bundle / COMMAND)
+    # pip writes launchers for the wheel's console scripts here; they look for a
+    # Python that the frozen app does not have, and one of them is also called
+    # duckdb-vectors.exe.
+    shutil.rmtree(bundle / "app_packages" / "bin", ignore_errors=True)
     copied, present, missing = [], [], []
     for name in VC_RUNTIME:
         if (bundle / name).exists():

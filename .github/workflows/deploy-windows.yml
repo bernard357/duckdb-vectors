@@ -66,8 +66,9 @@ jobs:
           Select-String -Path install.log -Pattern "Installation success|error" | Select-Object -First 5
       - name: Check the installed command, offline by default
         run: |
-          EXE=$(find "$LOCALAPPDATA/Programs" -name duckdb-vectors.exe | head -1)
-          test -n "$EXE"
+          EXE=$(find "$LOCALAPPDATA/Programs" -name duckdb-vectors.exe)
+          test "$(echo "$EXE" | wc -l)" -eq 1 && test -n "$EXE"
+          echo "$EXE"
           "$EXE" --selfcheck "$(cygpath -m fixtures/pdf/synthetic-scanned.pdf)"
           mkdir kb && cp fixtures/pdf/synthetic-scanned.pdf fixtures/pdf/20121128-*.pdf kb/
           "$EXE" config | grep -A2 '"offline"'

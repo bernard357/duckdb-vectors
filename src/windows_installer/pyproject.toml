@@ -8,7 +8,8 @@ project_name = "duckdb-vectors"
 bundle = "io.github.bernard357"
 version = "0.0.1"
 url = "https://github.com/bernard357/duckdb-vectors"
-license.file = "../../LICENSE"
+license = "MIT"
+license-files = ["../../LICENSE"]
 author = "Bernard Paques"
 author_email = "noreply@example.com"
 
