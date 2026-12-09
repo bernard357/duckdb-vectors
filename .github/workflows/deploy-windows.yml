@@ -82,11 +82,14 @@ jobs:
           "$EXE" config | grep -A2 '"offline"'
           "$EXE" index ./kb --database e2e.duckdb
           "$EXE" search "ESRS alpha bravo" --database e2e.duckdb --top-k 1 \
-            | grep synthetic-scanned.pdf
-          "$EXE" index ./kb --database long.duckdb \
-            --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
+            | tee hits.json
+          grep -q '"chunk_id": "synthetic-scanned.pdf' hits.json
+          # A database does not record its model yet: search must name it again.
+          LONG=huggingface:onnx-community/embeddinggemma-2-ONNX
+          "$EXE" index ./kb --database long.duckdb --embeddings "$LONG"
           "$EXE" search "ESRS alpha bravo" --database long.duckdb --top-k 1 \
-            | grep synthetic-scanned.pdf
+            --embeddings "$LONG" | tee hits.json
+          grep -q '"chunk_id": "synthetic-scanned.pdf' hits.json
       - uses: actions/upload-artifact@v4
         with:
           name: duckdb-vectors-msi
