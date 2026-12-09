@@ -294,6 +294,10 @@
         "link": "/developer-workbook"
       },
       {
+        "text": "Validate the Windows MSI",
+        "link": "/validate-windows-msi-procedure"
+      },
+      {
         "text": "Communication kit",
         "link": "/communication-kit"
       }

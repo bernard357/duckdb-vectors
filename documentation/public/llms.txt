@@ -90,6 +90,7 @@
 ## Join the community
 
 - [Developer workbook](https://bernard357.github.io/duckdb-vectors/developer-workbook): Prerequisites, conventions and workflow for contributors to duckdb-vectors.
+- [Validate the Windows MSI](https://bernard357.github.io/duckdb-vectors/validate-windows-msi-procedure): Check the offline Windows MSI on a disposable EC2 instance with no internet access: a standard user installs it, indexes PDF files, and an agent reaches the MCP server.
 - [Communication kit](https://bernard357.github.io/duckdb-vectors/communication-kit): Pitches, facts, badges and catalog fields to copy when you mention duckdb-vectors.
 
 ## Resources
