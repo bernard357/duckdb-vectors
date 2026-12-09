@@ -21,10 +21,10 @@ def selfcheck(pdf: str) -> int:
 def main() -> None:
     if len(sys.argv) > 2 and sys.argv[1] == "selfcheck":
         sys.exit(selfcheck(sys.argv[2]))
-    from duckdb_vectors.cli import app
+    from duckdb_vectors.cli import main as cli
 
     sys.argv[0] = "duckdb-vectors"
-    app()
+    cli()
 
 
 if __name__ == "__main__":

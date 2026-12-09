@@ -16,6 +16,8 @@ Each setting resolves with the precedence flag or explicit argument > `DUCKDB_VE
 | Work folder | none | `DUCKDB_VECTORS_WORK` | `work` | `.duckdb-vectors` |
 | Database path | `db_path` | `DUCKDB_VECTORS_DATABASE` | `database` | `vectors.duckdb` |
 | Embeddings model | `embeddings` (`backend` too) | `DUCKDB_VECTORS_EMBEDDINGS` | `embeddings.model` | `local:minishlab/potion-multilingual-128M` |
+| Model folder | none | `DUCKDB_VECTORS_MODELS_FOLDER` | `embeddings.models_folder` | none (the cache of each library) |
+| Offline mode | none | `DUCKDB_VECTORS_OFFLINE` | `embeddings.offline` | `false` |
 | Generation model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `annotation.model` | none |
 | Lock wait (seconds) | `lock_timeout` | `DUCKDB_VECTORS_LOCK_TIMEOUT` | none | `10` |
 | Fields embedded before each chunk | `prefix_fields` | `DUCKDB_VECTORS_PREFIX_FIELDS` | `prefix.fields` | none (off) |
@@ -36,6 +38,8 @@ Each setting resolves with the precedence flag or explicit argument > `DUCKDB_VE
 `top_k` is the number of results a search returns. It is 20 for the SDK, the CLI and the MCP `search` tool, and any call can pass its own value. A client that pays prompt tokens for every returned chunk, such as an agent harness, may lower it per call. `prefix_fields`, `suffix_fields` and `bm25` control [tagged retrieval](tags-reference): each field list is an ordered list of `label: $.path` pairs read from each chunk's metadata, embedded before or after the chunk text, and `bm25` also matches those values in keyword search. The environment variables take a `;`-separated list. `tag_fields`, `tag_bm25`, `DUCKDB_VECTORS_TAG_FIELDS` and `DUCKDB_VECTORS_TAG_BM25` were removed without an alias.
 
 Several processes can share one database file, for example one MCP server per editor window. DuckDB lets one process hold the file at a time, so the store connects lazily, on first use, and when another process holds the file it retries for up to `lock_timeout` seconds before raising `DatabaseLockedError`. On Windows, DuckDB reports a held file in the words and language of the system, so the store waits on any refusal to open a file that exists; the error quotes what DuckDB said, so a permission problem still shows through. Each search holds the file only for the call, and re-indexing an unchanged folder holds it for a moment, so in practice sessions wait milliseconds rather than fail.
+
+The model folder and the offline mode apply to the `local:` and `huggingface:` embedders. The folder is a Hugging Face hub cache that both read, filled by [`fetch-models`](cli-reference#fetch-models) on a connected machine; a relative path in a manifest resolves against the manifest. In offline mode no model is downloaded: a model absent from the folder stops the command at once with exit status 1 and a message that names the model and the folder. The evaluation commands, which build no settings, read the two environment variables.
 
 `vector_sql` and `text_sql` replace the built-in ranking `SELECT` of each signal; the [ranking SQL reference](ranking-sql-reference) explains them.
 

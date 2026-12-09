@@ -1,4 +1,5 @@
-"""``init`` writes a manifest; ``config`` shows what the settings resolve to.
+"""``init`` writes a manifest; ``config`` shows what the settings resolve to;
+``fetch-models`` downloads models into a folder for a machine with no network.
 
 The vocabulary of a collection—its SKOS scheme and its topic list—is proposed
 by ``assess-skos`` and ``assess-topics`` (see :mod:`duckdb_vectors.cli.assess`).
@@ -209,3 +210,55 @@ def config(
         "batch": bool(manifest and manifest.batch),
     }
     emit(payload, output)
+
+
+@app.command("fetch-models")
+def fetch_models(
+    models: list[str] = typer.Argument(
+        ..., help="Embeddings models, as a manifest names them."
+    ),
+    to: str = typer.Option(..., "--to", help="The model folder to fill."),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Download models into a folder, for a machine with no network.
+
+    Copy the folder to that machine and name it with embeddings.models_folder
+    or DUCKDB_VECTORS_MODELS_FOLDER. Files already there are not downloaded
+    again, and each model comes with its licence. The offline mode does not
+    apply here: fetching is the point.
+    """
+    from duckdb_vectors.embedders.base import files_under, folder_bytes
+    from duckdb_vectors.embedders.registry import canonical_embeddings, resolve_embedder
+
+    folder = Path(to).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    results = []
+    for model in models:
+        spec = canonical_embeddings(model)
+        try:
+            embedder = resolve_embedder(
+                spec, {"models_folder": str(folder), "offline": "false"}
+            )
+        except ValueError as error:
+            say(f"error: {error}")
+            raise typer.Exit(1) from error
+        fetch = getattr(embedder, "fetch", None)
+        if fetch is None:
+            say(f"error: {model} runs no local model, so there is nothing to fetch")
+            raise typer.Exit(1)
+        size = folder_bytes(str(folder))
+        try:
+            written = fetch(str(folder))
+        except Exception as error:
+            say(f"error: cannot fetch {model}: {error}")
+            raise typer.Exit(1) from error
+        results.append(
+            {
+                "model": spec,
+                "folder": str(folder.resolve()),
+                "files": written,
+                "bytes": folder_bytes(str(folder)) - size,
+            }
+        )
+        say(f"{spec}: {len(written)} new files, {len(files_under(str(folder)))} in all")
+    emit(results if len(results) > 1 else results[0], output)

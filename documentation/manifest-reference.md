@@ -57,6 +57,8 @@ batch:
 | `work` | folder | `.duckdb-vectors` | `DUCKDB_VECTORS_WORK` | `--work` |
 | `top_k` | integer | `20` | `DUCKDB_VECTORS_TOP_K` | `--top-k` |
 | `embeddings.model` | model | `local:minishlab/potion-multilingual-128M` | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
+| `embeddings.models_folder` | folder | none | `DUCKDB_VECTORS_MODELS_FOLDER` | none |
+| `embeddings.offline` | boolean | `false` | `DUCKDB_VECTORS_OFFLINE` | none |
 | `prefix.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_PREFIX_FIELDS` | `--prefix-field` |
 | `suffix.fields` | list of `label: $.path` | none | `DUCKDB_VECTORS_SUFFIX_FIELDS` | `--suffix-field` |
 | `bm25` | boolean | `false` | `DUCKDB_VECTORS_BM25` | `--bm25/--no-bm25` |
@@ -74,6 +76,7 @@ batch:
 `chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
+`embeddings.models_folder` and `embeddings.offline` let a knowledge base run with no network: the [embedders reference](embedders-reference#offline-use) explains both.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.
 

@@ -138,6 +138,8 @@ def test_no_tags_declared_is_an_error(tmp_path, tagged_folder):
         ("local:sentence-transformers/paraphrase-multilingual-mpnet-base-v2", 512),
         ("local:google/embeddinggemma-300m", 2048),
         ("local:not/in-the-catalogue", 512),
+        ("huggingface:onnx-community/embeddinggemma-2-ONNX", 2048),
+        ("hf:onnx-community/embeddinggemma-2-ONNX", 2048),
     ],
 )
 def test_input_window_per_backend(backend, window):

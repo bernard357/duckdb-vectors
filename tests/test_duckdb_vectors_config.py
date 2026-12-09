@@ -268,3 +268,40 @@ def test_a_wrong_drop_repeated_lines_variable_fails():
     with mock.patch.dict("os.environ", {variable: "sometimes"}, clear=True):
         with pytest.raises(ValueError, match=variable):
             resolve_setting("drop_repeated_lines")
+
+
+def test_models_folder_and_offline_come_from_the_manifest(tmp_path):
+    file = tmp_path / ".duckdb-vectors.yaml"
+    file.write_text("embeddings:\n  models_folder: models\n  offline: true\n")
+    with mock.patch.dict("os.environ", {}, clear=True):
+        settings = Settings(manifest=file)
+    assert settings.embedder_attributes == {
+        "models_folder": str((tmp_path / "models").resolve()),
+        "offline": "true",
+    }
+
+
+def test_models_folder_and_offline_environment_beats_manifest(tmp_path):
+    file = tmp_path / ".duckdb-vectors.yaml"
+    file.write_text("embeddings:\n  models_folder: models\n  offline: true\n")
+    env = {
+        "DUCKDB_VECTORS_MODELS_FOLDER": "/opt/models",
+        "DUCKDB_VECTORS_OFFLINE": "no",
+    }
+    with mock.patch.dict("os.environ", env, clear=True):
+        settings = Settings(manifest=file)
+        assert resolve_setting("offline", None, settings.manifest).value is False
+    assert settings.embedder_attributes == {"models_folder": "/opt/models"}
+
+
+def test_offline_is_off_and_no_folder_by_default():
+    with mock.patch.dict("os.environ", {}, clear=True):
+        assert resolve_setting("offline").value is False
+        assert resolve_setting("models_folder").value is None
+        assert Settings().embedder_attributes == {}
+
+
+def test_an_unclear_offline_value_is_refused():
+    with mock.patch.dict("os.environ", {"DUCKDB_VECTORS_OFFLINE": "maybe"}):
+        with pytest.raises(ValueError, match="DUCKDB_VECTORS_OFFLINE"):
+            resolve_setting("offline")

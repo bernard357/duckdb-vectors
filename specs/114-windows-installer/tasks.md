@@ -20,18 +20,18 @@ description: "Tasks for the offline Windows installer of #114"
 
 ## Phase 1: Setup
 
-- [ ] T001 Register the markers `FR-085` to `FR-105` as "requirement N of specs/114-windows-installer/spec.md" under `[tool.pytest.ini_options] markers` in `pyproject.toml`
-- [ ] T002 Run `speckit.agent-bdd.draft` on spec.md, keeping two feature files: `features/models-are-found-offline.feature` (US2, US3) and `features/a-long-window-model-embeds-long-chunks.feature` (US4), tagged `@FR-xxx`; US1 and US5 run on Windows only and stay out of `features/`
-- [ ] T003 Run `speckit.agent-bdd.scaffold` on both feature files, writing unbound step stubs to `tests/test_features_windows_installer.py` with `pytestmark = pytest.mark.wip`, and a `# TODO` for any unclear step
+- [X] T001 Register the markers `FR-085` to `FR-105` as "requirement N of specs/114-windows-installer/spec.md" under `[tool.pytest.ini_options] markers` in `pyproject.toml`
+- [X] T002 Run `speckit.agent-bdd.draft` on spec.md, one feature file per story that runs off Windows: `features/a-missing-model-fails-at-once.feature` (US2), `features/a-model-is-fetched-for-an-offline-machine.feature` (US3) and `features/a-long-window-model-embeds-long-chunks.feature` (US4), tagged `@FR-xxx`; US1 and US5 run on Windows only and stay out of `features/`
+- [X] T003 Run `speckit.agent-bdd.scaffold` on the three feature files, writing the steps to `tests/test_features_windows_installer.py` with `pytestmark = pytest.mark.wip`, and a `# TODO` for any unclear step
 
 ---
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T004 Write tests in `tests/test_duckdb_vectors_config.py` (`wip`) for the two settings of data-model.md `Settings.models_folder` and `Settings.offline`: environment over manifest over default, a relative folder resolved against the manifest folder, and the boolean words of `_TRUE` and `_FALSE`
-- [ ] T005 Add `models_folder: str | None` and `offline: bool` to `EmbeddingsConfig` in `src/duckdb_vectors/manifest.py`, and their entries to `SETTING_KEYS` and `Settings` in `src/duckdb_vectors/config.py`, per data-model.md `Settings` (depends on T004)
-- [ ] T006 Add `ModelNotAvailableError(LookupError)` to `src/duckdb_vectors/embedders/base.py`, with the fields and message of data-model.md `ModelNotAvailableError.model`, `.folder`, `.missing` and the text of contracts/cli.md "Offline behaviour"
-- [ ] T007 Pass the model folder and the offline mode from `Settings` through `resolve_embedder` to the `local:` and `huggingface:` factories in `src/duckdb_vectors/embedders/registry.py`, leaving `hashing` and `bedrock:` unchanged (depends on T005)
+- [X] T004 Write tests in `tests/test_duckdb_vectors_config.py` (`wip`) for the two settings of data-model.md `Settings.models_folder` and `Settings.offline`: environment over manifest over default, a relative folder resolved against the manifest folder, and the boolean words of `_TRUE` and `_FALSE`
+- [X] T005 Add `models_folder: str | None` and `offline: bool` to `EmbeddingsConfig` in `src/duckdb_vectors/manifest.py`, and their entries to `SETTING_KEYS` and `Settings` in `src/duckdb_vectors/config.py`, per data-model.md `Settings` (depends on T004)
+- [X] T006 Add `ModelNotAvailableError(LookupError)` to `src/duckdb_vectors/embedders/base.py`, with the fields and message of data-model.md `ModelNotAvailableError.model`, `.folder`, `.missing` and the text of contracts/cli.md "Offline behaviour"
+- [X] T007 Pass the model folder and the offline mode from `Settings` through `resolve_embedder` to the `local:` and `huggingface:` factories in `src/duckdb_vectors/embedders/registry.py`, leaving `hashing` and `bedrock:` unchanged (depends on T005)
 
 **Checkpoint**: settings resolve and reach the factories; no behaviour change yet.
 
@@ -45,15 +45,15 @@ description: "Tasks for the offline Windows installer of #114"
 
 ### Tests for User Story 2
 
-- [ ] T008 [P] [US2] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for `FastembedEmbedder`: `cache_dir` and `local_files_only` reach `TextEmbedding` (stubbed), and a lookup failure becomes `ModelNotAvailableError` naming the model and folder (research R2, R3)
-- [ ] T009 [P] [US2] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for `HuggingFaceEmbedder`: `snapshot_download` gets `cache_dir` and `local_files_only` (stubbed), `HF_HUB_OFFLINE=1` is set in offline mode, a partial snapshot names its first missing file (data-model.md `ModelNotAvailableError.missing`), and no socket is opened
-- [ ] T010 [US2] Bind the steps of `features/models-are-found-offline.feature` for US2 in `tests/test_features_windows_installer.py`
+- [X] T008 [P] [US2] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for `FastembedEmbedder`: `cache_dir` and `local_files_only` reach `TextEmbedding` (stubbed), and a lookup failure becomes `ModelNotAvailableError` naming the model and folder (research R2, R3)
+- [X] T009 [P] [US2] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for `HuggingFaceEmbedder`: `snapshot_download` gets `cache_dir` and `local_files_only` (stubbed), the process environment left unchanged, a partial snapshot names its first missing file (data-model.md `ModelNotAvailableError.missing`), and no socket is opened
+- [X] T010 [US2] Bind the steps of `features/a-missing-model-fails-at-once.feature` in `tests/test_features_windows_installer.py`
 
 ### Implementation for User Story 2
 
-- [ ] T011 [P] [US2] Add `cache_dir` and `local_files_only` to `FastembedEmbedder` in `src/duckdb_vectors/embedders/fastembed.py`, catching the library's lookup errors into `ModelNotAvailableError` (depends on T006, T008)
-- [ ] T012 [P] [US2] Add `cache_dir` and `local_files_only` to `HuggingFaceEmbedder._snapshot_dir` in `src/duckdb_vectors/embedders/huggingface.py`, setting `HF_HUB_OFFLINE` before the import in offline mode and raising `ModelNotAvailableError` (depends on T006, T009)
-- [ ] T013 [US2] Make the CLI exit 1 with the message of `ModelNotAvailableError` and no traceback in `src/duckdb_vectors/cli/_common.py`, and the MCP server report it as a tool error in `src/duckdb_vectors/mcp_server.py` (depends on T011, T012)
+- [X] T011 [P] [US2] Add `cache_dir` and `local_files_only` to `FastembedEmbedder` in `src/duckdb_vectors/embedders/fastembed.py`, catching the library's lookup errors into `ModelNotAvailableError` (depends on T006, T008)
+- [X] T012 [P] [US2] Add `cache_dir` and `local_files_only` to `HuggingFaceEmbedder._snapshot_dir` in `src/duckdb_vectors/embedders/huggingface.py`, and raising `ModelNotAvailableError` (depends on T006, T009)
+- [X] T013 [US2] Make the CLI exit 1 with the message of `ModelNotAvailableError` and no traceback in `src/duckdb_vectors/cli/_common.py`, and the MCP server report it as a tool error in `src/duckdb_vectors/mcp_server.py` (depends on T011, T012)
 
 **Checkpoint**: quickstart.md step 3 passes on macOS.
 
@@ -67,13 +67,13 @@ description: "Tasks for the offline Windows installer of #114"
 
 ### Tests for User Story 3
 
-- [ ] T014 [P] [US3] Write tests in `tests/test_duckdb_vectors_cli.py` (`wip`) for `fetch-models` per contracts/cli.md: one JSON object per model, files skipped when present, the offline mode ignored, `hashing` and `bedrock:` refused with exit 1, an unknown model named with exit 1
-- [ ] T015 [US3] Bind the steps of `features/models-are-found-offline.feature` for US3 in `tests/test_features_windows_installer.py`
+- [X] T014 [P] [US3] Write tests in `tests/test_duckdb_vectors_cli.py` (`wip`) for `fetch-models` per contracts/cli.md: one JSON object per model, files skipped when present, the offline mode ignored, `hashing` and `bedrock:` refused with exit 1, an unknown model named with exit 1
+- [X] T015 [US3] Bind the steps of `features/a-model-is-fetched-for-an-offline-machine.feature` in `tests/test_features_windows_installer.py`
 
 ### Implementation for User Story 3
 
-- [ ] T016 [US3] Add a `fetch()` method to `FastembedEmbedder` and `HuggingFaceEmbedder` that downloads into a given folder and returns the files written, in `src/duckdb_vectors/embedders/fastembed.py` and `src/duckdb_vectors/embedders/huggingface.py`, including each model's licence file (depends on T011, T012)
-- [ ] T017 [US3] Add the flat `fetch-models` command to `src/duckdb_vectors/cli/manage.py`, per contracts/cli.md and research R10 (depends on T014, T016)
+- [X] T016 [US3] Add a `fetch()` method to `FastembedEmbedder` and `HuggingFaceEmbedder` that downloads into a given folder and returns the files written, in `src/duckdb_vectors/embedders/fastembed.py` and `src/duckdb_vectors/embedders/huggingface.py`, including each model's licence file (depends on T011, T012)
+- [X] T017 [US3] Add the flat `fetch-models` command to `src/duckdb_vectors/cli/manage.py`, per contracts/cli.md and research R10 (depends on T014, T016)
 
 **Checkpoint**: quickstart.md step 2 passes with potion on macOS.
 
@@ -87,13 +87,13 @@ description: "Tasks for the offline Windows installer of #114"
 
 ### Tests for User Story 4
 
-- [ ] T018 [P] [US4] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for the options of data-model.md `HuggingFaceEmbedder.onnx_file`, `.query_prompt`, `.passage_prompt`, `.max_length`, `.dimensions`, `.batch_size`: `allow_patterns` limited to the file, its data and the tokenizer files; prompts on queries and passages; truncation at 2,048; vectors of 256 at unit length; at most 8 texts per session run; empty `(0, width)` feeds for `*_features` inputs; the catalogue filling the options and explicit arguments winning; a model identifier that includes the dimensions
-- [ ] T019 [US4] Bind the steps of `features/a-long-window-model-embeds-long-chunks.feature` in `tests/test_features_windows_installer.py`
+- [X] T018 [P] [US4] Write tests in `tests/test_duckdb_vectors_embedders.py` (`wip`) for the options of data-model.md `HuggingFaceEmbedder.onnx_file`, `.query_prompt`, `.passage_prompt`, `.max_length`, `.dimensions`, `.batch_size`: `allow_patterns` limited to the file, its data and the tokenizer files; prompts on queries and passages; truncation at 2,048; vectors of 256 at unit length; at most 8 texts per session run; empty `(0, width)` feeds for `*_features` inputs; the catalogue filling the options and explicit arguments winning; a model identifier that includes the dimensions
+- [X] T019 [US4] Bind the steps of `features/a-long-window-model-embeds-long-chunks.feature` in `tests/test_features_windows_installer.py`
 
 ### Implementation for User Story 4
 
-- [ ] T020 [US4] Add the options and `_KNOWN_MODELS` to `HuggingFaceEmbedder` in `src/duckdb_vectors/embedders/huggingface.py`, per research R4 and data-model.md `HuggingFaceEmbedder`, promoting the working code of `tmp/embedder-2k/bench_backends.py` (depends on T012, T018)
-- [ ] T021 [US4] Add the token window of EmbeddingGemma 2 to the catalogue of `src/duckdb_vectors/tag_stats.py`, next to the 2,048 of embeddinggemma
+- [X] T020 [US4] Add the options and `_KNOWN_MODELS` to `HuggingFaceEmbedder` in `src/duckdb_vectors/embedders/huggingface.py`, per research R4 and data-model.md `HuggingFaceEmbedder`, promoting the working code of `tmp/embedder-2k/bench_backends.py` (depends on T012, T018)
+- [X] T021 [US4] Add the token window of EmbeddingGemma 2 to the catalogue of `src/duckdb_vectors/tag_stats.py`, next to the 2,048 of embeddinggemma
 - [ ] T022 [US4] Score EmbeddingGemma 2 against potion on the full HSVH reference set (511 questions) with `evaluate-campaign`, and post the results on #114 (FR-101, SC-006); stop before US1 if it fails more often than potion in vector mode
 
 **Checkpoint**: quickstart.md step 2 passes with EmbeddingGemma 2; FR-101 results are on #114.
@@ -130,14 +130,14 @@ description: "Tasks for the offline Windows installer of #114"
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [ ] T030 [P] Write `documentation/setup-windows-offline-procedure.md` with its description, sidebar entry and word budget: download, install, first index and search, MCP client configuration with `duckdb-vectors mcp --index`, the model folder, the offline mode, `fetch-models`, and the SmartScreen warning of an unsigned MSI (FR-105)
-- [ ] T031 [P] Document `embeddings.models_folder`, `embeddings.offline` and their environment variables in `documentation/configuration-reference.md`
-- [ ] T032 [P] Document the `huggingface:` options and EmbeddingGemma 2 in `documentation/embedders-reference.md`, and `fetch-models` in `documentation/duckdb-vectors-guide.md`
-- [ ] T033 Record the installer, `fetch-models`, the offline mode and EmbeddingGemma 2 under `## Unreleased` in `CHANGES.md`
-- [ ] T034 Run quickstart.md steps 1 to 3 on macOS as the end-to-end check
+- [X] T031 [P] Document `embeddings.models_folder`, `embeddings.offline` and their environment variables in `documentation/configuration-reference.md`
+- [X] T032 [P] Document the `huggingface:` options and EmbeddingGemma 2 in `documentation/embedders-reference.md`, and `fetch-models` in `documentation/duckdb-vectors-guide.md`
+- [X] T033 Record the installer, `fetch-models`, the offline mode and EmbeddingGemma 2 under `## Unreleased` in `CHANGES.md`
+- [X] T034 Run quickstart.md steps 1 to 3 on macOS as the end-to-end check
 - [ ] T035 On a clean Windows VM with the network off, no Visual C++ redistributable, as a standard user, run quickstart.md step 5 and post the outcome on #114 (SC-001, SC-002)
-- [ ] T036 Run `make lint`
-- [ ] T037 Run `make test-wip`, then remove every `wip` mark from `tests/`
-- [ ] T038 Run `make test` and `make build-documentation`
+- [X] T036 Run `make lint`
+- [X] T037 Run `make test-wip`, then remove every `wip` mark from `tests/`
+- [X] T038 Run `make test` and `make build-documentation`
 
 ---
 

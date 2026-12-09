@@ -22,14 +22,14 @@ Steps are never chained, so the cost of model calls stays explicit. A command th
 | `--manifest PATH` | A manifest file, or a folder that holds `.duckdb-vectors.yaml`. Default: `DUCKDB_VECTORS_MANIFEST`, then a walk up from the current folder. |
 | `--version` | Print the version and exit. |
 
-Most commands also take `--database` (the DuckDB file), `--embeddings` (the model, such as `local:minishlab/potion-multilingual-128M`) and `--output` (`json` by default, or `yaml`). Every command writes its report on stdout and its progress and hints on stderr. The old spellings `--db` and `--backend` stay one release as hidden, deprecated aliases.
+Most commands also take `--database` (the DuckDB file), `--embeddings` (the model, such as `local:minishlab/potion-multilingual-128M`) and `--output` (`json` by default, or `yaml`). Every command writes its report on stdout and its progress and hints on stderr. `--db` and `--backend` are [deprecated aliases](configuration-reference#deprecated-aliases).
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. |
-| 1 | `annotate --check` found stale pages, or `move-tags-to-*` found a collision. |
+| 1 | `annotate --check` found stale pages, `move-tags-to-*` found a collision, or an offline model is missing. |
 | 2 | Invalid usage, manifest or settings, or a missing SDK; the message names the key, the file or the extra to install. |
 | 3 | Batch jobs are pending: run the same command again later. |
 
@@ -41,9 +41,11 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 ### assess-topics
 `duckdb-vectors assess-topics [FOLDER]` proposes the topic vocabulary of a collection, `.topics.yaml`, the same way, as a flat list bounded by `--max-topics` (20 by default), and adds `topics.scheme` to the manifest. A curated file is never replaced without `--force`; `--dry-run` only prints. `--check` validates the vocabulary in use: identifiers, unique labels, aliases that do not repeat a label, non-empty descriptions, at most 50 topics, and page `topics` that the vocabulary does not define. It exits 1 on a finding.
 ### init-skos
-Deprecated: `duckdb-vectors init-skos [FOLDER]` writes a blank scheme with one example concept, `.skos.ttl` and `.skos.yaml`, and warns on stderr. It stays one release as `assess-skos --template`; use `assess-skos`, which reads the pages.
+Deprecated: `duckdb-vectors init-skos [FOLDER]` runs `assess-skos --template` and warns on stderr; use `assess-skos`, which reads the pages.
 ### config
 `duckdb-vectors config` prints the resolved settings, the origin of each value (flag, environment, manifest or default) and the provider attributes that are active. `--schema` prints the JSON Schema of the manifest.
+### fetch-models
+`duckdb-vectors fetch-models MODEL... --to DIR` fills a [model folder](embedders-reference#offline-use) for offline use.
 ### status
 `duckdb-vectors status` is to a knowledge base what `git status` is to a repository. It reports:
 - the manifest in use;

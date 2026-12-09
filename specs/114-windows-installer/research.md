@@ -16,7 +16,7 @@ Inputs: the spike of 2026-12-09 (comment on #114), the benchmark comment on #114
 
 ## R3. Offline mode
 
-- **Decision**: `embeddings.offline` in the manifest and `DUCKDB_VECTORS_OFFLINE`; when on, the backends pass `local_files_only=True` and the package sets `HF_HUB_OFFLINE=1` before importing `huggingface_hub`. A lookup failure is caught and raised again as one `ModelNotAvailableError` naming the model and the folder, and the first missing file when a snapshot is partial.
+- **Decision**: `embeddings.offline` in the manifest and `DUCKDB_VECTORS_OFFLINE`; when on, both backends pass `local_files_only=True`, so neither library opens a connection; the package does not change `HF_HUB_OFFLINE`, which would leak into the rest of the process. A lookup failure is caught and raised again as one `ModelNotAvailableError` naming the model and the folder, and the first missing file when a snapshot is partial.
 - **Rationale**: the error of each library differs and some only fail after network retries; one error type gives the immediate, named message of FR-093.
 - **Alternatives considered**: relying on `HF_HUB_OFFLINE` alone (fastembed's message names a tar file, not the model, and the folder is not shown).
 

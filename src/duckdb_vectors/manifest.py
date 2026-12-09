@@ -82,6 +82,8 @@ class EmbeddingsConfig(_Strict):
     """The ``embeddings`` section: a model and the attributes of its provider."""
 
     model: str = DEFAULT_EMBEDDINGS
+    models_folder: str | None = None
+    offline: bool = False
     huggingface_token: str | None = None
     bedrock_region: str | None = None
     bedrock_profile: str | None = None
@@ -371,6 +373,9 @@ def _resolve_paths(manifest: Manifest, folder: Path) -> None:
     for name in ("pages", "database", "work"):
         value = Path(getattr(manifest, name)).expanduser()
         setattr(manifest, name, str((folder / value).resolve()))
+    if manifest.embeddings.models_folder:
+        models = Path(manifest.embeddings.models_folder).expanduser()
+        manifest.embeddings.models_folder = str((folder / models).resolve())
     for section in (manifest.skos, manifest.topics):
         if section.scheme:
             scheme = Path(section.scheme).expanduser()

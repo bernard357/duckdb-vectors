@@ -35,6 +35,8 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "database": (("DATABASE", "DB_PATH"), "database", DEFAULT_DB_PATH),
     "work": (("WORK",), "work", ".duckdb-vectors"),
     "embeddings": (("EMBEDDINGS", "BACKEND"), "embeddings.model", DEFAULT_BACKEND),
+    "models_folder": (("MODELS_FOLDER",), "embeddings.models_folder", None),
+    "offline": (("OFFLINE",), "embeddings.offline", False),
     "top_k": (("TOP_K",), "top_k", DEFAULT_TOP_K),
     "prefix_fields": (("PREFIX_FIELDS",), "prefix.fields", []),
     "suffix_fields": (("SUFFIX_FIELDS",), "suffix.fields", []),
@@ -85,12 +87,10 @@ def _coerce(key: str, raw: str) -> Any:
         return int(raw)
     if key == "bm25":
         return raw.strip().lower() in _TRUE
-    if key == "drop_repeated_lines":
+    if key in ("drop_repeated_lines", "offline"):
         value = raw.strip().lower()
         if value not in _TRUE | _FALSE:
-            raise ValueError(
-                f"{ENV_PREFIX}DROP_REPEATED_LINES is {raw!r}: use true or false"
-            )
+            raise ValueError(f"{ENV_PREFIX}{key.upper()} is {raw!r}: use true or false")
         return value in _TRUE
     if key in FIELD_KEYS:
         return [f"{f.label}: {f.path}" for f in parse_tag_fields(raw)]
@@ -173,7 +173,9 @@ class Settings(BaseModel):
     fields embedded before and after each chunk (both empty means no
     projection), and ``bm25`` also matches them in keyword search.
     ``embedder_attributes`` are the provider attributes of the manifest that
-    the embeddings model uses. ``skos_scheme`` is the path of the SKOS concept
+    the embeddings model uses, with ``models_folder`` and ``offline`` when they
+    are set, so that a local model is read from that folder and never
+    downloaded in offline mode. ``skos_scheme`` is the path of the SKOS concept
     scheme whose concepts are resolved into each chunk, and ``topics_scheme``
     the path of the topic vocabulary whose labels are written into each chunk;
     both fall back to the dot file of the pages folder, or ``None``.
@@ -219,6 +221,11 @@ class Settings(BaseModel):
         attributes: dict[str, str] = {}
         if manifest is not None:
             attributes = manifest.attributes("embeddings", resolved_backend.value)
+        models_folder = resolve_setting("models_folder", None, manifest).value
+        if models_folder:
+            attributes["models_folder"] = str(models_folder)
+        if resolve_setting("offline", None, manifest).value:
+            attributes["offline"] = "true"
         super().__init__(
             db_path=resolve_setting("database", db_path, manifest).value,
             backend=resolved_backend.value,

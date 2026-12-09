@@ -37,6 +37,7 @@ The `local:` prefix runs a bundled ONNX model with no torch dependency. Pick the
 | fastembed embeddinggemma (multilingual) | `local:google/embeddinggemma-300m` | 768 | 2,048 | long chunks in many languages; Gemma licence |
 | fastembed bge-small (English) | `local:BAAI/bge-small-en-v1.5` | 384 | 512 | English-only, compact |
 | fastembed bge-large (English) | `local:BAAI/bge-large-en-v1.5` | 1024 | 512 | English-only, strongest |
+| EmbeddingGemma 2, q8 (multilingual) | `huggingface:onnx-community/embeddinggemma-2-ONNX` | 256 | 2,048 | long chunks in many languages; Apache 2.0 |
 | Hugging Face ONNX (any repo) | `huggingface:<repo-id>`, e.g. `huggingface:Qwen/Qwen3-Embedding-0.6B` | probed | 512 | any HF repo shipping ONNX weights |
 | Bedrock Titan | `bedrock:titan` | 1024 | 8,192 | cloud embedding |
 
@@ -50,6 +51,10 @@ The loader handles three ONNX shapes:
 - __Simple encoders__ (bge/e5/sentence-transformers): `input_ids` / `attention_mask` (/ `token_type_ids`) feeding a `last_hidden_state` output.
 - __External-data ONNX__: larger exports whose weights live in a sibling `model.onnx_data`. The loader snapshot-downloads the ONNX folder and co-locates the real files in one directory so the ONNX runtime finds the data file beside the graph.
 - __Decoder-style embedding graphs__ (Qwen3-Embedding and relatives): graphs that declare `position_ids` and per-layer `past_key_values.*` cache inputs. The loader synthesizes `position_ids` from the attention mask, feeds zero-length cache tensors (shapes read from the graph), and selects the hidden-state output by name (never the vocabulary `logits`).
+
+- __Multimodal exports__ (EmbeddingGemma 2): graphs that also declare image, video and audio feature inputs. The loader feeds them empty and reads the pooled `sentence_embedding` output.
+
+The backend knows the settings of some repositories, so a manifest only names the repository. For `onnx-community/embeddinggemma-2-ONNX` it downloads only the quantized text model, `onnx/model_quantized.onnx` and its data (about 0.33 GB of a repository of about 7 GB), adds the prompts the model was trained with, reads 2,048 tokens, embeds 8 passages at a time and cuts each vector to 256 values at unit length, so the database is as small as with potion. Indexing takes about half a second per chunk on a laptop CPU, so let `mcp --index` index in the background. The cut is part of the model identifier, so a database built at 256 values is never searched at another size.
 
 A worked Qwen example — the repo id carries `qwen`, so the backend switches to last-token pooling automatically (no `pooling` argument needed):
 
@@ -85,6 +90,16 @@ Measured candidates (embed p50 over 20 iterations; `hit@k` is a small fixed mult
 | `huggingface:onnx-community/embeddinggemma-300m-ONNX` | 768 | ~23 ms | 0.80 | 1.00 |
 
 The two `huggingface:` rows run through the generalized Hugging Face loader. Qwen3-Embedding is a decoder-style export with external weights; at 1,024 dims and ~44 ms it is the slowest and largest option, and the only one to reach `hit@1` 1.00 on the multilingual bank. EmbeddingGemma bakes pooling and its projection heads into the graph, and the loader reads that final output directly; reading the raw backbone instead drops `hit@1` to 0.60. Measure on your own corpus before trading the default's size and speed for a larger model.
+
+## Offline use
+
+A machine with no network reads models from a folder. On a connected machine, fetch them:
+
+```bash
+duckdb-vectors fetch-models local:minishlab/potion-multilingual-128M huggingface:onnx-community/embeddinggemma-2-ONNX --to models
+```
+
+Copy `models` to the offline machine, then set `embeddings.models_folder: models` and `embeddings.offline: true` in the manifest, or `DUCKDB_VECTORS_MODELS_FOLDER` and `DUCKDB_VECTORS_OFFLINE=true`. Both the `local:` and the `huggingface:` embedders read that folder. In offline mode nothing is downloaded, and a model absent from the folder stops the command at once with a message that names the model, the folder, and the file missing after an interrupted fetch. The two models above take about 0.9 GB.
 
 ## The Bedrock extra
 

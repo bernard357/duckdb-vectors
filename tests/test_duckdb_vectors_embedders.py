@@ -562,3 +562,116 @@ def test_fastembed_backend_embeds_when_installed():
     embedder = resolve_embedder("fastembed")
     vectors = embedder.embed(["semantic search over markdown"])
     assert len(vectors[0]) == 256
+
+
+# Model folder, offline mode and EmbeddingGemma 2 options (issue #114)
+
+
+def test_model_location_prefers_attributes_then_environment(monkeypatch):
+    from duckdb_vectors.embedders.base import ModelLocation
+
+    monkeypatch.setenv("DUCKDB_VECTORS_MODELS_FOLDER", "/env/models")
+    monkeypatch.setenv("DUCKDB_VECTORS_OFFLINE", "1")
+    assert ModelLocation.resolve() == ModelLocation(folder="/env/models", offline=True)
+    given = ModelLocation.resolve({"models_folder": "/kb/models", "offline": "true"})
+    assert given == ModelLocation(folder="/kb/models", offline=True)
+    monkeypatch.delenv("DUCKDB_VECTORS_OFFLINE")
+    assert ModelLocation.resolve().offline is False
+
+
+def test_model_not_available_names_the_model_the_folder_and_the_file():
+    from duckdb_vectors.embedders.base import ModelNotAvailableError
+
+    error = ModelNotAvailableError("local:some/model", "/models", "model.onnx")
+    assert "'local:some/model'" in str(error)
+    assert "/models" in str(error)
+    assert "missing: model.onnx" in str(error)
+    assert "fetch-models local:some/model" in str(error)
+    assert "default model cache" in str(ModelNotAvailableError("local:x", None))
+
+
+def test_fastembed_passes_the_folder_and_wraps_an_offline_failure(monkeypatch):
+    import fastembed
+
+    from duckdb_vectors.embedders.base import ModelNotAvailableError
+
+    seen = {}
+
+    class Refusing:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+            raise ValueError("Could not find model in cache_dir")
+
+    monkeypatch.setattr(fastembed, "TextEmbedding", Refusing)
+    embedder = FastembedEmbedder(cache_dir="/models", local_files_only=True)
+    with pytest.raises(ModelNotAvailableError, match="/models"):
+        embedder.embed(["text"])
+    assert seen["cache_dir"] == "/models"
+    assert seen["local_files_only"] is True
+    online = FastembedEmbedder(cache_dir="/models")
+    with pytest.raises(ValueError, match="cache_dir"):
+        online.embed(["text"])
+
+
+def test_registry_gives_the_folder_to_both_local_backends(monkeypatch):
+    monkeypatch.delenv("DUCKDB_VECTORS_MODELS_FOLDER", raising=False)
+    monkeypatch.delenv("DUCKDB_VECTORS_OFFLINE", raising=False)
+    attributes = {"models_folder": "/models", "offline": "true"}
+    local = resolve_embedder("local:BAAI/bge-small-en-v1.5", attributes)
+    assert local._cache_dir == "/models"  # type: ignore[attr-defined]
+    assert local._local_files_only is True  # type: ignore[attr-defined]
+    remote = resolve_embedder("huggingface:some/repo", attributes)
+    assert remote._cache_dir == "/models"  # type: ignore[attr-defined]
+    assert remote._local_files_only is True  # type: ignore[attr-defined]
+
+
+def test_hf_downloads_the_onnx_folder_unless_a_file_is_named():
+    plain = HuggingFaceEmbedder(repo_id="some/repo")
+    assert "onnx/*" in plain._patterns()
+    named = HuggingFaceEmbedder(repo_id="some/repo", onnx_file="onnx/model_q4.onnx")
+    assert named._patterns() == [
+        "onnx/model_q4.onnx",
+        "onnx/model_q4.onnx_data*",
+        "tokenizer.json",
+        "*.json",
+    ]
+
+
+def test_embeddinggemma_2_takes_its_options_from_the_catalogue():
+    gemma = HuggingFaceEmbedder(repo_id="onnx-community/embeddinggemma-2-ONNX")
+    assert gemma.dimensions == 256
+    assert gemma.input_window == 2048
+    assert gemma.model_identifier == "hf:onnx-community/embeddinggemma-2-ONNX@256"
+    wide = HuggingFaceEmbedder(
+        repo_id="onnx-community/embeddinggemma-2-ONNX", dimensions=768
+    )
+    assert wide.dimensions == 768
+    plain = HuggingFaceEmbedder(repo_id="some/repo")
+    assert plain.model_identifier == "hf:some/repo"
+    assert plain.input_window == 512
+
+
+def test_hf_offline_without_a_snapshot_names_the_model(tmp_path):
+    from duckdb_vectors.embedders.base import ModelNotAvailableError
+
+    embedder = HuggingFaceEmbedder(
+        repo_id="onnx-community/embeddinggemma-2-ONNX",
+        cache_dir=str(tmp_path),
+        local_files_only=True,
+    )
+    with pytest.raises(ModelNotAvailableError, match=str(tmp_path)):
+        embedder.embed(["text"])
+
+
+def test_files_under_counts_snapshot_files_once(tmp_path):
+    from duckdb_vectors.embedders.base import files_under, folder_bytes
+
+    blob = tmp_path / "models--a--b" / "blobs" / "abc"
+    blob.parent.mkdir(parents=True)
+    blob.write_text("weights")
+    snapshot = tmp_path / "models--a--b" / "snapshots" / "rev"
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.onnx").symlink_to(blob)
+    assert files_under(str(tmp_path)) == {"models--a--b/snapshots/rev/model.onnx"}
+    assert folder_bytes(str(tmp_path)) == len("weights")
+    assert files_under(str(tmp_path / "absent")) == set()

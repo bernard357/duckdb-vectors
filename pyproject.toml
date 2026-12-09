@@ -76,7 +76,7 @@ dev = [
 ]
 
 [project.scripts]
-duckdb-vectors = "duckdb_vectors.cli:app"
+duckdb-vectors = "duckdb_vectors.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/bernard357/duckdb-vectors"
@@ -245,6 +245,27 @@ markers = [
     "FR-082: requirement 82 of specs/116-pdf-repeated-lines/spec.md",
     "FR-083: requirement 83 of specs/116-pdf-repeated-lines/spec.md",
     "FR-084: requirement 84 of specs/116-pdf-repeated-lines/spec.md",
+    "FR-085: requirement 85 of specs/114-windows-installer/spec.md",
+    "FR-086: requirement 86 of specs/114-windows-installer/spec.md",
+    "FR-087: requirement 87 of specs/114-windows-installer/spec.md",
+    "FR-088: requirement 88 of specs/114-windows-installer/spec.md",
+    "FR-089: requirement 89 of specs/114-windows-installer/spec.md",
+    "FR-090: requirement 90 of specs/114-windows-installer/spec.md",
+    "FR-091: requirement 91 of specs/114-windows-installer/spec.md",
+    "FR-092: requirement 92 of specs/114-windows-installer/spec.md",
+    "FR-093: requirement 93 of specs/114-windows-installer/spec.md",
+    "FR-094: requirement 94 of specs/114-windows-installer/spec.md",
+    "FR-095: requirement 95 of specs/114-windows-installer/spec.md",
+    "FR-096: requirement 96 of specs/114-windows-installer/spec.md",
+    "FR-097: requirement 97 of specs/114-windows-installer/spec.md",
+    "FR-098: requirement 98 of specs/114-windows-installer/spec.md",
+    "FR-099: requirement 99 of specs/114-windows-installer/spec.md",
+    "FR-100: requirement 100 of specs/114-windows-installer/spec.md",
+    "FR-101: requirement 101 of specs/114-windows-installer/spec.md",
+    "FR-102: requirement 102 of specs/114-windows-installer/spec.md",
+    "FR-103: requirement 103 of specs/114-windows-installer/spec.md",
+    "FR-104: requirement 104 of specs/114-windows-installer/spec.md",
+    "FR-105: requirement 105 of specs/114-windows-installer/spec.md",
 ]
 
 [tool.coverage.run]

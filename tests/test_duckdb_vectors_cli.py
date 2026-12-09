@@ -421,3 +421,17 @@ def test_annotate_reads_pdf_pages_as_index_does(tmp_path):
 
     assert len(pages("--keep-repeated-lines")) == 22
     assert pages() == {}
+
+
+def test_fetch_models_refuses_a_model_with_nothing_to_fetch(tmp_path):
+    result = runner.invoke(
+        app, ["fetch-models", "bedrock:titan", "--to", str(tmp_path)]
+    )
+    assert result.exit_code == 1
+    assert "nothing to fetch" in result.output
+
+
+def test_fetch_models_names_an_unknown_backend(tmp_path):
+    result = runner.invoke(app, ["fetch-models", "nowhere:x", "--to", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "nowhere" in result.output

@@ -131,7 +131,8 @@ def input_window(backend: str) -> int | None:
     A ``local:`` model reads the window that fastembed's catalogue gives it:
     128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion and
     the bge models, 2,048 for embeddinggemma. A model outside the catalogue
-    gets 512. The ``huggingface`` loader cuts at 512; Titan v2 accepts 8,192
+    gets 512. The ``huggingface`` loader cuts at 512, or at the window of a
+    model it knows, 2,048 for EmbeddingGemma 2; Titan v2 accepts 8,192
     tokens. The legacy ``fastembed:`` and ``hf:`` prefixes name the same
     loaders. The hashing backend has no limit, and an unrecognised backend
     gives no warning rather than a guess.
@@ -142,6 +143,10 @@ def input_window(backend: str) -> int | None:
     window = _WINDOWS.get(loader)
     if loader in ("local", "fastembed"):
         return _catalogue_window(model) or window
+    if loader in ("huggingface", "hf"):
+        from duckdb_vectors.embedders.huggingface import known_window
+
+        return known_window(model) or window
     return window
 
 

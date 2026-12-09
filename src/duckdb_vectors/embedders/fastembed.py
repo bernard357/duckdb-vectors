@@ -10,6 +10,12 @@ while still serving international documentation.
 
 from typing import Any
 
+from duckdb_vectors.embedders.base import (
+    ModelNotAvailableError,
+    fetch_licence,
+    files_under,
+)
+
 DEFAULT_MODEL = "minishlab/potion-multilingual-128M"
 
 # Dimensions for the models we name explicitly. Unknown models are probed once.
@@ -41,8 +47,15 @@ class FastembedEmbedder:
     embedder (for example to read ``model_identifier``) stays cheap.
     """
 
-    def __init__(self, model_name: str | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str | None = None,
+        cache_dir: str | None = None,
+        local_files_only: bool = False,
+    ) -> None:
         self._model_name = model_name or DEFAULT_MODEL
+        self._cache_dir = cache_dir
+        self._local_files_only = local_files_only
         self._model = None
         self._dimensions: int | None = _KNOWN_DIMENSIONS.get(self._model_name)
         self._query, self._document = _PROMPTS.get(self._model_name, ("{}", "{}"))
@@ -59,8 +72,41 @@ class FastembedEmbedder:
                     "The 'fastembed' backend requires fastembed. Install it "
                     "with 'pip install duckdb-vectors'."
                 ) from exc
-            self._model = TextEmbedding(model_name=self._model_name)
+            try:
+                self._model = TextEmbedding(
+                    model_name=self._model_name, **self._where()
+                )
+            except Exception as exc:
+                if not self._local_files_only:
+                    raise
+                raise ModelNotAvailableError(
+                    f"local:{self._model_name}", self._cache_dir
+                ) from exc
         return self._model
+
+    def _where(self) -> dict[str, Any]:
+        """The cache folder and the offline flag, as fastembed takes them."""
+        where: dict[str, Any] = {}
+        if self._cache_dir:
+            where["cache_dir"] = self._cache_dir
+        if self._local_files_only:
+            where["local_files_only"] = True
+        return where
+
+    def fetch(self, folder: str) -> list[str]:
+        """Download the model and its licence into ``folder``; return new files.
+
+        Files already in the folder are not downloaded again. The model is not
+        loaded: fastembed only downloads it.
+        """
+        from fastembed import TextEmbedding
+
+        before = files_under(folder)
+        TextEmbedding(model_name=self._model_name, cache_dir=folder, lazy_load=True)
+        source = _hf_source(self._model_name)
+        if source:
+            fetch_licence(source, folder)
+        return sorted(files_under(folder) - before)
 
     @property
     def model_identifier(self) -> str:
@@ -112,3 +158,13 @@ class FastembedEmbedder:
             self._counter.no_padding()
         prompted = [self._document.format(text) for text in texts]
         return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
+
+
+def _hf_source(model_name: str) -> str | None:
+    """The Hugging Face repository that fastembed downloads a model from."""
+    from fastembed import TextEmbedding
+
+    for entry in TextEmbedding.list_supported_models():
+        if entry["model"] == model_name:
+            return (entry.get("sources") or {}).get("hf")
+    return None

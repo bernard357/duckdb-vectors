@@ -78,7 +78,7 @@ The options of every verb are in the [CLI reference](cli-reference), and the arg
 
 ### Embedding backends
 
-The list of backends, the grammar of the `name:variant` string and `register_embedder` moved to the [embedders reference](embedders-reference).
+The list of backends, the grammar of the `name:variant` string and `register_embedder` moved to the [embedders reference](embedders-reference). For a machine with no network, `duckdb-vectors fetch-models` downloads models into a folder to copy there; see [offline use](embedders-reference#offline-use).
 
 ### Chunkers
 

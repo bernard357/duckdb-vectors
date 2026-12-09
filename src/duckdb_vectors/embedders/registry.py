@@ -9,6 +9,8 @@ registered as aliases of ``local`` and ``huggingface``.
 
 A manifest names the attributes of a provider, such as ``bedrock_region``. They
 reach a factory that declares an ``attributes`` parameter, without their prefix.
+The local factories also read ``models_folder`` and ``offline`` from them, else
+from the environment (see :class:`ModelLocation`).
 
 Contributors add open or closed, local or cloud backends by calling
 :func:`register_embedder` with a factory, keeping the core free of heavy
@@ -18,7 +20,7 @@ dependencies.
 import inspect
 from collections.abc import Callable, Mapping
 
-from duckdb_vectors.embedders.base import Embedder
+from duckdb_vectors.embedders.base import Embedder, ModelLocation
 from duckdb_vectors.embedders.hashing import HashingEmbedder
 
 EmbedderFactory = Callable[[str | None], Embedder]
@@ -84,17 +86,26 @@ def _hashing_factory(variant: str | None) -> Embedder:
     return HashingEmbedder()
 
 
-def _fastembed_factory(variant: str | None) -> Embedder:
+def _fastembed_factory(
+    variant: str | None, attributes: Mapping[str, str] | None = None
+) -> Embedder:
     from duckdb_vectors.embedders.fastembed import FastembedEmbedder
 
-    return FastembedEmbedder(model_name=variant) if variant else FastembedEmbedder()
+    location = ModelLocation.resolve(attributes)
+    return FastembedEmbedder(
+        model_name=variant or None,
+        cache_dir=location.folder,
+        local_files_only=location.offline,
+    )
 
 
-def _local_factory(variant: str | None) -> Embedder:
+def _local_factory(
+    variant: str | None, attributes: Mapping[str, str] | None = None
+) -> Embedder:
     """``local:<model>`` runs fastembed; ``local:hashing`` is the test embedder."""
     if variant and variant.partition(":")[0] == "hashing":
         return _hashing_factory(variant.partition(":")[2] or None)
-    return _fastembed_factory(variant)
+    return _fastembed_factory(variant, attributes)
 
 
 def _hf_factory(
@@ -107,8 +118,13 @@ def _hf_factory(
             "The 'huggingface' prefix requires a repository id, e.g. "
             "'huggingface:Qwen/Qwen3-Embedding-0.6B'."
         )
-    token = (attributes or {}).get("token")
-    return HuggingFaceEmbedder(repo_id=variant, token=token)
+    location = ModelLocation.resolve(attributes)
+    return HuggingFaceEmbedder(
+        repo_id=variant,
+        token=(attributes or {}).get("token"),
+        cache_dir=location.folder,
+        local_files_only=location.offline,
+    )
 
 
 def _bedrock_factory(

@@ -16,6 +16,25 @@ from duckdb_vectors.cli import questions  # isort: skip  # the question workflow
 from duckdb_vectors.cli import evaluate  # isort: skip  # evaluate-retrieval
 from duckdb_vectors.cli import campaign  # isort: skip  # reference sets, campaigns
 
+
+def main() -> None:
+    """Run the command line; a model missing in offline mode exits 1, plainly.
+
+    The console script calls this rather than ``app`` so that the message of
+    :class:`~duckdb_vectors.embedders.base.ModelNotAvailableError` reaches the
+    user with no traceback, whichever command needed the model.
+    """
+    import typer
+
+    from duckdb_vectors.embedders.base import ModelNotAvailableError
+
+    try:
+        app()
+    except ModelNotAvailableError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise SystemExit(1) from error
+
+
 __all__ = [
     "annotate",
     "app",
@@ -23,6 +42,7 @@ __all__ = [
     "campaign",
     "evaluate",
     "knowledge",
+    "main",
     "manage",
     "questions",
 ]

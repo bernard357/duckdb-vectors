@@ -26,12 +26,28 @@ The loader handles three ONNX shapes, additively:
   that pooled output and does not re-pool it, so the embedding carries the
   model's dense heads instead of a bare mean-pool of the backbone.
 
+Multimodal exports (EmbeddingGemma 2) also declare image, video and audio
+feature inputs: the loader feeds them empty and reads the pooled text output.
+
+A model of :data:`_KNOWN_MODELS` gets its ONNX file, prompts, window, output
+size and batch size from the catalogue, so a manifest only names the repository;
+explicit arguments win. With an ONNX file named, only that file, its external
+data and the tokenizer files are downloaded, never the whole ``onnx/`` folder.
+
 Everything heavy is imported lazily inside methods so the module imports
 cleanly offline and is unit-testable with a stubbed session and tokenizer.
 """
 
 from collections.abc import Sequence
 from typing import Any
+
+from pydantic import BaseModel
+
+from duckdb_vectors.embedders.base import (
+    LICENCE_PATTERNS,
+    ModelNotAvailableError,
+    files_under,
+)
 
 # Common in-repo locations for the exported ONNX graph, tried in order.
 _ONNX_CANDIDATES = (
@@ -51,6 +67,39 @@ _SNAPSHOT_PATTERNS = (
     "tokenizer.json",
     "*.json",
 )
+
+# The files beside an ONNX graph that a named ONNX file also needs.
+_TOKENIZER_PATTERNS = ("tokenizer.json", "*.json")
+
+
+class ModelOptions(BaseModel):
+    """How to run one Hugging Face ONNX model; see ``HuggingFaceEmbedder``."""
+
+    onnx_file: str | None = None
+    query_prompt: str = "{}"
+    passage_prompt: str = "{}"
+    max_length: int = 512
+    dimensions: int | None = None
+    batch_size: int | None = None
+
+
+# Models whose options are known, so that a manifest only names the repository.
+_KNOWN_MODELS: dict[str, ModelOptions] = {
+    "onnx-community/embeddinggemma-2-ONNX": ModelOptions(
+        onnx_file="onnx/model_quantized.onnx",
+        query_prompt="task: search result | query: {}",
+        passage_prompt="title: none | text: {}",
+        max_length=2048,
+        dimensions=256,
+        batch_size=8,
+    ),
+}
+
+
+def known_window(repo_id: str) -> int | None:
+    """The token window of a catalogued model, or ``None`` when not catalogued."""
+    options = _KNOWN_MODELS.get(repo_id)
+    return options.max_length if options else None
 
 
 def mean_pool(last_hidden_state, attention_mask):
@@ -103,22 +152,38 @@ class HuggingFaceEmbedder:
         session=None,
         tokenizer=None,
         model_dir: str | None = None,
-        max_length: int = 512,
+        max_length: int | None = None,
         token: str | None = None,
+        cache_dir: str | None = None,
+        local_files_only: bool = False,
+        onnx_file: str | None = None,
+        query_prompt: str | None = None,
+        passage_prompt: str | None = None,
+        dimensions: int | None = None,
+        batch_size: int | None = None,
     ) -> None:
         if not repo_id:
             raise ValueError(
                 "The 'hf' backend requires a repository id, e.g. "
                 "'huggingface:Qwen/Qwen3-Embedding-0.6B'."
             )
+        known = _KNOWN_MODELS.get(repo_id, ModelOptions())
         self._repo_id = repo_id
         self._pooling = pooling or self._default_pooling(repo_id)
         self._session = session
         self._tokenizer = tokenizer
         self._model_dir = model_dir
-        self._max_length = max_length
+        self._max_length = max_length or known.max_length
         self._token = token
-        self._dimensions: int | None = None
+        self._cache_dir = cache_dir
+        self._local_files_only = local_files_only
+        self._onnx_file = onnx_file or known.onnx_file
+        self._query = query_prompt or known.query_prompt
+        self._passage = passage_prompt or known.passage_prompt
+        self._out_dimensions = dimensions or known.dimensions
+        self._batch_size = batch_size or known.batch_size
+        self._counter: Any = None
+        self._dimensions: int | None = self._out_dimensions
         self._input_names: set[str] | None = None
         self._input_shapes: dict[str, list[Any]] | None = None
         self._input_types: dict[str, str] | None = None
@@ -139,6 +204,21 @@ class HuggingFaceEmbedder:
         materializes the graph and its external-data file together with intact
         relative paths.
         """
+        return self._download(self._cache_dir, self._local_files_only)
+
+    def _patterns(self) -> list[str]:
+        """The files to download: the named ONNX file only, when there is one."""
+        if self._onnx_file is None:
+            return list(_SNAPSHOT_PATTERNS)
+        return [self._onnx_file, f"{self._onnx_file}_data*", *_TOKENIZER_PATTERNS]
+
+    def _download(
+        self,
+        cache_dir: str | None,
+        local_files_only: bool,
+        extra: Sequence[str] = (),
+    ) -> str:
+        """Download the snapshot, or find it on disk only in offline mode."""
         try:
             from huggingface_hub import snapshot_download
         except ImportError as exc:  # pragma: no cover - import guard
@@ -146,15 +226,45 @@ class HuggingFaceEmbedder:
                 "The 'hf' backend requires huggingface_hub. Install it with "
                 "'pip install duckdb-vectors'."
             ) from exc
+        kwargs: dict[str, Any] = {
+            "repo_id": self._repo_id,
+            "allow_patterns": [*self._patterns(), *extra],
+        }
         if self._token:
-            return snapshot_download(
-                repo_id=self._repo_id,
-                allow_patterns=list(_SNAPSHOT_PATTERNS),
-                token=self._token,
-            )
-        return snapshot_download(
-            repo_id=self._repo_id, allow_patterns=list(_SNAPSHOT_PATTERNS)
-        )
+            kwargs["token"] = self._token
+        if cache_dir:
+            kwargs["cache_dir"] = cache_dir
+        if local_files_only:
+            kwargs["local_files_only"] = True
+        try:
+            return snapshot_download(**kwargs)
+        except Exception as exc:
+            if not local_files_only:
+                raise
+            raise ModelNotAvailableError(self.spec, cache_dir) from exc
+
+    @property
+    def spec(self) -> str:
+        """The embeddings spec of this model, as a manifest names it."""
+        return f"huggingface:{self._repo_id}"
+
+    def _missing(self, path: str) -> ModelNotAvailableError | FileNotFoundError:
+        """The error for a file absent from a snapshot that does exist."""
+        import os
+
+        name = os.path.basename(path)
+        if self._local_files_only:
+            return ModelNotAvailableError(self.spec, self._cache_dir, name)
+        return FileNotFoundError(f"{name} is not in the snapshot of {self._repo_id}")
+
+    def fetch(self, folder: str) -> list[str]:
+        """Download the model and its licence into ``folder``; return new files.
+
+        Files already in the folder are not downloaded again.
+        """
+        before = files_under(folder)
+        self._download(folder, False, extra=LICENCE_PATTERNS)
+        return sorted(files_under(folder) - before)
 
     def _resolve_onnx_dir(self, snapshot_dir: str) -> str:
         """Return a real directory holding the ONNX graph + any ``*.onnx_data``.
@@ -168,10 +278,13 @@ class HuggingFaceEmbedder:
         import tempfile
 
         onnx_rel = None
-        for candidate in _ONNX_CANDIDATES:
+        candidates = (self._onnx_file,) if self._onnx_file else _ONNX_CANDIDATES
+        for candidate in candidates:
             if os.path.exists(os.path.join(snapshot_dir, candidate)):
                 onnx_rel = candidate
                 break
+        if onnx_rel is None and self._onnx_file:
+            raise self._missing(self._onnx_file)
         if onnx_rel is None:
             raise FileNotFoundError(
                 f"No ONNX model found in repo '{self._repo_id}' "
@@ -225,6 +338,8 @@ class HuggingFaceEmbedder:
             path = os.path.join(self._model_dir, "tokenizer.json")
         else:
             path = os.path.join(self._snapshot_dir(), "tokenizer.json")
+        if not os.path.exists(path):
+            raise self._missing(path)
         tokenizer = Tokenizer.from_file(path)
         tokenizer.enable_truncation(max_length=self._max_length)
         tokenizer.enable_padding()
@@ -292,8 +407,26 @@ class HuggingFaceEmbedder:
 
     @property
     def model_identifier(self) -> str:
-        """Identifier folded into the etag."""
-        return f"hf:{self._repo_id}"
+        """Identifier folded into the etag, with the output size when cut."""
+        suffix = f"@{self._out_dimensions}" if self._out_dimensions else ""
+        return f"hf:{self._repo_id}{suffix}"
+
+    @property
+    def input_window(self) -> int:
+        """The tokens the model reads; the rest of a text is cut, unseen."""
+        return self._max_length
+
+    def count_tokens(self, texts: list[str]) -> list[int]:
+        """The tokens of each passage, prompt included, before any cut."""
+        if self._counter is None:
+            from tokenizers import Tokenizer
+
+            self._ensure_loaded()
+            self._counter = Tokenizer.from_str(self._tokenizer.to_str())
+            self._counter.no_truncation()
+            self._counter.no_padding()
+        prompted = [self._passage.format(text) for text in texts]
+        return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
 
     @property
     def dimensions(self) -> int:
@@ -361,13 +494,48 @@ class HuggingFaceEmbedder:
         for name in self._input_names:
             if name.startswith("past_key_values"):
                 feeds[name] = self._empty_cache_feed(name, batch)
+            elif name.endswith("_features"):
+                feeds[name] = self._empty_features_feed(name)
         return feeds, attention_mask
 
+    def _empty_features_feed(self, name: str):
+        """An empty image, video or audio input of a multimodal graph.
+
+        The first axis counts the items and is set to zero; the other axes keep
+        the width the graph declares, or 1 when it is dynamic.
+        """
+        import numpy as np
+
+        assert self._input_shapes is not None
+        assert self._input_types is not None
+        shape = self._input_shapes[name] or [0]
+        dims = [0, *(d if isinstance(d, int) else 1 for d in shape[1:])]
+        dtype = self._numpy_dtype(self._input_types.get(name, ""))
+        return np.zeros(dims, dtype=dtype)
+
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Embed a batch, preserving order."""
+        """Embed a batch of passages, preserving order."""
+        return self._embed([self._passage.format(text) for text in texts])
+
+    def embed_query(self, texts: list[str]) -> list[list[float]]:
+        """Embed a batch of search queries, with the query prompt of the model."""
+        return self._embed([self._query.format(text) for text in texts])
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
         self._ensure_loaded()
+        size = self._batch_size or len(texts)
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), size):
+            vectors.extend(self._embed_batch(texts[start : start + size]))
+        if self._dimensions is None and vectors:
+            self._dimensions = len(vectors[0])
+        return vectors
+
+    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+        import numpy as np
+
         feeds, attention_mask = self._encode(texts)
         outputs = self._session.run(None, feeds)
         assert self._output_index is not None
@@ -380,7 +548,9 @@ class HuggingFaceEmbedder:
             pooled = last_token_pool(selected, attention_mask)
         else:
             pooled = mean_pool(selected, attention_mask)
-        vectors = [[float(value) for value in row] for row in pooled]
-        if self._dimensions is None and vectors:
-            self._dimensions = len(vectors[0])
-        return vectors
+        if self._out_dimensions:
+            # A Matryoshka cut: keep the first values, then restore unit length.
+            pooled = np.asarray(pooled, dtype=np.float32)[:, : self._out_dimensions]
+            norms = np.linalg.norm(pooled, axis=1, keepdims=True)
+            pooled = pooled / np.clip(norms, a_min=1e-12, a_max=None)
+        return [[float(value) for value in row] for row in pooled]
