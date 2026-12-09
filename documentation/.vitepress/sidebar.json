@@ -12,6 +12,10 @@
         "link": "/quickstart-tutorial"
       },
       {
+        "text": "Windows offline install",
+        "link": "/setup-windows-offline-procedure"
+      },
+      {
         "text": "Core concepts",
         "link": "/concepts-workbook"
       },

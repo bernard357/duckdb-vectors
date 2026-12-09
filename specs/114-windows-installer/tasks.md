@@ -129,7 +129,7 @@ description: "Tasks for the offline Windows installer of #114"
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T030 [P] Write `documentation/setup-windows-offline-procedure.md` with its description, sidebar entry and word budget: download, install, first index and search, MCP client configuration with `duckdb-vectors mcp --index`, the model folder, the offline mode, `fetch-models`, and the SmartScreen warning of an unsigned MSI (FR-105)
+- [X] T030 [P] Write `documentation/setup-windows-offline-procedure.md` with its description, sidebar entry and word budget: download, install, first index and search, MCP client configuration with `duckdb-vectors mcp --index`, the model folder, the offline mode, `fetch-models`, and the SmartScreen warning of an unsigned MSI (FR-105)
 - [X] T031 [P] Document `embeddings.models_folder`, `embeddings.offline` and their environment variables in `documentation/configuration-reference.md`
 - [X] T032 [P] Document the `huggingface:` options and EmbeddingGemma 2 in `documentation/embedders-reference.md`, and `fetch-models` in `documentation/duckdb-vectors-guide.md`
 - [X] T033 Record the installer, `fetch-models`, the offline mode and EmbeddingGemma 2 under `## Unreleased` in `CHANGES.md`

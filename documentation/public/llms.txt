@@ -6,6 +6,7 @@
 
 - [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether in-process semantic search fits your use case.
 - [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): Index three small pages, search them by meaning and by exact token, and see how an agent plugs in.
+- [Windows offline install](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Install duckdb-vectors on Windows from one MSI, without admin rights, and index and search with no network connection.
 - [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): The vocabulary of duckdb-vectors defined once: chunks, embeddings, hybrid search and a glossary.
 - [Your first agent](https://bernard357.github.io/duckdb-vectors/containerized-agent-guide): Package a small agent and its DuckDB index in one container.
 - [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): The developer workflow with duckdb-vectors: index, search and integrate in your agent.
