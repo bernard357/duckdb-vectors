@@ -80,6 +80,15 @@ The options of every verb are in the [CLI reference](cli-reference), and the arg
 
 The list of backends, the grammar of the `name:variant` string and `register_embedder` moved to the [embedders reference](embedders-reference). For a machine with no network, `duckdb-vectors fetch-models` downloads models into a folder to copy there; see [offline use](embedders-reference#offline-use).
 
+__For long chunks, use EmbeddingGemma 2.__ The default model, potion, reads the first 512 tokens of a chunk and ignores the rest. `huggingface:onnx-community/embeddinggemma-2-ONNX` reads 2,048 tokens, in many languages, under the Apache 2.0 licence. It still gives vectors of 256 values, so the database is no larger than with potion. The backend downloads only its quantized text model, about 0.33 GB, and adds the prompts it was trained with. It costs time: it indexes about 50 times slower than potion on a laptop CPU, so let `mcp --index` index in the background. Its gain over potion on our reference questions is not measured yet.
+
+```shell
+$ duckdb-vectors index ./documentation --recursive --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
+$ duckdb-vectors search "refund window" --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
+```
+
+A database does not record its model yet: search it with the same model that indexed it, through `--embeddings`, `DUCKDB_VECTORS_EMBEDDINGS` or `embeddings.model` in the manifest. Both models give 256 values, so the wrong one runs without an error and ranks the wrong chunks.
+
 ### Chunkers
 
 The chunker table, the MIME dispatch and `register_chunker` moved to the [chunkers reference](chunkers-reference).
