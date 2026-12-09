@@ -278,9 +278,7 @@ def test_mcp_with_a_manifest_passes_resolved_settings_to_run_stdio(
     base = _knowledge_base(tmp_path, "top_k: 4\n")
     seen = {}
 
-    def fake_run(
-        settings, index_folder=None, recursive=False, manifest=None, foreground=False
-    ):
+    def fake_run(settings, index_folder=None, foreground=False, **kwargs):
         seen.update(settings=settings, index=index_folder)
 
     monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
@@ -297,9 +295,7 @@ def test_mcp_indexes_in_the_background_unless_foreground(
 ):
     seen = {}
 
-    def fake_run(
-        settings, index_folder=None, recursive=False, manifest=None, foreground=False
-    ):
+    def fake_run(settings, index_folder=None, foreground=False, **kwargs):
         seen.update(index=index_folder, foreground=foreground)
 
     monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
@@ -309,6 +305,56 @@ def test_mcp_indexes_in_the_background_unless_foreground(
     )
     assert result.exit_code == 0, result.output
     assert seen == {"index": "docs", "foreground": expected}
+
+
+def test_mcp_with_a_manifest_configures_its_pages_for_the_index_tool(
+    tmp_path, monkeypatch
+):
+    base = _knowledge_base(tmp_path)
+    seen = {}
+
+    def fake_run(settings, **kwargs):
+        seen.update(kwargs, settings=settings)
+
+    monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
+    result = runner.invoke(app, ["--manifest", str(base), "mcp"])
+    assert result.exit_code == 0, result.output
+    assert seen["index_folder"] is None
+    assert seen["pages"] == str((base / "pages").resolve())
+    assert seen["recursive"] is True
+    assert seen["chunker"] is not None
+    excluded = set(seen["exclude"])
+    assert (base / ".duckdb-vectors.yaml").resolve() in excluded
+    assert Path(seen["settings"].db_path).resolve() in excluded
+
+
+def test_mcp_without_manifest_nor_index_has_no_pages(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(settings, **kwargs):
+        seen.update(kwargs)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
+    result = runner.invoke(app, ["mcp", "--database", str(tmp_path / "v.duckdb")])
+    assert result.exit_code == 0, result.output
+    assert seen["index_folder"] is None and seen["pages"] is None
+    assert seen["recursive"] is False
+
+
+def test_mcp_recursive_flag_wins_over_the_manifest(tmp_path, monkeypatch):
+    base = _knowledge_base(tmp_path)
+    seen = {}
+
+    def fake_run(settings, **kwargs):
+        seen.update(kwargs)
+
+    monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
+    args = ["--manifest", str(base), "mcp", "--index", "docs", "--no-recursive"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert seen["index_folder"] == "docs" and seen["pages"] == "docs"
+    assert seen["recursive"] is False
 
 
 KIM = (

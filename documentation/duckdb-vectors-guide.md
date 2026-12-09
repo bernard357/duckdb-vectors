@@ -129,6 +129,8 @@ Inside an agent, retrieval becomes context. The [Connect overview](connect-guide
 
 If you work only through an agent, you do not need the CLI to build the index: launch the server with `duckdb-vectors mcp --index FOLDER` and it indexes the folder itself. The server answers the agent at once and indexes in the background, so a first index of a large folder does not hit the start-up timeout of the client; the agent calls `report` to follow the job, and searches return what is already indexed until it ends. Add `--foreground` to index the whole folder before serving instead. The [MCP reference](mcp-reference#index-a-folder-when-the-server-starts) gives the details.
 
+When you add documents to the folder later, ask the agent to take them into account: it calls the `index` tool, which re-indexes the folder the server was started with, in the background, and only the new or changed files are embedded. The tool takes no path, so the agent cannot index anything else, and it is present only when the server has a folder: `--index FOLDER`, or a manifest that names its `pages`. See [Refresh the index from the agent](mcp-reference#refresh-the-index-from-the-agent).
+
 ## Next steps
 
 - [Connect to your agent or editor](connect-guide): the SDK and MCP routes.

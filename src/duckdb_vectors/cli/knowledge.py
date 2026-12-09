@@ -449,8 +449,11 @@ def mcp(
         "--index",
         help="Folder to index into the database, in the background by default.",
     ),
-    recursive: bool = typer.Option(
-        False, "--recursive", help="Recurse into sub-folders when indexing."
+    recursive: bool | None = typer.Option(
+        None,
+        "--recursive/--no-recursive",
+        help="Recurse into sub-folders when indexing (default: the manifest, "
+        "else off).",
     ),
     foreground: bool = typer.Option(
         False,
@@ -470,11 +473,31 @@ def mcp(
     incremental: an unchanged folder is re-chunked but nothing is re-embedded
     or rewritten, and the database file is locked only for the brief lookups
     and writes.
+
+    With --index FOLDER, or a manifest that names its pages, the server also
+    offers an index tool that re-indexes that folder on the agent's request,
+    with the chunking and exclusions of the manifest. It takes no path.
     """
+    from duckdb_vectors.chunkers.registry import resolve_chunker
     from duckdb_vectors.mcp_server import run_stdio
 
     settings = settings_for(ctx, first(database, db), first(embeddings, backend))
-    run_stdio(settings, index_folder=index, recursive=recursive, foreground=foreground)
+    manifest = state_of(ctx).manifest()
+    pages = index
+    if pages is None and manifest is not None:
+        pages = str(pages_of(ctx))
+    if recursive is None:
+        recursive = manifest.recursive if manifest else False
+    chunker = resolve_chunker(chunking_of(ctx, None).spec()) if pages else None
+    run_stdio(
+        settings,
+        index_folder=index,
+        recursive=recursive,
+        foreground=foreground,
+        pages=pages,
+        chunker=chunker,
+        exclude=excluded(ctx, settings) if pages else (),
+    )
 
 
 @app.command(hidden=True)

@@ -87,10 +87,11 @@ A few things to get right:
 
 ## Step 4: confirm it works
 
-After saving the config, Kilo Code starts the server and lists its tools. `duckdb-vectors mcp` registers two query-only tools:
+After saving the config, Kilo Code starts the server and lists its tools. `duckdb-vectors mcp` registers two query tools, and an `index` tool because the folder is given with `--index`:
 
 - `search(query, top_k=5)` — hybrid semantic + exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
 - `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
+- `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
 
 Ask the assistant something your documents answer and confirm it calls `search` and grounds its reply in the returned chunks. You can also verify the server independently of Kilo Code:
 

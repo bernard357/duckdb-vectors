@@ -57,8 +57,9 @@ def test_server_carries_description_and_instructions(indexed_db):
     """The server is self-describing at the MCP `initialize` handshake.
 
     Beyond the per-tool docstrings, the client sees a server-level
-    `description` and an `instructions` block framing the two tools as a pair
-    (scope with `report`, ground with `search`; documents never changed; JSON),
+    `description` and an `instructions` block framing the tools (scope with
+    `report`, ground with `search`, refresh with `index`; documents never
+    changed; JSON),
     and it states the file-creation and embedding facts honestly rather than
     claiming the tools are read-only.
     """
@@ -67,7 +68,8 @@ def test_server_carries_description_and_instructions(indexed_db):
     instructions = (server.instructions or "").lower()
     assert "report" in instructions
     assert "search" in instructions
-    assert "never change the indexed documents" in instructions
+    assert "`index`" in instructions
+    assert "never change your documents" in instructions
     assert "create an empty database file" in instructions
     assert "read-only" not in instructions
 
@@ -395,3 +397,80 @@ def test_a_server_without_index_reports_an_idle_job(indexed_db):
     assert indexing["state"] == "idle"
     assert indexing["folder"] is None
     assert indexing["started_at"] is None
+
+
+class _SpyChunker:
+    """A chunker that records the folders it walks, and delegates the rest."""
+
+    def __init__(self) -> None:
+        from duckdb_vectors.chunkers.registry import resolve_chunker
+        from duckdb_vectors.manifest import ChunkingConfig
+
+        self._inner = resolve_chunker(ChunkingConfig().spec())
+        self.walked: list[tuple[str, bool]] = []
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def chunk_folder(self, folder, recursive=True):
+        self.walked.append((str(folder), recursive))
+        return self._inner.chunk_folder(folder, recursive=recursive)
+
+
+def test_the_job_indexes_with_the_given_chunker_and_exclusions(tmp_path):
+    docs = _three_docs(tmp_path)
+    (docs / "work").mkdir()
+    (docs / "work" / "questions.md").write_text("# Questions\n\nWhat is a fox?\n")
+    chunker = _SpyChunker()
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(
+        settings,
+        index_folder=str(docs),
+        recursive=True,
+        foreground=True,
+        chunker=chunker,
+        exclude=[docs / "work"],
+    )
+    assert chunker.walked == [(str(docs), True)]
+    assert _report(server)["sources"] == ["a.md", "b.md", "c.md"]
+    (docs / "d.md").write_text("# Delta\n\nZebra crossing.\n")
+    started = json.loads(asyncio.run(server.call_tool("index", {})).content[0].text)
+    assert started["state"] == "running"
+    _wait_for(server, lambda item: item["state"] != "running")
+    assert chunker.walked[-1] == (str(docs), True)
+    assert _report(server)["sources"] == ["a.md", "b.md", "c.md", "d.md"]
+
+
+def test_concurrent_index_calls_start_one_job(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr("duckdb_vectors.indexer.BATCH_CHUNKS", 1)
+    embedder = _GatedEmbedder()
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, embedder=embedder, pages=str(_three_docs(tmp_path)))
+
+    def call(_):
+        result = asyncio.run(server.call_tool("index", {}))
+        return json.loads(result.content[0].text)["started_at"]
+
+    try:
+        with ThreadPoolExecutor(8) as pool:
+            started = set(pool.map(call, range(8)))
+        assert len(started) == 1
+    finally:
+        embedder.release.set()
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "idle"
+    assert embedder.batches == 3
+
+
+def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
+    def names(server):
+        return {tool.name for tool in asyncio.run(server.list_tools())}
+
+    settings = Settings(db_path=indexed_db, backend="hashing")
+    assert names(build_server(settings)) == {"search", "report"}
+    docs = _three_docs(tmp_path)
+    paged = build_server(settings, pages=str(docs))
+    assert names(paged) == {"search", "report", "index"}
+    assert _report(paged)["indexing"]["state"] == "idle"

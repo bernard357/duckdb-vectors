@@ -68,6 +68,7 @@ Open `~/.kiro/settings/mcp.json` (in Kiro IDE: command palette, __Kiro: Open use
 
 - __First start is slow, later starts are not.__ The first launch downloads the package, the default local embedding model, and two DuckDB extensions, then indexes the whole folder; once those downloads are cached, indexing 247 Markdown files (5,172 chunks) takes about 4 s on a MacBook Pro M1 (2021). Later starts re-index incrementally — an unchanged folder is re-read but nothing is re-embedded or rewritten — in about 1 s. The [performance workbook](performance-workbook) has the full figures.
 - __`autoApprove`__ lets the agent call `search` and `report` without a confirmation prompt. They never change the indexed documents. Opening the index can create an empty database file if none exists, and `search` embeds the query with the configured backend, which runs locally by default; only an opt-in backend such as `bedrock:titan` would send query text to a cloud provider. Leave `autoApprove` out to confirm each call.
+- __`index` is left out of `autoApprove` on purpose.__ With `--index`, the server also offers an `index` tool that re-indexes the folder after you add or change documents. It writes the database and can take minutes on a large folder, so Kiro asks you to confirm each call. It never changes your documents and takes no path: it indexes only the folder given to `--index`.
 - __Merge, do not replace.__ Keep your existing servers. A workspace's own `.kiro/settings/mcp.json` is merged on top of this file and wins for a server of the same name, so do not reuse the name `engineering-brain` in a workspace unless you mean to override it.
 - __From the command line instead__, `kiro-cli mcp add --scope global` writes the same entry.
 
@@ -108,7 +109,7 @@ Adapt the description to your own corpus: name the kinds of pages it holds and t
 
 ## Step 4: confirm it works
 
-In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with two tools, `search` and `report`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
+In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with three tools, `search`, `report` and `index`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
 
 In __Kiro CLI__, start a session and run `/mcp` to see the server's status and tools; in the V3 engine, `/config skills` lists the skill.
 

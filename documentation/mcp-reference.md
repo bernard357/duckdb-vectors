@@ -1,5 +1,5 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search and report results."
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, report and index results."
 ---
 # MCP
 
@@ -15,21 +15,25 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes two query-only tools, backed by a `VectorStore`
-resolved from the usual configuration (`--database` / `--embeddings` or the
+The server exposes two query tools, and a third tool to refresh the index
+when a folder is configured. They are backed by a `VectorStore` resolved from
+the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
 | --- | --- |
 | `search` | Hybrid semantic + keyword search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`) |
 | `report` | Meta-information about the knowledge base: database path, backend, dimensions, chunk count, sources, and the state of the indexing job |
+| `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
 The server is self-describing at the `initialize` handshake: alongside the
 per-tool descriptions it returns a server-level `description` and an
-`instructions` block that frame the two tools as a pair — scope the index with
-`report`, then ground answers with `search`; neither changes the indexed
-documents (opening the index can create an empty database file) and both return
-JSON — so a client gets that guidance even with no skill or docs wired in.
+`instructions` block that frame the tools together — scope the index with
+`report`, then ground answers with `search`, and call `index` after documents
+were added or changed. No tool changes your documents: `search` and `report`
+only read the index (opening it can create an empty database file), and `index`
+writes the index only. All tools return JSON, so a client gets that guidance
+even with no skill or docs wired in.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
 `mcp` toolset points at the command directly:
@@ -74,6 +78,33 @@ carries the protocol.
 A failed indexing job does not stop the server: `report` shows the error, and
 searches keep working on what was indexed.
 
+## Refresh the index from the agent
+
+When documents are added to the folder or changed, the agent calls the `index`
+tool to bring the index up to date, with no CLI and no restart of the server.
+The tool takes no argument: it re-indexes only the folder the server was
+configured with, so an agent cannot index an arbitrary path of the machine.
+It returns at once with the `indexing` object described under `report`, and
+the agent calls `report` until `state` is `idle` again. A call while a job is
+running starts nothing: it returns the running job.
+
+The tool is registered only when a folder is configured: `--index FOLDER`, or
+a manifest that names its `pages`. A search-only server keeps its two tools.
+With a manifest alone, the server does not index at start-up; it waits for a
+call of `index`. Sub-folders are indexed with `--recursive`, else when the
+manifest says `recursive`.
+
+```shell
+$ duckdb-vectors mcp --index docs/          # index at start-up, refresh with `index`
+$ duckdb-vectors --manifest kb/ mcp         # refresh the manifest's pages with `index`
+```
+
+The job indexes exactly as `duckdb-vectors index` does: with the chunking
+settings of the manifest and without the files it excludes, such as the work
+folder. Indexing is incremental, so a refresh after a few new files embeds
+those files only. `index` writes the database, so leave it out of the tools a
+client approves automatically and confirm each call.
+
 ## The shape of a `search` result
 
 `search` takes a `query` string and an optional `top_k` (default 20, the `top_k` setting of the server). It returns a JSON array of the top-ranked chunks, best first. Each element is an object with these fields:
@@ -116,14 +147,14 @@ results may be incomplete.
 | `dimensions` | integer | The width of the embedding vectors. |
 | `chunks` | integer | The number of chunks in the index. Zero means an empty index. |
 | `sources` | array of strings | The sorted list of distinct `source` values. |
-| `indexing` | object | The state of the indexing job that `--index` starts, described below. |
+| `indexing` | object | The state of the indexing job that `--index` or the `index` tool starts, described below. |
 
 The `indexing` object has these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `state` | string | `running` while the job runs, `failed` when it stopped on an error, `idle` otherwise, including when the server was started without `--index`. |
-| `folder` | string or null | The folder being indexed, or null with no `--index`. |
+| `state` | string | `running` while the job runs, `failed` when it stopped on an error, `idle` otherwise, including before any job has run. |
+| `folder` | string or null | The folder of the last job, or null before any job has run. |
 | `files_done` | integer | Files chunked so far. |
 | `files_total` | integer | Files to index in the folder. |
 | `chunks` | integer | Chunks written or kept so far. |
@@ -154,6 +185,12 @@ The `indexing` object has these fields:
   }
 }
 ```
+
+## The shape of an `index` result
+
+`index` takes no argument. It returns the `indexing` object of `report`, with
+`state` set to `running`: the job it started, or the job that was already
+running. Follow the job with `report`.
 
 ## See also
 

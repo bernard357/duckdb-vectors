@@ -9,19 +9,23 @@ Note on the import path: in the ``mcp`` 2.x SDK the server class formerly named
 its ``.run(transport="stdio")`` serves over stdio, matching the subprocess
 model MCP clients use.
 
-Both tools open a :class:`VectorStore` on the resolved :class:`Settings` for
+Every tool opens a :class:`VectorStore` on the resolved :class:`Settings` for
 each call, sharing one embedder for the server's lifetime so the model loads
 once. The store opens writable (its single mode) and ensures its schema,
-so a call can create the database file and its tables when they are missing;
-the tools never add, change, or delete indexed chunks.
+so a call can create the database file and its tables when they are missing.
+``search`` and ``report`` never add, change, or delete indexed chunks. When a
+folder is configured, the ``index`` tool re-indexes that folder, and only
+that folder, in a background job. No tool ever changes the documents.
 """
 
 import datetime
 import os
 import sys
 import threading
+from collections.abc import Iterable
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
+from pathlib import Path
 from typing import Annotated, Literal
 
 import pydantic_core
@@ -29,6 +33,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import CallToolResult, ContentBlock, TextContent
 from pydantic import BaseModel
 
+from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
@@ -49,10 +54,13 @@ _SERVER_INSTRUCTIONS = (
     "sources are, then `search` to retrieve the ranked chunks. When `report` "
     "shows the indexing job running, the index is still being built: searches "
     "return what is indexed so far, so results may be incomplete; call `report` "
-    "again later to see the progress. Both tools return "
-    "JSON and never change the indexed documents; opening the index can create "
-    "an empty database file if none exists. `search` embeds your query with the "
-    "configured backend, which runs locally by default."
+    "again later to see the progress. When the server has an `index` tool and "
+    "the user says documents were added or changed, call `index` to refresh the "
+    "index in the background, then `report` until the job is `idle`. The tools "
+    "return JSON and never change your documents: `search` and `report` only "
+    "read the index, and opening it can create an empty database file if none "
+    "exists. `search` embeds your query with the configured backend, which runs "
+    "locally by default."
 )
 
 
@@ -145,9 +153,17 @@ class _IndexingJob:
     state is read by ``report`` and ``search`` from other threads, under a lock.
     """
 
-    def __init__(self, settings: Settings, shared: "_SharedEmbedder") -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        shared: "_SharedEmbedder",
+        chunker: Chunker | None = None,
+        exclude: Iterable[str | Path] = (),
+    ) -> None:
         self._settings = settings
         self._shared = shared
+        self._chunker = chunker
+        self._exclude = tuple(exclude)
         self._lock = threading.Lock()
         self._state = IndexingState()
 
@@ -160,28 +176,35 @@ class _IndexingJob:
         with self._lock:
             return self._state.state == "running"
 
-    def start(self, folder: str, recursive: bool) -> threading.Thread:
-        """Mark the job running and index ``folder`` in a daemon thread."""
-        self._begin(folder)
-        thread = threading.Thread(
+    def start(self, folder: str, recursive: bool) -> IndexingState:
+        """Index ``folder`` in a daemon thread, unless a job is running.
+
+        Returns the state of the job: the one started, or the running one. The
+        check and the start are made under the lock, so concurrent calls start
+        one job only.
+        """
+        with self._lock:
+            if self._state.state == "running":
+                return self._state.model_copy()
+            self._begin(folder)
+            started = self._state.model_copy()
+        threading.Thread(
             target=self._run,
             args=(folder, recursive, False),
             name="duckdb-vectors-indexing",
             daemon=True,
-        )
-        thread.start()
-        return thread
+        ).start()
+        return started
 
     def run(self, folder: str, recursive: bool) -> None:
         """Index ``folder`` now; an error is recorded, then raised."""
-        self._begin(folder)
+        with self._lock:
+            self._begin(folder)
         self._run(folder, recursive, True)
 
     def _begin(self, folder: str) -> None:
-        with self._lock:
-            self._state = IndexingState(
-                state="running", folder=folder, started_at=_now()
-            )
+        """Mark the job running on ``folder``; the caller holds the lock."""
+        self._state = IndexingState(state="running", folder=folder, started_at=_now())
 
     def _progress(self, progress: IndexProgress) -> None:
         with self._lock:
@@ -197,7 +220,12 @@ class _IndexingJob:
             )
             try:
                 report = index_folder(
-                    store, folder, recursive=recursive, progress=self._progress
+                    store,
+                    folder,
+                    chunker=self._chunker,
+                    recursive=recursive,
+                    exclude=self._exclude,
+                    progress=self._progress,
                 )
             finally:
                 store.close()
@@ -245,8 +273,11 @@ def build_server(
     index_folder: str | None = None,
     recursive: bool = False,
     foreground: bool = False,
+    pages: str | None = None,
+    chunker: Chunker | None = None,
+    exclude: Iterable[str | Path] = (),
 ) -> MCPServer:
-    """Build the MCP server and register the two retrieval tools.
+    """Build the MCP server and register its tools.
 
     A single :class:`Settings` is resolved once (honoring the
     ``DUCKDB_VECTORS_*`` environment variables and any ``db``/``backend`` passed
@@ -257,9 +288,9 @@ def build_server(
 
     The server carries a ``description`` and an ``instructions`` block so an MCP
     client gets whole-server framing (scope with ``report``, ground with
-    ``search``; documents never changed; JSON results) at the ``initialize``
-    handshake, not
-    only the per-tool docstrings, plus the installed package ``version``.
+    ``search``, refresh with ``index``; documents never changed; JSON results)
+    at the ``initialize`` handshake, not only the per-tool docstrings, plus the
+    installed package ``version``.
 
     With ``index_folder``, the server indexes that folder into its database.
     By default the job runs in a background thread and this function returns
@@ -267,10 +298,17 @@ def build_server(
     shows the job and ``search`` flags results taken from a partial index.
     With ``foreground``, the folder is indexed before this function returns,
     and an indexing error is raised.
+
+    The configured folder is ``index_folder``, else ``pages``, which gives the
+    ``index`` tool without indexing at start-up. With a configured folder, the
+    server registers an ``index`` tool that re-indexes it, and only it, in the
+    background. Every job indexes with ``chunker`` and skips ``exclude``, as
+    ``duckdb-vectors index`` does with the same manifest.
     """
     resolved = settings or Settings()
     shared = _SharedEmbedder(embedder or _resolve(resolved))
-    job = _IndexingJob(resolved, shared)
+    job = _IndexingJob(resolved, shared, chunker=chunker, exclude=exclude)
+    folder = index_folder if index_folder is not None else pages
     server: MCPServer = MCPServer(
         name="duckdb-vectors",
         description=_SERVER_DESCRIPTION,
@@ -390,7 +428,8 @@ def build_server(
           ``source`` values across all chunks (the documents or files indexed).
           Scan it to judge whether the corpus covers the topic at hand before
           spending a ``search`` call.
-        - ``indexing`` (object): the indexing job that ``--index`` starts.
+        - ``indexing`` (object): the indexing job that ``--index`` or the
+          ``index`` tool starts.
           ``state`` is ``running`` while the folder is being indexed (results
           of ``search`` may then be incomplete), ``failed`` when the job
           stopped on an error (see ``error``), and ``idle`` otherwise. It also
@@ -413,6 +452,29 @@ def build_server(
         finally:
             store.close()
 
+    if folder is not None:
+        configured = folder
+
+        @server.tool()
+        def index() -> dict:
+            """Refresh the index from the folder of documents the server serves.
+
+            Call it when the user says documents were added to the folder or
+            changed, so that ``search`` finds the new content. It takes no
+            argument: it re-indexes only the folder the server was started
+            with. Indexing is incremental, so only new or changed files are
+            embedded, and files that disappeared leave the index. It never
+            changes the documents themselves.
+
+            It returns at once, while the job runs in the background. The
+            result is the ``indexing`` object of ``report``: the job it
+            started, or the job that was already running, since one job runs
+            at a time. Call ``report`` until ``indexing.state`` is ``idle``
+            (done) or ``failed`` (see ``error``); while it is ``running``,
+            searches return what is indexed so far.
+            """
+            return job.start(configured, recursive).model_dump()
+
     if index_folder is not None:
         if foreground:
             job.run(index_folder, recursive)
@@ -427,6 +489,9 @@ def run_stdio(
     recursive: bool = False,
     manifest: Manifest | str | os.PathLike[str] | None = None,
     foreground: bool = False,
+    pages: str | None = None,
+    chunker: Chunker | None = None,
+    exclude: Iterable[str | Path] = (),
 ) -> None:
     """Build the server and serve it over stdio until the client disconnects.
 
@@ -442,6 +507,9 @@ def run_stdio(
     is re-embedded or rewritten, and the database file is locked only for the
     brief lookups and writes, so other sessions sharing it keep querying. The
     index report is written to stderr; stdout is reserved for the MCP protocol.
+
+    The ``index`` tool re-indexes ``index_folder``, else ``pages``, with
+    ``chunker`` and without ``exclude``; it is absent with neither folder.
     """
     resolved = settings or Settings(manifest=manifest)
     build_server(
@@ -450,4 +518,7 @@ def run_stdio(
         index_folder=index_folder,
         recursive=recursive,
         foreground=foreground,
+        pages=pages,
+        chunker=chunker,
+        exclude=exclude,
     ).run(transport="stdio")

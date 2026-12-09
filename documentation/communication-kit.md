@@ -103,7 +103,7 @@ A line for an awesome-list:
 | One-line pitch | A frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. |
 | Keywords | duckdb, vectors, embeddings, semantic-search, rag, bm25, agents, mcp, llm, vector-search |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| MCP tool | `duckdb-vectors mcp`, an MCP-over-stdio server with two query-only tools: `search(query, top_k=5)` and `report()` |
+| MCP tool | `duckdb-vectors mcp`, an MCP-over-stdio server with two query tools, `search(query, top_k=5)` and `report()`, and an `index()` tool when a folder is configured |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |
 | Documentation | <https://bernard357.github.io/duckdb-vectors/> |
