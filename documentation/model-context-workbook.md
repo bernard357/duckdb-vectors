@@ -69,6 +69,8 @@ prompts:
 
 The value may also be the path of a file, relative to the manifest. Keep `{document}` before `{chunk}`, and end the paragraph that holds `{document}` before the instructions about the section: everything up to there is sent once per page as a cached prefix.
 
+Two such prompts are measured in the [context prompt results](context-prompt-results-workbook#does-a-shorter-context-keep-the-gain): `short-page-language`, close to the one above, and `short`, the same without the language. Their files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts). On code they keep the gain of the default at a third of its length, and embed in a third of the extra time with potion-256. On engineering prose they lose two thirds of the gain or more. Keep the default for prose, and try a short prompt on code or on pages not in English, then measure it.
+
 Run `duckdb-vectors annotate --force` after a change. Answers are cached by prompt text, so a new prompt calls the model again and an unchanged one costs nothing. `context-report.json` in the work folder names the prompt (`contextual-header.v1`, or `generate-section-context@` and a digest of your text) and gives the `median_words` of the contexts: compare it before and after, then rebuild the index and evaluate both on your questions.
 
 ## What gain can you expect?
@@ -84,7 +86,7 @@ __It helped on every English corpus measured, and hurt on a French book with Eng
 
 Four of these six tests help after a Holm correction over the nine registered tests; the results workbook says why a third embedder is left out. The two that do not are the default static model on the two public corpora, where the interval excludes zero but the p-value does not survive the correction.
 
-On a French book of 268,000 words, contexts written in English cost 0.030 to 0.034 of Pass@10 in hybrid search, as the [footnotes results](footnotes-results-workbook#do-contextual-tags-help-on-this-book) show, and 0.090 with mpnet-768 on the [annotation campaign](footnotes-results-workbook#do-projected-annotations-help-on-this-book) of the same book. A context in the language of the page was not measured.
+On a French book of 268,000 words, contexts written in English cost 0.030 to 0.034 of Pass@10 in hybrid search, as the [footnotes results](footnotes-results-workbook#do-contextual-tags-help-on-this-book) show, and 0.090 with mpnet-768 on the [annotation campaign](footnotes-results-workbook#do-projected-annotations-help-on-this-book) of the same book. A context in French, written by the `short-page-language` prompt, lost less: -0.036 of Pass@20 with potion-256 and no counted loss with bge-small-384, against about -0.05 for the default, as the [context prompt results](context-prompt-results-workbook#does-a-shorter-context-keep-the-gain) show. No context helped on this book.
 
 ## What does it cost?
 
