@@ -56,7 +56,7 @@ The script prints the run ID and the instance ID first, so that you can find the
 
 1. Creates a VPC with one private subnet, a security group with no egress to the internet, the VPC endpoints, the IAM role, the bucket and the instance.
 2. Uploads the MSI, the PDF files of `fixtures/pdf/` and the Pi folder to the bucket.
-3. Creates a local standard user on the instance, and runs every check through a scheduled task under that user, not as `SYSTEM`.
+3. Creates a local standard user, restarts the instance to log that user on at the console, as on a laptop, and runs every check as a scheduled task in that session, not as `SYSTEM`. A task under a stored password would log on as a batch job, which Windows Installer refuses with error 1601. Before the restart, it sets the machine policy `DisableMSI` to `0`, the default of Windows 10 and 11: Windows Server blocks installs by non-administrators with error 1625, and EC2 offers no public Windows 10 or 11 image.
 4. Tears everything down, even after a failed check.
 
 ## Step 3: read the result {#step-3}

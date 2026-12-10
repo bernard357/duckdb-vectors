@@ -35,6 +35,8 @@ Double-click the MSI. It installs under `%LOCALAPPDATA%\Programs\Bernard Paques\
 
 The MSI is not signed, so Windows SmartScreen may say __Windows protected your PC__. Choose __More info__, then __Run anyway__. Your organization may block unsigned installers: ask your IT team to allow this one.
 
+If the install stops with error 1625, __This installation is forbidden by system policy__, a policy of your organization keeps users from installing software, as Windows Server does by default. Ask your IT team to deploy the MSI for you, with Intune or Group Policy.
+
 To install without any dialog, for example from a script:
 
 ```shell

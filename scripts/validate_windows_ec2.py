@@ -546,7 +546,6 @@ def create_standard_user(ssm: Any, instance: str) -> StandardUser:
                 "$admins = (Get-LocalGroupMember -Group 'Administrators').Name",
                 f"if ($admins -match '\\\\{user.name}$') "
                 "{ throw 'the user is an administrator' }",
-                batch_logon_script(user.name),
                 f"Write-Output 'standard user {user.name} ready'",
             ]
         ),
@@ -554,40 +553,84 @@ def create_standard_user(ssm: Any, instance: str) -> StandardUser:
     return user
 
 
-def batch_logon_script(name: str) -> str:
-    """Grant the user the right to run scheduled tasks, and nothing more.
+def autologon_script(user: StandardUser) -> str:
+    """Log the user on at the console at each boot, as on a laptop.
 
-    A task that runs under a stored password logs on as a batch job, which
-    Windows Server grants only to administrators, backup operators and
-    performance log users. Without it, the task never starts. A user on a
-    laptop runs the MSI interactively instead, so this right is a need of
-    the check, not of the installer, and it gives no admin power.
+    msiexec of a scheduled task under a batch logon cannot reach the Windows
+    Installer service (0x80070005, then 1601), and a batch logon needs a right
+    that only administrators have. A task of an interactive session has
+    neither problem, and is what a user at a desk has. The password sits in
+    the registry of a disposable instance only.
     """
+    key = r"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     return "\n".join(
         [
-            f"$sid = (Get-LocalUser -Name '{name}').SID.Value",
-            "$rights = 'C:\\validation-rights.inf'",
-            "secedit /export /areas USER_RIGHTS /cfg $rights | Out-Null",
-            "$lines = @(Get-Content $rights)",
-            "if ($lines -match '^SeBatchLogonRight') {",
-            "  $lines = $lines | ForEach-Object {",
-            "    if ($_ -match '^SeBatchLogonRight') { \"$_,*$sid\" } else { $_ } }",
-            "} else {",
-            "  $at = [array]::IndexOf($lines, '[Privilege Rights]')",
-            '  $lines = $lines[0..$at] + "SeBatchLogonRight = *$sid" + '
-            "$lines[($at + 1)..($lines.Count - 1)]",
-            "}",
-            "Set-Content -Path $rights -Value $lines -Encoding Unicode",
-            "secedit /configure /db C:\\validation-rights.sdb /cfg $rights "
-            "/areas USER_RIGHTS | Out-Null",
-            "secedit /export /areas USER_RIGHTS /cfg $rights | Out-Null",
-            '$granted = "SeBatchLogonRight.*($sid|\\b{name}\\b)"'.replace(
-                "{name}", name
-            ),
-            "if (-not (Select-String -Path $rights -Pattern $granted)) "
-            f"{{ throw 'could not grant {name} the batch logon right' }}",
+            f"$key = '{key}'",
+            "Set-ItemProperty -Path $key -Name AutoAdminLogon -Value '1'",
+            f"Set-ItemProperty -Path $key -Name DefaultUserName -Value '{user.name}'",
+            "Set-ItemProperty -Path $key -Name DefaultPassword "
+            f"-Value '{user.password}'",
+            "Set-ItemProperty -Path $key -Name DefaultDomainName "
+            "-Value $env:COMPUTERNAME",
+            "Remove-ItemProperty -Path $key -Name AutoLogonCount "
+            "-ErrorAction SilentlyContinue",
         ]
     )
+
+
+def client_policy_script() -> str:
+    """Let a standard user install a per-user MSI, as Windows 10 and 11 do.
+
+    Windows Server blocks installs by non-administrators by default, and
+    msiexec answers 1625, "forbidden by system policy". EC2 offers no public
+    Windows 10 or 11 image, so the check sets the client default instead.
+    """
+    key = r"HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer"
+    return "\n".join(
+        [
+            f"New-Item -Path '{key}' -Force | Out-Null",
+            f"New-ItemProperty -Path '{key}' -Name DisableMSI -Value 0 "
+            "-PropertyType DWord -Force | Out-Null",
+        ]
+    )
+
+
+def log_on_user(
+    ssm: Any, instance: str, user: StandardUser, timeout: float = 1200
+) -> None:
+    """Restart with autologon, then wait until the user holds the console."""
+    # Exit code 3010 asks the SSM agent to restart the instance. The command
+    # is not awaited: after the restart, its status took more than 30 minutes
+    # to settle, while the console check below answers within a few minutes.
+    ssm.send_command(
+        InstanceIds=[instance],
+        DocumentName="AWS-RunPowerShellScript",
+        Parameters={
+            "commands": [
+                "$ErrorActionPreference = 'Stop'\n"
+                + client_policy_script()
+                + "\n"
+                + autologon_script(user)
+                + "\nexit 3010"
+            ]
+        },
+    )
+    time.sleep(60)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            console = run_powershell(
+                ssm,
+                instance,
+                "(Get-CimInstance Win32_ComputerSystem).UserName",
+                timeout=120,
+            )
+        except (RuntimeError, ClientError):
+            console = ""
+        if console.strip().lower().endswith("\\" + user.name.lower()):
+            return
+        time.sleep(15)
+    raise RuntimeError(f"{user.name} was not logged on at the console in {timeout} s")
 
 
 WORK = r"C:\validation"
@@ -605,7 +648,17 @@ $arguments = "/i `"$($msi.FullName)`" /qn /l*v `"{WORK}\out\install.log`""
 $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
 $result.exit_code = $process.ExitCode
 if ($process.ExitCode -ne 0 -and (Test-Path '{WORK}\out\install.log')) {{
-  $result.log_tail = (Get-Content '{WORK}\out\install.log' -Tail 15) -join "`n"
+  $log = @(Get-Content '{WORK}\out\install.log')
+  $errors = @($log | Select-String -Pattern '(Error|Info) \d{{4}}\.' |
+    Select-Object -First 10 | ForEach-Object {{ $_.Line }})
+  $failed = $log | Select-String -Pattern 'Return value 3' |
+    Select-Object -First 1
+  $context = @()
+  if ($failed) {{
+    $from = [math]::Max(0, $failed.LineNumber - 25)
+    $context = $log[$from..($failed.LineNumber - 1)]
+  }}
+  $result.log_tail = (@($errors) + '...' + @($context)) -join "`n"
 }}
 $folder = Join-Path $env:LOCALAPPDATA '{INSTALL_FOLDER}'
 $result.folder = $folder
@@ -799,7 +852,17 @@ $arguments = "/x `"$($msi.FullName)`" /qn /l*v `"__WORK__\\out\\uninstall.log`""
 $process = Start-Process msiexec.exe -Wait -PassThru -ArgumentList $arguments
 $result.exit_code = $process.ExitCode
 if ($process.ExitCode -ne 0 -and (Test-Path '__WORK__\\out\\uninstall.log')) {
-  $result.log_tail = (Get-Content '__WORK__\\out\\uninstall.log' -Tail 15) -join "`n"
+  $log = @(Get-Content '__WORK__\\out\\uninstall.log')
+  $errors = @($log | Select-String -Pattern '(Error|Info) \\d{4}\\.' |
+    Select-Object -First 10 | ForEach-Object { $_.Line })
+  $failed = $log | Select-String -Pattern 'Return value 3' |
+    Select-Object -First 1
+  $context = @()
+  if ($failed) {
+    $from = [math]::Max(0, $failed.LineNumber - 25)
+    $context = $log[$from..($failed.LineNumber - 1)]
+  }
+  $result.log_tail = (@($errors) + '...' + @($context)) -join "`n"
 }
 $folder = Join-Path $env:LOCALAPPDATA '__FOLDER__'
 $result.folder = $folder
@@ -846,16 +909,14 @@ def as_user_script(
             user_task(body),
             "'@",
             "Remove-Item -Force -ErrorAction SilentlyContinue $out",
-            # Windows Installer starts on demand, but a batch logon may not
-            # start a service, which msiexec reports as 1601. An interactive
-            # user can, so SYSTEM starts it for the check.
-            "Start-Service -Name msiserver",
             "$action = New-ScheduledTaskAction -Execute 'powershell.exe' "
             '-Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass '
             '-File `"$script`" -Out `"$out`""',
+            # The task runs in the console session of the logged-on user.
+            f"$principal = New-ScheduledTaskPrincipal -UserId '{user.name}' "
+            "-LogonType Interactive -RunLevel Limited",
             f"Register-ScheduledTask -TaskName '{task}' -Action $action "
-            f"-User '{user.name}' -Password '{user.password}' "
-            "-RunLevel Limited -Force | Out-Null",
+            "-Principal $principal -Force | Out-Null",
             "try {",
             f"  Start-ScheduledTask -TaskName '{task}'",
             "  $started = Get-Date",
@@ -935,7 +996,7 @@ def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]
         problems.append(
             f"msiexec exited with {install.get('exit_code')}"
             + (
-                f"; log ends with:\n{install['log_tail']}"
+                f"; from its log:\n{install['log_tail']}"
                 if install.get("log_tail")
                 else ""
             )
@@ -1034,7 +1095,7 @@ def uninstall_problems(result: dict[str, Any]) -> list[str]:
         problems.append(
             f"msiexec /x exited with {result.get('exit_code')}"
             + (
-                f"; log ends with:\n{result['log_tail']}"
+                f"; from its log:\n{result['log_tail']}"
                 if result.get("log_tail")
                 else ""
             )
@@ -1061,6 +1122,9 @@ def run_checks(
     _wait_for_ssm(ssm, instance)
     user = create_standard_user(ssm, instance)
     _say(f"standard user {user.name} ready")
+    _say(f"restarting to log {user.name} on at the console")
+    log_on_user(ssm, instance, user)
+    _say(f"{user.name} is logged on")
     stage_files(
         lambda script: run_powershell(ssm, instance, script),
         region,

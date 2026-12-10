@@ -432,9 +432,10 @@ def test_each_install_failure_is_reported(install, path, expected):
 
 def test_the_task_runs_limited_as_the_user_and_is_removed():
     script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
-    assert "-User 'dvuser'" in script
-    assert "-Password 'pw-Aa1!'" in script
+    assert "-UserId 'dvuser'" in script
+    assert "-LogonType Interactive" in script
     assert "-RunLevel Limited" in script
+    assert "pw-Aa1!" not in script
     assert "SYSTEM" not in script
     assert "Unregister-ScheduledTask" in script
     assert r"C:\validation\out\install.json" in script
@@ -510,6 +511,7 @@ def _patched_checks(monkeypatch, **replies):
         validate_windows_ec2, "create_standard_user", lambda *a, **k: USER
     )
     monkeypatch.setattr(validate_windows_ec2, "stage_files", lambda *a, **k: None)
+    monkeypatch.setattr(validate_windows_ec2, "log_on_user", lambda *a, **k: None)
 
     def as_user(ssm, instance, user, name, body, timeout=1800):
         ran.append(name)
@@ -717,14 +719,6 @@ def test_bad_files_are_refused_before_anything_is_created(
     assert expected in capsys.readouterr().err
 
 
-def test_the_user_gets_the_batch_logon_right_only():
-    script = validate_windows_ec2.batch_logon_script("dvuser")
-    assert "SeBatchLogonRight" in script
-    assert "/areas USER_RIGHTS" in script
-    assert "Administrators" not in script
-    assert "could not grant dvuser" in script
-
-
 def test_a_task_that_never_starts_fails_fast_and_is_removed():
     script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
     tail = script.split("'@")[-1]
@@ -734,17 +728,43 @@ def test_a_task_that_never_starts_fails_fast_and_is_removed():
     assert tail.index("} finally {") < tail.index("Unregister-ScheduledTask")
 
 
-def test_windows_installer_is_started_before_the_task():
-    script = validate_windows_ec2.as_user_script(USER, "install", "Write-Output 1")
-    tail = script.split("'@")[-1]
-    assert tail.index("Start-Service -Name msiserver") < tail.index(
-        "Start-ScheduledTask"
-    )
-
-
 def test_a_failed_msiexec_reports_the_end_of_its_log():
     install = {**CLEAN_INSTALL, "exit_code": 1601, "log_tail": "MSI (s) error 1601"}
     [problem, *_] = validate_windows_ec2.install_problems(install, CLEAN_PATH)
     assert "1601" in problem
     assert "MSI (s) error 1601" in problem
     assert "install.log" in validate_windows_ec2.INSTALL
+
+
+def test_autologon_puts_the_standard_user_at_the_console():
+    script = validate_windows_ec2.autologon_script(USER)
+    assert "AutoAdminLogon -Value '1'" in script
+    assert "DefaultUserName -Value 'dvuser'" in script
+    assert "DefaultPassword -Value 'pw-Aa1!'" in script
+
+
+def test_log_on_user_restarts_then_waits_for_the_console(monkeypatch):
+    sent = []
+    replies = iter(["", r"EC2AMAZ-1\\dvuser"])
+
+    def run(ssm, instance, script, timeout=1800):
+        sent.append(script)
+        return next(replies)
+
+    monkeypatch.setattr(validate_windows_ec2, "run_powershell", run)
+    monkeypatch.setattr(validate_windows_ec2.time, "sleep", lambda seconds: None)
+    session = _FakeSession()
+    ssm = session.client("ssm")
+    validate_windows_ec2.log_on_user(ssm, "i-1", USER)
+    [restart] = session.kwargs("ssm", "send_command")
+    command = restart["Parameters"]["commands"][0]
+    assert command.endswith("exit 3010")
+    assert "DisableMSI -Value 0" in command
+    assert command.index("DisableMSI") < command.index("AutoAdminLogon")
+    assert len(sent) == 2
+
+
+def test_a_failed_msiexec_keeps_the_step_that_failed():
+    for script in (validate_windows_ec2.INSTALL, validate_windows_ec2.UNINSTALL):
+        assert "Return value 3" in script
+        assert r"(Error|Info) \d{4}\." in script
