@@ -75,7 +75,7 @@ from duckdb_vectors.annotation.skos import apply_subjects, stale_subjects
 from duckdb_vectors.annotation.topics import TopicList, apply_topics, stale_topics
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
-from duckdb_vectors.chunkers.sidematter import page_entries
+from duckdb_vectors.chunkers.sidematter import page_entries, resolve_sections
 from duckdb_vectors.evaluation.support import write_json
 from duckdb_vectors.generation import AnswerCache, Model, Prompt, load_prompt
 from duckdb_vectors.skos import Scheme
@@ -513,21 +513,28 @@ def apply_pack(
 
     Every page, section and PDF page of the pack has to exist in ``folder``, else
     nothing is written: a pack applied to other pages would index stale contexts.
+    A section key that differs from the chunker's path only in punctuation, such
+    as ``clipboard-rs`` for ``clipboard.rs``, is written under the chunker's path.
     """
     pack = load_pack(pack_path)
-    contexts: dict[str, dict[str, str]] = pack["contexts"]
+    contexts: dict[str, dict[str, str]] = {}
     chunker = markdown_chunker(chunking)
     missing = []
-    for name, page_contexts in contexts.items():
+    for name, page_contexts in pack["contexts"].items():
         path = folder / name
         if not path.is_file():
             missing.append(name)
             continue
         if is_pdf(path):
             known = {str(n) for n in range(1, pdf_page_count(path) + 1)}
-        else:
-            known = set(page_sections(chunker, path.read_text(encoding="utf-8")))
-        missing += [f"{name}#{s}" for s in page_contexts if s not in known]
+            missing += [f"{name}#{s}" for s in page_contexts if str(s) not in known]
+            contexts[name] = page_contexts
+            continue
+        sections = page_sections(chunker, path.read_text(encoding="utf-8"))
+        wrapped = {key: {"context": text} for key, text in page_contexts.items()}
+        resolved, unknown = resolve_sections(wrapped, sections)
+        missing += [f"{name}#{s}" for s in unknown]
+        contexts[name] = {key: entry["context"] for key, entry in resolved.items()}
     if missing:
         print(
             f"{len(missing)} pages or sections of {pack_path} are not in {folder}, "

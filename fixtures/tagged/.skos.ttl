@@ -1,0 +1,75 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix kb: <urn:local:tagged:> .
+
+kb:scheme a skos:ConceptScheme ;
+  dct:title "Concepts of the tagged pages"@en ;
+  skos:hasTopConcept kb:billing, kb:security, kb:operations, kb:people .
+
+kb:billing a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "billing"@en ;
+  skos:narrower kb:refund, kb:pricing .
+
+kb:refund a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "refund"@en ;
+  skos:altLabel "refunds"@en ;
+  skos:broader kb:billing .
+
+kb:pricing a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "pricing"@en ;
+  skos:altLabel "price"@en, "tier"@en ;
+  skos:broader kb:billing ;
+  skos:related kb:refund .
+
+kb:security a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "security"@en ;
+  skos:narrower kb:access-key, kb:data-retention .
+
+kb:access-key a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "access key"@en ;
+  skos:altLabel "access keys"@en, "credentials"@en ;
+  skos:broader kb:security .
+
+kb:data-retention a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "data retention"@en ;
+  skos:altLabel "retention"@en ;
+  skos:broader kb:security .
+
+kb:operations a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "operations"@en ;
+  skos:narrower kb:deployment, kb:incident .
+
+kb:deployment a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "deployment"@en ;
+  skos:altLabel "deploy"@en, "rollback"@en ;
+  skos:broader kb:operations .
+
+kb:incident a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "incident"@en ;
+  skos:altLabel "outage"@en ;
+  skos:broader kb:operations ;
+  skos:related kb:security .
+
+kb:people a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:topConceptOf kb:scheme ;
+  skos:prefLabel "people"@en ;
+  skos:narrower kb:onboarding .
+
+kb:onboarding a skos:Concept ;
+  skos:inScheme kb:scheme ;
+  skos:prefLabel "onboarding"@en ;
+  skos:altLabel "new hire"@en ;
+  skos:broader kb:people .

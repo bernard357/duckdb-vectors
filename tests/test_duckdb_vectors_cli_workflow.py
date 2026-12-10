@@ -200,6 +200,7 @@ def test_a_concept_scheme_runs_from_init_to_graph(skos_kb):
 
 
 def test_graph_needs_an_index_built_with_a_scheme(base):
+    (base / ".skos.ttl").unlink()
     run(base, "index")
     result = run(base, "graph", ok=False)
     assert result.exit_code == 2 and "skos.scheme" in result.output

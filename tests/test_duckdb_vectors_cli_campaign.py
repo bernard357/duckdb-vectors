@@ -130,8 +130,8 @@ def test_the_vocabularies_are_recorded_by_digest(kb, scenarios, tmp_path):
     vocabularies = json.loads((tmp_path / "r" / "campaign.json").read_text())[
         "vocabularies"
     ]
-    assert list(vocabularies) == [".topics.yaml"]
-    assert len(vocabularies[".topics.yaml"]) == 64
+    assert sorted(vocabularies) == [".skos.ttl", ".skos.yaml", ".topics.yaml"]
+    assert all(len(digest) == 64 for digest in vocabularies.values())
 
 
 def test_without_a_reference_set_the_file_of_the_pages_is_used(kb, scenarios, tmp_path):

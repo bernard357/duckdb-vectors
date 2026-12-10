@@ -113,6 +113,22 @@ def test_annotate_applies_a_pack_without_a_model(kb, tmp_path):
     assert cli(kb, work, *args).exit_code == 1
 
 
+def test_annotate_applies_a_pack_whose_keys_are_slug_variants(tmp_path):
+    kb = tmp_path / "kb"
+    (kb / "src").mkdir(parents=True)
+    page = kb / "src" / "clipboard.rs.md"
+    page.write_text("# clipboard.rs\n\n## clipboard.rs part 0\n\nuse log;\n")
+    pack = tmp_path / "pack.json"
+    dashed = {"src/clipboard.rs.md": {"clipboard-rs/clipboard-rs-part-0": "Imports."}}
+    pack.write_text(json.dumps({"contexts": dashed}))
+    work = tmp_path / "work"
+    assert cli(kb, work, "annotate", "--from-pack", str(pack)).exit_code == 0
+    # The context is written under the section path of the chunker.
+    sections = read_sidematter(page)["sections"]
+    assert sections["clipboard.rs/clipboard.rs-part-0"]["context"] == "Imports."
+    assert "clipboard-rs/clipboard-rs-part-0" not in sections
+
+
 runner = CliRunner()
 
 

@@ -120,7 +120,7 @@ context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   
 1 tests, Holm at 0.05; reference set 949d4693607e5286
 ```
 
-This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios) on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The reference set was written from the set's `validation.json` with `export-reference-set --licence MIT`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
+This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios), alone in its folder, on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The reference set was written from the set's `validation.json` with `export-reference-set --licence MIT`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
 - refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;
@@ -134,6 +134,31 @@ The scenarios of the annotation family are in [`fixtures/scenarios/`](https://gi
 To score the whole annotation matrix, every method before and after the text, with and without the keyword index, on several embedders, run [`scripts/benchmark_annotations.py`](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_annotations.py) from a clone of the repository. It writes the scenarios, runs one campaign per model with the same functions as `evaluate-campaign`, each model with its own Holm correction, and prints one table; `--dry-run` lists the matrix and runs nothing.
 
 A campaign is a family of tests. Run the dev campaign as often as you like. Run the test campaign once, with the scenarios chosen on dev, and do not add a scenario to it afterwards: a second test campaign on the same questions is a new family, and its results must say so.
+
+## How do you replay the code set campaign?
+
+Anyone can replay the run above from a clone of the repository, with no account and no model call, in about a minute:
+
+```shell
+$ make setup-python
+$ uv run python -m scripts.benchmark_kb_datasets anthropic \
+    --folder tmp/kb/anthropic/pages --work tmp/kb/anthropic
+$ printf 'version: 1\npages: pages\nwork: .\nembeddings: fastembed:minishlab/potion-multilingual-128M\n' \
+    > tmp/kb/anthropic/baseline.yaml
+$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
+    annotate --from-pack fixtures/benchmarks/anthropic-contexts.json.gz
+$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
+    export-reference-set tmp/kb/anthropic/reference-set.yaml --licence MIT
+$ mkdir -p tmp/kb/anthropic/scenarios
+$ cp fixtures/scenarios/context.yaml tmp/kb/anthropic/scenarios/
+$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
+    evaluate-campaign --reference-set tmp/kb/anthropic/reference-set.yaml \
+    --scenarios tmp/kb/anthropic/scenarios --split test --k 20
+```
+
+The first command downloads the code set from Anthropic's cookbook, pinned to one commit. The pack writes the contexts that Claude Haiku 4.5 wrote for our run, so the replay calls no model. The reference set must have the digest `949d4693607e5286`, else your pages differ from ours. Keep the `context` scenario alone in its folder: the SKOS scenarios of `fixtures/scenarios/` need a concept scheme, which the code set does not have, and the campaign refuses them. You should get the table above within the margin of ties: failure@20 0.129, gain +0.062 [+0.018, +0.108].
+
+Before that, check the commands with the smoke test of [`fixtures/evaluation/tagged/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/evaluation/tagged), which runs in seconds with the offline embedder.
 
 ## What must a report carry?
 
