@@ -20,11 +20,10 @@ pages/
 crc: 3f9a1c02             # fingerprint of the page text, written by the command
 sections:                  # per-section metadata, keyed by section path
   retry-policy/backoff:
-    retrieval:
-      context: The backoff settings of the Cedar deployment runbook, which ...
+    context: The backoff settings of the Cedar deployment runbook, which ...
 ```
 
-Values that a model derives go under the key `retrieval`, which says what they are for. They never mix with tags that people wrote. The command never commits: review the diff before you do.
+The context goes under the key `context` of each section, so the projection reads `context: $.context`. A context that an earlier version wrote under `retrieval.context` moves to `context` on the next run, with no model call. Values that a model derives never mix with tags that people wrote. The command never commits: review the diff before you do.
 ## What do you need?
 - `pip install "duckdb-vectors[anthropic]"`, or the extra of the provider that you choose in step 1: `bedrock`, `anthropic` or `openai`. A local model needs the `openai` extra and an `openai_base_url`.
 - The credentials of that provider. Pages are sent to the model. If they are private, check that the provider and its region fit your obligations.
@@ -60,7 +59,7 @@ The context is a tag like any other. Index it in the embedding and in the keywor
 ```yaml
 tags:
   fields:
-    - "context: $.retrieval.context"
+    - "context: $.context"
   bm25: true
 ```
 
@@ -83,11 +82,10 @@ reports/
 crc: 333db27a              # CRC32 of the bytes of the PDF file
 pages:                     # per-page metadata, keyed by the 1-based page number
   1:
-    retrieval:
-      context: The opening page of the Beacon annual report 2024, which ...
+    context: The opening page of the Beacon annual report 2024, which ...
 ```
 
-__Contexts.__ `annotate` writes one context per page under `pages.<n>.retrieval.context`. The model reads the text of the whole document, cached as a prompt prefix, and the page to situate, so a page cut from a 300-page report still names its company and period. A page with no text gets no context. `--max-document-chars` bounds the document the same way as for Markdown. `--from-pack` applies a pack to PDF files with the same page keys, and refuses a page that the PDF does not have.
+__Contexts.__ `annotate` writes one context per page under `pages.<n>.context`. The model reads the text of the whole document, cached as a prompt prefix, and the page to situate, so a page cut from a 300-page report still names its company and period. A page with no text gets no context. `--max-document-chars` bounds the document the same way as for Markdown. `--from-pack` applies a pack to PDF files with the same page keys, and refuses a page that the PDF does not have.
 __Text and OCR.__ The command reads pages through the same code as the indexer: the embedded text layer, or a local OCR for a scanned page. The OCR therefore runs again at annotation time on scanned pages, on top of the run at indexing time. A cached answer saves the model calls on a second run, and it does not save the OCR.
 __Tags.__ The document information that the PDF declares (`title`, `author`, `subject`, `keywords`) stays native, and wins over a sidematter key on a collision, as for front matter.
 ## How to keep tags fresh?

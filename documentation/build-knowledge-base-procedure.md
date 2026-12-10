@@ -102,12 +102,12 @@ For example:
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
     --prefix-field "product: $.product.name" \
     --prefix-field "audience: $.audience[*]" \
-    --prefix-field "context: $.retrieval.context" \
+    --prefix-field "context: $.context" \
     --suffix-field "notes: $.notes" \
     --bm25
 ```
 
-The path `$.audience[*]` takes every item of a list, `$.retrieval.context` takes the section context written by `duckdb-vectors annotate`, and `$.notes` the footnotes that each section calls. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
+The path `$.audience[*]` takes every item of a list, `$.context` takes the section context written by `duckdb-vectors annotate`, and `$.notes` the footnotes that each section calls. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
 
 ## Step 5: check the knowledge base
 

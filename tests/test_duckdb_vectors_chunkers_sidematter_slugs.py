@@ -80,19 +80,17 @@ def test_sidematter_section_tag_reaches_the_dotted_heading():
     chunks = _chunk_page()
     by_path = {c.metadata["section_path"]: c.metadata for c in chunks}
     assert (
-        by_path["slug-variants/how-are-skills-loaded-skills/skill.md-only"][
-            "retrieval"
-        ]["context"]
+        by_path["slug-variants/how-are-skills-loaded-skills/skill.md-only"]["context"]
         == "Qzxwv context for SKILL.md and progressive loading."
     )
-    assert by_path["slug-variants/duckdbs3-design"]["retrieval"]["context"] == (
+    assert by_path["slug-variants/duckdbs3-design"]["context"] == (
         "Context for the DuckDB and S3 design."
     )
-    assert by_path["slug-variants/destroyretain"]["retrieval"]["context"] == (
+    assert by_path["slug-variants/destroyretain"]["context"] == (
         "Context for the destroy or retain policy."
     )
     assert (
-        by_path["slug-variants/destroyretain/settings.yaml"]["retrieval"]["context"]
+        by_path["slug-variants/destroyretain/settings.yaml"]["context"]
         == "Context for the settings.yaml file."
     )
     assert all("sections" not in c.metadata for c in chunks)
@@ -123,7 +121,7 @@ def test_normalized_section_tag_is_embedded_and_matched_by_keyword_search(tmp_pa
         settings=Settings(
             db_path=str(tmp_path / "idx.duckdb"),
             backend="hashing",
-            prefix_fields=["context: $.retrieval.context"],
+            prefix_fields=["context: $.context"],
             bm25=True,
         )
     )
@@ -133,7 +131,7 @@ def test_normalized_section_tag_is_embedded_and_matched_by_keyword_search(tmp_pa
         skill = next(
             c for c in chunks if c.metadata["section_path"].endswith("skill.md-only")
         )
-        assert skill.metadata["retrieval"]["context"].startswith("Qzxwv")
+        assert skill.metadata["context"].startswith("Qzxwv")
         tags = store._con.execute(
             "SELECT tags FROM chunks WHERE chunk_id = ?", [skill.chunk_id]
         ).fetchone()[0]

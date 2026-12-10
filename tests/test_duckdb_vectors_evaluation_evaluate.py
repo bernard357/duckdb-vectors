@@ -37,7 +37,7 @@ class _CountingEmbedder:
 
 
 CONTEXT = kb_evaluate.Scenario(
-    name="context", prefix_fields=["context: $.retrieval.context"], bm25=True
+    name="context", prefix_fields=["context: $.context"], bm25=True
 )
 FREE = kb_evaluate.Scenario(
     name="free",

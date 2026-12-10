@@ -21,7 +21,7 @@ embeddings:
 prefix:                         # embedded before the chunk text
   fields:
     - "breadcrumbs: $.breadcrumbs"
-    - "context: $.retrieval.context"
+    - "context: $.context"
 suffix:                         # embedded after the chunk text
   fields:
     - "notes: $.notes"
@@ -40,6 +40,18 @@ skos:
   scheme: .skos.ttl             # SKOS concept scheme, proposed by assess-skos
 topics:
   scheme: .topics.yaml          # topic vocabulary, proposed by assess-topics
+prompts:
+  generate-section-context: |   # or the path of a file, such as prompts/context.md
+    <document>
+    {document}
+    </document>
+
+    Situate this section within the page in one sentence of at most 20 words,
+    in the language of the page. Answer with the sentence only.
+
+    <chunk>
+    {chunk}
+    </chunk>
 batch:
   bedrock_bucket: ${BATCH_BUCKET}
   bedrock_role_arn: ${BATCH_ROLE_ARN}
@@ -70,12 +82,14 @@ batch:
 | `annotation.max_document_chars` | integer | none | none | `--max-document-chars` |
 | `skos.scheme` | Turtle file | `.skos.ttl` in `pages`, when it exists | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
 | `topics.scheme` | YAML file | `.topics.yaml` in `pages`, when it exists | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
+| `prompts.generate-section-context` | prompt text or file | Anthropic's Contextual Retrieval prompt | none | none |
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
 `chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
+`prompts` holds one key per prompt that a knowledge base tunes; a prompt left out runs its packaged version. `prompts.generate-section-context` writes the context of each Markdown section and each PDF page for `annotate`. Its value is the text of the prompt when it holds `{chunk}`, otherwise the path of a file, relative to the manifest. The text is the user message, with `{document}` placed before `{chunk}`: the page is sent once as a cached prefix, up to the end of the paragraph that holds `{document}`. A file that starts with a front matter and has `## System` and `## User` sections, like the packaged prompts, also sets the system message. A missing file, a missing or misplaced placeholder, or an unknown key under `prompts` fails with the key path. `init` writes the full default prompt, so you can shorten it in place. The [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) explains when and how.
 `embeddings.models_folder` and `embeddings.offline` let a knowledge base run with no network: the [embedders reference](embedders-reference#offline-use) explains both.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.

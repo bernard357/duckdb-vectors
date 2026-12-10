@@ -87,16 +87,15 @@ Front matter describes a whole page, so its tags are the same for every chunk of
 title: Deployment runbook
 sections:
   deployment-runbook/rollback:
-    retrieval:
-      context: How to roll back a failed Cedar release, after the canary step.
+    context: How to roll back a failed Cedar release, after the canary step.
 ---
 ```
 
-The chunker merges each entry into the chunks of that section, so `$.retrieval.context` is a tag like any other:
+The chunker merges each entry into the chunks of that section, so `$.context` is a tag like any other:
 
 ```shell
 $ duckdb-vectors index ./docs --recursive \
-    --prefix-field "context: $.retrieval.context" --bm25
+    --prefix-field "context: $.context" --bm25
 ```
 
 A key is matched to a section after both are reduced to their letters and digits: `skill-md-only` finds `skill.md-only`, `duckdb-s3` finds `duckdbs3`, and `destroy-retain` finds `destroyretain`. This lets the sidematter producer keep its dashed spelling and the chunker keep its own slugs, without rewriting either. When both spellings are present, the exact key wins. A key that still matches no section is reported once per document, with a count of such keys, so a renamed heading does not fail silently.
@@ -115,8 +114,7 @@ retrieval:
   product: Cedar
 sections:
   deployment-runbook/rollback:
-    retrieval:
-      context: How to roll back a failed Cedar release, after the canary step.
+    context: How to roll back a failed Cedar release, after the canary step.
 ```
 
 The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every field expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
@@ -138,7 +136,7 @@ These keys mean something to the chunkers and the scripts; use them for nothing 
 | --- | --- | --- |
 | `sections` | Front matter or sidematter of a Markdown page | Metadata for the chunks of one section, keyed by `section_path`. Never copied into chunk metadata as such. |
 | `pages` | Sidematter of a PDF file | Metadata for the chunks of one page, keyed by the 1-based page number. |
-| `retrieval` | Front matter or sidematter | Values derived by a model or a script for retrieval, such as `retrieval.context`. They stay apart from the tags that people wrote. |
+| `retrieval` | Front matter or sidematter | Values derived by a model or a script, such as a product; contexts sit at `context`. They stay apart from the tags that people wrote. |
 | `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
 | `document.title` | Added by the Markdown and PDF chunkers | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. |
 | `document.path` | Added by every chunker | The path of the file relative to the indexed folder, without extension, with its separators. |

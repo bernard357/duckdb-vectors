@@ -1,13 +1,10 @@
 pages:
   1:
-    retrieval:
-      context: Context about Beacon Annual Report
+    context: Context about Beacon Annual Report
   2:
-    retrieval:
-      context: Context about Revenue grew twelve
+    context: Context about Revenue grew twelve
   3:
-    retrieval:
-      context: 'Context about Support plans: the'
+    context: 'Context about Support plans: the'
 crc: 333db27a
 retrieval:
   product: Cedar

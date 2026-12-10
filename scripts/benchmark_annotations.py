@@ -42,7 +42,7 @@ FIELDS = {
     "title": ["title: $.document.title"],
     "breadcrumbs": ["breadcrumbs: $.breadcrumbs"],
     "notes": ["notes: $.notes"],
-    "context": ["context: $.retrieval.context"],
+    "context": ["context: $.context"],
     "topics": ["topics: $.topics[*]"],
     "skos-labels": ["concepts: $.skos.labels[*]"],
     "skos-broader": ["broader: $.skos.broader[*]"],

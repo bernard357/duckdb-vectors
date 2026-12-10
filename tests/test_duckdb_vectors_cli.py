@@ -171,11 +171,34 @@ def test_init_writes_a_manifest_and_refuses_a_second_run(tmp_path):
 def test_init_prefills_the_tags_found_in_sidematter_files(tmp_path):
     (tmp_path / "a.md").write_text("# A\n")
     (tmp_path / "a.md.sidematter.yaml").write_text(
-        "sections:\n  a:\n    retrieval:\n      context: about a\n"
+        "sections:\n  a:\n    context: about a\n"
     )
     assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
     text = (tmp_path / ".duckdb-vectors.yaml").read_text()
-    assert '- "context: $.retrieval.context"' in text
+    assert '- "context: $.context"' in text
+
+
+@pytest.mark.parametrize(
+    "entry", ["context: about a", "retrieval:\n      context: about a"]
+)
+def test_init_proposes_the_context_key_for_new_and_legacy_files(tmp_path, entry):
+    (tmp_path / "a.md").write_text("# A\n")
+    (tmp_path / "a.md.sidematter.yaml").write_text(f"sections:\n  a:\n    {entry}\n")
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
+    text = (tmp_path / ".duckdb-vectors.yaml").read_text()
+    assert '- "context: $.context"' in text and "retrieval.context" not in text
+
+
+def test_init_writes_the_full_default_prompt(tmp_path):
+    from duckdb_vectors.generation import load_prompt
+    from duckdb_vectors.manifest import load_manifest
+
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
+    written = tmp_path / ".duckdb-vectors.yaml"
+    text = written.read_text()
+    assert "\nprompts:\n  generate-section-context: |\n" in text
+    value = load_manifest(written, env={}).prompts.generate_section_context
+    assert value.strip() == load_prompt("contextual-header").user
 
 
 def test_config_reports_the_origin_of_each_value_and_the_active_provider(

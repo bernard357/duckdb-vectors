@@ -59,7 +59,7 @@ Open `~/.config/opencode/opencode.json` and add an entry under `mcp.servers`, ne
         "cwd": "/Users/you/.config/opencode/knowledge",
         "pool": true,
         "environment": {
-          "DUCKDB_VECTORS_PREFIX_FIELDS": "context: $.retrieval.context",
+          "DUCKDB_VECTORS_PREFIX_FIELDS": "context: $.context",
           "DUCKDB_VECTORS_BM25": "true"
         }
       }
@@ -74,7 +74,7 @@ A few things to get right:
 
 - __Use `mcp.servers`.__ OpenCode v2 reads server names under `mcp.servers`, not directly under `mcp`, and not under the `mcpServers` key that Kilo Code and Kiro use. A snippet copied from another client will not register. OpenCode's [MCP documentation](https://opencode.ai/docs/mcp-servers/) owns the full list of fields.
 - __Set `cwd` and `pool` to run one server.__ OpenCode connects each open project directory to every MCP server on its own. Without pooling, three open directories gave three `duckdb-vectors` processes on the same database file. `pool: true` shares one connection, but only for a local server with a fixed `cwd`; without it, the OpenCode log says `mcp pool ignored: local server has no fixed cwd, so each directory runs its own`. With both fields set, three directories shared one process.
-- __Environment values are literal.__ OpenCode expands `{env:NAME}` in these strings but not shell expressions such as `$NAME`, so the JSONPath `$.retrieval.context` reaches the server unchanged.
+- __Environment values are literal.__ OpenCode expands `{env:NAME}` in these strings but not shell expressions such as `$NAME`, so the JSONPath `$.context` reaches the server unchanged.
 - __Global or project scope.__ The global file serves every session, which suits a personal library. To scope a knowledge base to one repository instead, put the same entry in that repository's `opencode.json`; a project config replaces a global server of the same name entirely.
 - __From the command line instead__, `opencode mcp add engineering-brain --global --env NAME=value -- uvx duckdb-vectors mcp ...` writes the entry. Add `cwd` and `pool` by hand afterwards.
 - __`uvx` on PATH.__ The config assumes `uvx` is on the PATH OpenCode inherits. If the server fails to start, set the first `command` element to the absolute path (`which uvx`).

@@ -46,7 +46,7 @@ Then score the baseline and the section tags with each embedding model, and prin
 $ for model in minishlab/potion-multilingual-128M \
       BAAI/bge-small-en-v1.5; do
     make kb-evaluate KB=tmp/kb/anthropic/pages WORK=tmp/kb/anthropic \
-      TAGS='context=context: $.retrieval.context' \
+      TAGS='context=context: $.context' \
       KB_ARGS="--split all --backend fastembed:$model \
         --output tmp/kb/anthropic/results/bar-${model##*/}.json"
   done
@@ -72,7 +72,7 @@ $ .venv/bin/python -m scripts.benchmark_kb_datasets legalbench \
 $ make kb-context KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
     KB_ARGS="--from-pack fixtures/benchmarks/legalbench-contexts.json.gz"
 $ make kb-evaluate KB=tmp/kb/legalbench/pages WORK=tmp/kb/legalbench \
-    TAGS='context=context: $.retrieval.context' \
+    TAGS='context=context: $.context' \
     KB_ARGS="--backend fastembed:BAAI/bge-small-en-v1.5"
 ```
 

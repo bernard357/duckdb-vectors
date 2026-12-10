@@ -41,7 +41,7 @@ def test_annotate_writes_section_contexts_that_the_projection_reads(kb, tmp_path
     assert kb_context.apply_contexts(kb, again, target="frontmatter") == 0
     chunks = chunk_folder(kb)
     tags = project_many(
-        [c.metadata for c in chunks], parse_tag_fields(["context: $.retrieval.context"])
+        [c.metadata for c in chunks], parse_tag_fields(["context: $.context"])
     )
     assert all(t and t[0][1].startswith("Context about") for t in tags)
     for chunk in chunks:
@@ -50,12 +50,12 @@ def test_annotate_writes_section_contexts_that_the_projection_reads(kb, tmp_path
 
 def test_annotate_keeps_other_section_metadata():
     front = {
-        "sections": {"a": {"owner": "bob", "retrieval": {"context": "old", "x": 1}}}
+        "sections": {"a": {"owner": "bob", "context": "old", "retrieval": {"x": 1}}}
     }
     merged = kb_context.merge_sections(front, {"a": "new", "b": "other"})
     assert merged == {
-        "a": {"owner": "bob", "retrieval": {"x": 1, "context": "new"}},
-        "b": {"retrieval": {"context": "other"}},
+        "a": {"owner": "bob", "retrieval": {"x": 1}, "context": "new"},
+        "b": {"context": "other"},
     }
 
 
@@ -75,17 +75,19 @@ def test_annotate_window_keeps_the_opening_and_the_neighbourhood():
     assert len(text) < 900
 
 
-def test_annotate_moves_a_legacy_llm_context_to_retrieval():
+def test_annotate_replaces_a_legacy_context_under_llm_or_retrieval():
     front = {
         "sections": {
             "a": {"llm": {"context": "old"}},
             "b": {"llm": {"context": "old", "note": "kept"}},
+            "c": {"retrieval": {"context": "old", "product": "kept"}},
         }
     }
-    merged = kb_context.merge_sections(front, {"a": "new", "b": "new"})
+    merged = kb_context.merge_sections(front, {"a": "new", "b": "new", "c": "new"})
     assert merged == {
-        "a": {"retrieval": {"context": "new"}},
-        "b": {"llm": {"note": "kept"}, "retrieval": {"context": "new"}},
+        "a": {"context": "new"},
+        "b": {"llm": {"note": "kept"}, "context": "new"},
+        "c": {"retrieval": {"product": "kept"}, "context": "new"},
     }
 
 
@@ -101,7 +103,7 @@ def test_annotate_applies_a_pack_without_a_model(kb, tmp_path):
     assert json.loads((work / "context-report.json").read_text())["pages_changed"]
     tags = project_many(
         [c.metadata for c in chunk_folder(kb)],
-        parse_tag_fields(["context: $.retrieval.context"]),
+        parse_tag_fields(["context: $.context"]),
     )
     assert all(t and t[0][1].startswith("Context about") for t in tags)
     # A pack that names a section the pages do not have writes nothing.
@@ -260,7 +262,7 @@ def test_annotate_writes_one_context_per_pdf_page_in_the_sidematter(kb_pdf, tmp_
     side = read_sidematter(kb_pdf / PDF)
     assert set(side) == {"pages", "crc"}
     assert side["crc"] == file_crc(kb_pdf / PDF)
-    assert side["pages"][2]["retrieval"]["context"] == contexts[PDF]["2"]
+    assert side["pages"][2]["context"] == contexts[PDF]["2"]
     assert (kb_pdf / PDF).read_bytes() == before
     expected = (kb_pdf / "annual-report.pdf.expected.yaml").read_text("utf-8")
     expected = yaml.safe_load(expected)
@@ -271,7 +273,7 @@ def test_annotate_pdf_contexts_are_indexed_as_page_tags(kb_pdf, tmp_path):
     _run(kb_pdf, tmp_path, "one")
     chunks = chunk_folder(kb_pdf)
     tags = project_many(
-        [c.metadata for c in chunks], parse_tag_fields(["context: $.retrieval.context"])
+        [c.metadata for c in chunks], parse_tag_fields(["context: $.context"])
     )
     assert chunks and all(t and t[0][1].startswith("Context about") for t in tags)
 
@@ -403,3 +405,113 @@ def test_stale_pages_names_a_page_of_a_subfolder_with_a_slash(tmp_path):
     page.parent.mkdir()
     page.write_text("# Page\n\nNo context yet.\n", encoding="utf-8")
     assert kb_context.stale_pages(tmp_path) == ["sub/page.md"]
+
+
+def _no_model() -> Model:
+    def refuse(system, blocks, max_tokens):
+        raise AssertionError("the model was called")
+
+    return Model("fake", engine=ScriptedEngine(refuse))
+
+
+def _to_legacy(entries: dict, product: str | None = None) -> None:
+    for entry in entries.values():
+        entry["retrieval"] = {"context": entry.pop("context")}
+    if product:
+        next(iter(entries.values()))["retrieval"]["product"] = product
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_annotate_moves_legacy_contexts_without_a_model_call(kb, tmp_path, target):
+    contexts, _ = _run(kb, tmp_path, "one", target)
+    page = kb / "deploy-runbook.md"
+    if target == "sidematter":
+        side = read_sidematter(page)
+        _to_legacy(side["sections"], "x")
+        write_sidematter(page, side)
+    else:
+        text = page.read_text("utf-8")
+        sections = read_front_matter(text)["sections"]
+        _to_legacy(sections, "x")
+        page.write_text(set_front_matter_key(text, "sections", sections), "utf-8")
+    report = kb_context.annotate(
+        kb, tmp_path / "work", _no_model(), workers=2, write_to=target
+    )
+    assert report["contexts_migrated"] == 1
+    sections = read_target(page, target)["sections"]
+    first, *others = sections.values()
+    assert first["retrieval"] == {"product": "x"}
+    assert all("retrieval" not in entry for entry in others)
+    assert {p: e["context"] for p, e in sections.items()} == contexts[page.name]
+
+
+def test_annotate_moves_legacy_pdf_contexts_without_a_model_call(kb_pdf, tmp_path):
+    contexts, _ = _run(kb_pdf, tmp_path, "one")
+    side = read_sidematter(kb_pdf / PDF)
+    _to_legacy(side["pages"])
+    write_sidematter(kb_pdf / PDF, side)
+    report = kb_context.annotate(kb_pdf, tmp_path / "work", _no_model())
+    assert report["contexts_migrated"] == 1
+    pages = read_sidematter(kb_pdf / PDF)["pages"]
+    assert {str(n): e for n, e in pages.items()} == {
+        n: {"context": c} for n, c in contexts[PDF].items()
+    }
+
+
+SHORT = (
+    "Please situate this chunk in five words.\n\n"
+    "<document>\n{document}\n</document>\n\n"
+    "<chunk>\n{chunk}\n</chunk>"
+)
+
+
+def test_the_page_is_a_cached_prefix_for_any_prompt_that_puts_it_first():
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    default = kb_context.blocks_for("THE PAGE", "THE SECTION")
+    assert default[0]["text"].endswith("THE PAGE\n</document>")
+    assert default[1] == {"cachePoint": {"type": "default"}}
+    assert default[2]["text"].startswith("Here is the chunk we want to situate")
+    prompt = custom_prompt("generate-section-context", SHORT, "contextual-header")
+    blocks = kb_context.blocks_for("A\n\nB", "C", prompt)
+    assert (
+        blocks[0]["text"]
+        == "Please situate this chunk in five words.\n\n<document>\nA\n\nB\n</document>"
+    )
+    assert blocks[2]["text"] == "<chunk>\nC\n</chunk>"
+
+
+def test_annotate_with_a_custom_prompt_calls_the_model_again(kb, tmp_path):
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    model = fake_model()
+    cache = AnswerCache(tmp_path / "cache", model.usage)
+    first = kb_context.contextualize_folder(kb, model, cache, workers=2)
+    calls = model.usage.calls
+    default_text = custom_prompt(
+        "generate-section-context",
+        kb_context.load_prompt(kb_context.PROMPT).user,
+        "contextual-header",
+    )
+    again = kb_context.contextualize_folder(
+        kb, model, cache, workers=2, force=True, prompt=default_text
+    )
+    assert again == first and model.usage.calls == calls
+    short = custom_prompt("generate-section-context", SHORT, "contextual-header")
+    kb_context.contextualize_folder(
+        kb, model, cache, workers=2, force=True, prompt=short
+    )
+    assert model.usage.calls == 2 * calls
+
+
+def test_the_report_names_the_prompt_that_wrote_the_contexts(kb, tmp_path):
+    work = tmp_path / "work"
+    (kb / "short.md.txt").write_text(SHORT, encoding="utf-8")
+    (kb / ".duckdb-vectors.yaml").write_text(
+        f"pages: .\nwork: {work}\nannotation:\n  model: fake\n"
+        "prompts:\n  generate-section-context: short.md.txt\n"
+    )
+    result = runner.invoke(app, ["--manifest", str(kb), "annotate"])
+    assert result.exit_code == 0, result.output
+    report = json.loads((work / "context-report.json").read_text())
+    assert report["prompt"].startswith("generate-section-context@")

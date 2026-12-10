@@ -27,7 +27,7 @@ embeddings: local:hashing
 annotation:
   model: fake
 prefix:
-  fields: ["breadcrumbs: $.breadcrumbs", "context: $.retrieval.context"]
+  fields: ["breadcrumbs: $.breadcrumbs", "context: $.context"]
 suffix:
   fields: ["notes: $.notes"]
 bm25: true

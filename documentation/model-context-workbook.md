@@ -8,15 +8,14 @@ A language model reads each page once and writes, for every section, one or two 
 
 ## How does a section context work?
 
-`duckdb-vectors annotate` sends each page to the model of `annotation.model`, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt, and writes the answer under `retrieval.context` in the entry of each section, in the sidematter. The model runs once per page, offline. Nothing calls a model at indexing or search time.
+`duckdb-vectors annotate` sends each page to the model of `annotation.model`, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt, and writes the answer under `context` in the entry of each section, in the sidematter. The model runs once per page, offline. Nothing calls a model at indexing or search time.
 
 ```yaml
 # retry-policy.md.sidematter.yaml, excerpt
 sections:
   retry-policy/backoff:
-    retrieval:
-      context: The backoff rules of the payment gateway's retry policy, which
-        apply to card authorizations only.
+    context: The backoff rules of the payment gateway's retry policy, which
+      apply to card authorizations only.
 ```
 
 A projection puts it before the chunk text and in the keyword index:
@@ -24,7 +23,7 @@ A projection puts it before the chunk text and in the keyword index:
 ```yaml
 prefix:
   fields:
-    - "context: $.retrieval.context"
+    - "context: $.context"
 bm25: true
 ```
 
@@ -48,6 +47,29 @@ The [generation procedure](generate-contextual-tags-procedure) is the canonical 
 4. Run `annotate --check` in review: it lists the pages whose context is stale.
 
 The annotation skill, `skills/annotate-duckdb-vectors/`, runs the same steps and writes the `context.yaml` scenario for a campaign.
+
+## How do I tune the prompt?
+
+Anthropic's prompt asks for a short, succinct context, and models answer with 50 to 100 words. A small embedder handles chunks of a similar length, so the context can weigh as much as the text it situates. Write your own prompt under `prompts.generate-section-context` in the manifest, which `init` fills with the default:
+
+```yaml
+prompts:
+  generate-section-context: |
+    <document>
+    {document}
+    </document>
+
+    Situate this section within the page in one sentence of at most 20 words,
+    in the language of the page. Answer with the sentence only.
+
+    <chunk>
+    {chunk}
+    </chunk>
+```
+
+The value may also be the path of a file, relative to the manifest. Keep `{document}` before `{chunk}`, and end the paragraph that holds `{document}` before the instructions about the section: everything up to there is sent once per page as a cached prefix.
+
+Run `duckdb-vectors annotate --force` after a change. Answers are cached by prompt text, so a new prompt calls the model again and an unchanged one costs nothing. `context-report.json` in the work folder names the prompt (`contextual-header.v1`, or `generate-section-context@` and a digest of your text) and gives the `median_words` of the contexts: compare it before and after, then rebuild the index and evaluate both on your questions.
 
 ## What gain can you expect?
 
@@ -77,7 +99,7 @@ The [background workbook](tagged-retrieval-background-workbook#what-does-tagging
 
 ## What are the limits?
 
-- __Language.__ The prompt is Anthropic's, kept word for word, and does not set a language. On non-English pages, check that the contexts are in the language of the page before you index them.
+- __Language.__ The default prompt is Anthropic's, kept word for word, and does not set a language. On non-English pages, check that the contexts are in the language of the page, or ask for it in your own prompt.
 - __Window.__ A page longer than `--max-document-chars` is sent as its opening and the section's neighbours, so a context may miss what the rest of the page says.
 - __Embedder.__ The static default model gains least: it averages token vectors, so a 50-word context moves its embedding less than a transformer's.
 - __Privacy.__ Every page goes to the provider. Keep private pages with a provider and a region where you are allowed to send them.

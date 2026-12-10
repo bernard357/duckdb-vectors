@@ -12,7 +12,7 @@ embeddings:
   bedrock_profile: ${AWS_PROFILE:-default}
 prefix:
   fields:
-    - "context: $.retrieval.context"
+    - "context: $.context"
     - "product: $.product.name"
 suffix:
   fields:

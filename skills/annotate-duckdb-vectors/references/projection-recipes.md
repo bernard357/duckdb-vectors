@@ -13,7 +13,7 @@ defines the syntax; these are the forms that work.
 | Path | `path: $.document.path` | prefix |
 | Breadcrumbs | `breadcrumbs: $.breadcrumbs` | prefix |
 | Notes | `notes: $.notes` | suffix |
-| Section context | `context: $.retrieval.context` | prefix |
+| Section context | `context: $.context` | prefix |
 | Topics | `topics: $.topics[*]` | prefix |
 | SKOS labels | `concepts: $.skos.labels[*]` | prefix |
 | SKOS hierarchy | `broader: $.skos.broader[*]`, `narrower: $.skos.narrower[*]` | suffix |
@@ -27,7 +27,7 @@ embeds the JSON list, brackets and quotes included.
 prefix:
   fields:
     - "breadcrumbs: $.breadcrumbs"
-    - "context: $.retrieval.context"
+    - "context: $.context"
 suffix:
   fields:
     - "notes: $.notes"

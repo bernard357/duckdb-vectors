@@ -37,7 +37,7 @@ reference questions + frozen split
 | --- | --- |
 | Breadcrumbs | `breadcrumbs` |
 | Notes | `notes` |
-| Section context | `retrieval.context` |
+| Section context | `context` |
 | Topics | `topics` (labels, not ids) |
 | SKOS concepts | `skos.subject`, resolved by `index` into `skos.labels`, `skos.broader`, `skos.narrower`, `skos.related` |
 

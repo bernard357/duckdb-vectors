@@ -2,27 +2,27 @@
 
 This is Anthropic's Contextual Retrieval moved upstream: a language model reads
 each page once and writes, for each of its sections, the short context that
-situates the section within the page. The prompt is Anthropic's, word for word.
-The contexts are stored in the sidematter file next to the page
+situates the section within the page. The prompt is Anthropic's, word for word,
+unless ``prompts.generate-section-context`` of the manifest replaces it. The
+contexts are stored in the sidematter file next to the page
 (``page.md.sidematter.yaml``), or with ``write_to="frontmatter"`` in the page's
 own front matter, under the reserved ``sections`` mapping keyed by
 ``section_path``::
 
     sections:
       setup/retries:
-        retrieval:
-          context: The retry settings of the Cedar deployment runbook ...
+        context: The retry settings of the Cedar deployment runbook ...
 
 The Markdown chunker merges each entry into that section's chunks, so the
 context is indexed like any other attribute, with ``prefix.fields`` or
-``suffix.fields`` of the manifest. No model runs at chunking or indexing time.
-The page is sent once as a cached prompt prefix and then read from the cache for
-its other sections. Answers are
-cached on disk by content, so a re-run costs nothing and an edited page costs
-one page.
+``suffix.fields`` of the manifest, such as ``context: $.context``. No model runs
+at chunking or indexing time. The page is sent once as a cached prompt prefix
+and then read from the cache for its other sections. Answers are cached on disk
+by content and prompt, so a re-run costs nothing and an edited page costs one
+page.
 
 A PDF file is read through ``PdfChunker``, text layer or local OCR, and gets one
-context per page under ``pages.<n>.retrieval.context`` of its sidematter file,
+context per page under ``pages.<n>.context`` of its sidematter file,
 keyed by the 1-based page number. A PDF has no front matter, so its contexts go
 to the sidematter even with ``write_to="frontmatter"``. Its ``crc`` is the CRC32
 of the file bytes. The PDF itself is never modified.
@@ -34,6 +34,10 @@ section and PDF page when a SKOS scheme is in use (see
 :mod:`duckdb_vectors.annotation.skos`), and the topics of every section and PDF
 page when a topic vocabulary is in use (see
 :mod:`duckdb_vectors.annotation.topics`).
+
+A context written by an earlier version under ``retrieval.context`` (or
+``llm.context``) is moved to ``context`` by any run that writes, with no model
+call.
 
 The commands rewrite the ``sections``, ``pages`` and ``crc`` keys of the file
 they write to and nothing else; they never commit.
@@ -73,23 +77,86 @@ from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries
 from duckdb_vectors.evaluation.support import write_json
-from duckdb_vectors.generation import AnswerCache, Model, load_prompt
+from duckdb_vectors.generation import AnswerCache, Model, Prompt, load_prompt
 from duckdb_vectors.skos import Scheme
 
 PROMPT = "contextual-header"
+# Key of the context in a ``sections`` or ``pages`` entry, as ``$.context``.
 FIELD = "context"
-_SPLIT = "Here is the chunk we want to situate"
+LEGACY_KEYS = (NAMESPACE, LEGACY_NAMESPACE)
 
 
-def blocks_for(document: str, section: str) -> list[dict]:
-    """The user message: the page (a cacheable prefix), then the section."""
-    text = load_prompt(PROMPT).render(document=document, chunk=section)
-    head, marker, tail = text.partition(_SPLIT)
+def blocks_for(document: str, section: str, prompt: Prompt | None = None) -> list[dict]:
+    """The user message: the page (a cacheable prefix), then the section.
+
+    The prompt is cut after the paragraph that holds ``{document}``, so any
+    prompt that places the page first sends it as a cached prefix. A prompt
+    with nothing after that paragraph is sent as one block.
+    """
+    prompt = prompt or load_prompt(PROMPT)
+    values = {"document": document, "chunk": section}
+    start = prompt.user.index("{document}")
+    end = prompt.user.find("\n\n", start)
+    if end < 0:
+        return [{"text": prompt.render(**values)}]
+    head = prompt.model_copy(update={"user": prompt.user[:end]})
+    tail = prompt.model_copy(update={"user": prompt.user[end:].lstrip("\n")})
     return [
-        {"text": head.rstrip()},
+        {"text": head.render(**values).rstrip()},
         {"cachePoint": {"type": "default"}},
-        {"text": marker + tail},
+        {"text": tail.render(**values)},
     ]
+
+
+def entry_context(entry: Any) -> str | None:
+    """The context of a ``sections`` or ``pages`` entry, at its new or legacy key."""
+    if not isinstance(entry, dict):
+        return None
+    if entry.get(FIELD):
+        return str(entry[FIELD])
+    for key in LEGACY_KEYS:
+        block = entry.get(key)
+        if isinstance(block, dict) and block.get(FIELD):
+            return str(block[FIELD])
+    return None
+
+
+def without_legacy(entry: dict) -> dict:
+    """``entry`` without a context under a legacy key, and that key once empty."""
+    entry = dict(entry)
+    for key in LEGACY_KEYS:
+        if not isinstance(entry.get(key), dict):
+            continue
+        block = dict(entry[key])
+        block.pop(FIELD, None)
+        if block:
+            entry[key] = block
+        else:
+            entry.pop(key)
+    return entry
+
+
+def has_legacy(entries: Any) -> bool:
+    """Whether one of ``entries`` holds a context under a legacy key."""
+    if not isinstance(entries, dict):
+        return False
+    return any(
+        isinstance(entry, dict) and without_legacy(entry) != entry
+        for entry in entries.values()
+    )
+
+
+def migrated(entries: dict) -> dict:
+    """``entries`` with every legacy context moved to ``context``."""
+    result = {}
+    for path, entry in entries.items():
+        if isinstance(entry, dict):
+            context = entry_context(entry)
+            entry = without_legacy(entry)
+            if context and not entry.get(FIELD):
+                entry[FIELD] = context
+        result[path] = entry
+    return result
 
 
 def page_sections(chunker: MarkdownChunker, text: str) -> dict[str, str]:
@@ -122,6 +189,7 @@ def contexts_for_units(
     cache: AnswerCache,
     max_document_chars: int | None = None,
     document: str | None = None,
+    prompt: Prompt | None = None,
 ) -> dict[str, str]:
     """The context of every unit (a section, or a PDF page), cached by content.
 
@@ -129,8 +197,9 @@ def contexts_for_units(
     ``document``, or the units joined when it is not given; with
     ``max_document_chars``, a longer one is replaced, for each
     unit, by its opening and the unit's neighbourhood (see :func:`window`).
+    ``prompt`` replaces the packaged prompt.
     """
-    prompt = load_prompt(PROMPT)
+    prompt = prompt or load_prompt(PROMPT)
     full = document if document is not None else "\n\n".join(units.values()).strip()
     ordered = list(units.values())
     result: dict[str, str] = {}
@@ -138,11 +207,11 @@ def contexts_for_units(
         document = full
         if max_document_chars and len(full) > max_document_chars:
             document = window(full, ordered, index, max_document_chars)
-        key = cache.key(prompt.name, prompt.version, model.model_id, document, unit)
+        key = cache.key(*prompt.cache_parts(), model.model_id, document, unit)
         answer = cache.get(key)
         if answer is None:
             try:
-                text = model(prompt.system, blocks_for(document, unit), 300)
+                text = model(prompt.system, blocks_for(document, unit, prompt), 300)
             except Deferred:
                 continue  # queued for a batch job; the page stays incomplete
             answer = cache.put(key, text)
@@ -156,6 +225,7 @@ def contexts_for_page(
     model: Model,
     cache: AnswerCache,
     max_document_chars: int | None = None,
+    prompt: Prompt | None = None,
 ) -> dict[str, str]:
     """The context of every section of one page, cached by content.
 
@@ -165,7 +235,7 @@ def contexts_for_page(
     _, body = split_front_matter(text)
     sections = page_sections(chunker, text)
     return contexts_for_units(
-        sections, model, cache, max_document_chars, document=body.strip()
+        sections, model, cache, max_document_chars, body.strip(), prompt
     )
 
 
@@ -175,6 +245,7 @@ def contexts_for_pdf(
     cache: AnswerCache,
     max_document_chars: int | None = None,
     chunking: dict | None = None,
+    prompt: Prompt | None = None,
 ) -> dict[str, str]:
     """The context of every page of a PDF, keyed by its 1-based page number.
 
@@ -186,19 +257,19 @@ def contexts_for_pdf(
         for number, text in pdf_page_texts(path, chunking).items()
         if text.strip()
     }
-    return contexts_for_units(texts, model, cache, max_document_chars)
+    return contexts_for_units(texts, model, cache, max_document_chars, None, prompt)
 
 
 def merge_sections(
     front: dict, contexts: dict[str, str], key: str = "sections"
 ) -> dict:
-    """The ``sections`` mapping with ``retrieval.context`` per section.
+    """The ``sections`` mapping with a ``context`` per section.
 
     ``key`` is ``pages`` for a PDF, whose entries are keyed by page number.
 
     Other keys of existing entries are kept; contexts of sections that no
-    longer exist are dropped. A context left under the legacy ``llm`` key is
-    removed, and so is that key once empty.
+    longer exist are dropped. A context left under a legacy key
+    (``retrieval`` or ``llm``) is removed, and so is that key once empty.
     """
     existing = front.get(key)
     merged: dict = {}
@@ -206,22 +277,12 @@ def merge_sections(
         for path, entry in existing.items():
             if not isinstance(entry, dict):
                 continue
-            entry = dict(entry)
-            for key in (NAMESPACE, LEGACY_NAMESPACE):
-                if not isinstance(entry.get(key), dict):
-                    continue
-                block = dict(entry[key])
-                block.pop(FIELD, None)
-                if block:
-                    entry[key] = block
-                else:
-                    entry.pop(key)
+            entry = without_legacy(entry)
+            entry.pop(FIELD, None)
             if entry:
                 merged[str(path)] = entry
     for path, context in contexts.items():
-        entry = dict(merged.get(path, {}))
-        entry[NAMESPACE] = {**dict(entry.get(NAMESPACE) or {}), FIELD: context}
-        merged[path] = entry
+        merged[path] = {**merged.get(path, {}), FIELD: context}
     return merged
 
 
@@ -241,6 +302,7 @@ def contextualize_folder(
     target: str = "sidematter",
     exclude: tuple[Path, ...] = (),
     chunking: dict | None = None,
+    prompt: Prompt | None = None,
 ) -> dict[str, dict[str, str]]:
     """``{document: {section_path or page: context}}`` for the folder.
 
@@ -258,13 +320,17 @@ def contextualize_folder(
         if is_pdf(path):
             if not force and pdf_is_up_to_date(path):
                 return None
-            return contexts_for_pdf(path, model, cache, max_document_chars, chunking)
+            return contexts_for_pdf(
+                path, model, cache, max_document_chars, chunking, prompt
+            )
         text = path.read_text(encoding="utf-8")
         chunker = markdown_chunker(chunking)
         try:
             if not force and page_is_current(path, text, chunker, target):
                 return None
-            return contexts_for_page(text, chunker, model, cache, max_document_chars)
+            return contexts_for_page(
+                text, chunker, model, cache, max_document_chars, prompt
+            )
         finally:
             chunker.end_indexing()
 
@@ -293,7 +359,7 @@ def pdf_is_up_to_date(path: Path) -> bool:
     meta = read_target(path, "sidematter")
     entries = page_entries(meta.get("pages"), str(path))
     complete = all(
-        isinstance(entry.get(NAMESPACE), dict) and entry[NAMESPACE].get(FIELD)
+        entry_context(entry)
         for entry in (entries.get(n, {}) for n in range(1, pdf_page_count(path) + 1))
     )
     return pdf_is_current(path, complete, str(meta.get(CRC_KEY, "")))
@@ -323,12 +389,9 @@ def has_all_contexts(
     sections = meta.get("sections")
     if not isinstance(sections, dict):
         return False
-    for path in page_sections(chunker, text):
-        entry = sections.get(path)
-        block = entry.get(NAMESPACE) if isinstance(entry, dict) else None
-        if not isinstance(block, dict) or not block.get(FIELD):
-            return False
-    return True
+    return all(
+        entry_context(sections.get(path)) for path in page_sections(chunker, text)
+    )
 
 
 def stale_pages(
@@ -393,6 +456,40 @@ def apply_contexts(
     return changed
 
 
+def migrate_contexts(
+    folder: Path, target: str = "sidematter", exclude: tuple[Path, ...] = ()
+) -> int:
+    """Move every legacy context of ``folder`` to ``context``, with no model call.
+
+    The contexts are read from ``target``, the sidematter for a PDF. Returns
+    the files changed.
+    """
+    changed = 0
+    for path in legacy_documents(folder, target, exclude):
+        if target_for(path, target) == "sidematter":
+            key = "pages" if is_pdf(path) else "sections"
+            entries = read_target(path, "sidematter")[key]
+            changed += write_sidematter(path, {key: migrated(entries)})
+            continue
+        text = path.read_text(encoding="utf-8")
+        sections = migrated(read_front_matter(text)["sections"])
+        path.write_text(set_front_matter_key(text, "sections", sections), "utf-8")
+        changed += 1
+    return changed
+
+
+def legacy_documents(
+    folder: Path, target: str = "sidematter", exclude: tuple[Path, ...] = ()
+) -> list[Path]:
+    """The documents of ``folder`` that hold a context under a legacy key."""
+    found = []
+    for path in documents(folder, exclude):
+        key = "pages" if is_pdf(path) else "sections"
+        if has_legacy(read_target(path, target_for(path, target)).get(key)):
+            found.append(path)
+    return found
+
+
 def load_pack(path: Path) -> dict:
     """Read a context pack: a ``contexts.json`` from an earlier run, maybe gzipped."""
     raw = path.read_bytes()
@@ -445,7 +542,7 @@ def apply_pack(
         report["pages_changed"] = apply_contexts(
             folder, contexts, stamp=False, target=target
         )
-        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
+        report.update(apply_derived(folder, chunking, exclude, scheme, topics, target))
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -457,13 +554,18 @@ def apply_derived(
     exclude: tuple[Path, ...] = (),
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
+    target: str = "sidematter",
 ) -> dict:
     """Write the annotations that need no model; returns the pages changed.
 
-    The breadcrumbs and notes of every section, its concept subjects when there
-    is a scheme, and its topics when there is a topic list.
+    Legacy contexts in ``target`` move to ``context``. Then the breadcrumbs and
+    notes of every section, its concept subjects when there is a scheme, and its
+    topics when there is a topic list.
     """
-    report = {"attributes_changed": apply_attributes(folder, chunking, exclude)}
+    report = {
+        "contexts_migrated": migrate_contexts(folder, target, exclude),
+        "attributes_changed": apply_attributes(folder, chunking, exclude),
+    }
     if scheme is not None:
         report["subjects_changed"] = apply_subjects(folder, scheme, chunking, exclude)
     if topics is not None:
@@ -477,9 +579,17 @@ def stale_derived(
     exclude: tuple[Path, ...] = (),
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
+    target: str = "sidematter",
 ) -> list[str]:
-    """The pages whose model-free annotations are out of date."""
+    """The pages whose model-free annotations are out of date.
+
+    A page with a context under a legacy key in ``target`` is out of date.
+    """
     stale = set(stale_attributes(folder, chunking, exclude))
+    stale |= {
+        path.relative_to(folder).as_posix()
+        for path in legacy_documents(folder, target, exclude)
+    }
     if scheme is not None:
         stale |= set(stale_subjects(folder, scheme, chunking, exclude))
     if topics is not None:
@@ -495,6 +605,7 @@ def annotate_derived(
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
     dry_run: bool = False,
+    target: str = "sidematter",
 ) -> dict:
     """Refresh only the annotations that need no model; returns a report.
 
@@ -504,10 +615,10 @@ def annotate_derived(
     report: dict = {"model": None, "contexts": "skipped"}
     if dry_run:
         report["would_change"] = stale_derived(
-            folder, chunking, exclude, scheme, topics
+            folder, chunking, exclude, scheme, topics, target
         )
     else:
-        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
+        report.update(apply_derived(folder, chunking, exclude, scheme, topics, target))
         write_json(work / "context-report.json", report)
     return report
 
@@ -525,13 +636,15 @@ def annotate(
     chunking: dict | None = None,
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
+    prompt: Prompt | None = None,
 ) -> dict:
     """Write the contexts of every document of ``folder``; returns a report.
 
     The contexts go to ``work/contexts.json`` and, unless ``dry_run``, into the
-    pages. With a batch queue on ``model``, a document whose requests are still
-    deferred makes the run incomplete, and :class:`Deferred` is raised before
-    anything is written into the pages.
+    pages. ``prompt`` replaces the packaged prompt. With a batch queue on
+    ``model``, a document whose requests are still deferred makes the run
+    incomplete, and :class:`Deferred` is raised before anything is written into
+    the pages.
     """
     cache = AnswerCache(work / "cache" / "context", model.usage)
     contexts = contextualize_folder(
@@ -544,6 +657,7 @@ def annotate(
         write_to,
         exclude,
         chunking,
+        prompt,
     )
     if model.batch is not None and model.batch.deferred:
         raise Deferred("annotate")
@@ -551,7 +665,7 @@ def annotate(
         len(text.split()) for page in contexts.values() for text in page.values()
     )
     report: dict = {
-        "prompt": f"{PROMPT}.v{load_prompt(PROMPT).version}",
+        "prompt": (prompt or load_prompt(PROMPT)).label,
         "model": model.spec,
         "pages": len(contexts),
         "sections": len(sizes),
@@ -562,6 +676,8 @@ def annotate(
     write_json(work / "contexts.json", {**report, "contexts": contexts})
     if not dry_run:
         report["pages_changed"] = apply_contexts(folder, contexts, target=write_to)
-        report.update(apply_derived(folder, chunking, exclude, scheme, topics))
+        report.update(
+            apply_derived(folder, chunking, exclude, scheme, topics, write_to)
+        )
     write_json(work / "context-report.json", report)
     return report

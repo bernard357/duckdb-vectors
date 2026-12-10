@@ -4,5 +4,5 @@
 version: 1
 prefix:
   fields:
-    - "context: $.retrieval.context"
+    - "context: $.context"
 bm25: true

@@ -22,6 +22,7 @@ import yaml
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     PrivateAttr,
     ValidationError,
     field_validator,
@@ -183,6 +184,58 @@ class TopicsConfig(_Strict):
     scheme: str | None = None
 
 
+class PromptsConfig(_Strict):
+    """The ``prompts`` section: one key per prompt that a knowledge base tunes.
+
+    A value is the text of the prompt or the path of a file that holds it,
+    relative to the manifest. A prompt that is not set runs its packaged
+    version. The keys name a task and its unit, in kebab case.
+    """
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    generate_section_context: str | None = Field(
+        default=None,
+        alias="generate-section-context",
+        description="Writes the context of each Markdown section and PDF page "
+        "for annotate. A text holds {document} then {chunk}; any other value "
+        "is the path of a file.",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _known(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            known = [field.alias for field in cls.model_fields.values()]
+            unknown = sorted(str(key) for key in data if key not in known)
+            if unknown:
+                raise ValueError(
+                    f"unknown prompt {', '.join(unknown)}; the prompts are: "
+                    + ", ".join(sorted(str(name) for name in known))
+                )
+        return data
+
+    @field_validator("generate_section_context")
+    @classmethod
+    def _text(cls, value: str | None) -> str | None:
+        from duckdb_vectors.generation.prompts import is_prompt_text
+
+        if value is not None and is_prompt_text(value):
+            _check_prompt("generate-section-context", value)
+        return value
+
+
+# The packaged prompt behind each key of the ``prompts`` section.
+DEFAULT_PROMPTS = {"generate-section-context": "contextual-header"}
+
+
+def _check_prompt(name: str, value: str) -> None:
+    """Refuse the text of a prompt that lacks the placeholders of its default."""
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    custom_prompt(name, value, DEFAULT_PROMPTS[name])
+
+
 class BatchConfig(_Strict):
     """The ``batch`` section: where Bedrock batch jobs read and write."""
 
@@ -207,6 +260,7 @@ class Manifest(_Strict):
     annotation: AnnotationConfig = AnnotationConfig()
     skos: SkosConfig = SkosConfig()
     topics: TopicsConfig = TopicsConfig()
+    prompts: PromptsConfig = PromptsConfig()
     batch: BatchConfig | None = None
 
     _path: Path | None = PrivateAttr(default=None)
@@ -380,6 +434,26 @@ def _resolve_paths(manifest: Manifest, folder: Path) -> None:
         if section.scheme:
             scheme = Path(section.scheme).expanduser()
             section.scheme = str((folder / scheme).resolve())
+    _resolve_prompts(manifest, folder)
+
+
+def _resolve_prompts(manifest: Manifest, folder: Path) -> None:
+    """Resolve each prompt path against ``folder`` and check the file it names."""
+    from duckdb_vectors.generation.prompts import custom_prompt, is_prompt_text
+
+    prompts = manifest.prompts
+    for name, field in type(prompts).model_fields.items():
+        value = getattr(prompts, name)
+        if value is None or is_prompt_text(value):
+            continue
+        path = str((folder / Path(value).expanduser()).resolve())
+        try:
+            custom_prompt(str(field.alias), path, DEFAULT_PROMPTS[str(field.alias)])
+        except ValueError as error:
+            raise ManifestError(
+                f"{manifest.path}: prompts.{field.alias}: {error}"
+            ) from error
+        setattr(prompts, name, path)
 
 
 def find_manifest(

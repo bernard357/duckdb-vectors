@@ -1,4 +1,4 @@
 version: 1
 prefix:
   field:
-    - "context: $.retrieval.context"
+    - "context: $.context"

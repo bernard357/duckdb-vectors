@@ -236,3 +236,64 @@ def test_the_footnote_prompt_gets_a_question_from_the_fake_model():
     )
     answer = json.loads(fake_invoke(prompt.system, [{"text": text}], 600))
     assert answer["question"] and "Lyon" in answer["question"]
+
+
+SHORT = (
+    "Please situate this chunk in five words.\n\n"
+    "<document>\n{document}\n</document>\n\n"
+    "<chunk>\n{chunk}\n</chunk>"
+)
+
+
+def test_a_custom_prompt_text_keeps_the_packaged_system_and_hashes_its_text():
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    prompt = custom_prompt("generate-section-context", SHORT, "contextual-header")
+    assert prompt.system == load_prompt("contextual-header").system
+    assert prompt.user == SHORT
+    assert prompt.inputs == ["document", "chunk"]
+    assert prompt.digest and prompt.label == f"generate-section-context@{prompt.digest}"
+    assert prompt.cache_parts() == ("generate-section-context", prompt.digest)
+
+
+def test_the_default_prompt_text_is_the_packaged_prompt():
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    default = load_prompt("contextual-header")
+    for value in (None, default.user, default.user + "\n"):
+        prompt = custom_prompt("generate-section-context", value, "contextual-header")
+        assert prompt == default
+        assert prompt.label == "contextual-header.v1"
+        assert prompt.cache_parts() == ("contextual-header", 1)
+
+
+def test_a_custom_prompt_file_may_use_the_packaged_format(tmp_path):
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    plain = tmp_path / "short.md"
+    plain.write_text(SHORT, encoding="utf-8")
+    assert custom_prompt("x", str(plain), "contextual-header").user == SHORT
+    framed = tmp_path / "framed.md"
+    framed.write_text(
+        "---\nprompt: mine\nversion: 3\ninputs: [document, chunk]\n"
+        "sees_queries: false\n---\n## System\n\nBe brief.\n\n## User\n\n" + SHORT,
+        encoding="utf-8",
+    )
+    prompt = custom_prompt("x", str(framed), "contextual-header")
+    assert prompt.system == "Be brief." and prompt.user == SHORT
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("<chunk>{chunk}</chunk>", "{document}"),
+        ("{chunk} then {document}", "before"),
+        ("{document} {chunk} {other}", "{other}"),
+        ("no-such-prompt.md", "not found"),
+    ],
+)
+def test_a_custom_prompt_without_its_placeholders_is_refused(value, message):
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    with pytest.raises(ValueError, match=message):
+        custom_prompt("x", value, "contextual-header")

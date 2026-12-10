@@ -27,6 +27,8 @@ from duckdb_vectors.cli._common import (
     work_of,
 )
 from duckdb_vectors.config import resolve_setting
+from duckdb_vectors.generation.prompts import Prompt
+from duckdb_vectors.manifest import Manifest
 
 
 @app.command()
@@ -115,7 +117,9 @@ def annotate(
         "drop_repeated_lines": chunking.drop_repeated_lines,
     }
     if check:
-        stale = set(annotation.stale_derived(folder, options, skip, scheme, topics))
+        stale = set(
+            annotation.stale_derived(folder, options, skip, scheme, topics, target)
+        )
         if contexts:
             stale |= set(annotation.stale_pages(folder, target, skip))
         for name in sorted(stale):
@@ -123,7 +127,7 @@ def annotate(
         kinds = "a current crc, " if contexts else ""
         say(
             f"{len(stale)} pages without {kinds}current breadcrumbs, notes, "
-            "subjects or topics"
+            "subjects or topics, or with a context under retrieval.context"
         )
         exit_with(1 if stale else 0)
         return
@@ -151,11 +155,12 @@ def annotate(
         )
         say(f"section contexts skipped: {reason}")
         derived = annotation.annotate_derived(
-            folder, work_folder, options, skip, scheme, topics, dry_run
+            folder, work_folder, options, skip, scheme, topics, dry_run, target
         )
         emit(derived, output)
         return
     spec, attributes = annotation_model(ctx, model)
+    prompt = section_context_prompt(manifest)
     chars = max_document_chars or (config.max_document_chars if config else None)
     count = workers or (config.workers if config else 8)
     queue = batch_queue_for(ctx, spec, no_batch, work_folder)
@@ -175,6 +180,7 @@ def annotate(
                 chunking=options,
                 scheme=scheme,
                 topics=topics,
+                prompt=prompt,
             )
 
     if queue is None:
@@ -195,6 +201,16 @@ def annotate(
             exit_with(code)
             return
     emit(report, output)
+
+
+def section_context_prompt(manifest: Manifest | None) -> Prompt:
+    """The prompt that writes section contexts: the manifest's, or the packaged one."""
+    from duckdb_vectors.annotation.annotate import PROMPT
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    value = manifest.prompts.generate_section_context if manifest else None
+    with usage_errors():
+        return custom_prompt("generate-section-context", value, PROMPT)
 
 
 def _move(ctx: typer.Context, reverse: bool, dry_run: bool, output: OutputFormat):

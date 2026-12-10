@@ -24,7 +24,7 @@ There are two kinds. Three methods read only the pages, and need nothing prepare
 
 | Method | Kind | Uses a model? | Stored under | Projection example | Page |
 | --- | --- | --- | --- | --- | --- |
-| Section context | Page-derived | Yes, once per page | `retrieval.context` | `context: $.retrieval.context` | [Model contexts](model-context-workbook) |
+| Section context | Page-derived | Yes, once per page | `context` | `context: $.context` | [Model contexts](model-context-workbook) |
 | Breadcrumbs | Page-derived | No | `breadcrumbs` | `breadcrumbs: $.breadcrumbs` | [Breadcrumbs](breadcrumbs-workbook) |
 | Notes | Page-derived | No | `notes` | `notes: $.notes` | [Notes](notes-workbook) |
 | SKOS concepts | Collection-derived | No | `skos.subject`, resolved into `skos` | `concepts: $.skos.labels[*]` | [SKOS concepts](skos-concepts-workbook) |

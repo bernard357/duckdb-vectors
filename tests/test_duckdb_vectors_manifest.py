@@ -38,7 +38,7 @@ def test_full_manifest_loads_and_resolves_paths(tmp_path):
     assert manifest.database == str(folder / "data" / "vectors.duckdb")
     assert manifest.work == str(folder / ".work")
     assert manifest.top_k == 7
-    assert manifest.prefix.fields[0] == "context: $.retrieval.context"
+    assert manifest.prefix.fields[0] == "context: $.context"
     assert manifest.suffix.fields == ["notes: $.notes"]
     assert manifest.bm25 is True
     assert manifest.annotation.write_to == "frontmatter"
@@ -101,14 +101,14 @@ def test_variables_default_and_escape(tmp_path):
         "pages: ${WHERE}\n"
         "database: ${DB:-fallback.duckdb}\n"
         "work: $${literal}\n"
-        "prefix:\n  fields: ['context: $.retrieval.context']\n",
+        "prefix:\n  fields: ['context: $.context']\n",
         encoding="utf-8",
     )
     manifest = load_manifest(file, env={"WHERE": "docs"})
     assert Path(manifest.pages).name == "docs"
     assert Path(manifest.database).name == "fallback.duckdb"
     assert Path(manifest.work).name == "${literal}"
-    assert manifest.prefix.fields == ["context: $.retrieval.context"]
+    assert manifest.prefix.fields == ["context: $.context"]
 
 
 def test_missing_variable_fails_only_when_its_backend_is_active(tmp_path):
@@ -295,3 +295,49 @@ def test_a_wrong_drop_repeated_lines_fails_with_its_path(tmp_path):
     )
     with pytest.raises(ManifestError, match="chunking.drop_repeated_lines"):
         load_manifest(path, env={})
+
+
+def test_the_prompts_section_takes_a_text_or_a_file(tmp_path):
+    text = "Situate it.\n\n<document>\n{document}\n</document>\n\n{chunk}\n"
+    (tmp_path / MANIFEST_NAME).write_text(
+        yaml.safe_dump({"prompts": {"generate-section-context": text}})
+    )
+    manifest = load_manifest(tmp_path, env={})
+    assert manifest.prompts.generate_section_context == text
+    assert manifest.origin("prompts.generate-section-context") == "manifest"
+    (tmp_path / "prompts").mkdir()
+    (tmp_path / "prompts" / "short.md").write_text(text)
+    (tmp_path / MANIFEST_NAME).write_text(
+        "prompts:\n  generate-section-context: prompts/short.md\n"
+    )
+    manifest = load_manifest(tmp_path, env={})
+    resolved = str((tmp_path / "prompts" / "short.md").resolve())
+    assert manifest.prompts.generate_section_context == resolved
+
+
+def test_the_prompts_section_defaults_to_the_packaged_prompts(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text("version: 1\n")
+    assert load_manifest(tmp_path, env={}).prompts.generate_section_context is None
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("missing.md", "not found"),
+        ("Situate it.\n\n{chunk}\n", "{document}"),
+    ],
+)
+def test_a_bad_prompt_fails_with_its_key_and_the_file(tmp_path, value, message):
+    (tmp_path / MANIFEST_NAME).write_text(
+        yaml.safe_dump({"prompts": {"generate-section-context": value}})
+    )
+    with pytest.raises(ManifestError) as error:
+        load_manifest(tmp_path, env={})
+    assert "prompts.generate-section-context" in str(error.value)
+    assert message in str(error.value) and MANIFEST_NAME in str(error.value)
+
+
+def test_an_unknown_prompt_lists_the_known_prompts(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text("prompts:\n  generate-chunk-context: x\n")
+    with pytest.raises(ManifestError, match="generate-section-context"):
+        load_manifest(tmp_path, env={})

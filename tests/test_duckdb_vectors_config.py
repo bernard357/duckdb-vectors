@@ -105,7 +105,7 @@ work: scratch
 top_k: 5
 embeddings: local:hashing
 prefix:
-  fields: ["context: $.retrieval.context"]
+  fields: ["context: $.context"]
 suffix:
   fields: ["notes: $.notes"]
 bm25: true
@@ -129,7 +129,7 @@ def test_manifest_fills_what_nothing_else_sets(manifest_file):
     assert settings.db_path == str(manifest_file.parent / "kb.duckdb")
     assert settings.backend == "local:hashing"
     assert settings.top_k == 5
-    assert settings.prefix_fields == ["context: $.retrieval.context"]
+    assert settings.prefix_fields == ["context: $.context"]
     assert settings.suffix_fields == ["notes: $.notes"]
     assert settings.bm25 is True
     assert settings.work == manifest_file.parent / "scratch"

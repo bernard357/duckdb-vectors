@@ -27,7 +27,7 @@ RECIPES: dict[str, dict[str, list[str]]] = {
     "path": {"prefix": ["path: $.document.path"]},
     "breadcrumbs": {"prefix": ["breadcrumbs: $.breadcrumbs"]},
     "notes": {"suffix": ["notes: $.notes"]},
-    "context": {"prefix": ["context: $.retrieval.context"]},
+    "context": {"prefix": ["context: $.context"]},
     "topics": {"prefix": ["topics: $.topics[*]"]},
     "skos-labels": {"prefix": ["concepts: $.skos.labels[*]"]},
     "skos-hierarchy": {

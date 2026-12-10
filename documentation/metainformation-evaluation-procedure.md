@@ -71,7 +71,7 @@ $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --embeddings local:minishlab/potion-multilingual-128M --split dev \
     --free-tags --placements both --index-dir tmp/kb/legalbench/index \
     --tags 'F=collection: $.collection;document: $.document' \
-    --tags 'C=context: $.retrieval.context' \
+    --tags 'C=context: $.context' \
     --results tmp/kb/legalbench/results/free-dev-potion.json
 ```
 
@@ -94,7 +94,7 @@ $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --free-tags --placements both --time-embedding \
     --index-dir tmp/kb/legalbench/index \
     --tags 'F=collection: $.collection;document: $.document' \
-    --tags 'C=context: $.retrieval.context' \
+    --tags 'C=context: $.context' \
     --results tmp/kb/legalbench/results/free-test-potion.json
 ```
 

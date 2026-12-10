@@ -4,7 +4,7 @@ version: 1
 prefix:
   fields:
     - "breadcrumbs: $.breadcrumbs"
-    - "context: $.retrieval.context"
+    - "context: $.context"
 suffix:
   fields:
     - "notes: $.notes"

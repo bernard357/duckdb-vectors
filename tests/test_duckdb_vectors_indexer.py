@@ -348,11 +348,9 @@ SECTIONED_PAGE = """---
 title: Guide
 sections:
   guide/setup:
-    retrieval:
-      context: {setup}
+    context: {setup}
   guide/usage:
-    retrieval:
-      context: How to call the Cedar API once it is set up.
+    context: How to call the Cedar API once it is set up.
 ---
 # Guide
 
@@ -372,7 +370,7 @@ def _tagged_store(tmp_path):
     settings = Settings(
         db_path=str(tmp_path / "idx.duckdb"),
         backend="hashing",
-        prefix_fields=["context: $.retrieval.context"],
+        prefix_fields=["context: $.context"],
     )
     return VectorStore(settings=settings)
 
@@ -393,7 +391,7 @@ def test_editing_one_section_context_reembeds_only_that_section(tmp_path):
     assert second.written == 1
     assert second.reused == second.chunks - 1
     hit = store._con.execute(
-        "SELECT json_extract_string(metadata, '$.retrieval.context') FROM chunks "
+        "SELECT json_extract_string(metadata, '$.context') FROM chunks "
         "WHERE json_extract_string(metadata, '$.section_path') = 'guide/setup'"
     ).fetchone()
     assert hit == ("How to install Cedar on Linux.",)
@@ -474,17 +472,12 @@ def test_editing_a_sidematter_reembeds_only_the_chunks_whose_tags_changed(tmp_pa
     docs.mkdir()
     (docs / "guide.md").write_text(PLAIN_PAGE)
     side = docs / "guide.md.sidematter.yaml"
-    side.write_text(
-        "sections:\n  guide/setup:\n    retrieval:\n      context: Install Cedar.\n"
-    )
+    side.write_text("sections:\n  guide/setup:\n    context: Install Cedar.\n")
     (docs / "other.md").write_text(DOC_B)
     store = _tagged_store(tmp_path)
     first = index_folder(store, docs)
     assert first.embedded == first.chunks
-    side.write_text(
-        "sections:\n  guide/setup:\n    retrieval:\n"
-        "      context: Install Cedar on Linux.\n"
-    )
+    side.write_text("sections:\n  guide/setup:\n    context: Install Cedar on Linux.\n")
     second = index_folder(store, docs)
     assert second.embedded == 1 and second.written == 1
     assert second.reused == second.chunks - 1

@@ -61,6 +61,13 @@ embeddings:
 #   workers: 8
 #   max_document_chars: 12000
 
+# The prompts that the generation commands send, one key per prompt. Each holds
+# the text of the prompt or the path of a file, relative to this manifest.
+# generate-section-context writes, for `annotate`, the context of each Markdown
+# section and PDF page; keep {{document}} before {{chunk}}. Shorten it for a small
+# embedder, then run `annotate --force` and rebuild the index.
+{prompts}
+
 # With a batch section, `index` (bedrock: embeddings), `annotate` and
 # `judge-passages` (bedrock: model) queue their requests as Bedrock batch jobs
 # and exit with status 3 until the jobs are done. Run the same command again.
@@ -74,10 +81,13 @@ def reserved_fields(folder: Path) -> tuple[list[str], list[str]]:
     """The prefix and suffix fields that the sidematter files of ``folder``
     already make available.
 
-    A context under ``retrieval`` yields ``context: $.retrieval.context`` and
-    breadcrumbs yield ``breadcrumbs: $.breadcrumbs``, both in the prefix; notes
-    yield ``notes: $.notes`` in the suffix.
+    A context yields ``context: $.context`` and breadcrumbs yield
+    ``breadcrumbs: $.breadcrumbs``, both in the prefix; notes yield
+    ``notes: $.notes`` in the suffix. A context under the legacy key
+    ``retrieval`` counts as well: ``annotate`` moves it to ``context``.
     """
+    from duckdb_vectors.annotation.annotate import entry_context
+
     found: set[str] = set()
     for side in sorted(folder.rglob("*.sidematter.yaml")):
         try:
@@ -90,8 +100,7 @@ def reserved_fields(folder: Path) -> tuple[list[str], list[str]]:
             for entry in (data.get(key) or {}).values():
                 if not isinstance(entry, dict):
                     continue
-                retrieval = entry.get("retrieval")
-                if isinstance(retrieval, dict) and retrieval.get("context"):
+                if entry_context(entry):
                     found.add("context")
                 found.update(
                     name for name in ("breadcrumbs", "notes") if entry.get(name)
@@ -100,7 +109,7 @@ def reserved_fields(folder: Path) -> tuple[list[str], list[str]]:
         spec
         for name, spec in (
             ("breadcrumbs", "breadcrumbs: $.breadcrumbs"),
-            ("context", "context: $.retrieval.context"),
+            ("context", "context: $.context"),
         )
         if name in found
     ]
@@ -124,7 +133,21 @@ def render_manifest(folder: Path) -> str:
         *_block("suffix", suffix, "notes: $.notes"),
         "bm25: true" if prefix or suffix else "# bm25: true",
     ]
-    return TEMPLATE.format(projection="\n".join(lines))
+    return TEMPLATE.format(projection="\n".join(lines), prompts=render_prompts())
+
+
+def render_prompts() -> str:
+    """The ``prompts`` section of ``init``, with the full text of each default."""
+    from duckdb_vectors.generation import load_prompt
+    from duckdb_vectors.manifest import DEFAULT_PROMPTS
+
+    lines = ["prompts:"]
+    for key, name in DEFAULT_PROMPTS.items():
+        lines.append(f"  {key}: |")
+        lines += [
+            f"    {line}".rstrip() for line in load_prompt(name).user.splitlines()
+        ]
+    return "\n".join(lines)
 
 
 @app.command()
