@@ -72,6 +72,7 @@ The [SKOS procedure](organize-concepts-with-skos-procedure) is the canonical seq
 2. Add the projection to the manifest, or to a scenario manifest, and run `index`.
 3. `duckdb-vectors graph` draws the concepts and the pages linked to each.
 4. `annotate --check` lists the pages whose subjects no longer match the scheme.
+5. `assess-skos --check` warns about a concept that tags more than a quarter of the sections. List it under `projection.exclude` of `.skos.yaml`: it stays a subject, and its label never reaches the embeddings.
 
 The repository ships two scenarios: `skos-labels.yaml`, the labels before the chunk, and `skos-hierarchy.yaml`, which adds the broader and narrower labels after it. The annotation skill writes them for a campaign.
 

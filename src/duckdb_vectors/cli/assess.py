@@ -16,6 +16,7 @@ and ``make lint-topics`` run.
 """
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
@@ -24,6 +25,7 @@ from duckdb_vectors.cli._common import (
     OUTPUT_OPTION,
     SKOS_SCHEME_OPTION,
     OutputFormat,
+    chunking_of,
     emit,
     excluded,
     exit_with,
@@ -34,6 +36,9 @@ from duckdb_vectors.cli._common import (
     usage_errors,
 )
 from duckdb_vectors.config import resolve_setting
+
+if TYPE_CHECKING:
+    from duckdb_vectors.skos import Scheme
 
 SCHEME_COMMENT = (
     "# The SKOS concept scheme: annotate writes the concepts of each section,\n"
@@ -107,12 +112,50 @@ def _check_scheme(
     findings = [str(finding) for finding in scheme.check()]
     for finding in findings:
         say(finding)
+    sections, frequent = _frequent_concepts(ctx, scheme, root)
+    for item in frequent:
+        say(
+            f"{item['concept']}: tags {item['share']:.0%} of {sections} sections; "
+            "list it under projection.exclude of the policy to keep it out of "
+            "the embeddings"
+        )
     say(f"{len(scheme.concepts)} concepts, {len(findings)} findings")
     emit(
-        {"scheme": path, "concepts": len(scheme.concepts), "findings": findings},
+        {
+            "scheme": path,
+            "concepts": len(scheme.concepts),
+            "findings": findings,
+            "sections": sections,
+            "frequent": frequent,
+        },
         output,
     )
     exit_with(1 if findings else 0)
+
+
+def _frequent_concepts(
+    ctx: typer.Context, scheme: "Scheme", root: Path
+) -> tuple[int, list[dict]]:
+    """The sections of ``root``, and the projected concepts that tag too many.
+
+    A warning, not a finding: the share above which a concept stops telling
+    sections apart depends on the collection, and the policy decides.
+    """
+    from duckdb_vectors.annotation.skos import concept_shares
+
+    if not root.is_dir():
+        return 0, []
+    chunking = chunking_of(ctx)
+    sections, counts = concept_shares(root, scheme, chunking.options(), excluded(ctx))
+    if not sections:
+        return 0, []
+    limit = scheme.policy.projection.max_share
+    excluded_names = {scheme.compact(iri) for iri in scheme.excluded()}
+    return sections, [
+        {"concept": name, "sections": count, "share": round(count / sections, 3)}
+        for name, count in counts.items()
+        if count / sections > limit and name not in excluded_names
+    ]
 
 
 def _write(

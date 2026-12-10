@@ -142,6 +142,16 @@ broader: DuckDB, database
 
 The chunk text never says "database", yet the keyword index and the embedding both see it. Editing a label of the scheme embeds again only the chunks whose projected text changed. `related` is resolved too, but leave it out at first: association is not hierarchy, and it often brings noise.
 
+A concept that tags most sections, such as "water" in a gardening book, adds the same words to nearly every chunk and pulls every vector the same way. `assess-skos --check` warns about each concept that tags more than `max_share` of the sections, 25% by default, as `annotate` would find them. Keep such a concept as a subject, and keep its label out of the embeddings, in `.skos.yaml`:
+
+```yaml
+projection:
+  exclude: [water, climate]     # ids, or prefixed names such as kb:water
+  max_share: 0.25
+```
+
+An excluded concept stays in the sidematter and in the graph, and gives no label to `labels`, `broader`, `narrower` or `related`. The keyword index needs no such list, since BM25 already weighs a word that most chunks hold close to nothing.
+
 ## Step 5: measure the gain
 
 Write each projection as a scenario manifest, next to the main one, and score it against the baseline, as the [evaluation procedure](evaluate-retrieval-procedure) explains:
@@ -154,6 +164,8 @@ $ duckdb-vectors compare-results .duckdb-vectors/results/skos-labels.json \
 ```
 
 The labels scenario puts only `$.skos.labels[*]` before the chunk; the hierarchy scenario adds the broader and narrower labels after it. Keep the scenario that wins on your questions, and copy its projection into the main manifest.
+
+To measure an exclusion, copy `.skos.ttl` to `.skos-pruned.ttl` and `.skos.yaml` to `.skos-pruned.yaml`, list the concepts under `projection.exclude` of the copy, and add a scenario that sets `skos.scheme` to the copy. The path is read from the folder of the scenario file. Both schemes share their ids, so one `annotate` serves both.
 
 ## Step 6: draw the graph
 

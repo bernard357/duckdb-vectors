@@ -97,3 +97,31 @@ def test_pdf_pages_get_their_subjects(skos_kb):
     assert any("kb:itil" in entry["skos"]["subject"] for entry in pages.values())
     assert list(pages) == sorted(pages)
     assert "devops.pdf" not in stale_subjects(skos_kb, scheme)
+
+
+def _garden(folder: Path) -> Path:
+    folder.mkdir()
+    (folder / ".skos.ttl").write_text(
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+        "@prefix kb: <urn:local:garden:> .\n"
+        "kb:eau a skos:Concept ; skos:prefLabel 'Eau'@fr .\n"
+        "kb:pluie a skos:Concept ; skos:prefLabel 'Pluie'@fr .\n",
+        encoding="utf-8",
+    )
+    (folder / ".skos.yaml").write_text("language: fr\n", encoding="utf-8")
+    (folder / "page.md").write_text(
+        "# Jardin\n\n## Arroser\n\nDe l'eau le soir.\n\n"
+        "## Pluie\n\nLa pluie apporte de l'eau.\n\n"
+        "## Sol\n\nUn sol vivant.\n\n## Semis\n\nSemer en mars.\n",
+        encoding="utf-8",
+    )
+    return folder
+
+
+def test_concept_shares_count_the_sections_each_concept_tags(tmp_path):
+    from duckdb_vectors.annotation.skos import concept_shares
+
+    folder = _garden(tmp_path / "garden")
+    sections, counts = concept_shares(folder, load_scheme(folder / ".skos.ttl"))
+    assert sections == 4
+    assert counts == {"kb:eau": 2, "kb:pluie": 1}

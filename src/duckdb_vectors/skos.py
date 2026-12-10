@@ -103,18 +103,40 @@ class RelationsPolicy(_Strict):
         return value
 
 
+class ProjectionPolicy(_Strict):
+    """What ``index`` may put in the text it embeds.
+
+    ``exclude`` names the concepts, by id or prefixed name, that stay subjects
+    of their sections but whose labels are never projected, not even as the
+    broader, narrower or related label of another concept: a concept that tags
+    most sections pulls every vector the same way. ``max_share`` is the share
+    of sections above which ``assess-skos --check`` warns about a concept.
+    """
+
+    exclude: list[str] = []
+    max_share: float = 0.25
+
+    @field_validator("max_share")
+    @classmethod
+    def _share(cls, value: float) -> float:
+        if not 0 < value <= 1:
+            raise ValueError(f"max_share {value} is not a share in (0, 1]")
+        return value
+
+
 class Policy(_Strict):
     """The policy of a scheme, read from ``skos.yaml``.
 
     ``namespace`` is the prefix every concept IRI starts with, ``language`` the
     language of the labels that are projected, ``required`` the properties every
-    concept must have.
+    concept must have, ``projection`` the concepts that are never projected.
     """
 
     namespace: str | None = None
     language: str = "en"
     required: list[str] = ["skos:prefLabel", "skos:inScheme"]
     relations: RelationsPolicy = RelationsPolicy()
+    projection: ProjectionPolicy = ProjectionPolicy()
 
     @field_validator("required")
     @classmethod
@@ -301,6 +323,17 @@ class Scheme(BaseModel):
             return f"{prefix}:{iri[len(self.prefixes[prefix]) :]}"
         return iri
 
+    def excluded(self) -> list[str]:
+        """The IRIs of the concepts that are never projected, in policy order.
+
+        A name with a prefix is expanded; a bare id is read in the namespace.
+        """
+        return _unique(
+            self.expand(name) if ":" in name else self.namespace + name
+            for name in (raw.strip() for raw in self.policy.projection.exclude)
+            if name
+        )
+
     def label(self, iri: str) -> str:
         """The preferred label of a concept, in the policy language if any."""
         concept = self.concepts.get(iri)
@@ -338,21 +371,24 @@ class Scheme(BaseModel):
 
         ``subject`` lists the subjects as prefixed names; ``labels`` the labels of
         the known ones; ``broader``, ``narrower`` and ``related`` the preferred
-        labels one hop away. Each list has no duplicates.
+        labels one hop away. Each list has no duplicates. A concept that the
+        policy excludes from projection stays a subject and gives no label.
         """
+        excluded = set(self.excluded())
         iris = _unique(self.expand(str(name)) for name in subjects)
         known = [iri for iri in iris if iri in self.concepts]
+        projected = [iri for iri in known if iri not in excluded]
         unknown = [self.compact(iri) for iri in iris if iri not in self.concepts]
         mapping: dict[str, list[str]] = {
             SUBJECT: [self.compact(iri) for iri in iris],
-            "labels": _unique(label for iri in known for label in self.labels(iri)),
+            "labels": _unique(label for iri in projected for label in self.labels(iri)),
         }
         for relation in HIERARCHY:
             mapping[relation] = _unique(
                 self.label(other)
-                for iri in known
+                for iri in projected
                 for other in getattr(self.concepts[iri], relation)
-                if other in self.concepts
+                if other in self.concepts and other not in excluded
             )
         return mapping, unknown
 
@@ -363,6 +399,7 @@ class Scheme(BaseModel):
                 [iri, self.labels(iri), *(getattr(c, r) for r in HIERARCHY)]
                 for iri, c in sorted(self.concepts.items())
             ]
+            + [sorted(self.excluded())]
         )
         return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
@@ -406,6 +443,15 @@ class Scheme(BaseModel):
                         concept=name,
                         message=f"refers to {self.compact(target)}, "
                         "which is not a concept of the scheme",
+                    )
+                )
+        for iri in self.excluded():
+            if iri not in self.concepts:
+                findings.append(
+                    Finding(
+                        concept=self.compact(iri),
+                        message="excluded from projection, but not a concept "
+                        "of the scheme",
                     )
                 )
         if policy.relations.forbid_cycles:
@@ -666,6 +712,9 @@ relations:
   allowed: [broader, narrower, related]
   forbid_cycles: true
   max_depth: 6
+projection:
+  exclude: []                   # concepts kept as subjects, never embedded
+  max_share: 0.25               # assess-skos --check warns above this share
 """
 
 

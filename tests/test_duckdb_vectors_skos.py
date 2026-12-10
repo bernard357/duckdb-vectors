@@ -226,3 +226,61 @@ def test_the_policy_template_carries_the_language(tmp_path):
     (tmp_path / ".skos.yaml").write_text(policy_template("kb", "fr"))
     assert load_policy(tmp_path / ".skos.yaml").language == "fr"
     assert "language: en" in policy_template("kb")
+
+
+_WATER = (
+    "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+    "@prefix kb: <urn:local:garden:> .\n"
+    "kb:eau a skos:Concept ; skos:prefLabel 'Eau'@fr ; skos:altLabel 'H2O'@fr .\n"
+    "kb:irrigation a skos:Concept ; skos:prefLabel 'Irrigation'@fr ;\n"
+    "  skos:broader kb:eau ; skos:related kb:pluie .\n"
+    "kb:pluie a skos:Concept ; skos:prefLabel 'Pluie'@fr .\n"
+)
+
+
+def _water(tmp_path, exclude="[]"):
+    (tmp_path / ".skos.ttl").write_text(_WATER, encoding="utf-8")
+    (tmp_path / ".skos.yaml").write_text(
+        f"namespace: 'urn:local:garden:'\nlanguage: fr\n"
+        f"projection:\n  exclude: {exclude}\n",
+        encoding="utf-8",
+    )
+    return load_scheme(tmp_path / ".skos.ttl")
+
+
+def test_an_excluded_concept_is_kept_as_subject_but_never_projected(tmp_path):
+    scheme = _water(tmp_path, "[eau, kb:pluie]")
+    mapping, unknown = scheme.resolve(["kb:irrigation", "kb:eau", "kb:pluie"])
+    assert unknown == []
+    assert mapping["subject"] == ["kb:irrigation", "kb:eau", "kb:pluie"]
+    assert mapping["labels"] == ["Irrigation"]
+    assert mapping["broader"] == []
+    assert mapping["related"] == []
+    assert mapping["narrower"] == []
+
+
+def test_without_exclusion_every_concept_is_projected(tmp_path):
+    mapping, _ = _water(tmp_path).resolve(["kb:irrigation"])
+    assert mapping["labels"] == ["Irrigation"]
+    assert mapping["broader"] == ["Eau"]
+    assert mapping["related"] == ["Pluie"]
+
+
+def test_the_exclusion_changes_the_fingerprint(tmp_path):
+    before = _water(tmp_path).fingerprint()
+    assert _water(tmp_path, "[eau]").fingerprint() != before
+
+
+def test_an_excluded_name_outside_the_scheme_is_a_finding(tmp_path):
+    findings = [str(f) for f in _water(tmp_path, "[ghost]").check()]
+    assert (
+        "kb:ghost: excluded from projection, but not a concept of the scheme"
+        in findings
+    )
+
+
+@pytest.mark.parametrize("share", ["0", "1.5"])
+def test_the_share_threshold_is_a_fraction(tmp_path, share):
+    (tmp_path / ".skos.yaml").write_text(f"projection:\n  max_share: {share}\n")
+    with pytest.raises(SkosError, match="max_share"):
+        load_policy(tmp_path / ".skos.yaml")

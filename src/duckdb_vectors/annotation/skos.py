@@ -188,6 +188,39 @@ def apply_subjects(
     return changed
 
 
+def concept_shares(
+    folder: Path,
+    scheme: Scheme,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+) -> tuple[int, dict[str, int]]:
+    """How many sections ``folder`` has, and how many of them each concept tags.
+
+    Sections are counted as ``annotate`` sees them, the sections of Markdown
+    pages and the pages of PDF files, and so are the concepts: from the labels
+    of the scheme, whether or not ``annotate`` ran. Concepts that tag nothing
+    are left out.
+    """
+    matcher = scheme.matcher()
+    chunker = markdown_chunker(chunking)
+    sections = 0
+    counts: dict[str, int] = {}
+    try:
+        for path in documents(folder, exclude):
+            if is_pdf(path):
+                sections += len(pdf_page_texts(path, chunking))
+            else:
+                text = path.read_text(encoding="utf-8")
+                sections += len({s.path for s in chunker.outline(text)})
+            _, subjects = _derived(path, chunker, scheme, matcher, chunking)
+            for names in subjects.values():
+                for name in names:
+                    counts[name] = counts.get(name, 0) + 1
+    finally:
+        chunker.end_indexing()
+    return sections, dict(sorted(counts.items(), key=lambda item: -item[1]))
+
+
 def stale_subjects(
     folder: Path,
     scheme: Scheme,

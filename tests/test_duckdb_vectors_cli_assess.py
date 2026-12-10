@@ -144,3 +144,39 @@ def test_assess_skos_seeds_from_the_topics_file(pages):
     assert "kb:hybrid a skos:Concept" in turtle
     assert turtle.count("a skos:Concept ;") == 1
     assert run("assess-skos", str(pages), "--check").exit_code == 0
+
+
+def _frequent(folder: Path, exclude: str = "[]") -> Path:
+    folder.mkdir()
+    (folder / ".skos.ttl").write_text(
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+        "@prefix kb: <urn:local:garden:> .\n"
+        "kb:eau a skos:Concept ; skos:inScheme kb:s ; skos:prefLabel 'Eau'@fr .\n"
+        "kb:sol a skos:Concept ; skos:inScheme kb:s ; skos:prefLabel 'Sol'@fr .\n",
+        encoding="utf-8",
+    )
+    (folder / ".skos.yaml").write_text(
+        f"language: fr\nprojection:\n  exclude: {exclude}\n  max_share: 0.5\n",
+        encoding="utf-8",
+    )
+    (folder / "page.md").write_text(
+        "## Arroser\n\nDe l'eau.\n\n## Pluie\n\nDe l'eau.\n\n"
+        "## Bêcher\n\nLe sol.\n\n## Semer\n\nDe l'eau.\n",
+        encoding="utf-8",
+    )
+    return folder
+
+
+def test_check_warns_on_a_frequent_concept_without_failing(tmp_path):
+    folder = _frequent(tmp_path / "garden")
+    result = run("assess-skos", str(folder), "--check")
+    assert result.exit_code == 0, result.output
+    assert "kb:eau: tags 75% of 4 sections" in result.output
+    assert "kb:sol" not in result.output.split("findings")[0]
+
+
+def test_check_is_quiet_on_an_excluded_frequent_concept(tmp_path):
+    folder = _frequent(tmp_path / "garden", "[eau]")
+    result = run("assess-skos", str(folder), "--check")
+    assert result.exit_code == 0, result.output
+    assert "tags 75%" not in result.output
