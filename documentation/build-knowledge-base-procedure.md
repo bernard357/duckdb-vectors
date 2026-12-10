@@ -134,6 +134,12 @@ $ duckdb-vectors tags --database knowledge.duckdb \
 
 Use the same embeddings model for `index`, `status` and `search`: set it in the manifest, or pass the same `--embeddings` each time. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.
 
+Query the knowledge base in SQL, and run the reference checks: pages with no title, empty, oversized or repeated chunks, and sections without topics. The command exits with status 1 when a check finds something, so a CI pipeline can run it on every change of the pages. The [SQL check procedure](check-knowledge-base-with-sql-procedure) shows how to write your own:
+
+```shell
+$ duckdb-vectors sql --check --database knowledge.duckdb
+```
+
 ## Next steps
 
 - [Transcode office documents](transcode-to-markdown-procedure): convert Word and PowerPoint files to Markdown, step 2.

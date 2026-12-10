@@ -36,6 +36,7 @@
 - [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
 - [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
 - [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
+- [Check with SQL](https://bernard357.github.io/duckdb-vectors/check-knowledge-base-with-sql-procedure): Query a knowledge base in SQL, keep checks next to the pages, and run them as quality gates in a CI pipeline.
 - [Troubleshoot wrong passages <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
 - [Project tags in embeddings <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
 - [Evaluate retrieval <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
@@ -68,6 +69,7 @@
 - [Embedders](https://bernard357.github.io/duckdb-vectors/embedders-reference): The embeddings prefixes and models, the prefix:model grammar and how to register your own.
 - [Chunkers](https://bernard357.github.io/duckdb-vectors/chunkers-reference): The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour.
 - [Ranking SQL](https://bernard357.github.io/duckdb-vectors/ranking-sql-reference): The tokens, parameter and columns that let you scope or rewrite the ranking SQL.
+- [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.
 - [Tags](https://bernard357.github.io/duckdb-vectors/tags-reference): What a tag is, how the prefix is built, how metadata is merged and which keys are reserved.
 - [Agents](https://bernard357.github.io/duckdb-vectors/agents-reference): The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors.
 

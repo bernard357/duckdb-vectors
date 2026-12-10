@@ -1,0 +1,153 @@
+"""The kb_* views: the SQL surface of a knowledge base."""
+
+import duckdb
+import pytest
+
+from duckdb_vectors.config import Settings
+from duckdb_vectors.models import Chunk
+from duckdb_vectors.store import VectorStore
+from duckdb_vectors.views import VIEWS, has_views, install_views
+
+CHUNKS = [
+    Chunk(
+        chunk_id="guide.md:0",
+        text="Roll back a release with one command.",
+        source="guide.md",
+        position=0,
+        title="Rollback",
+        metadata={
+            "section_path": "Guide > Rollback",
+            "document": {"title": "Guide", "path": "guide.md"},
+            "topics": ["releases", "operations"],
+            "skos": {"subject": ["ex:Rollback"], "labels": ["rollback"]},
+            "breadcrumbs": "Guide > Rollback",
+        },
+    ),
+    Chunk(
+        chunk_id="guide.md:1",
+        text="Tag the trunk.",
+        source="guide.md",
+        position=1,
+        title="Tagging",
+        metadata={
+            "document": {"title": "Guide", "path": "guide.md"},
+            "topics": "releases",
+        },
+    ),
+    Chunk(
+        chunk_id="faq.md:0",
+        text="",
+        source="faq.md",
+        position=0,
+        metadata={"document": {"title": "", "path": "faq.md"}},
+    ),
+]
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    path = str(tmp_path / "kb.duckdb")
+    settings = Settings(
+        db_path=path,
+        embeddings="hashing",
+        prefix_fields=["breadcrumbs: $.breadcrumbs"],
+        suffix_fields=["topics: $.topics[*]"],
+        bm25=True,
+    )
+    with VectorStore(settings=settings) as store:
+        store.put_vectors(CHUNKS)
+    return path
+
+
+@pytest.fixture
+def con(db_path):
+    connection = duckdb.connect(db_path, read_only=True)
+    yield connection
+    connection.close()
+
+
+def test_a_store_writes_every_view_into_the_file(con):
+    assert has_views(con)
+
+
+def test_kb_chunks_reads_the_section_the_title_and_the_size(con):
+    rows = con.execute(
+        "SELECT chunk_id, section_path, document_title, words FROM kb_chunks "
+        "ORDER BY chunk_id"
+    ).fetchall()
+    assert rows == [
+        ("faq.md:0", None, "", 0),
+        ("guide.md:0", "Guide > Rollback", "Guide", 7),
+        ("guide.md:1", None, "Guide", 3),
+    ]
+
+
+def test_kb_documents_has_one_row_per_source(con):
+    rows = con.execute(
+        "SELECT source, chunks, words FROM kb_documents ORDER BY source"
+    ).fetchall()
+    assert rows == [("faq.md", 1, 0), ("guide.md", 2, 10)]
+
+
+def test_kb_annotations_writes_array_paths_like_a_projection(con):
+    rows = con.execute(
+        "SELECT path, value FROM kb_annotations WHERE chunk_id = 'guide.md:0' "
+        "AND path LIKE '$.topics%' ORDER BY value"
+    ).fetchall()
+    assert rows == [("$.topics[*]", "operations"), ("$.topics[*]", "releases")]
+
+
+def test_kb_topics_takes_a_list_or_one_value(con):
+    rows = con.execute("SELECT chunk_id, topic FROM kb_topics ORDER BY 1, 2").fetchall()
+    assert rows == [
+        ("guide.md:0", "operations"),
+        ("guide.md:0", "releases"),
+        ("guide.md:1", "releases"),
+    ]
+
+
+def test_kb_subjects_lists_the_concepts_of_each_chunk(con):
+    rows = con.execute("SELECT chunk_id, subject FROM kb_subjects").fetchall()
+    assert rows == [("guide.md:0", "ex:Rollback")]
+
+
+def test_kb_projection_records_the_fields_the_index_was_built_with(con):
+    rows = con.execute(
+        "SELECT placement, label, path, bm25 FROM kb_projection ORDER BY placement"
+    ).fetchall()
+    assert rows == [
+        ("prefix", "breadcrumbs", "$.breadcrumbs", True),
+        ("suffix", "topics", "$.topics[*]", True),
+    ]
+
+
+def test_an_older_file_gets_temporary_views_when_read_only(tmp_path):
+    path = str(tmp_path / "old.duckdb")
+    con = duckdb.connect(path)
+    con.execute(
+        "CREATE TABLE chunks (chunk_id TEXT, text TEXT, source TEXT, "
+        "position INTEGER, title TEXT, metadata TEXT, etag TEXT, "
+        "stamped_at TIMESTAMP, tags TEXT)"
+    )
+    con.execute("CREATE TABLE index_state (key TEXT PRIMARY KEY, value TEXT)")
+    con.execute(
+        "INSERT INTO chunks VALUES ('a', 'one two', 'a.md', 0, '', "
+        "'{\"topics\": [\"x\"]}', '', NULL, '')"
+    )
+    con.close()
+    reader = duckdb.connect(path, read_only=True)
+    assert not has_views(reader)
+    install_views(reader, temporary=True)
+    assert reader.execute("SELECT topic FROM kb_topics").fetchall() == [("x",)]
+    assert reader.execute("SELECT count(*) FROM kb_projection").fetchone() == (0,)
+    reader.close()
+
+
+def test_every_view_is_documented():
+    from pathlib import Path
+
+    page = (
+        Path(__file__).resolve().parent.parent / "documentation" / "sql-reference.md"
+    ).read_text(encoding="utf-8")
+    for name in VIEWS:
+        assert f"`{name}`" in page, name

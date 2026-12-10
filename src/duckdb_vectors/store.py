@@ -33,6 +33,12 @@ from duckdb_vectors.tagging import (
     projected_text,
     render_block,
 )
+from duckdb_vectors.views import (
+    PROJECTION_KEY,
+    VIEWS_KEY,
+    VIEWS_VERSION,
+    install_views,
+)
 
 RRF_K = 60
 
@@ -206,7 +212,7 @@ class VectorStore:
                 source      TEXT NOT NULL DEFAULT '',
                 position    INTEGER NOT NULL DEFAULT 0,
                 title       TEXT NOT NULL DEFAULT '',
-                metadata    TEXT NOT NULL DEFAULT '{{}}',
+                metadata    JSON NOT NULL DEFAULT '{{}}',
                 etag        TEXT NOT NULL DEFAULT '',
                 stamped_at  TIMESTAMP,
                 embedding   FLOAT[{self._dimensions}],
@@ -218,6 +224,7 @@ class VectorStore:
         self._con.execute(
             "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''"
         )
+        self._metadata_as_json()
         self._con.execute(
             "CREATE INDEX IF NOT EXISTS idx_chunks_chunk_id ON chunks (chunk_id)"
         )
@@ -226,6 +233,37 @@ class VectorStore:
             "CREATE TABLE IF NOT EXISTS index_state "
             "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
         )
+        if self._state(VIEWS_KEY) != VIEWS_VERSION:
+            install_views(self._con)
+            self._con.execute(
+                "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
+                [VIEWS_KEY, VIEWS_VERSION],
+            )
+
+    def _metadata_as_json(self) -> None:
+        """Convert a ``metadata`` column written as TEXT to the JSON type.
+
+        Databases written before the JSON type kept the same JSON text in a
+        TEXT column. DuckDB refuses to change the type of a column while the
+        table has indexes, so they are dropped first; the caller creates them
+        again. An empty value, which older writers could leave, becomes ``{}``.
+        """
+        row = self._con.execute(
+            "SELECT data_type FROM duckdb_columns() WHERE schema_name = 'main' "
+            "AND table_name = 'chunks' AND column_name = 'metadata'"
+        ).fetchone()
+        if row is None or row[0] == "JSON":
+            return
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            self._con.execute("UPDATE chunks SET metadata = '{}' WHERE metadata = ''")
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_chunk_id")
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_etag")
+            self._con.execute("ALTER TABLE chunks ALTER metadata SET DATA TYPE JSON")
+            self._con.execute("COMMIT")
+        except BaseException:
+            self._con.execute("ROLLBACK")
+            raise
 
     def _mark_stale(self) -> None:
         """Record in the file that keyword indexing is out of date.
@@ -463,10 +501,28 @@ class VectorStore:
                 for start in range(0, len(unique), _WRITE_BATCH):
                     end = start + _WRITE_BATCH
                     self._write_sub_batch(unique[start:end], prefixes[start:end], stamp)
+                self._record_projection()
                 self._con.execute("COMMIT")
             except BaseException:
                 self._con.execute("ROLLBACK")
                 raise
+
+    def _record_projection(self) -> None:
+        """Record the fields the stored rows were embedded with, for SQL.
+
+        The ``kb_projection`` view reads it, so a quality gate can compare the
+        projection of the index with the one the manifest declares now.
+        """
+        prefix, suffix = self._fields()
+        fields = [
+            {"placement": placement, "label": field.label, "path": field.path}
+            for placement, group in (("prefix", prefix), ("suffix", suffix))
+            for field in group
+        ]
+        value = json.dumps({"fields": fields, "bm25": bool(self.settings.bm25)})
+        self._con.execute(
+            "INSERT OR REPLACE INTO index_state VALUES (?, ?)", [PROJECTION_KEY, value]
+        )
 
     def _write_sub_batch(
         self,

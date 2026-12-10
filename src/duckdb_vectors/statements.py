@@ -1,0 +1,171 @@
+"""SQL statements over a knowledge base: the reference set and the ``.sql`` folder.
+
+A statement is one ``.sql`` file. Its first comment line describes it, and a
+file named ``check-*.sql`` is a quality gate: each row it returns is a finding,
+so a check passes when it returns no row.
+
+The reference statements ship with the package. A collection keeps its own in
+a ``.sql`` folder at the root of its pages, next to ``.skos.ttl`` and
+``.topics.yaml``: a local statement replaces the reference statement of the
+same name, so a team changes a threshold by editing a copy. The knowledge base
+is always opened read-only.
+"""
+
+import re
+import shutil
+from importlib import resources
+from pathlib import Path
+from typing import Literal
+
+import duckdb
+from pydantic import BaseModel
+
+from duckdb_vectors.views import VIEWS_KEY, VIEWS_VERSION, has_views, install_views
+
+SQL_FOLDER_NAME = ".sql"
+CHECK_PREFIX = "check-"
+_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+class Statement(BaseModel):
+    """One SQL file: its name, its description and where it comes from."""
+
+    name: str
+    description: str
+    origin: Literal["local", "reference"]
+    path: str
+    text: str
+
+    @property
+    def check(self) -> bool:
+        """True when the statement is a quality gate."""
+        return self.name.startswith(CHECK_PREFIX)
+
+
+class QueryResult(BaseModel):
+    """The columns and rows of a statement; no columns for a statement such as
+    ``SET`` that returns nothing."""
+
+    columns: list[str]
+    rows: list[list]
+
+
+def reference_folder() -> Path | None:
+    """The folder of the reference statements.
+
+    An installed package carries them under ``duckdb_vectors/references/sql``.
+    A checkout of the repository reads them from ``fixtures/sql``.
+    """
+    packaged = resources.files("duckdb_vectors") / "references" / "sql"
+    if packaged.is_dir():
+        return Path(str(packaged))
+    checkout = Path(__file__).resolve().parents[2] / "fixtures" / "sql"
+    return checkout if checkout.is_dir() else None
+
+
+def _description(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("--"):
+            return stripped.lstrip("-").strip()
+        if stripped:
+            break
+    return ""
+
+
+def load_folder(folder: Path, origin: Literal["local", "reference"]) -> list[Statement]:
+    """Every ``*.sql`` file of ``folder``, sorted by name."""
+    if not folder.is_dir():
+        return []
+    return [
+        Statement(
+            name=path.stem,
+            description=_description(text),
+            origin=origin,
+            path=str(path),
+            text=text,
+        )
+        for path in sorted(folder.glob("*.sql"))
+        for text in [path.read_text(encoding="utf-8")]
+    ]
+
+
+def available(local: Path | None) -> dict[str, Statement]:
+    """The reference statements, replaced by the local ones of the same name."""
+    found: dict[str, Statement] = {}
+    reference = reference_folder()
+    if reference is not None:
+        found.update({s.name: s for s in load_folder(reference, "reference")})
+    if local is not None:
+        found.update({s.name: s for s in load_folder(local, "local")})
+    return dict(sorted(found.items()))
+
+
+def checks(local: Path | None) -> list[Statement]:
+    """The quality gates to run when none is named.
+
+    A ``.sql`` folder decides: its checks only, so that a team removes a gate
+    by deleting its file. Without one, the reference checks run.
+    """
+    if local is not None and local.is_dir():
+        return [s for s in load_folder(local, "local") if s.check]
+    return [s for s in available(None).values() if s.check]
+
+
+def is_name(text: str) -> bool:
+    """True when ``text`` names a statement rather than spelling one out."""
+    return bool(_NAME.fullmatch(text.strip())) and not text.strip().endswith(";")
+
+
+def copy_references(target: Path, force: bool = False) -> list[Path]:
+    """Copy the reference statements into ``target``; return the files written.
+
+    A file already there is kept unless ``force`` is set.
+    """
+    reference = reference_folder()
+    if reference is None:
+        raise FileNotFoundError("the reference statements are not installed")
+    target.mkdir(parents=True, exist_ok=True)
+    written = []
+    for path in sorted(reference.glob("*.sql")):
+        destination = target / path.name
+        if destination.exists() and not force:
+            continue
+        shutil.copyfile(path, destination)
+        written.append(destination)
+    return written
+
+
+def connect(db_path: str) -> duckdb.DuckDBPyConnection:
+    """Open the knowledge base read-only, with the current ``kb_*`` views.
+
+    A file written by an older release has no views, or older ones: they are
+    created as temporary views, which leave the file untouched.
+    """
+    if not Path(db_path).is_file():
+        raise FileNotFoundError(f"{db_path}: no such database")
+    con = duckdb.connect(db_path, read_only=True)
+    if not has_views(con) or _views_version(con) != VIEWS_VERSION:
+        install_views(con, temporary=True)
+    return con
+
+
+def _views_version(con: duckdb.DuckDBPyConnection) -> str | None:
+    try:
+        rows = con.execute(
+            "SELECT value FROM index_state WHERE key = ?", [VIEWS_KEY]
+        ).fetchall()
+    except duckdb.CatalogException:
+        return None
+    return str(rows[0][0]) if rows else None
+
+
+def run(con: duckdb.DuckDBPyConnection, sql: str) -> QueryResult:
+    """Run ``sql``, one statement or several, and return the result of the last."""
+    relation = con.sql(sql)
+    if relation is None:
+        return QueryResult(columns=[], rows=[])
+    return QueryResult(
+        columns=list(relation.columns),
+        rows=[list(row) for row in relation.fetchall()],
+    )

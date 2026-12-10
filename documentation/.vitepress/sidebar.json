@@ -114,6 +114,10 @@
         "link": "/inspect-knowledge-base-procedure"
       },
       {
+        "text": "Check with SQL",
+        "link": "/check-knowledge-base-with-sql-procedure"
+      },
+      {
         "text": "Troubleshoot wrong passages <span class=\"VPBadge tip\">Advanced</span>",
         "link": "/troubleshoot-retrieval-procedure"
       },
@@ -222,6 +226,10 @@
       {
         "text": "Ranking SQL",
         "link": "/ranking-sql-reference"
+      },
+      {
+        "text": "SQL",
+        "link": "/sql-reference"
       },
       {
         "text": "Tags",

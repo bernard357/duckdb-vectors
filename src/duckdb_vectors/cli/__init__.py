@@ -11,6 +11,7 @@ from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli import manage  # isort: skip  # init, config
 from duckdb_vectors.cli import assess  # isort: skip  # assess-skos, assess-topics
 from duckdb_vectors.cli import knowledge  # isort: skip  # status, index, search...
+from duckdb_vectors.cli import sql  # isort: skip  # SQL and quality gates
 from duckdb_vectors.cli import annotate  # isort: skip  # annotate, move-tags-to-*
 from duckdb_vectors.cli import questions  # isort: skip  # the question workflow
 from duckdb_vectors.cli import evaluate  # isort: skip  # evaluate-retrieval
@@ -46,4 +47,5 @@ __all__ = [
     "main",
     "manage",
     "questions",
+    "sql",
 ]

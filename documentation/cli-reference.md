@@ -1,5 +1,6 @@
 ---
 description: "The duckdb-vectors command: its global options, its 19 commands in workflow order, their options and exit codes."
+budget: 2600
 ---
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of commands, each doing one thing. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
@@ -29,7 +30,7 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. |
-| 1 | `annotate --check` found stale pages, `move-tags-to-*` found a collision, or an offline model is missing. |
+| 1 | `annotate --check` found stale pages, `sql --check` found a finding, `move-tags-to-*` found a collision, or an offline model is missing. |
 | 2 | Invalid usage, manifest or settings, or a missing SDK; the message names the key, the file or the extra to install. |
 | 3 | Batch jobs are pending: run the same command again later. |
 
@@ -79,6 +80,8 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors graph` prints the concept tree and the pages linked to each concept, from the graph tables that `index` writes with a SKOS scheme. `--format mermaid` (default) draws a flowchart; `--format turtle` exports the concepts, their relations and one `dct:subject` per page and concept. Options: `--database`, `--embeddings`.
 ### mcp
 `duckdb-vectors mcp` serves retrieval as an MCP server over stdio; see the [MCP reference](mcp-reference). With `--manifest`, the server takes its database, embeddings model and tags from the manifest. With `--index FOLDER`, it indexes that folder into the database in the background, so a client can launch a self-contained server that answers at once; `report` shows the progress of the job. With `--foreground`, it indexes the folder first and serves after. Indexing is incremental, and the database file is locked only for the brief lookups and writes. Options: `--database`, `--embeddings`, `--index`, `--recursive`, `--foreground`.
+### sql
+`duckdb-vectors sql [STATEMENT]` runs SQL text, or a statement named after a file of `.sql` or of the reference set, over the database, read-only. `--check` runs the checks and exits 1 on a finding. See the [SQL reference](sql-reference).
 ### annotate
 `duckdb-vectors annotate` writes, without a model and on every run, the `breadcrumbs` and the `notes` of every section, which the [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) explains; with `skos.scheme`, the concepts of every section and PDF page under `skos.subject`; and with `.topics.yaml`, their `topics`. With `annotation.model`, it also writes the context of every section of each Markdown page and of every page of each PDF file, in the same run; see the [generation procedure](generate-contextual-tags-procedure). Without a model, or with `--no-context`, it skips the contexts, says so, and sends nothing.
 

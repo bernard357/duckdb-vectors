@@ -9,7 +9,7 @@ This sub-procedure details [step 5 of the build procedure](build-knowledge-base-
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.
 - The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A different model embeds queries in a different space and returns noise.
-- For the SQL steps, the `duckdb` Python package, which `duckdb-vectors` already installs. Open the file read-only, and not while another process is indexing it.
+- For the SQL steps, the `duckdb-vectors sql` command, which opens the file read-only and needs no `duckdb` binary. Do not run it while another process is indexing the file. The [SQL reference](sql-reference) lists the views and the reference statements.
 - A file of real questions, one per line, for steps 4 and 6. Questions taken from a log or from your users are the best. Do not write them after looking at the tags.
 
 ## Step 1: check the content
@@ -25,44 +25,37 @@ Check that every page you expect is among the `sources`, that the number of `chu
 
 ## Step 2: check the coverage of tags
 
-A tag is useful only on the pages that carry it. Write a small script, for instance `inspect_tags.py`, that opens the file read-only and runs the SQL of this procedure:
+A tag is useful only on the pages that carry it. Count the pages, and those that carry the tag:
 
-```python
-import duckdb
-
-con = duckdb.connect("knowledge.duckdb", read_only=True)
-rows = con.sql(
-    """
+```shell
+$ duckdb-vectors sql --database knowledge.duckdb "
     SELECT count(DISTINCT source) AS pages,
            count(DISTINCT source) FILTER (
-               json_extract_string(metadata, '$.product.name') IS NOT NULL
+               metadata->>'$.product.name' IS NOT NULL
            ) AS tagged
-    FROM chunks
-    """
-).fetchall()
-print(rows)
+    FROM kb_chunks"
 ```
 
-The `metadata` column holds the front matter of each page as JSON, with section metadata merged in, so any path that you give to `--prefix-field` works here too. List the pages that lack the tag, and fill in their front matter or leave them out on purpose:
+The `metadata` column holds the front matter of each page as JSON, with section metadata merged in, so any path that you give to `--prefix-field` works here too. The reference statement `annotation-coverage` gives the same figure for every path at once. List the pages that lack the tag, and fill in their front matter or leave them out on purpose:
 
 ```sql
 SELECT DISTINCT source
-FROM chunks
-WHERE json_extract_string(metadata, '$.product.name') IS NULL
+FROM kb_chunks
+WHERE metadata->>'$.product.name' IS NULL
 ORDER BY source;
 ```
 
-A tag that covers fewer than half of the pages helps little: most chunks get no context from it.
+A tag that covers fewer than half of the pages helps little: most chunks get no context from it. Run each SQL block of this procedure with `duckdb-vectors sql "..."`, or save it in the `.sql` folder of the pages and run it by name. To turn a rule into a check that runs on every change, follow the [SQL check procedure](check-knowledge-base-with-sql-procedure).
 
 ## Step 3: review the values of each tag
 
 Count the pages for each value of a tag. A tag works when values repeat across related pages, and it fails when the same thing is written in several ways:
 
 ```sql
-SELECT json_extract_string(metadata, '$.product.name') AS value,
+SELECT metadata->>'$.product.name' AS value,
        count(DISTINCT source) AS pages,
        count(*) AS chunks
-FROM chunks
+FROM kb_chunks
 GROUP BY value
 ORDER BY pages DESC;
 ```
@@ -95,7 +88,7 @@ The `tags` column stores the prefix of each chunk, as it was embedded. Read a fe
 
 ```sql
 SELECT chunk_id, tags, length(tags) AS prefix_characters
-FROM chunks
+FROM kb_chunks
 ORDER BY prefix_characters DESC
 LIMIT 5;
 ```
@@ -166,6 +159,7 @@ A concept with no chunk is a word that your pages never use: drop it, or add the
 ## Next steps
 
 - [Build a knowledge base](build-knowledge-base-procedure): the parent procedure.
+- [Check with SQL](check-knowledge-base-with-sql-procedure): turn these queries into quality gates for a CI pipeline.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): from the symptom to the layer that fixes it.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags, and read the tags report.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.

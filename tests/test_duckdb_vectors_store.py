@@ -698,3 +698,60 @@ def test_searches_run_while_another_thread_writes_and_rebuilds(db_path):
         assert final.query("passage", top_k=1)[0].text_rank is not None
     finally:
         final.close()
+
+
+def _metadata_type(db_path):
+    con = duckdb.connect(db_path, read_only=True)
+    try:
+        return con.execute(
+            "SELECT data_type FROM information_schema.columns "
+            "WHERE table_name = 'chunks' AND column_name = 'metadata'"
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+
+def test_metadata_is_stored_as_json(db_path):
+    store = _store(db_path)
+    store.add_texts(ids=["a"], texts=["alpha text"], metadatas=[{"topics": ["x"]}])
+    assert store.get_vectors(["a"])[0].metadata == {"topics": ["x"]}
+    store.close()
+    assert _metadata_type(db_path) == "JSON"
+
+
+def test_a_text_metadata_column_is_converted_to_json(db_path):
+    # Databases written before the JSON type kept metadata as TEXT, with two
+    # indexes on the table that DuckDB will not let an ALTER through.
+    con = duckdb.connect(db_path)
+    con.execute(
+        """
+        CREATE TABLE chunks (
+            chunk_id TEXT NOT NULL, text TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,
+            title TEXT NOT NULL DEFAULT '', metadata TEXT NOT NULL DEFAULT '{}',
+            etag TEXT NOT NULL DEFAULT '', stamped_at TIMESTAMP,
+            embedding FLOAT[384], tags TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    con.execute("CREATE INDEX idx_chunks_chunk_id ON chunks (chunk_id)")
+    con.execute("CREATE INDEX idx_chunks_etag ON chunks (etag)")
+    con.execute(
+        "INSERT INTO chunks (chunk_id, text, metadata) VALUES "
+        "('a', 'alpha', '{\"topics\": [\"x\"]}'), ('b', 'beta', '')"
+    )
+    con.close()
+    store = _store(db_path)
+    assert store.get_vectors(["a"])[0].metadata == {"topics": ["x"]}
+    assert store.get_vectors(["b"])[0].metadata == {}
+    store.close()
+    assert _metadata_type(db_path) == "JSON"
+    con = duckdb.connect(db_path, read_only=True)
+    indexes = {
+        row[0]
+        for row in con.execute(
+            "SELECT index_name FROM duckdb_indexes() WHERE table_name = 'chunks'"
+        ).fetchall()
+    }
+    con.close()
+    assert {"idx_chunks_chunk_id", "idx_chunks_etag"} <= indexes

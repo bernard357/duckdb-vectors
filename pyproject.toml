@@ -95,10 +95,22 @@ source = "vcs"
 [tool.hatch.build.targets.wheel]
 packages = ["src/duckdb_vectors"]
 
-# The sdist carries what the wheel needs and nothing else: no fixtures, tests,
-# scripts or documentation, so no derived benchmark data is redistributed on PyPI.
+# The reference SQL statements live in fixtures/sql, beside the other fixtures,
+# and ship as package data so that `duckdb-vectors sql` finds them installed.
+[tool.hatch.build.targets.wheel.force-include]
+"fixtures/sql" = "duckdb_vectors/references/sql"
+
+# The sdist carries what the wheel needs and nothing else: no fixtures but the
+# reference SQL statements, no tests, scripts or documentation, so no derived
+# benchmark data is redistributed on PyPI.
 [tool.hatch.build.targets.sdist]
-only-include = ["src/duckdb_vectors", "README.md", "CHANGES.md", "LICENSE"]
+only-include = [
+    "src/duckdb_vectors",
+    "fixtures/sql",
+    "README.md",
+    "CHANGES.md",
+    "LICENSE",
+]
 
 [tool.ruff]
 line-length = 88
@@ -128,6 +140,7 @@ ignore_names = [
     "status",
     "index",
     "tags",
+    "sql",
     "mcp",
     "search",
     "report",
