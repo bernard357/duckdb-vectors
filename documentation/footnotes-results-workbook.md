@@ -1,5 +1,5 @@
 ---
-description: "The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags."
+description: "The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags, and of four projected annotations on the same book."
 ---
 # Footnotes results
 
@@ -59,6 +59,20 @@ No. They cost 0.030 to 0.034 of Pass@10 in hybrid search, all questions, with ei
 | attach | hybrid | -0.030 [-0.058, -0.003] | -0.036 [-0.074, +0.002] | -0.025 [-0.065, +0.013] | -0.022 [-0.080, +0.038] |
 
 The contexts are in English: Anthropic's header prompt is kept word for word and does not set a language, and at least 324 of the 360 contexts open with "This chunk" or a similar English phrase. An English context adds words that a French question does not use, which lengthens the chunk in the keyword index without matching anything. A context written in the language of the page may behave differently; it was not measured.
+
+## Do projected annotations help on this book?
+
+No. Issue #110 scored four projections of the same book once on the test split, each against the index without it: the section context before the text, the breadcrumbs before it, and the notes and the topics after it. A person chose the four on the dev split before this run. Pass@10, hybrid search, on the 337 test questions of the reference set `92a5108879726846`, with Holm over the four tests of each embedder:
+
+| Scenario | potion-256 | mpnet-768 |
+| --- | --- | --- |
+| Baseline Pass@10 | 0.735 | 0.607 |
+| Context, before | -0.034 [-0.062, -0.007] | -0.090 [-0.129, -0.051], counted |
+| Breadcrumbs, before | -0.006 [-0.021, +0.008] | -0.011 [-0.037, +0.014] |
+| Notes, after | -0.011 [-0.025, +0.003] | +0.009 [-0.012, +0.031] |
+| Topics, after | -0.006 [-0.016, +0.004] | -0.003 [-0.023, +0.018] |
+
+Only the English contexts with mpnet survive the correction, as a loss. Notes and topics show no effect with either embedder, and their intervals rule out a gain above +0.031. The topics are the 26 of the curated `.topics.yaml`, which 317 of the 360 sections carry. These questions were scored on test before, by the footnote runs above, so this run is a second family of tests on the same split, not a fresh one. The result files are in the work folder, under `annotations/results/annotations-*-test/`.
 
 ## What did the benchmark cost?
 

@@ -62,7 +62,7 @@ __It helped on every English corpus measured, and hurt on a French book with Eng
 
 Four of these six tests help after a Holm correction over the nine registered tests; the results workbook says why a third embedder is left out. The two that do not are the default static model on the two public corpora, where the interval excludes zero but the p-value does not survive the correction.
 
-On a French book of 268,000 words, contexts written in English cost 0.030 to 0.034 of Pass@10 in hybrid search, as the [footnotes results](footnotes-results-workbook#do-contextual-tags-help-on-this-book) show. A context in the language of the page was not measured.
+On a French book of 268,000 words, contexts written in English cost 0.030 to 0.034 of Pass@10 in hybrid search, as the [footnotes results](footnotes-results-workbook#do-contextual-tags-help-on-this-book) show, and 0.090 with mpnet-768 on the [annotation campaign](footnotes-results-workbook#do-projected-annotations-help-on-this-book) of the same book. A context in the language of the page was not measured.
 
 ## What does it cost?
 

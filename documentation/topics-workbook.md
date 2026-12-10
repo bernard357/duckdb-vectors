@@ -99,7 +99,7 @@ The repository ships the scenario `fixtures/scenarios/topics.yaml`. The annotati
 
 ## What gain can you expect?
 
-__Not measured as a first-class method.__ No campaign has scored a topics projection yet. The closest evidence is the native page tags of the public corpora, which are topics in all but name. Pass@20, hybrid search, test split, as the [results workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) reports:
+__No gain shown on one book.__ The topics suffix was scored once, on the test split of a French book with a curated list of 26 topics, Pass@10, hybrid search: -0.006 [-0.016, +0.004] with potion-256 and -0.003 [-0.023, +0.018] with mpnet-768, neither counted, as the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book) report. The other evidence is the native page tags of the public corpora, which are topics in all but name. Pass@20, hybrid search, test split, as the [results workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) reports:
 
 | Corpus | Native tags | Effect |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ __Not measured as a first-class method.__ No campaign has scored a topics projec
 | Contracts and policies, LegalBench-RAG | Collection and document names | +0.055 with potion-256, +0.141 with bge-small-384 |
 | Code, Anthropic cookbook | Repository, directory, extension | Nothing |
 
-The lesson carries over: a topic helps when it names what the questions ask about, and does nothing when it names the form of a page. The campaign that will measure topics scores `topics.yaml` against the baseline on a reference set with a contextual stratum.
+The lesson carries over: a topic helps when it names what the questions ask about, and does nothing when it names the form of a page. On the book, the topics added nothing, probably because its questions ask what a passage says rather than name a theme.
 
 ## What does it cost?
 
@@ -123,7 +123,7 @@ The lesson carries over: a topic helps when it names what the questions ask abou
 - __Labels must be written.__ A theme the section implies but never names is not found. Add aliases.
 - __Flat.__ No hierarchy: "database" does not find "DuckDB" unless it is an alias.
 - __Bounded on purpose.__ Raising `--max-topics` toward 50 makes every chunk carry several topics, and the projection says less.
-- __Not measured.__ Measure on your own questions before you keep it.
+- __No gain shown yet.__ Measure on your own questions before you keep it.
 
 ## Next steps
 

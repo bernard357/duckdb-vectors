@@ -112,17 +112,15 @@ A gain counts when its interval excludes zero and its Holm-adjusted p-value is b
 `evaluate-campaign` scores a folder of scenario manifests against one baseline, on one reference set, in one run:
 
 ```shell
-$ duckdb-vectors evaluate-campaign \
+$ duckdb-vectors --manifest baseline.yaml evaluate-campaign \
     --reference-set reference-set.yaml \
-    --scenarios scenarios/ --split test --k 10 --time-embedding
-scenario                 mode    failure@10    gain    95% interval       p  p(holm)
-breadcrumbs              hybrid       0.284  +0.052 [+0.031, +0.074]  0.0001   0.0003 *
-context                  hybrid       0.241  +0.095 [+0.068, +0.122]  0.0001   0.0003 *
-topics                   hybrid       0.330  +0.006 [-0.012, +0.024]  0.5121   1.0000
-3 tests, Holm at 0.05; reference set 1f0c6e2a9b4d7c35
+    --scenarios scenarios/ --split test --k 20
+scenario                 mode     failure@20    gain      95% interval       p  p(holm)
+context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   0.0083 *
+1 tests, Holm at 0.05; reference set 949d4693607e5286
 ```
 
-The figures above illustrate the layout and are not measured. The campaign:
+This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios) on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The reference set was written from the set's `validation.json` with `export-reference-set --licence MIT`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
 - refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;

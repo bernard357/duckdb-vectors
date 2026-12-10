@@ -49,7 +49,7 @@ The repository ships the scenarios `fixtures/scenarios/notes.yaml` and `breadcru
 
 ## What gain can you expect?
 
-__The projected suffix has not been measured.__ What was measured is the removed `attach` option, which put the same notes in the chunk text. On a French book of 268,000 words and 665 footnotes, Pass@10, test split, `attach` against `keep`, 330 questions valid in both:
+__No gain shown on one book.__ The projected suffix was scored once, on the test split of a French book of 268,000 words and 665 footnotes, Pass@10, hybrid search: -0.011 [-0.025, +0.003] with potion-256 and +0.009 [-0.012, +0.031] with mpnet-768, neither counted after correction, as the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book) report. Before that, the removed `attach` option put the same notes in the chunk text. On a French book of 268,000 words and 665 footnotes, Pass@10, test split, `attach` against `keep`, 330 questions valid in both:
 
 | Tags | Search | All | Footnote questions |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ __The projected suffix has not been measured.__ What was measured is the removed
 
 Thirteen of the 16 differences are positive, and the largest is on footnote questions. With Holm over the 16 tests, the smallest adjusted p-value is 0.29, so no single gain is established. The full table, with the local and contextual strata, is in the [footnotes results](footnotes-results-workbook#does-attaching-footnotes-improve-retrieval).
 
-A campaign with the `notes.yaml` scenario, on a corpus with footnote questions, would measure the projected suffix. It has not run yet; until it does, treat the notes as a cheap hypothesis.
+Both runs are on the same book, so treat the notes as a cheap hypothesis: they cost nothing and did no measurable harm, and a corpus whose answers sit in footnotes may still show a gain.
 
 ## What does it cost?
 
@@ -74,7 +74,7 @@ A campaign with the `notes.yaml` scenario, on a corpus with footnote questions, 
 
 - __GitHub-flavoured footnotes only.__ A note written as a superscript number, or as a plain list at the end of the page, is not recognized. Check the output of your converter.
 - __Long notes.__ A section that calls many notes gets a long suffix, which may push past the input window of the model. The `tags` report warns about it.
-- __Not measured.__ The evidence above is for a removed neighbouring option, on one book, in French.
+- __One book.__ The evidence above is for one book, in French, and shows no gain.
 
 ## Next steps
 
