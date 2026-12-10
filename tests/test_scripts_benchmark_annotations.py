@@ -120,3 +120,15 @@ def test_a_missing_prompt_file_stops_it(kb, tmp_path, capsys):
     args += ["--prompt", str(tmp_path / "missing.md"), "--dry-run"]
     assert main(args) == 1
     assert "missing.md" in capsys.readouterr().err
+
+
+def test_prompts_need_a_scenario_that_projects_the_context(kb, tmp_path, capsys):
+    scenarios = tmp_path / "scenarios"
+    scenarios.mkdir()
+    (scenarios / "legacy.yaml").write_text(
+        "version: 1\nprefix:\n  fields:\n    - 'context: $.retrieval.context'\n"
+    )
+    args = ["--baseline", str(kb), "--reference-set", str(REFERENCE)]
+    args += ["--scenarios", str(scenarios), "--prompt", "default", "--dry-run"]
+    assert main(args) == 1
+    assert "$.context" in capsys.readouterr().err

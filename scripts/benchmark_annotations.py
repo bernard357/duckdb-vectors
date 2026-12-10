@@ -160,6 +160,16 @@ def annotate_copy(
     return copy, report
 
 
+def projects_context(scenarios: list[dict]) -> bool:
+    """Whether a scenario projects ``$.context``, where ``annotate`` writes."""
+    return any(
+        field.split(":", 1)[-1].strip() == "$.context"
+        for data in scenarios
+        for side in PLACEMENTS
+        for field in (data.get(side) or {}).get("fields", [])
+    )
+
+
 def contexts_table(reports: dict[str, dict]) -> str:
     """One Markdown row per prompt: what its contexts cost and how long they are."""
     lines = [
@@ -293,6 +303,21 @@ def main(argv: list[str] | None = None) -> int:
         f"reference set {reference.digest()[:16]}; vocabularies "
         f"{sorted(vocabulary_digests(baseline.vocabulary_folder)) or 'none'}"
     )
+    if prompts:
+        loaded = (
+            [
+                yaml.safe_load(p.read_text()) or {}
+                for p in scenario_paths(args.scenarios)
+            ]
+            if args.scenarios
+            else list(generated.values())
+        )
+        if not projects_context(loaded):
+            print(
+                "--prompt compares contexts, but no scenario projects $.context",
+                file=sys.stderr,
+            )
+            return 1
     if args.dry_run:
         for name, prompt in prompts.items():
             print(f"- prompt {name}: {prompt.label}")
