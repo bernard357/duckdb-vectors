@@ -8,7 +8,7 @@ The reference statements ship with the package. A collection keeps its own in
 a ``.sql`` folder at the root of its pages, next to ``.skos.ttl`` and
 ``.topics.yaml``: a local statement replaces the reference statement of the
 same name, so a team changes a threshold by editing a copy. The knowledge base
-is always opened read-only.
+is always opened read-only; for an agent, the connection is locked down too.
 """
 
 import re
@@ -20,6 +20,8 @@ from typing import Literal
 import duckdb
 from pydantic import BaseModel
 
+from duckdb_vectors.manifest import Manifest
+from duckdb_vectors.store import open_when_free
 from duckdb_vectors.views import VIEWS_KEY, VIEWS_VERSION, has_views, install_views
 
 SQL_FOLDER_NAME = ".sql"
@@ -61,6 +63,13 @@ def reference_folder() -> Path | None:
         return Path(str(packaged))
     checkout = Path(__file__).resolve().parents[2] / "fixtures" / "sql"
     return checkout if checkout.is_dir() else None
+
+
+def local_folder(manifest: Manifest | None) -> Path:
+    """The ``.sql`` folder of a collection: at the root of the pages of the
+    manifest, else in the current folder."""
+    root = manifest.vocabulary_folder if manifest is not None else Path.cwd()
+    return root / SQL_FOLDER_NAME
 
 
 def _description(text: str) -> str:
@@ -147,6 +156,35 @@ def connect(db_path: str) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(db_path, read_only=True)
     if not has_views(con) or _views_version(con) != VIEWS_VERSION:
         install_views(con, temporary=True)
+    return con
+
+
+# Set after the views are in place and before any statement of an agent runs.
+# The first setting closes the file system and the network, so COPY ... TO,
+# read_csv, ATTACH, INSTALL and LOAD fail; the second makes every setting
+# final, so no statement can lift the first.
+_LOCKDOWN = (
+    "SET enable_external_access = false",
+    "SET lock_configuration = true",
+)
+
+
+def connect_locked(db_path: str, timeout: float) -> duckdb.DuckDBPyConnection:
+    """Open the knowledge base read-only and locked down, for an agent.
+
+    The connection reaches nothing but the database, and no statement can
+    change a setting. DuckDB refuses a read-only connection while a writer
+    holds the file, in this process or another, so opening waits for up to
+    ``timeout`` seconds. The settings die with the connection: close it as
+    soon as the statement has run, so that writers get the file back.
+    """
+    con = open_when_free(lambda: connect(db_path), db_path, timeout)
+    try:
+        for setting in _LOCKDOWN:
+            con.execute(setting)
+    except Exception:
+        con.close()
+        raise
     return con
 
 

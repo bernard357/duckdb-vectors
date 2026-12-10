@@ -17,6 +17,7 @@ import json
 import os
 import threading
 import time
+from collections.abc import Callable
 
 import duckdb
 
@@ -99,26 +100,58 @@ def _keyword_lock(db_path: str) -> threading.RLock:
 
 _LOCK_CONFLICT = "Could not set lock"
 _CANNOT_OPEN = "Cannot open file"
+# What DuckDB says when this process holds the file read-only and a writable
+# connection is asked for, or the other way around.
+_CONFIGURATION_CONFLICT = "different configuration than existing connections"
 _WINDOWS = os.name == "nt"
 _FIRST_RETRY_DELAY = 0.05
 _MAX_RETRY_DELAY = 0.5
 
 
 def _is_lock_conflict(message: str, path: str, windows: bool = _WINDOWS) -> bool:
-    """Whether DuckDB refused ``path`` because another process holds it.
+    """Whether DuckDB refused ``path`` because another connection holds it.
 
     On Linux and macOS DuckDB says so in its own words. On Windows it reports a
     sharing violation as ``Cannot open file`` followed by the words of the
     system, in the language of the system, so any refusal to open a file that
-    exists counts as a lock there; a missing folder still fails at once.
+    exists counts as a lock there; a missing folder still fails at once. In
+    this process, a read-only connection and a writable one refuse each other
+    until the first one closes.
     """
-    if _LOCK_CONFLICT in message:
+    if _LOCK_CONFLICT in message or _CONFIGURATION_CONFLICT in message:
         return True
     return windows and _CANNOT_OPEN in message and os.path.exists(path)
 
 
 class DatabaseLockedError(TimeoutError):
-    """Raised when another process holds the database file past the timeout."""
+    """Raised when another connection holds the database file past the timeout."""
+
+
+def open_when_free[T](open_: Callable[[], T], path: str, timeout: float) -> T:
+    """Call ``open_`` until DuckDB stops refusing ``path`` as locked.
+
+    Another process may hold the file, or this process may hold it in the other
+    mode, read-only or writable. Opening retries with a short backoff for up to
+    ``timeout`` seconds, then raises :class:`DatabaseLockedError`. Any other
+    error is raised at once.
+    """
+    deadline = time.monotonic() + timeout
+    delay = _FIRST_RETRY_DELAY
+    while True:
+        try:
+            return open_()
+        except (duckdb.IOException, duckdb.ConnectionException) as error:
+            remaining = deadline - time.monotonic()
+            if not _is_lock_conflict(str(error), path, windows=_WINDOWS):
+                raise
+            if remaining <= 0:
+                raise DatabaseLockedError(
+                    f"{path} is locked by another process or connection; "
+                    f"gave up after {timeout:g}s (raise lock_timeout or "
+                    f"DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer): {error}"
+                ) from error
+            time.sleep(min(delay, remaining))
+            delay = min(delay * 2, _MAX_RETRY_DELAY)
 
 
 class VectorStore:
@@ -173,7 +206,7 @@ class VectorStore:
         return self._connection
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
-        """Open the database file, waiting out a lock held by another process.
+        """Open the database file, waiting out a lock held by another connection.
 
         The folder of the file is created first, so a server can point at a
         per-user path that does not exist yet.
@@ -182,26 +215,10 @@ class VectorStore:
             folder = os.path.dirname(self.settings.db_path)
             if folder:
                 os.makedirs(folder, exist_ok=True)
-        timeout = self.settings.lock_timeout
-        deadline = time.monotonic() + timeout
-        delay = _FIRST_RETRY_DELAY
-        while True:
-            try:
-                return duckdb.connect(self.settings.db_path)
-            except duckdb.IOException as error:
-                remaining = deadline - time.monotonic()
-                if not _is_lock_conflict(
-                    str(error), self.settings.db_path, windows=_WINDOWS
-                ):
-                    raise
-                if remaining <= 0:
-                    raise DatabaseLockedError(
-                        f"{self.settings.db_path} is locked by another process; "
-                        f"gave up after {timeout:g}s (raise lock_timeout or "
-                        f"DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer): {error}"
-                    ) from error
-                time.sleep(min(delay, remaining))
-                delay = min(delay * 2, _MAX_RETRY_DELAY)
+        path = self.settings.db_path
+        return open_when_free(
+            lambda: duckdb.connect(path), path, self.settings.lock_timeout
+        )
 
     def _ensure_schema(self) -> None:
         self._con.execute(

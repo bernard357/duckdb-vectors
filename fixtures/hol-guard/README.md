@@ -17,19 +17,25 @@ and is published in the HOL Guard Extensions Directory:
 ## Files
 
 - `duckdb-vectors-tools.json` — the MCP tool inventory: a complete JSON-RPC 2.0
-  `tools/list` result for the two exposed tools (`search`, `report`), captured
-  from `src/duckdb_vectors/mcp_server.py` via the server's own `list_tools()`.
+  `tools/list` result for the four tools of a server started with no folder
+  (`search`, `report`, `schema`, `sql`), captured from
+  `src/duckdb_vectors/mcp_server.py` via the server's own `list_tools()`.
   Single page, no pagination. Regenerate it from the live server if the tool
   surface changes.
 - `duckdb-vectors-review.json` — the reviewed per-tool policy: a `state`
   (`allow`/`review`/`block`/`inherit`), a `rationale`, and an HTTPS `evidence`
-  URL per tool. Both tools are `review` (not `allow`): opening the store
+  URL per tool. Every tool is `review` (not `allow`). For `search` and
+  `report`, opening the store
   connects writable and ensures schema, so a call can create the database file
   (`local-file-write`); `search` embeds via the configured backend, a network
   call under the opt-in Bedrock backend (`external-network-read`); and `search`
   returns chunk text/metadata while `report` returns the db path and source
-  paths. The server publishes no MCP annotations, so classification is
-  justified from the source. (Corrected after maintainer review on PR #6481.)
+  paths. (Corrected after maintainer review on PR #6481.) `schema` and `sql`
+  (issue #122) open the file read-only and locked down, with no file or network
+  access, but `sql` can return any chunk text (`local-file-read`); they are not
+  yet in the merged listing, so the next version needs a new HOL-Guard review.
+  The server publishes no MCP annotations, so classification is justified from
+  the source.
 
 ## What is NOT here
 

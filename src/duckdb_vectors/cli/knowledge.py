@@ -480,6 +480,7 @@ def mcp(
     """
     from duckdb_vectors.chunkers.registry import resolve_chunker
     from duckdb_vectors.mcp_server import run_stdio
+    from duckdb_vectors.statements import local_folder
 
     settings = settings_for(ctx, first(database, db), first(embeddings, backend))
     manifest = state_of(ctx).manifest()
@@ -497,6 +498,7 @@ def mcp(
         pages=pages,
         chunker=chunker,
         exclude=excluded(ctx, settings) if pages else (),
+        sql_folder=local_folder(manifest),
     )
 
 

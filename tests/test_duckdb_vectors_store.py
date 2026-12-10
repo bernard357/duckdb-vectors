@@ -4,6 +4,7 @@ import datetime
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import duckdb
@@ -148,9 +149,10 @@ def test_cli_app_imports_without_extras():
     assert app is not None
 
 
-# Cross-process locking. DuckDB shares one database instance per file inside a
-# process, so lock conflicts only appear between separate processes: these tests
-# hold or contend for the file from child interpreters.
+# Locking. DuckDB shares one database instance per file inside a process, so
+# writers conflict only between separate processes: these tests hold or contend
+# for the file from child interpreters. Inside a process, a read-only connection
+# and a writable one refuse each other, which the store waits out as well.
 
 _HOLD_LOCK = """
 import sys, time, duckdb
@@ -308,6 +310,21 @@ def test_open_waits_for_a_lock_reported_the_windows_way(db_path, monkeypatch):
     assert store.count() == 1
     store.close()
     assert len(refusals) == 2
+
+
+def test_open_waits_for_a_reader_of_the_same_process(db_path):
+    """A read-only connection in this process, such as the sql tool of the MCP
+    server, makes DuckDB refuse a writable one until it closes."""
+    _seed(db_path)
+    reader = duckdb.connect(db_path, read_only=True)
+    timer = threading.Timer(0.3, reader.close)
+    timer.start()
+    try:
+        store = _store(db_path)
+        assert store.count() == 1
+        store.close()
+    finally:
+        timer.join()
 
 
 def test_the_timeout_quotes_what_duckdb_said(db_path, monkeypatch):

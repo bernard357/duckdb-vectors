@@ -13,9 +13,11 @@ Every tool opens a :class:`VectorStore` on the resolved :class:`Settings` for
 each call, sharing one embedder for the server's lifetime so the model loads
 once. The store opens writable (its single mode) and ensures its schema,
 so a call can create the database file and its tables when they are missing.
-``search`` and ``report`` never add, change, or delete indexed chunks. When a
-folder is configured, the ``index`` tool re-indexes that folder, and only
-that folder, in a background job. No tool ever changes the documents.
+``search`` and ``report`` never add, change, or delete indexed chunks. The
+``schema`` and ``sql`` tools open the file read-only instead, locked down so
+that no statement reaches the file system or the network, for one call only.
+When a folder is configured, the ``index`` tool re-indexes that folder, and
+only that folder, in a background job. No tool ever changes the documents.
 """
 
 import datetime
@@ -28,10 +30,12 @@ from importlib.metadata import version as _dist_version
 from pathlib import Path
 from typing import Annotated, Literal
 
+import duckdb
 import pydantic_core
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, ContentBlock, TextContent
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
@@ -39,11 +43,14 @@ from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.indexer import IndexProgress, index_folder
 from duckdb_vectors.manifest import Manifest
+from duckdb_vectors.statements import available, connect_locked, is_name
 from duckdb_vectors.store import VectorStore
+from duckdb_vectors.views import VIEWS
 
 _SERVER_DESCRIPTION = (
     "A local, embedded knowledge base over a DuckDB index, searched with hybrid "
-    "semantic (vector) and exact-token (keyword) retrieval."
+    "semantic (vector) and exact-token (keyword) retrieval, and queried "
+    "read-only in SQL through its kb_* views."
 )
 
 _SERVER_INSTRUCTIONS = (
@@ -51,18 +58,27 @@ _SERVER_INSTRUCTIONS = (
     "request needs grounding beyond your general knowledge, or contains "
     "acronyms, product codes, identifiers, or other keywords to match literally. "
     "Call `report` first to see whether the index covers the topic and what its "
-    "sources are, then `search` to retrieve the ranked chunks. When `report` "
+    "sources are. To learn the vocabulary of the corpus before searching, call "
+    "`schema` for the `kb_*` views and the named SQL statements, then `sql` to "
+    "run one by name, such as `topics` or `documents`, or a `SELECT` over the "
+    "views; it returns at most `max_rows` rows. Then call `search` to retrieve "
+    "the ranked chunks, with the words the corpus uses. When `report` "
     "shows the indexing job running, the index is still being built: searches "
     "return what is indexed so far, so results may be incomplete; call `report` "
     "again later to see the progress. When the server has an `index` tool and "
     "the user says documents were added or changed, call `index` to refresh the "
     "index in the background, then `report` until the job is `idle`. The tools "
-    "return JSON and never change your documents: `search` and `report` only "
-    "read the index, and opening it can create an empty database file if none "
-    "exists. `search` embeds your query with the configured backend, which runs "
-    "locally by default."
+    "return JSON and never change your documents: `search`, `report`, `schema` "
+    "and `sql` only read the index, and opening it for `search` or `report` can "
+    "create an empty database file if none exists. `sql` reaches neither files "
+    "nor the network. `search` embeds your query with the configured backend, "
+    "which runs locally by default."
 )
 
+
+# The rows the ``sql`` tool returns when the agent does not say: enough to
+# read a vocabulary, not enough to flood a context.
+_MAX_ROWS = 100
 
 _BUILDING_NOTICE = (
     "The index is being built: these results cover only the documents indexed "
@@ -276,6 +292,7 @@ def build_server(
     pages: str | None = None,
     chunker: Chunker | None = None,
     exclude: Iterable[str | Path] = (),
+    sql_folder: Path | None = None,
 ) -> MCPServer:
     """Build the MCP server and register its tools.
 
@@ -304,6 +321,9 @@ def build_server(
     server registers an ``index`` tool that re-indexes it, and only it, in the
     background. Every job indexes with ``chunker`` and skips ``exclude``, as
     ``duckdb-vectors index`` does with the same manifest.
+
+    The ``sql`` tool runs the statements of ``sql_folder``, the ``.sql``
+    folder of the pages, and the reference statements; ``schema`` lists them.
     """
     resolved = settings or Settings()
     shared = _SharedEmbedder(embedder or _resolve(resolved))
@@ -424,6 +444,12 @@ def build_server(
           property of the backend; mainly diagnostic.
         - ``chunks`` (int): the total number of chunks (indexed passages)
           currently stored. Zero means an empty index — nothing to search.
+        - ``documents`` (int): the number of documents, one per distinct
+          ``source``.
+        - ``topics`` (int): the number of distinct topics of the chunks. Call
+          ``sql`` with ``topics`` to list them.
+        - ``subjects`` (int): the number of distinct SKOS subjects of the
+          chunks. Call ``sql`` with ``subjects`` to list them.
         - ``sources`` (array of str): the sorted, de-duplicated list of distinct
           ``source`` values across all chunks (the documents or files indexed).
           Scan it to judge whether the corpus covers the topic at hand before
@@ -441,16 +467,156 @@ def build_server(
         try:
             chunks = store.list_vectors()
             sources = sorted({chunk.source for chunk in chunks if chunk.source})
+            row = store._con.execute(
+                "SELECT (SELECT count(*) FROM kb_documents), "
+                "(SELECT count(DISTINCT topic) FROM kb_topics), "
+                "(SELECT count(DISTINCT subject) FROM kb_subjects)"
+            ).fetchone()
+            documents, topics, subjects = row if row else (0, 0, 0)
             return {
                 "db_path": store.settings.db_path,
                 "backend": store.settings.backend,
                 "dimensions": store.dimensions,
                 "chunks": len(chunks),
+                "documents": documents,
+                "topics": topics,
+                "subjects": subjects,
                 "sources": sources,
                 "indexing": job.snapshot().model_dump(),
             }
         finally:
             store.close()
+
+    def _locked() -> duckdb.DuckDBPyConnection:
+        try:
+            return connect_locked(resolved.db_path, resolved.lock_timeout)
+        except FileNotFoundError as error:
+            raise ToolError(
+                f"{error}: the knowledge base is not indexed yet"
+            ) from error
+        except (TimeoutError, duckdb.Error) as error:
+            raise ToolError(f"cannot open {resolved.db_path}: {error}") from error
+
+    @server.tool()
+    def schema() -> dict:
+        """List what the ``sql`` tool can query: the views and the statements.
+
+        Call it once before ``sql``, to learn the columns to select and the
+        statements to run by name.
+
+        Returns a JSON object with these fields:
+
+        - ``views`` (array): each ``kb_*`` view, with its ``name`` and its
+          ``columns``, each a ``name`` and a DuckDB ``type``. ``kb_chunks``
+          has a row per chunk, ``kb_documents`` per document,
+          ``kb_annotations`` per metadata leaf (``path`` and ``value``),
+          ``kb_topics`` and ``kb_subjects`` per topic or subject of a chunk,
+          and ``kb_projection`` per field the chunks were embedded with.
+        - ``statements`` (array): each statement ``sql`` runs by name, with its
+          ``name``, its ``description``, its ``origin`` (``local`` for the
+          ``.sql`` folder of the pages, ``reference`` for those shipped with
+          the package) and ``check``, true for a quality gate that returns a
+          row per finding.
+        """
+        con = _locked()
+        try:
+            views = [
+                {
+                    "name": name,
+                    "columns": [
+                        {"name": column, "type": kind}
+                        for column, kind, *_ in con.execute(
+                            f"DESCRIBE {name}"
+                        ).fetchall()
+                    ],
+                }
+                for name in VIEWS
+            ]
+        finally:
+            con.close()
+        statements = [
+            {
+                "name": item.name,
+                "description": item.description,
+                "origin": item.origin,
+                "check": item.check,
+            }
+            for item in available(sql_folder).values()
+        ]
+        return {"views": views, "statements": statements}
+
+    @server.tool()
+    def sql(
+        statement: str,
+        max_rows: Annotated[int, Field(ge=1)] = _MAX_ROWS,
+    ) -> dict:
+        """Query the knowledge base in SQL, read-only.
+
+        Use it to learn the vocabulary of the corpus before a ``search``: its
+        documents, topics, subjects and annotations. Call ``schema`` first for
+        the views, their columns and the statements.
+
+        Args:
+            statement: The name of a statement listed by ``schema``, such as
+                ``topics`` or ``documents``, or SQL text, such as
+                ``SELECT topic, count(*) AS n FROM kb_topics GROUP BY topic``.
+                A name made of letters, digits, dots, dashes and underscores
+                runs that statement; anything else runs as SQL.
+            max_rows: The most rows to return (default 100). Narrow the query
+                rather than raising it.
+
+        Returns a JSON object with these fields:
+
+        - ``statement`` (str or null): the name of the statement that ran,
+          or null for SQL text.
+        - ``columns`` (array of str): the columns of the result, in order.
+        - ``rows`` (array of objects): one object per row, keyed by column.
+        - ``row_count`` (int): the number of rows returned.
+        - ``truncated`` (bool): true when the query had more than ``max_rows``
+          rows.
+
+        The connection is read-only and reaches neither files nor the
+        network: a write, ``COPY ... TO``, ``read_csv``, ``ATTACH``,
+        ``INSTALL`` or ``SET`` fails, and the error says why.
+        """
+        name: str | None = None
+        text = statement
+        if is_name(statement):
+            known = available(sql_folder)
+            if statement.strip() not in known:
+                raise ToolError(
+                    f"no statement named {statement.strip()!r}; "
+                    f"call `schema` for the names: {', '.join(known)}"
+                )
+            name = statement.strip()
+            text = known[name].text
+        con = _locked()
+        try:
+            relation = con.sql(text)
+            if relation is None:
+                columns: list[str] = []
+                fetched: list[tuple] = []
+            else:
+                columns = list(relation.columns)
+                fetched = relation.limit(max_rows + 1).fetchall()
+        except duckdb.Error as error:
+            raise ToolError(str(error)) from error
+        finally:
+            con.close()
+        kept = fetched[:max_rows]
+        rows = [
+            pydantic_core.to_jsonable_python(
+                dict(zip(columns, row, strict=True)), fallback=str
+            )
+            for row in kept
+        ]
+        return {
+            "statement": name,
+            "columns": columns,
+            "rows": rows,
+            "row_count": len(rows),
+            "truncated": len(fetched) > max_rows,
+        }
 
     if folder is not None:
         configured = folder
@@ -492,6 +658,7 @@ def run_stdio(
     pages: str | None = None,
     chunker: Chunker | None = None,
     exclude: Iterable[str | Path] = (),
+    sql_folder: Path | None = None,
 ) -> None:
     """Build the server and serve it over stdio until the client disconnects.
 
@@ -510,6 +677,8 @@ def run_stdio(
 
     The ``index`` tool re-indexes ``index_folder``, else ``pages``, with
     ``chunker`` and without ``exclude``; it is absent with neither folder.
+    The ``sql`` tool runs the statements of ``sql_folder`` and the reference
+    statements.
     """
     resolved = settings or Settings(manifest=manifest)
     build_server(
@@ -521,4 +690,5 @@ def run_stdio(
         pages=pages,
         chunker=chunker,
         exclude=exclude,
+        sql_folder=sql_folder,
     ).run(transport="stdio")

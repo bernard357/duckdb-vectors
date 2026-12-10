@@ -109,7 +109,7 @@ Adapt the description to your own corpus: name the kinds of pages it holds and t
 
 ## Step 4: confirm it works
 
-In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with three tools, `search`, `report` and `index`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
+In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with five tools, `search`, `report`, `schema`, `sql` and `index`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
 
 In __Kiro CLI__, start a session and run `/mcp` to see the server's status and tools; in the V3 engine, `/config skills` lists the skill.
 

@@ -41,7 +41,7 @@ The same index answers through three doors.
 
 - __The SDK.__ `VectorStore` is the Python class that your harness calls. Use it when your code owns the agent.
 - __The CLI.__ The `duckdb-vectors` command has the verbs `index`, `report` and `search`. Use it to build an index and to check it by hand.
-- __MCP.__ `duckdb-vectors mcp` serves the tools `search` and `report` over the Model Context Protocol, on standard input and output. Use it when an editor or an agent runtime launches the server for you.
+- __MCP.__ `duckdb-vectors mcp` serves the tools `search`, `report`, `schema` and `sql` over the Model Context Protocol, on standard input and output. Use it when an editor or an agent runtime launches the server for you.
 
 ## Glossary
 

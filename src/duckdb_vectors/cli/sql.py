@@ -33,13 +33,11 @@ class SqlFormat(StrEnum):
 
 def _folder_of(ctx: typer.Context, folder: str | None) -> Path:
     """The ``.sql`` folder: the flag, else the pages of the manifest, else here."""
-    from duckdb_vectors.statements import SQL_FOLDER_NAME
+    from duckdb_vectors.statements import local_folder
 
     if folder:
         return Path(folder).expanduser()
-    manifest = state_of(ctx).manifest()
-    root = manifest.vocabulary_folder if manifest is not None else Path.cwd()
-    return root / SQL_FOLDER_NAME
+    return local_folder(state_of(ctx).manifest())
 
 
 def _cell(value: object) -> str:

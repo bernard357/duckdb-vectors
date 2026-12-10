@@ -1,5 +1,5 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, report and index results."
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, report, schema, sql and index results."
 ---
 # MCP
 
@@ -15,7 +15,7 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes two query tools, and a third tool to refresh the index
+The server exposes four read-only tools, and a fifth tool to refresh the index
 when a folder is configured. They are backed by a `VectorStore` resolved from
 the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
@@ -23,16 +23,19 @@ the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | Tool | Does |
 | --- | --- |
 | `search` | Hybrid semantic + keyword search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`) |
-| `report` | Meta-information about the knowledge base: database path, backend, dimensions, chunk count, sources, and the state of the indexing job |
+| `report` | Meta-information about the knowledge base: database path, backend, dimensions, the counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
+| `schema` | The `kb_*` views with their columns, and the SQL statements the `sql` tool can run by name |
+| `sql` | Run a named statement, or a `SELECT` over the `kb_*` views, read-only and locked down; returns columns and rows, capped |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
 The server is self-describing at the `initialize` handshake: alongside the
 per-tool descriptions it returns a server-level `description` and an
 `instructions` block that frame the tools together — scope the index with
-`report`, then ground answers with `search`, and call `index` after documents
-were added or changed. No tool changes your documents: `search` and `report`
-only read the index (opening it can create an empty database file), and `index`
-writes the index only. All tools return JSON, so a client gets that guidance
+`report`, learn the vocabulary of the corpus with `schema` and `sql`, then
+ground answers with `search`, and call `index` after documents were added or
+changed. No tool changes your documents: `search`, `report`, `schema` and `sql`
+only read the index (opening it for `search` or `report` can create an empty
+database file), and `index` writes the index only. All tools return JSON, so a client gets that guidance
 even with no skill or docs wired in.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
@@ -89,7 +92,7 @@ the agent calls `report` until `state` is `idle` again. A call while a job is
 running starts nothing: it returns the running job.
 
 The tool is registered only when a folder is configured: `--index FOLDER`, or
-a manifest that names its `pages`. A search-only server keeps its two tools.
+a manifest that names its `pages`. A search-only server keeps its four read-only tools.
 With a manifest alone, the server does not index at start-up; it waits for a
 call of `index`. Sub-folders are indexed with `--recursive`, else when the
 manifest says `recursive`.
@@ -146,6 +149,9 @@ results may be incomplete.
 | `backend` | string | The embedding backend that produced the vectors. Queries embed with the same backend. |
 | `dimensions` | integer | The width of the embedding vectors. |
 | `chunks` | integer | The number of chunks in the index. Zero means an empty index. |
+| `documents` | integer | The number of documents, one per distinct `source`. |
+| `topics` | integer | The number of distinct topics, as `kb_topics` lists them. |
+| `subjects` | integer | The number of distinct SKOS subjects, as `kb_subjects` lists them. |
 | `sources` | array of strings | The sorted list of distinct `source` values. |
 | `indexing` | object | The state of the indexing job that `--index` or the `index` tool starts, described below. |
 
@@ -170,6 +176,9 @@ The `indexing` object has these fields:
   "backend": "local:minishlab/potion-multilingual-128M",
   "dimensions": 256,
   "chunks": 1204,
+  "documents": 48,
+  "topics": 17,
+  "subjects": 0,
   "sources": ["faq/billing.md", "faq/limits.md"],
   "indexing": {
     "state": "running",
@@ -186,6 +195,91 @@ The `indexing` object has these fields:
 }
 ```
 
+## The shape of a `schema` result
+
+`schema` takes no argument. It returns one JSON object that tells the agent
+what the `sql` tool can query:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `views` | array of objects | Each `kb_*` view, with its `name` and its `columns`, each a `name` and a DuckDB `type`. |
+| `statements` | array of objects | Each statement the `sql` tool runs by name, with its `name`, its `description`, its `origin` (`local` for the `.sql` folder of the pages, `reference` for the statements shipped with the package) and `check`, true for a quality gate that returns one row per finding. |
+
+```json
+{
+  "views": [
+    {
+      "name": "kb_topics",
+      "columns": [
+        {"name": "chunk_id", "type": "VARCHAR"},
+        {"name": "topic", "type": "VARCHAR"}
+      ]
+    }
+  ],
+  "statements": [
+    {
+      "name": "topics",
+      "description": "Chunks and documents of each topic.",
+      "origin": "reference",
+      "check": false
+    }
+  ]
+}
+```
+
+The views are those of the [SQL reference](sql-reference.md). The statements
+are found as the `sql` command finds them: the `.sql` folder at the root of the
+pages of the manifest, where a file replaces the reference statement of the
+same name.
+
+## The shape of a `sql` result
+
+`sql` takes a `statement` and an optional `max_rows` (default 100). A
+`statement` that names a statement listed by `schema`, such as `topics`, runs
+that statement; anything else runs as SQL, such as
+`SELECT topic, count(*) AS n FROM kb_topics GROUP BY topic ORDER BY n DESC`. It
+returns one JSON object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `statement` | string or null | The name of the statement that ran, or null for SQL text. |
+| `columns` | array of strings | The columns of the result, in order. |
+| `rows` | array of objects | The rows, one object per row keyed by column, at most `max_rows`. |
+| `row_count` | integer | The number of rows returned. |
+| `truncated` | boolean | True when the query had more rows than `max_rows`. Narrow the query, or raise `max_rows`. |
+
+```json
+{
+  "statement": null,
+  "columns": ["topic", "n"],
+  "rows": [{"topic": "billing", "n": 42}, {"topic": "limits", "n": 17}],
+  "row_count": 2,
+  "truncated": false
+}
+```
+
+An unknown name, a syntax error or a refused statement returns a tool error
+whose message says why.
+
+## What the `sql` tool cannot do
+
+The `sql` tool opens the database read-only, then locks the connection down
+before it runs anything the agent sent:
+
+- `enable_external_access = false`: no file or network access, so `COPY ... TO`,
+  `EXPORT DATABASE`, `read_csv`, `glob`, `ATTACH`, `INSTALL`, `LOAD` and reads of
+  URLs fail.
+- `lock_configuration = true`: no `SET`, `RESET` or `PRAGMA` can change a
+  setting, so a statement cannot undo the lockdown.
+- The read-only connection refuses `INSERT`, `UPDATE`, `DELETE` and DDL on the
+  knowledge base.
+
+The connection lives for one call and its settings die with it, so the lockdown
+never reaches the connections that `search`, `report` and `index` open. DuckDB
+lets one process hold a file either writable or read-only at a time: while the
+indexing job writes, a `sql` call waits for the file, and the job waits for a
+`sql` call in the same way, for up to the `lock_timeout` setting.
+
 ## The shape of an `index` result
 
 `index` takes no argument. It returns the `indexing` object of `report`, with
@@ -196,3 +290,4 @@ running. Follow the job with `report`.
 
 - [Connect to your agent or editor](connect-guide): when to pick MCP, and when to call the library.
 - [CLI reference](cli-reference): the `mcp` verb and its options.
+- [SQL reference](sql-reference): the `kb_*` views and the reference statements.

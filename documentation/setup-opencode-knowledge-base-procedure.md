@@ -90,10 +90,12 @@ $ opencode mcp list
 ✓ engineering-brain  connected
 ```
 
-`duckdb-vectors mcp` registers two query tools, and an `index` tool because the folder is given with `--index`:
+`duckdb-vectors mcp` registers four read-only tools, and an `index` tool because the folder is given with `--index`:
 
 - `search(query, top_k=5)` — hybrid semantic and exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
 - `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
+- `schema()` — the `kb_*` views with their columns, and the SQL statements that `sql` runs by name.
+- `sql(statement, max_rows=100)` — a named statement, such as `topics`, or a `SELECT` over the views, read-only and with no file or network access; the agent learns the vocabulary of your documents before it searches.
 - `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
 
 Then ask a question your documents answer, and check that the agent calls the tools and cites the returned `source`:

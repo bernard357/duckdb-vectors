@@ -9,7 +9,11 @@
     "upstreamVersion": "261026",
     "publisher": "community.bernardpaques",
     "publisherName": "Bernard Paques",
-    "riskClasses": ["local-file-read", "local-file-write", "external-network-read"]
+    "riskClasses": [
+      "local-file-read",
+      "local-file-write",
+      "external-network-read"
+    ]
   },
   "tools": [
     {
@@ -25,11 +29,23 @@
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/store.py"
     },
     {
+      "name": "schema",
+      "state": "review",
+      "rationale": "Lists the kb_* views with their columns and the names and descriptions of the SQL statements. Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. Not auto-allowed: it reads the database (local-file-read) and the .sql folder of the pages, and discloses the names of local statements. No network and no embedding on this path.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/statements.py"
+    },
+    {
+      "name": "sql",
+      "state": "review",
+      "rationale": "Runs a named statement or agent-written SQL over the knowledge base. The connection is read-only, so writes and DDL on the database fail, and it is locked down before the statement runs: enable_external_access = false blocks COPY ... TO, EXPORT DATABASE, read_csv, glob, ATTACH, INSTALL, LOAD and URL reads, and lock_configuration = true blocks any SET, RESET or PRAGMA that would lift it. The settings die with the connection. Not auto-allowed: it returns indexed chunk text and metadata on request (local-file-read, corpus disclosure), and an expensive query can hold the file while it runs, so writers wait up to lock_timeout. Rows are capped by max_rows (default 100).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
+    },
+    {
       "name": "other",
       "state": "review",
       "rationale": "Catch-all for any tool the package exposes that is not named above. Held for review rather than inheriting host policy, so a future or unexpected tool cannot be auto-allowed without a local policy decision. Added per automated review on PR #6481.",
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
     }
   ],
-  "notExposedOverMcp": "Explicit indexing (including the `mcp --index <folder>` startup build), deletes, and embedding/model configuration are CLI/SDK-level, not MCP tools. The startup index runs once in run_stdio before serving and is not a callable tool."
+  "notExposedOverMcp": "Explicit indexing (including the `mcp --index <folder>` startup build), deletes, and embedding/model configuration are CLI/SDK-level. The `index` tool is registered only when the server is started with a folder (`--index`, or a manifest that names its pages); the uvx launch of this listing starts with neither, so it exposes search, report, schema and sql. SQL writes, file and network access are refused by the read-only, locked-down connection of `sql`."
 }

@@ -1,20 +1,29 @@
 """SQL statements: the reference set, the .sql folder and read-only runs."""
 
+import threading
+from pathlib import Path
+
 import duckdb
 import pytest
 
 from duckdb_vectors.config import Settings
+from duckdb_vectors.manifest import load_manifest
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.statements import (
+    SQL_FOLDER_NAME,
     available,
     checks,
     connect,
+    connect_locked,
     copy_references,
     is_name,
+    local_folder,
     reference_folder,
     run,
 )
-from duckdb_vectors.store import VectorStore
+from duckdb_vectors.store import DatabaseLockedError, VectorStore
+
+TOPICS = Path(__file__).resolve().parent.parent / "fixtures" / "topics"
 
 
 def _chunk(chunk_id: str, text: str, **metadata) -> Chunk:
@@ -130,3 +139,58 @@ def test_a_statement_without_result_returns_no_column(db_path):
         assert run(con, "-- only a comment").columns == []
     finally:
         con.close()
+
+
+def test_the_sql_folder_sits_at_the_root_of_the_pages(tmp_path, monkeypatch):
+    manifest = load_manifest(TOPICS / ".duckdb-vectors.yaml")
+    assert local_folder(manifest) == manifest.vocabulary_folder / SQL_FOLDER_NAME
+    monkeypatch.chdir(tmp_path)
+    assert local_folder(None) == tmp_path / SQL_FOLDER_NAME
+
+
+def test_a_locked_connection_reads_the_views(db_path):
+    con = connect_locked(db_path, timeout=1.0)
+    try:
+        assert run(con, "SELECT count(*) FROM kb_topics").rows == [[2]]
+    finally:
+        con.close()
+
+
+def test_a_locked_connection_reaches_no_file(db_path, tmp_path):
+    con = connect_locked(db_path, timeout=1.0)
+    try:
+        with pytest.raises(duckdb.PermissionException):
+            run(con, f"COPY (SELECT 1) TO '{tmp_path}/leak.csv'")
+        with pytest.raises(duckdb.InvalidInputException):
+            run(con, "SET enable_external_access = true")
+    finally:
+        con.close()
+    assert not (tmp_path / "leak.csv").exists()
+    # The lockdown dies with the connection.
+    writable = duckdb.connect(db_path)
+    try:
+        assert writable.execute(
+            "SELECT current_setting('enable_external_access')"
+        ).fetchone() == (True,)
+    finally:
+        writable.close()
+
+
+def test_a_locked_connection_waits_for_a_writer(db_path):
+    writer = duckdb.connect(db_path)
+    timer = threading.Timer(0.3, writer.close)
+    timer.start()
+    try:
+        con = connect_locked(db_path, timeout=5.0)
+        con.close()
+    finally:
+        timer.join()
+
+
+def test_a_locked_connection_gives_up_after_the_timeout(db_path):
+    writer = duckdb.connect(db_path)
+    try:
+        with pytest.raises(DatabaseLockedError):
+            connect_locked(db_path, timeout=0.2)
+    finally:
+        writer.close()

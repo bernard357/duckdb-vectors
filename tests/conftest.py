@@ -85,3 +85,21 @@ def skos_kb(tmp_path) -> Path:
     folder = tmp_path / "skos"
     shutil.copytree(SKOS, folder, ignore=shutil.ignore_patterns("invalid"))
     return folder
+
+
+TOPICS_PAGES = Path(__file__).parent.parent / "fixtures" / "topics" / "pages"
+
+
+@pytest.fixture
+def topics_settings(tmp_path) -> Settings:
+    """Settings of a hashing-embedder database holding the pages of
+    ``fixtures/topics``: two documents, of which ``billing.md`` carries the
+    topic ``Invoicing`` in its front matter. The store is closed, so a test
+    can open the file in any mode."""
+    settings = Settings(db_path=str(tmp_path / "topics.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    try:
+        index_folder(store, TOPICS_PAGES)
+    finally:
+        store.close()
+    return settings

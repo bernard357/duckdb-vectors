@@ -108,9 +108,14 @@ The rows go to stdout, and the count of rows, the `PASS` and `FAIL` lines of the
 
 The database is never changed: a `DELETE`, an `UPDATE` or a `CREATE TABLE` fails with exit code 2. DuckDB lets one process write a file at a time, so run the checks after `index` has finished, not alongside it.
 
+## From an agent
+
+The MCP server gives an agent the same views and statements through two tools. `schema` lists the views with their columns and the statements with their descriptions; `sql` runs a statement by name, or SQL text, with the same lookup as the `sql` command and a cap on the rows returned. The connection is read-only and locked down, so a statement can reach neither files nor the network. The [MCP reference](mcp-reference) gives the JSON shapes.
+
 ## See also
 
 - [Check a knowledge base with SQL](check-knowledge-base-with-sql-procedure): the views and the checks, from a first query to a CI pipeline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review the coverage and the values of each tag.
 - [Ranking SQL](ranking-sql-reference): the SQL that ranks the chunks of a search.
 - [CLI reference](cli-reference): every command and its options.
+- [MCP reference](mcp-reference): the `schema` and `sql` tools of the MCP server.

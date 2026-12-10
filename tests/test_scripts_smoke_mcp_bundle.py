@@ -72,6 +72,6 @@ def test_the_server_indexes_searches_and_reindexes(
     out = capsys.readouterr()
     assert code == 0, out.err
     seen = json.loads(out.out)
-    assert seen["tools"] == ["index", "report", "search"]
+    assert seen["tools"] == ["index", "report", "schema", "search", "sql"]
     assert seen["indexing"]["state"] == "idle"
     assert list(home.rglob("*.duckdb"))

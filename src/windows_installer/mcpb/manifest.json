@@ -47,6 +47,14 @@
       "description": "Describe what the index contains, and the progress of indexing."
     },
     {
+      "name": "schema",
+      "description": "List the views and the SQL statements that the sql tool can query."
+    },
+    {
+      "name": "sql",
+      "description": "Query the index in read-only SQL, to learn its documents, topics and subjects."
+    },
+    {
       "name": "index",
       "description": "Re-index the documents folder after files were added or changed."
     }

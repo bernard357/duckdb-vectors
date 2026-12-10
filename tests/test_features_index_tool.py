@@ -7,6 +7,7 @@ server's own ``call_tool`` / ``list_tools`` API, as in the unit tests.
 
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -164,14 +165,9 @@ def indexed_once(context):
     assert context["embedder"].batches == 2
 
 
-@then(parsers.parse('the client lists only the tools "{first}" and "{second}"'))
-def lists_only(context, first, second):
-    assert _tool_names(context) == {first, second}
-
-
-@then(parsers.parse('the client lists the tools "{first}", "{second}" and "{third}"'))
-def lists_three(context, first, second, third):
-    assert _tool_names(context) == {first, second, third}
+@then(parsers.re(r"the client lists only the tools (?P<names>.+)"))
+def lists_only(context, names):
+    assert _tool_names(context) == set(re.findall(r'"([^"]+)"', names))
 
 
 @then("the index tool accepts no argument")
