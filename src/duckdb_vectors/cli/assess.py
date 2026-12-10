@@ -213,11 +213,14 @@ def assess_skos(
     each one covers and the spelling variants folded into aliases. It is bounded
     to 20 concepts of a depth of three, and a person curates it. The labels carry
     the language of the pages, from their front matter or their frequent words,
-    unless --language names it. The scheme goes
+    unless --language names it. When the pages have curated topics, in
+    topics.scheme or .topics.yaml, every topic becomes a concept with its id,
+    aliases and description, and only the hierarchy is left to add. The scheme goes
     to .skos.ttl and its policy to .skos.yaml, at the root of the pages; an
     existing file is printed, never replaced, without --force.
     """
     from duckdb_vectors.annotation import assessment
+    from duckdb_vectors.annotation.topics import load_topics
     from duckdb_vectors.skos import (
         POLICY_NAME,
         SCHEME_NAME,
@@ -251,12 +254,16 @@ def assess_skos(
         return
     if not root.is_dir():
         raise typer.BadParameter(f"{root}: not a folder")
+    topics_path = _topics_path(ctx, root)
     with usage_errors():
-        proposal = assessment.assess_skos(root, exclude=excluded(ctx))
+        topics = load_topics(topics_path) if topics_path else None
+        proposal = assessment.assess_skos(root, exclude=excluded(ctx), topics=topics)
     if proposal.pages == 0:
         say(f"{root}: no pages found; nothing to assess")
         exit_with(1)
         return
+    if topics_path:
+        say(f"Seeded the concepts from the curated topics of {topics_path}")
     if language and not assessment.LANGUAGE_TAG.match(language):
         raise typer.BadParameter(f"{language}: not a language tag, such as fr")
     language = language or proposal.language
@@ -355,6 +362,16 @@ def assess_topics(
         _summary(proposal, "topics"),
         output,
     )
+
+
+def _topics_path(ctx: typer.Context, root: Path) -> Path | None:
+    """The curated topics of the pages: ``topics.scheme``, else ``.topics.yaml``."""
+    from duckdb_vectors.annotation.topics import find_topics
+
+    path = resolve_setting("topics_scheme", None, state_of(ctx).manifest()).value
+    if path and Path(path).is_file():
+        return Path(path)
+    return find_topics(root)
 
 
 def _check_topics(ctx: typer.Context, root: Path, output: OutputFormat) -> None:

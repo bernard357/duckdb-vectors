@@ -18,12 +18,16 @@ nothing.
 import re
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 from pydantic import BaseModel
 
 from duckdb_vectors.annotation.documents import documents, read_front_matter
 from duckdb_vectors.skos import slug
+
+if TYPE_CHECKING:
+    from duckdb_vectors.annotation.topics import TopicList
 
 MAX_TOPICS = 20
 MAX_DEPTH = 3
@@ -112,6 +116,8 @@ class Candidate(BaseModel):
     parents: list[str] = []
     weight: int = 0
     sections: int = 0
+    id: str = ""
+    description: str = ""
 
     @property
     def score(self) -> int:
@@ -135,6 +141,7 @@ class Proposal(BaseModel):
     unmatched: list[str] = []
     folded: int = 0
     language: str = DEFAULT_LANGUAGE
+    source: str = "pages"
 
     @property
     def total(self) -> int:
@@ -532,8 +539,16 @@ def assess_skos(
     max_concepts: int = MAX_TOPICS,
     depth: int = MAX_DEPTH,
     exclude: tuple[Path, ...] = (),
+    topics: "TopicList | None" = None,
 ) -> Proposal:
-    """The bounded concept proposal of a folder, ``broader`` from the headings."""
+    """The bounded concept proposal of a folder, ``broader`` from the headings.
+
+    A curated topic list, when given, is the proposal instead: a person already
+    chose its labels, aliases and descriptions, so every topic becomes a concept
+    with its id, none is cut to the bound, and only the hierarchy is left to add.
+    """
+    if topics is not None:
+        return _seeded(folder, topics, exclude)
     candidates, pages, folded = collect(folder, exclude)
     selected = candidates[:max_concepts]
     _bound_depth(selected, depth)
@@ -548,12 +563,37 @@ def assess_skos(
     )
 
 
+def _seeded(folder: Path, topics: "TopicList", exclude: tuple[Path, ...]) -> Proposal:
+    """The concepts of a curated topic list, with the pages they cover."""
+    texts = pages_of(folder, exclude)
+    candidates = [
+        Candidate(
+            label=topic.label,
+            aliases=list(topic.aliases),
+            id=topic.id,
+            description=topic.description,
+        )
+        for topic in topics.topics
+    ]
+    matched, unmatched = coverage(folder, candidates, exclude)
+    return Proposal(
+        pages=len(texts),
+        candidates=candidates,
+        matched=matched,
+        unmatched=unmatched,
+        language=language_of(texts.values()),
+        source="topics",
+    )
+
+
 def _quote(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def description_of(candidate: Candidate, pages: int) -> str:
     """The draft description of a candidate; a person rewrites it."""
+    if candidate.description:
+        return candidate.description
     sections = f", {candidate.sections} sections" if candidate.sections else ""
     return (
         f"Proposed from the pages: found in {candidate.detail} on "
@@ -590,7 +630,7 @@ def scheme_turtle(proposal: Proposal, name: str, language: str | None = None) ->
     The labels are tagged with ``language``, by default the language of the pages.
     """
     language = language or proposal.language
-    ids = {normalize(c.label): slug(c.label) for c in proposal.candidates}
+    ids = {normalize(c.label): c.id or slug(c.label) for c in proposal.candidates}
     tops = [c for c in proposal.candidates if not _parent_of(c, ids)]
     lines = [
         "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .",

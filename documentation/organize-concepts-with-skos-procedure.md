@@ -37,6 +37,8 @@ The proposal reads the front matter, the page titles, the headings, the bold ter
 
 The labels carry the language of the pages: the `lang` or `language` key of their front matter, else the language whose frequent words they use most, English, French, German or Spanish. Pass `--language fr` to set it. Concept ids keep plain letters, so `Maïs` becomes `kb:mais`.
 
+If you already [curated topics](topics-workbook#how-do-i-assess-the-pages) for these pages, `assess-skos` starts from them instead of the pages: each topic becomes a concept with its id, its aliases as alternative labels and its description as definition. Your review is then the hierarchy: add `skos:broader` where one concept is a kind or a part of another.
+
 Review the proposal before you go on: drop the candidates that name the furniture of the pages rather than their subject, merge the ones that mean the same thing, and rewrite every definition. A second run prints the new proposal and leaves your files alone; `--force` replaces them, and `--dry-run` only prints. The manifest gains the key that names the scheme, and keeps its comments:
 
 ```yaml

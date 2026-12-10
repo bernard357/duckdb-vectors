@@ -44,6 +44,7 @@ wrote pages/.skos.yaml
 - __Candidates__ come from the front matter, the page titles, the headings, the bold terms and the link texts, each with the pages it covers. Case variants fold into one label and plurals into its aliases.
 - __Spread__ is counted in pages, or in sections when the collection has fewer than 30 pages, as for [topics](topics-workbook#how-do-i-assess-the-pages).
 - __Broader__ comes from the heading above the candidate.
+- __Curated topics come first.__ When the pages have a curated `.topics.yaml`, or `topics.scheme` in the manifest, each topic becomes a concept with its id, aliases and description, and none is cut to the bound. Only the hierarchy is left to add.
 - __The language__ of the labels is that of the pages, from their front matter or their frequent words, unless `--language` names it. Ids fold accents into plain letters.
 - __The bound__ is 20 concepts and a depth of three. A heading that opens more than a share of the pages, such as "Next steps", is page furniture and is dropped.
 - __The report__ names the pages that match no concept. They are the gaps in the scheme.

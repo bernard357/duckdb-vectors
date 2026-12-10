@@ -127,3 +127,20 @@ def test_a_malformed_language_is_refused(tmp_path):
     result = run("assess-skos", str(folder), "--language", "fr fr", "--dry-run")
     assert result.exit_code != 0
     assert not (folder / ".skos.ttl").exists()
+
+
+def test_assess_skos_seeds_from_the_topics_file(pages):
+    (pages / ".topics.yaml").write_text(
+        "version: 1\ntopics:\n"
+        "  - id: hybrid\n    label: Hybrid retrieval\n"
+        "    aliases: [hybrid search]\n"
+        "    description: Vector and keyword search together.\n",
+        encoding="utf-8",
+    )
+    result = run("assess-skos", str(pages))
+    assert result.exit_code == 0, result.output
+    assert ".topics.yaml" in result.output
+    turtle = (pages / ".skos.ttl").read_text()
+    assert "kb:hybrid a skos:Concept" in turtle
+    assert turtle.count("a skos:Concept ;") == 1
+    assert run("assess-skos", str(pages), "--check").exit_code == 0

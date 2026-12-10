@@ -229,3 +229,46 @@ def test_concept_ids_fold_accents_into_plain_letters(tmp_path):
     turtle = assessment.scheme_turtle(assessment.assess_skos(folder), "book")
     assert "kb:temperature a skos:Concept" in turtle
     assert "kb:mais a skos:Concept" in turtle
+
+
+def _topics(*entries):
+    from duckdb_vectors.annotation.topics import Topic, TopicList
+
+    return TopicList(topics=[Topic(**entry) for entry in entries])
+
+
+def test_a_curated_topic_list_seeds_the_concepts(pages):
+    topics = _topics(
+        {
+            "id": "hybrid",
+            "label": "Hybrid retrieval",
+            "aliases": ["hybrid search"],
+            "description": "Vector and keyword search together.",
+        },
+        {"id": "chunks", "label": "Chunking", "description": "Cutting pages."},
+    )
+    proposal = assessment.assess_skos(pages, topics=topics)
+    assert proposal.source == "topics"
+    assert _labels(proposal) == ["Hybrid retrieval", "Chunking"]
+    assert proposal.matched
+    turtle = assessment.scheme_turtle(proposal, "assessment")
+    assert "kb:hybrid a skos:Concept" in turtle
+    assert "kb:chunks a skos:Concept" in turtle
+    assert 'skos:altLabel "hybrid search"@en' in turtle
+    assert '"Vector and keyword search together."@en' in turtle
+    assert "Rewrite this description" not in turtle
+
+
+def test_a_curated_topic_list_is_not_cut_to_the_bound(pages):
+    topics = _topics(
+        *(
+            {"id": f"t{n}", "label": f"Topic {n}", "description": "A topic."}
+            for n in range(assessment.MAX_TOPICS + 5)
+        )
+    )
+    proposal = assessment.assess_skos(pages, topics=topics)
+    assert len(proposal.candidates) == assessment.MAX_TOPICS + 5
+
+
+def test_without_topics_the_proposal_comes_from_the_pages(pages):
+    assert assessment.assess_skos(pages).source == "pages"
