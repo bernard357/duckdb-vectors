@@ -203,3 +203,26 @@ def test_a_missing_extra_is_named(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", refuse)
     with pytest.raises(SkosError, match=r"duckdb-vectors\[skos\]"):
         load_scheme(FIXTURE / ".skos.ttl")
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Température", "temperature"),
+        ("Espèces", "especes"),
+        ("Maïs", "mais"),
+        ("Bœuf", "boeuf"),
+        ("Straße", "strasse"),
+        ("En eau ?", "en-eau"),
+        ("My KB!", "my-kb"),
+        ("日本", "knowledge-base"),
+    ],
+)
+def test_a_slug_folds_accents_into_plain_letters(name, expected):
+    assert slug(name) == expected
+
+
+def test_the_policy_template_carries_the_language(tmp_path):
+    (tmp_path / ".skos.yaml").write_text(policy_template("kb", "fr"))
+    assert load_policy(tmp_path / ".skos.yaml").language == "fr"
+    assert "language: en" in policy_template("kb")

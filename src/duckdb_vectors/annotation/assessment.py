@@ -72,6 +72,16 @@ has have how i if in into is it its may more most no not of on or our shall she
 so some such than that the their them then there these they this those to was we
 were what when where which who why will with you your""".split()
 )
+# A few words that are frequent in one language and rare in the others: the most
+# frequent set names the language of the pages, and so the tag of the labels.
+LANGUAGE_WORDS = {
+    "en": frozenset("the and of to is that for with are this be on".split()),
+    "fr": frozenset("le les des et est une dans pour qui sur avec du au".split()),
+    "de": frozenset("der die das und ist nicht mit den ein eine auch sich".split()),
+    "es": frozenset("el los las y una para con por del se lo como".split()),
+}
+DEFAULT_LANGUAGE = "en"
+LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*$", re.MULTILINE)
 _BOLD = re.compile(r"(?<!\*)\*\*(?!\s)(.{1,60}?)(?<!\s)\*\*(?!\*)")
 _LINK = re.compile(r"\[([^\]\n]{1,60})\]\(([^)\s]+)\)")
@@ -124,6 +134,7 @@ class Proposal(BaseModel):
     matched: list[str] = []
     unmatched: list[str] = []
     folded: int = 0
+    language: str = DEFAULT_LANGUAGE
 
     @property
     def total(self) -> int:
@@ -325,17 +336,47 @@ def _plural_fold(groups: dict[str, _Group]) -> tuple[dict[str, _Group], int]:
     return groups, folded
 
 
-def collect(
-    folder: Path, exclude: tuple[Path, ...] = ()
-) -> tuple[list[Candidate], int, int]:
-    """Every candidate of a folder, its page count and the spellings folded."""
-    texts = {
+def pages_of(folder: Path, exclude: tuple[Path, ...] = ()) -> dict[str, str]:
+    """The text of every Markdown page of a folder, by its relative path."""
+    return {
         path.relative_to(folder).as_posix(): path.read_text(
             encoding="utf-8", errors="replace"
         )
         for path in documents(folder, exclude)
         if path.suffix.lower() in {".md", ".markdown"}
     }
+
+
+def language_of(texts: Iterable[str]) -> str:
+    """The language of the pages, as a BCP 47 tag for the labels of a scheme.
+
+    A ``lang`` or ``language`` key of the front matter wins, the most frequent
+    one if the pages disagree. Else the language whose frequent words the pages
+    use most is picked, and English when no word of any list is found.
+    """
+    declared: dict[str, int] = {}
+    counts = dict.fromkeys(LANGUAGE_WORDS, 0)
+    for text in texts:
+        front = read_front_matter(text)
+        tag = front.get("lang", front.get("language"))
+        if isinstance(tag, str) and LANGUAGE_TAG.match(tag.strip()):
+            declared[tag.strip()] = declared.get(tag.strip(), 0) + 1
+            continue
+        for word in _WORD.findall(body_of(text).casefold()):
+            for language, words in LANGUAGE_WORDS.items():
+                if word in words:
+                    counts[language] += 1
+    if declared:
+        return max(sorted(declared), key=lambda tag: declared[tag])
+    best = max(counts, key=lambda language: counts[language])
+    return best if counts[best] else DEFAULT_LANGUAGE
+
+
+def collect(
+    folder: Path, exclude: tuple[Path, ...] = ()
+) -> tuple[list[Candidate], int, int]:
+    """Every candidate of a folder, its page count and the spellings folded."""
+    texts = pages_of(folder, exclude)
     pages = len(texts)
     titles = [read_front_matter(text).get("title") for text in texts.values()]
     prefix = title_prefix([t for t in titles if isinstance(t, str)])
@@ -503,6 +544,7 @@ def assess_skos(
         matched=matched,
         unmatched=unmatched,
         folded=folded,
+        language=language_of(pages_of(folder, exclude).values()),
     )
 
 
@@ -542,8 +584,12 @@ def topics_yaml(proposal: Proposal) -> str:
     return "\n".join(lines) + "\n"
 
 
-def scheme_turtle(proposal: Proposal, name: str, language: str = "en") -> str:
-    """The Turtle of a ``.skos.ttl`` draft, with ``broader`` where one was found."""
+def scheme_turtle(proposal: Proposal, name: str, language: str | None = None) -> str:
+    """The Turtle of a ``.skos.ttl`` draft, with ``broader`` where one was found.
+
+    The labels are tagged with ``language``, by default the language of the pages.
+    """
+    language = language or proposal.language
     ids = {normalize(c.label): slug(c.label) for c in proposal.candidates}
     tops = [c for c in proposal.candidates if not _parent_of(c, ids)]
     lines = [

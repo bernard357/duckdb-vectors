@@ -11,6 +11,7 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ### Changed
 
+- __`assess-skos` speaks the language of the pages.__ The labels of the proposed scheme, and the `language` of `.skos.yaml`, now take the `lang` or `language` key of the front matter, else the language whose frequent words the pages use most among English, French, German and Spanish; `--language` sets it. A French book no longer gets labels tagged `@en`. Concept ids, topic ids and namespace names fold accents into plain letters, so `Maïs` gives `mais` and not `ma-s`; files written before keep their ids. (#119)
 - __Notes and topics are measured, and show no gain on one book.__ A test campaign on *Homo sapiens var. hortus*, 337 questions, potion-256 and mpnet-768, found no effect of the notes suffix or the topics suffix; English contexts cost 0.090 of Pass@10 with mpnet. The [footnotes results](https://bernard357.github.io/duckdb-vectors/footnotes-results-workbook#do-projected-annotations-help-on-this-book) hold the table; the notes, topics and model context pages, the annotations hub and the annotation skill say so. The evaluation workbook now shows a real campaign: the context of Anthropic's code set cuts failure@20 by 32%, as published. The hub and the skill now count 4 of 6 context tests that help, not 7 of 9.
 
 ## v261209

@@ -191,3 +191,41 @@ def test_a_short_collection_ranks_by_the_sections_covered(tmp_path):
     labels = _labels(assessment.assess_topics(folder))
     assert labels[0] == "Gel"
     assert "Introduction" not in labels
+
+
+_FRENCH = (
+    "## Semis\n\nLe semis des graines se fait dans une terre fine et humide, "
+    "et la levée dépend de la température du sol. Les plants sont repiqués "
+    "quand ils ont deux feuilles.\n"
+)
+
+
+def test_the_language_of_french_pages_is_detected(tmp_path):
+    folder = _book(
+        tmp_path / "book", {name: _FRENCH for name in ("lumière", "vent", "sol")}
+    )
+    proposal = assessment.assess_skos(folder)
+    assert proposal.language == "fr"
+    turtle = assessment.scheme_turtle(proposal, "book")
+    assert "@fr" in turtle
+    assert "@en" not in turtle
+
+
+def test_the_language_of_english_pages_is_english(pages):
+    assert assessment.assess_skos(pages).language == "en"
+
+
+def test_the_language_of_the_front_matter_wins(tmp_path):
+    folder = _book(tmp_path / "book", {name: _FRENCH for name in ("sol", "eau")})
+    for page in folder.glob("*.md"):
+        page.write_text(page.read_text().replace("---\n\n", "lang: de\n---\n\n", 1))
+    assert assessment.assess_skos(folder).language == "de"
+
+
+def test_concept_ids_fold_accents_into_plain_letters(tmp_path):
+    folder = _book(
+        tmp_path / "book", {name: _FRENCH for name in ("température", "maïs")}
+    )
+    turtle = assessment.scheme_turtle(assessment.assess_skos(folder), "book")
+    assert "kb:temperature a skos:Concept" in turtle
+    assert "kb:mais a skos:Concept" in turtle

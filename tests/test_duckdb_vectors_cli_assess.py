@@ -92,3 +92,38 @@ def test_init_skos_still_works_and_warns(pages):
     assert result.exit_code == 0, result.output
     assert "deprecated" in result.output
     assert (pages / ".skos.ttl").is_file()
+
+
+def _french(folder: Path) -> Path:
+    folder.mkdir()
+    for name in ("semis", "arrosage", "récolte"):
+        (folder / f"{name}.md").write_text(
+            f"---\ntitle: {name.capitalize()}\n---\n\n## {name.capitalize()}\n\n"
+            "Le semis des graines se fait dans une terre fine et humide, et la "
+            "levée dépend de la température du sol.\n",
+            encoding="utf-8",
+        )
+    return folder
+
+
+def test_assess_skos_writes_the_language_of_the_pages(tmp_path):
+    folder = _french(tmp_path / "book")
+    result = run("assess-skos", str(folder))
+    assert result.exit_code == 0, result.output
+    assert "language: fr" in (folder / ".skos.yaml").read_text()
+    assert '"Semis"@fr' in (folder / ".skos.ttl").read_text()
+    assert run("assess-skos", str(folder), "--check").exit_code == 0
+
+
+def test_the_language_is_an_option(tmp_path):
+    folder = _french(tmp_path / "book")
+    result = run("assess-skos", str(folder), "--language", "en", "--dry-run")
+    assert result.exit_code == 0, result.output
+    assert '"Semis"@en' in result.output
+
+
+def test_a_malformed_language_is_refused(tmp_path):
+    folder = _french(tmp_path / "book")
+    result = run("assess-skos", str(folder), "--language", "fr fr", "--dry-run")
+    assert result.exit_code != 0
+    assert not (folder / ".skos.ttl").exists()

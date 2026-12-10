@@ -21,6 +21,7 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -614,9 +615,18 @@ def graph_rows(
     }
 
 
+# Letters that no Unicode decomposition turns into plain ones.
+_LIGATURES = str.maketrans({"œ": "oe", "æ": "ae", "ß": "ss", "ø": "o", "ł": "l"})
+
+
 def slug(name: str) -> str:
-    """A namespace-safe name: lower case letters, digits and dashes."""
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "knowledge-base"
+    """A namespace-safe name: lower case letters, digits and dashes.
+
+    Accents fold into the plain letter, so "Maïs" gives "mais" and not "ma-s".
+    """
+    folded = unicodedata.normalize("NFKD", name.lower().translate(_LIGATURES))
+    plain = "".join(char for char in folded if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "knowledge-base"
 
 
 def scheme_template(name: str) -> str:
@@ -642,13 +652,13 @@ kb:example a skos:Concept ;
 """
 
 
-def policy_template(name: str) -> str:
-    """The YAML of the policy of a new scheme."""
+def policy_template(name: str, language: str = "en") -> str:
+    """The YAML of the policy of a new scheme, for labels in ``language``."""
     return f"""\
 # The policy of .skos.ttl: `assess-skos --check` and `status` check the scheme
 # against it.
 namespace: "urn:local:{name}:"
-language: en                    # the language of the labels that are projected
+language: {language:<22}# the language of the labels that are projected
 required:                       # skos:prefLabel, skos:inScheme, skos:definition
   - skos:prefLabel
   - skos:inScheme

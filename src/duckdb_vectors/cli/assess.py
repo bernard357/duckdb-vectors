@@ -191,6 +191,12 @@ def assess_skos(
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the proposal, write nothing."
     ),
+    language: str | None = typer.Option(
+        None,
+        "--language",
+        help="Language tag of the labels, such as fr (default: the language of "
+        "the pages).",
+    ),
     template: bool = typer.Option(
         False,
         "--template",
@@ -205,7 +211,9 @@ def assess_skos(
     The proposal is deterministic: candidates come from the front matter, the
     titles, the headings, the bold terms and the link targets, with the pages
     each one covers and the spelling variants folded into aliases. It is bounded
-    to 20 concepts of a depth of three, and a person curates it. The scheme goes
+    to 20 concepts of a depth of three, and a person curates it. The labels carry
+    the language of the pages, from their front matter or their frequent words,
+    unless --language names it. The scheme goes
     to .skos.ttl and its policy to .skos.yaml, at the root of the pages; an
     existing file is printed, never replaced, without --force.
     """
@@ -249,7 +257,10 @@ def assess_skos(
         say(f"{root}: no pages found; nothing to assess")
         exit_with(1)
         return
-    draft = assessment.scheme_turtle(proposal, label)
+    if language and not assessment.LANGUAGE_TAG.match(language):
+        raise typer.BadParameter(f"{language}: not a language tag, such as fr")
+    language = language or proposal.language
+    draft = assessment.scheme_turtle(proposal, label, language)
     say(
         f"Proposed {len(proposal.candidates)} concepts from {proposal.pages} pages; "
         f"{len(proposal.unmatched)} pages match no concept; "
@@ -261,7 +272,7 @@ def assess_skos(
         "skos",
         {
             root / SCHEME_NAME: draft,
-            root / POLICY_NAME: policy_template(label),
+            root / POLICY_NAME: policy_template(label, language),
         },
         draft,
         force,
@@ -430,11 +441,12 @@ def init_skos(
     assess_skos(
         ctx,
         folder,
-        name,
-        check,
-        False,
-        False,
-        True,
-        skos_scheme,
-        output,
+        name=name,
+        check=check,
+        force=False,
+        dry_run=False,
+        language=None,
+        template=True,
+        skos_scheme=skos_scheme,
+        output=output,
     )
