@@ -74,6 +74,17 @@ jobs:
           $msi = Get-ChildItem dist\*.msi | Select-Object -First 1
           Start-Process msiexec.exe -Wait -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v install.log"
           Select-String -Path install.log -Pattern "Installation success|error" | Select-Object -First 5
+      - name: Check that the install folder inherits its permissions (#118)
+        shell: pwsh
+        run: |
+          # The runner is an admin, who can write anywhere: a protected ACL on
+          # the install folder would only break the install of a standard user.
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Bernard Paques\duckdb-vectors'
+          $acl = Get-Acl $folder
+          if ($acl.AreAccessRulesProtected) {
+            $acl.Access | Format-Table IdentityReference, FileSystemRights -AutoSize
+            throw "the install folder blocks inherited permissions"
+          }
       - name: Check the installed command, offline by default
         run: |
           EXE=$(find "$LOCALAPPDATA/Programs" -name duckdb-vectors.exe)

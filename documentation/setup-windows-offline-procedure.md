@@ -43,6 +43,8 @@ To install without any dialog, for example from a script:
 $ msiexec /i duckdb-vectors-26.12.9.msi /qn
 ```
 
+The MSI of v261209 cannot be installed this way by a user without admin rights: it fails with error 1603, because it locks its own folder to administrators. Use a later release.
+
 Open a new terminal, so that it reads the new `PATH`, and check the command:
 
 ```shell

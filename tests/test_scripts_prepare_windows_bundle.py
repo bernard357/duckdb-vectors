@@ -1,6 +1,8 @@
 """The Windows bundle gets its command name and the Visual C++ runtime (#114)."""
 
 import json
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -9,9 +11,33 @@ from scripts.prepare_windows_bundle import (
     COMMAND,
     VC_RUNTIME,
     assemble_mcpb,
+    drop_folder_permissions,
     main,
     prepare,
 )
+
+# The parts of the WiX file of Briefcase 0.4.8 that set the permissions of the
+# install folder, as `briefcase create windows` renders them (#118).
+WXS = """<Wix>
+    <Package Scope="perUserOrMachine">
+        <Component Id="InstallFolderPermissions"
+                Guid="5b2b1c43-0d6e-5f0e-9a3b-1c2d3e4f5a6b"
+                Directory="INSTALLFOLDER"
+                Condition="ALLUSERS = 1">
+            <CreateFolder>
+                <!-- Full control for Administrators and SYSTEM only -->
+                <PermissionEx
+                    Sddl="D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)"
+                />
+            </CreateFolder>
+        </Component>
+        <Feature Id="DefaultFeature">
+            <ComponentGroupRef Id="duckdb_vectors_app_COMPONENTS" />
+            <ComponentRef Id="InstallFolderPermissions" />
+        </Feature>
+    </Package>
+</Wix>
+"""
 
 
 @pytest.fixture
@@ -20,6 +46,7 @@ def bundle(tmp_path):
     folder.mkdir()
     (folder / APP).write_bytes(b"stub")
     (folder / "vcruntime140.dll").write_bytes(b"python's own")
+    (tmp_path / "duckdb-vectors-app.wxs").write_text(WXS, encoding="utf-8")
     return folder
 
 
@@ -135,3 +162,48 @@ def test_flattening_keeps_each_model_file_once(tmp_path, capsys):
         "models--a--b/snapshots/rev/tokenizer.json",
     }
     assert folder_bytes(str(tmp_path / "models")) == len("weights") + len("tokens")
+
+
+def test_the_install_folder_keeps_its_inherited_permissions(bundle, system):
+    result = prepare(bundle, system)
+    wxs = (bundle.parent / "duckdb-vectors-app.wxs").read_text(encoding="utf-8")
+    assert result.folder_permissions == "removed"
+    assert "InstallFolderPermissions" not in wxs
+    assert "PermissionEx" not in wxs
+    assert '<ComponentGroupRef Id="duckdb_vectors_app_COMPONENTS" />' in wxs
+    assert "<Feature" in wxs and "</Package>" in wxs
+
+
+def test_a_second_pass_finds_nothing_to_remove(bundle, system):
+    prepare(bundle, system)
+    assert prepare(bundle, system).folder_permissions == "absent"
+
+
+def test_a_component_left_behind_fails(tmp_path):
+    # Another attribute order, as a later template might write it.
+    wxs = tmp_path / "app.wxs"
+    wxs.write_text(
+        WXS.replace(
+            '<Component Id="InstallFolderPermissions"',
+            '<Component Directory="INSTALLFOLDER" Id="InstallFolderPermissions"',
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="InstallFolderPermissions"):
+        drop_folder_permissions(wxs)
+
+
+def test_a_bundle_without_its_wix_file_fails(bundle, system, capsys):
+    (bundle.parent / "duckdb-vectors-app.wxs").unlink()
+    assert main([str(bundle), "--system", str(system)]) == 1
+    assert ".wxs" in capsys.readouterr().err
+
+
+def test_the_real_briefcase_template_loses_the_component(tmp_path):
+    template = Path(__file__).parents[1] / "fixtures/windows-installer"
+    wxs = tmp_path / "app.wxs"
+    shutil.copy2(template / "briefcase-0.4.8.wxs", wxs)
+    assert drop_folder_permissions(wxs) == "removed"
+    text = wxs.read_text(encoding="utf-8")
+    assert "InstallFolderPermissions" not in text
+    assert text.count("<Component ") + text.count("<Component\n") > 0

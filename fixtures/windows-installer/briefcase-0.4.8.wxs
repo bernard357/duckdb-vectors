@@ -1,0 +1,1275 @@
+{%- set formal_name = cookiecutter.formal_name|xml_escape %}
+{%- if cookiecutter.pep621.authors -%}
+    {%- set primary_author_name = cookiecutter.pep621.authors[0].get('name', 'Unknown Developer') %}
+    {%- set primary_author_email = cookiecutter.pep621.authors[0].get('email', None) %}
+{%- else -%}
+    {%- set primary_author_name = 'Unknown Developer' %}
+    {%- set primary_author_email = None %}
+{%- endif -%}
+{%- set description = cookiecutter.description | truncate(256, leeway=0) %}
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+    <Package
+        UpgradeCode="{{ cookiecutter.guid }}"
+        Name="{{ formal_name }}"
+        Version="{{ cookiecutter.version_triple }}"
+        Manufacturer="{{ primary_author_name | xml_escape }}"
+        Language="1033"
+        Scope="{{ 'perUserOrMachine' if 'User' in cookiecutter.install_scope else 'perMachine' }}">
+        <!-- See scope comments below -->
+
+        <Media Id="1" Cabinet="product.cab" EmbedCab="yes" />
+
+        <MajorUpgrade
+            DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+            AllowSameVersionUpgrades="yes"
+            Schedule="afterInstallInitialize" />
+
+        <Icon Id="ProductIcon" SourceFile="icon.ico" />
+
+        <!-- Add/Remove Programs settings -->
+        <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
+        {% if cookiecutter.url -%}
+        <Property Id="ARPURLINFOABOUT" Value="{{ cookiecutter.url|xml_escape }}" />
+        {% endif -%}
+        {% if primary_author_email -%}
+        <Property Id="ARPCONTACT" Value="{{ primary_author_email }}" />
+        {% endif -%}
+        {% if not cookiecutter.uninstall_options %}
+        <Property Id="ARPNOREPAIR" Value="1" />
+        <Property Id="ARPNOMODIFY" Value="1" />
+        {% endif %}
+
+        <!-- This property controls the target directory set by the
+        InstallDirDlg. The value must be upper case to make it a public property
+        that will be passed to the execution phase. And since WiX will create a
+        default INSTALLFOLDER directory under certain circumstances, let's
+        override that with our own definition to avoid confusion. -->
+        <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+
+        {% if cookiecutter.min_os_version %}
+        <Property Id="WINDOWSBUILDNUMBER" Secure="yes">
+            <RegistrySearch Id="BuildNumberSearch" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" />
+        </Property>
+        <Launch
+            Condition="Installed OR (VersionNT64 AND (WINDOWSBUILDNUMBER &gt;= {{ cookiecutter.min_os_version }}))"
+            Message="This application requires Windows build {{ cookiecutter.min_os_version }} or later." />
+        {% endif %}
+
+        {% if cookiecutter.dotnet_version %}
+        <netfx:DotNetCompatibilityCheck
+            Property="DOTNETRUNTIMECHECK"
+            RollForward="{{ cookiecutter.dotnet_rollforward }}"
+            RuntimeType="{{ cookiecutter.dotnet_runtime_type.lower() }}"
+            Platform="{{ cookiecutter.vscode_platform }}"
+            Version="{{ cookiecutter.dotnet_version }}" />
+
+        <Launch
+            Message="This application requires the .NET {{ cookiecutter.dotnet_version }} {{ cookiecutter.dotnet_runtime_type }} runtime. Please download and install it from https://dotnet.microsoft.com/download"
+            Condition="Installed OR DOTNETRUNTIMECHECK = 0" />
+        {% endif %}
+
+        <!-- This is either the per-user or the per-machine Program Files folder,
+        depending on the values of the ALLUSERS and MSIINSTALLPERUSER properties. -->
+        <StandardDirectory Id="ProgramFiles64Folder">
+            {%- if cookiecutter.use_full_install_path %}
+            <Directory Name="{{ primary_author_name|xml_escape }}">
+            {%- endif %}
+            <Directory Id="INSTALLFOLDER" Name="{{ formal_name }}" />
+            {%- if cookiecutter.use_full_install_path %}
+            </Directory>
+            {%- endif %}
+        </StandardDirectory>
+
+        <ComponentGroup Id="{{ cookiecutter.module_name }}_COMPONENTS">
+            <!-- "\\?\" enables long paths (https://github.com/wixtoolset/issues/issues/9115). -->
+            <Files
+                Directory="INSTALLFOLDER"
+                Include="\\?\{{ cookiecutter.package_path|xml_escape }}\**" />
+            <Files
+                Directory="INSTALLFOLDER"
+                Include=".\extras\**" />
+        </ComponentGroup>
+
+        <Component Id="InstallFolderPermissions"
+                Guid="{{ '.'.join(['install-folder-permissions', cookiecutter.app_name] + cookiecutter.bundle.split('.')[::-1])|dns_uuid5 }}"
+                Directory="INSTALLFOLDER"
+                Condition="ALLUSERS = 1">
+            <CreateFolder>
+                <!--
+                  If the MSI has been installed for all users, make sure that
+                  the install directory doesn't inherit permissions from the
+                  parent directory. This SDDL defines:
+
+                    D:P — Protected DACL (blocks inheritance — this is the key flag)
+                    AI — auto-inherit to children
+                    (A;OICI;FA;;;BA) — Full control for Administrators
+                    (A;OICI;FA;;;SY) — Full control for SYSTEM
+                    (A;OICI;0x1200a9;;;BU) — Read+Execute only for Built-in Users
+                  -->
+                <PermissionEx
+                    Sddl="D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)"
+                />
+            </CreateFolder>
+        </Component>
+
+        {% if cookiecutter.install_launcher -%}
+        <StandardDirectory Id="ProgramMenuFolder">
+            <Directory Id="ProgramMenuSubfolder" Name="{{ formal_name }}">
+                <Component Id="ApplicationShortcuts">
+                    <Shortcut
+                        Id="ApplicationShortcut1"
+                        Name="{{ formal_name }}"
+                        Icon="ProductIcon"
+                        Description="{{ description }}"
+                        Target="[INSTALLFOLDER]{{ cookiecutter.binary_path }}" />
+                    <RegistryValue
+                        Root="HKMU"
+                        Key="Software\{{ primary_author_name|xml_escape }}\{{ formal_name }}"
+                        Name="installed"
+                        Type="integer"
+                        Value="1"
+                        KeyPath="yes" />
+                    <RemoveFolder Id="ProgramMenuSubfolder" On="uninstall" />
+                </Component>
+            </Directory>
+        </StandardDirectory>
+        {%- endif %}
+
+        {% if cookiecutter.create_desktop_shortcut != "" -%}
+        <StandardDirectory Id="DesktopFolder">
+            <Component Id="DesktopShortcut">
+                <Shortcut
+                    Id="DesktopShortcut1"
+                    Name="{{ formal_name }}"
+                    Icon="ProductIcon"
+                    Description="{{ description }}"
+                    Target="[INSTALLFOLDER]{{ cookiecutter.binary_path }}" />
+                <RegistryValue
+                    Root="HKMU"
+                    Key="Software\{{ primary_author_name|xml_escape }}\{{ formal_name }}"
+                    Name="DesktopShortcut"
+                    Type="integer"
+                    Value="1"
+                    KeyPath="yes" />
+            </Component>
+        </StandardDirectory>
+        {%- endif %}
+
+        {% if cookiecutter.document_types -%}
+        <SetProperty
+            Id="FileAssociationProperty"
+            Value="[INSTALLFOLDER]{{ cookiecutter.binary_path }}"
+            After="CostFinalize" />
+
+        {% for document_type_id, document_type in cookiecutter.document_types|dictsort -%}
+        <Component
+            Id="FileAssociation.{{ document_type_id }}"
+            Directory="INSTALLFOLDER">
+            <File
+                Id="ProductIcon.{{ document_type_id|xml_escape }}"
+                Source="{{ cookiecutter.app_name }}-{{ document_type_id|xml_escape }}.ico" />
+            <ProgId
+                Id="{{ cookiecutter.bundle }}.{{ cookiecutter.app_name }}.{{ document_type_id|xml_escape }}"
+                Description="{{ document_type.description|xml_escape }}"
+                Icon="ProductIcon.{{ document_type_id }}">
+                <Extension
+                    Id="{{ document_type.extension }}"
+                    ContentType="{% if document_type.get('mime_type') %}{{ document_type.mime_type|xml_escape }}{% else %}application/x-{{ cookiecutter.app_name }}-{{ document_type_id }}{% endif %}">
+                    <Verb
+                        Id="open"
+                        Command="Open"
+                        TargetProperty="FileAssociationProperty"
+                        Argument='"%1"' />
+                </Extension>
+            </ProgId>
+        </Component>
+        {%- endfor %}
+        {%- endif %}
+
+        <Feature
+            Id="DefaultFeature"
+            Title="{{ formal_name }}"
+            Description="Required application files"
+            Display="expand"
+        >
+            <ComponentGroupRef Id="{{ cookiecutter.module_name }}_COMPONENTS" />
+            <ComponentRef Id="InstallFolderPermissions" />
+
+            {% if cookiecutter.install_launcher -%}
+            <ComponentRef Id="ApplicationShortcuts" />
+            {%- endif %}
+
+            {%- for document_type_id in cookiecutter.document_types.keys()|sort %}
+            <ComponentRef Id="FileAssociation.{{ document_type_id }}" />
+            {%- endfor %}
+        </Feature>
+
+        {% if cookiecutter.create_desktop_shortcut != "" -%}
+        <Feature
+            Id="DesktopShortcutFeature"
+            Level="0"
+            Title="Desktop Shortcut"
+            Description="Create a shortcut on the desktop"
+            Display="hidden"
+        >
+            <Level Condition="DESKTOP_SHORTCUT = &quot;1&quot; OR UILevel &gt;= 5" Value="1" />
+            <ComponentRef Id="DesktopShortcut" />
+        </Feature>
+        {%- endif %}
+
+        <!-- Custom user properties
+
+          The OPTION_X property definition describes a value that can be set.
+
+          If the option is enabled by default, it is set to a value of "1".
+          Options that are disabled by default are *not* set. If the value
+          is still unset at the cost finalization phase, the installer converts
+          the value to "0".
+          -->
+        {% for name, option in cookiecutter.install_options.items() %}
+            {% if option.default %}
+        <Property Id="OPTION_{{ name.upper() }}" Value="1"/>
+            {% endif %}
+        <SetProperty
+            Id="OPTION_{{ name.upper() }}"
+            Value="0"
+            After="CostFinalize"
+            Sequence="execute"
+            Condition="OPTION_{{ name.upper() }} &lt;&gt; &quot;1&quot;" />
+        {% endfor %}
+
+        {% for name, option in cookiecutter.uninstall_options.items() %}
+            {% if option.default %}
+        <Property Id="OPTION_{{ name.upper() }}" Value="1"/>
+            {% endif %}
+        <SetProperty
+            Id="OPTION_{{ name.upper() }}"
+            Value="0"
+            After="CostFinalize"
+            Sequence="execute"
+            Condition="OPTION_{{ name.upper() }} &lt;&gt; &quot;1&quot;" />
+        {% endfor %}
+
+        {% if cookiecutter.create_desktop_shortcut != "" -%}
+        <Property Id="DESKTOP_SHORTCUT" Secure="yes"{% if cookiecutter.create_desktop_shortcut %} Value="1"{% endif %} />
+        {%- endif %}
+
+        {% if cookiecutter.completion_dialog.launch_app -%}
+        <!-- Launch the app by default when the completion dialog is closed -->
+        <Property Id="COMPLETION_LAUNCH" Value="1" />
+        {%- endif %}
+
+        <!--
+          The ALLUSERS variable has to have a value of "" or 1; we need a
+          value of 0 or 1 for option output purposes.
+          -->
+        <Property Id="OPTION_ALLUSERS" Value="0"/>
+        <SetProperty
+            Id="OPTION_ALLUSERS"
+            Value="1"
+            After="CostFinalize"
+            Sequence="execute"
+            Condition="ALLUSERS = 1" />
+
+        <!--
+          If the installer is running in "quiet" mode (UILevel < 3), it must be treated as unattended.
+          -->
+        <Property Id="INSTALL_UNATTENDED" Value="0"/>
+        <SetProperty
+            Id="INSTALL_UNATTENDED"
+            Value="1"
+            After="CostFinalize"
+            Sequence="execute"
+            Condition="UILevel &lt; 3" />
+
+        {% if cookiecutter.console_app %}
+        <!-- If a Level evaluates to 0 at the start of either the UI or the execution
+        phase, then the feature cannot be re-enabled by any means, not even the ADDLOCAL
+        property or the AddLocal event. So the Level conditions check 2 properties:
+
+        * ALLUSERS (see scope comments) enables one feature in non-interactive or
+          fixed-scope installs.
+        * UILevel enables both features in interactive, configurable-scope installs.
+          The InstallScopeDlg will then disable the one the user doesn't select. -->
+        {% set ui_condition = (
+            "OR UILevel &gt;= 5"
+            if cookiecutter.install_scope == "perUserOrMachine"
+            else ""
+        ) %}
+
+        <Feature
+            Id="UserPathEnvFeature"
+            Level="0"
+            Title="User PATH modifications"
+            Description="Add the application to the user's PATH"
+            Display="hidden"
+        >
+            <Level Condition="NOT ALLUSERS {{ ui_condition }}" Value="1" />
+            <Component
+                Id="UserPathEnvComponent"
+                Guid="{{ '.'.join(['system-path', cookiecutter.app_name] + cookiecutter.bundle.split('.')[::-1])|dns_uuid5 }}">
+                <Environment
+                    System="no"
+                    Name="PATH"
+                    Action="set"
+                    Part="first"
+                    Value="[INSTALLFOLDER]" />
+            </Component>
+        </Feature>
+
+        <Feature
+            Id="MachinePathEnvFeature"
+            Level="0"
+            Title="System PATH modifications"
+            Description="Add the application to the system PATH"
+            Display="hidden"
+        >
+            <Level Condition="ALLUSERS {{ ui_condition }}" Value="1" />
+            <Component
+                Id="MachinePathEnvComponent"
+                Guid="{{ '.'.join(['user-path', cookiecutter.app_name] + cookiecutter.bundle.split('.')[::-1])|dns_uuid5 }}">
+                <Environment
+                    System="yes"
+                    Name="PATH"
+                    Action="set"
+                    Part="first"
+                    Value="[INSTALLFOLDER]" />
+            </Component>
+        </Feature>
+        {% endif %}
+
+        <!-- UI features are documented at:
+
+           https://docs.firegiant.com/wix/tools/wixext/wixui/,
+
+        and implemented in the WiX source code:
+
+           https://github.com/wixtoolset/wix/tree/v5.0.2/src/ext/UI/wixlib
+
+        We implement our own UI flow by linking together individual dialogs. There are
+        some pre-defined UI flows such as WixUI_Advanced, but they don't allow much
+        customization, and they have some bugs, e.g.
+        https://github.com/wixtoolset/issues/issues/5908. -->
+
+        <!-- Ensure the dialog titles reflect whether this is an install or uninstall -->
+        <Property Id="DIALOG_TITLE" Value="Installation" />
+        <Property Id="DIALOG_TASK" Value="installation" />
+        <SetProperty
+            Id="DIALOG_TITLE"
+            Value="Uninstallation"
+            Sequence="first"
+            Before="AppSearch"
+            Condition="Installed" />
+        <SetProperty
+            Id="DIALOG_TASK"
+            Value="uninstallation"
+            Sequence="first"
+            Before="AppSearch"
+            Condition="Installed" />
+
+        <!-- Enable the radio buttons in InstallScopeDlg, and set the default value -->
+        <WixVariable Id="WixUISupportPerUser" Value="1" />
+        <WixVariable Id="WixUISupportPerMachine" Value="1" />
+        <Property Id="WixAppFolder" Value="WixPerUserFolder" />
+
+        <!-- Customize the images in the installer -->
+        {% if cookiecutter.installer_images.banner %}
+        <WixVariable Id="WixUIBannerBmp" Value="\\?\{{ cookiecutter.installer_images.banner|xml_escape }}" />
+        {% endif %}
+        {% if cookiecutter.installer_images.background %}
+        <WixVariable Id="WixUIDialogBmp" Value="\\?\{{ cookiecutter.installer_images.background|xml_escape }}" />
+        {% endif %}
+
+        <!-- Define the license text-->
+        <WixVariable Id="WixUILicenseRtf" Value="LICENSE.rtf" />
+
+        <UI>
+            <!-- Include the common WixUI resources-->
+            <UIRef Id="WixUI_Common" />
+
+            <!-- Include translations for error text (see https://stackoverflow.com/questions/44161526) -->
+            <UIRef Id="WixUI_ErrorProgressText" />
+
+            <!-- Prompt to close apps locking files (see https://stackoverflow.com/a/710685) -->
+            <DialogRef Id="FilesInUse" />
+            <DialogRef Id="MsiRMFilesInUse" />
+
+            <!-- Include all TextStyles from WixUI_Advanced -->
+            <TextStyle
+                Id="WixUI_Font_Normal"
+                FaceName="!(loc.Advanced_Font_FaceName)"
+                Size="!(loc.Advanced_Font_Normal_Size)" />
+            <TextStyle
+                Id="WixUI_Font_Bigger"
+                FaceName="!(loc.Advanced_Font_FaceName)"
+                Size="!(loc.Advanced_Font_Bigger_Size)" />
+            <TextStyle
+                Id="WixUI_Font_Title"
+                FaceName="!(loc.Advanced_Font_FaceName)"
+                Size="!(loc.Advanced_Font_Title_Size)"
+                Bold="yes" />
+            <TextStyle
+                Id="WixUI_Font_Emphasized"
+                FaceName="!(loc.Advanced_Font_FaceName)"
+                Size="!(loc.Advanced_Font_Emphasized_Size)"
+                Bold="yes" />
+            <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+            <!-- Define a custom InstallDirDlg so we can add a "Disk Usage" button
+                 to the bottom button row. The layout is otherwise identical to
+                 the standard InstallDirDlg -->
+            <Dialog
+                Id="CustomInstallDirDlg"
+                Width="370" Height="270"
+                Title="!(loc.InstallDirDlg_Title)">
+
+                <Control
+                    Id="BannerBitmap"
+                    Type="Bitmap"
+                    X="0" Y="0" Width="370" Height="44"
+                    TabSkip="no"
+                    Text="!(loc.InstallDirDlgBannerBitmap)" />
+                <Control
+                    Id="Title"
+                    Type="Text"
+                    X="15" Y="6" Width="200" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="!(loc.InstallDirDlgTitle)" />
+                <Control
+                    Id="Description"
+                    Type="Text"
+                    X="25" Y="23" Width="280" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="!(loc.InstallDirDlgDescription)" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="373" Height="0" />
+
+                <Control
+                    Id="FolderLabel"
+                    Type="Text"
+                    X="20" Y="60" Width="290" Height="30"
+                    NoPrefix="yes"
+                    Text="!(loc.InstallDirDlgFolderLabel)" />
+                <Control
+                    Id="Folder"
+                    Type="PathEdit"
+                    X="20" Y="100" Width="320" Height="18"
+                    Property="WIXUI_INSTALLDIR"
+                    Indirect="yes" />
+                <Control
+                    Id="ChangeFolder"
+                    Type="PushButton"
+                    X="20" Y="120" Width="56" Height="17"
+                    Text="!(loc.InstallDirDlgChange)" />
+
+                {% if cookiecutter.create_desktop_shortcut != "" -%}
+                <Control
+                    Id="DesktopShortcutCheck"
+                    X="20" Y="160" Width="290" Height="15"
+                    Type="CheckBox"
+                    Property="DESKTOP_SHORTCUT"
+                    CheckBoxValue="1"
+                    Text="Create a desktop shortcut" />
+                {%- endif %}
+
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
+                <Control
+                    Id="DiskUsage"
+                    Type="PushButton"
+                    X="112" Y="243" Width="56" Height="17"
+                    Text="Disk &amp;Usage" />
+                <Control
+                    Id="Back"
+                    Type="PushButton"
+                    X="180" Y="243" Width="56" Height="17"
+                    Text="!(loc.WixUIBack)" />
+                <Control
+                    Id="Next"
+                    Type="PushButton"
+                    X="236" Y="243" Width="56" Height="17"
+                    Default="yes"
+                    Text="!(loc.WixUINext)" />
+                <Control
+                    Id="Cancel"
+                    Type="PushButton"
+                    X="304" Y="243" Width="56" Height="17"
+                    Cancel="yes"
+                    Text="!(loc.WixUICancel)">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" />
+                </Control>
+            </Dialog>
+
+            {% if cookiecutter.install_options %}
+            <!-- Define the custom Install Options dialog -->
+            <Dialog
+                Id="InstallOptionsDlg"
+                Width="370" Height="270"
+                Title="!(loc.CustomizeDlg_Title)"
+                TrackDiskSpace="no"
+            >
+
+                <Control
+                    Id="BannerBitmap"
+                    Type="Bitmap"
+                    X="0" Y="0" Width="370" Height="44"
+                    TabSkip="no"
+                    Text="!(loc.CustomizeDlgBannerBitmap)" />
+                <Control
+                    Id="Title"
+                    Type="Text"
+                    X="15" Y="6" Width="210" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="{\WixUI_Font_Title}Customize Install" />
+                <Control
+                    Id="Description"
+                    Type="Text"
+                    X="25" Y="23" Width="280" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="Select optional features for the install" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="373" Height="0" />
+
+                {% for name, option in cookiecutter.install_options.items() %}
+                    {% set checkbox_y = 50 + loop.index0 * 46 %}
+                    {% set description_y = 65 + loop.index0 * 46 %}
+                <Control
+                    Id="InstallOptionCheck_{{ name }}"
+                    X="25" Y="{{ checkbox_y }}" Width="290" Height="15"
+                    Type="CheckBox"
+                    Property="OPTION_{{ name.upper() }}"
+                    CheckBoxValue="1"
+                    {% if option.system == true -%}
+                    HideCondition="NOT ALLUSERS"
+                    ShowCondition="ALLUSERS"
+                    {% elif option.system == false -%}
+                    HideCondition="ALLUSERS"
+                    ShowCondition="NOT ALLUSERS"
+                    {% endif -%}
+                    Text="{{ option.title }}" />
+                <Control
+                    Id="InstallOptionDescription_{{ name }}"
+                    X="40" Y="{{ description_y }}" Width="290" Height="30"
+                    Type="Text"
+                    {% if option.system == true -%}
+                    HideCondition="NOT ALLUSERS"
+                    ShowCondition="ALLUSERS"
+                    {% elif option.system == false -%}
+                    HideCondition="ALLUSERS"
+                    ShowCondition="NOT ALLUSERS"
+                    {% endif -%}
+                    Text="{{ option.description }}" />
+                {% endfor %}
+
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
+                <Control
+                    Id="Back"
+                    Type="PushButton"
+                    X="192" Y="243" Width="56" Height="17"
+                    Text="!(loc.WixUIBack)" />
+                <Control
+                    Id="Next"
+                    Type="PushButton"
+                    X="248" Y="243" Width="56" Height="17"
+                    Default="yes"
+                    Text="!(loc.WixUINext)">
+                    <Subscribe Event="SelectionNoItems" Attribute="Enabled" />
+                </Control>
+                <Control
+                    Id="Cancel"
+                    Type="PushButton"
+                    X="304" Y="243" Width="56" Height="17"
+                    Cancel="yes"
+                    Text="!(loc.WixUICancel)">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" />
+                </Control>
+            </Dialog>
+            {% endif %}
+            {% if cookiecutter.uninstall_options %}
+            <!-- Define the custom Uninstall Options dialog -->
+            <Dialog
+                Id="UninstallOptionsDlg"
+                Width="370" Height="270"
+                Title="!(loc.CustomizeDlg_Title)"
+                TrackDiskSpace="no"
+            >
+
+                <Control
+                    Id="BannerBitmap"
+                    Type="Bitmap"
+                    X="0" Y="0" Width="370" Height="44"
+                    TabSkip="no"
+                    Text="!(loc.CustomizeDlgBannerBitmap)" />
+                <Control
+                    Id="Title"
+                    Type="Text"
+                    X="15" Y="6" Width="210" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="{\WixUI_Font_Title}Customize Uninstall" />
+                <Control
+                    Id="Description"
+                    Type="Text"
+                    X="25" Y="23" Width="280" Height="15"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="Select options for the uninstall process" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="373" Height="0" />
+
+                {% for name, option in cookiecutter.uninstall_options.items() %}
+                    {% set checkbox_y = 50 + loop.index0 * 46 %}
+                    {% set description_y = 65 + loop.index0 * 46 %}
+                <Control
+                    Id="UninstallOptionCheck_{{ name }}"
+                    X="25" Y="{{ checkbox_y }}" Width="290" Height="15"
+                    Type="CheckBox"
+                    Property="OPTION_{{ name.upper() }}"
+                    CheckBoxValue="1"
+                    {% if option.system == true -%}
+                    HideCondition="NOT ALLUSERS"
+                    ShowCondition="ALLUSERS"
+                    {% elif option.system == false -%}
+                    HideCondition="ALLUSERS"
+                    ShowCondition="NOT ALLUSERS"
+                    {% endif -%}
+                    Text="{{ option.title }}" />
+                <Control
+                    Id="UninstallOptionDescription_{{ name }}"
+                    X="40" Y="{{ description_y }}" Width="290" Height="30"
+                    Type="Text"
+                    {% if option.system == true -%}
+                    HideCondition="NOT ALLUSERS"
+                    ShowCondition="ALLUSERS"
+                    {% elif option.system == false -%}
+                    HideCondition="ALLUSERS"
+                    ShowCondition="NOT ALLUSERS"
+                    {% endif -%}
+                    Text="{{ option.description }}" />
+                {% endfor %}
+
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="373" Height="0" />
+                <Control
+                    Id="Back"
+                    Type="PushButton"
+                    X="192" Y="243" Width="56" Height="17"
+                    Text="!(loc.WixUIBack)" />
+                <Control
+                    Id="Next"
+                    Type="PushButton"
+                    X="248" Y="243" Width="56" Height="17"
+                    Default="yes"
+                    Text="!(loc.WixUINext)">
+                    <Subscribe Event="SelectionNoItems" Attribute="Enabled" />
+                </Control>
+                <Control
+                    Id="Cancel"
+                    Type="PushButton"
+                    X="304" Y="243" Width="56" Height="17"
+                    Cancel="yes"
+                    Text="!(loc.WixUICancel)">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" />
+                </Control>
+            </Dialog>
+            {% endif %}
+
+            <!-- Define the custom completion dialog. With no customizations, this
+                 looks the same as the stock WixUI exit dialog
+                 (https://github.com/wixtoolset/wix/blob/v5.0.2/src/ext/UI/wixlib/ExitDialog.wxs),
+                 although the description is split into separate install and
+                 uninstall variants, and the OptionalText and OptionalCheckBox
+                 controls are omitted. -->
+            {%- set completion = cookiecutter.completion_dialog %}
+            <Dialog Id="CompletionDlg" Width="370" Height="270" Title="!(loc.ExitDialog_Title)">
+                <Control
+                    Id="Finish"
+                    Type="PushButton"
+                    X="236" Y="243" Width="56" Height="17"
+                    Default="yes"
+                    Cancel="yes"
+                    Text="!(loc.WixUIFinish)" />
+                <Control
+                    Id="Cancel"
+                    Type="PushButton"
+                    X="304" Y="243" Width="56" Height="17"
+                    Disabled="yes"
+                    Text="!(loc.WixUICancel)" />
+                <Control
+                    Id="Bitmap"
+                    Type="Bitmap"
+                    X="0" Y="0" Width="370" Height="234"
+                    TabSkip="no"
+                    Text="!(loc.ExitDialogBitmap)" />
+                <Control
+                    Id="Back"
+                    Type="PushButton"
+                    X="180" Y="243" Width="56" Height="17"
+                    Disabled="yes"
+                    Text="!(loc.WixUIBack)" />
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+                <Control
+                    Id="Title"
+                    Type="Text"
+                    X="135" Y="20" Width="220" Height="60"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Text="!(loc.ExitDialogTitle)" />
+                <Control
+                    Id="UninstallDescription"
+                    Type="Text"
+                    X="135" Y="70" Width="220" Height="60"
+                {%- if completion.uninstall_text %}
+                    Text={{ completion.uninstall_text|xml_attr }}
+                {%- else %}
+                    Text="!(loc.ExitDialogDescription)"
+                {%- endif %}
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Hidden="yes"
+                    ShowCondition="Installed" />
+                <Control
+                    Id="InstallDescription"
+                    Type="Text"
+                    X="135" Y="70" Width="220" Height="60"
+                {%- if completion.install_text %}
+                    Text={{ completion.install_text|xml_attr }}
+                {%- else %}
+                    Text="!(loc.ExitDialogDescription)"
+                {%- endif %}
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Hidden="yes"
+                    ShowCondition="NOT Installed" />
+                {%- for link in completion.urls[:5] %}
+                    {% set link_y = 130 + loop.index0 * 14 %}
+                <Control
+                    Id="CompletionLink{{ loop.index0 }}"
+                    Type="Hyperlink"
+                    X="135" Y="{{ link_y }}" Width="220" Height="14"
+                    Transparent="yes"
+                    Hidden="yes"
+                    ShowCondition="NOT Installed"
+                    Text={{ ('<a href="' ~ link.url ~ '">' ~ link.title ~ '</a>')|xml_attr }} />
+                {%- endfor %}
+                {%- if completion.launch_app != "" %}
+                <Control
+                    Id="LaunchCheck"
+                    Type="CheckBox"
+                    X="135" Y="203" Width="10" Height="10"
+                    Hidden="yes"
+                    ShowCondition="NOT Installed"
+                    Property="COMPLETION_LAUNCH"
+                    CheckBoxValue="1"
+                    Text={{ ("Launch " ~ cookiecutter.formal_name)|xml_attr }} />
+                <Control
+                    Id="LaunchLabel"
+                    Type="Text"
+                    X="149" Y="203" Width="206" Height="12"
+                    Transparent="yes"
+                    NoPrefix="yes"
+                    Hidden="yes"
+                    ShowCondition="NOT Installed"
+                    Text={{ ("Launch " ~ cookiecutter.formal_name)|xml_attr }} />
+                {%- endif %}
+            </Dialog>
+
+            <!-- Define the workflow through the install dialogs.
+
+            The general workflow is:
+             * Welcome
+             * License
+             * (optional) Install Scope (see notes below)
+             * Install Directory
+             * (optional) Install options
+             * Verify Ready
+             * Exit
+
+            Scope handling has to work within the following constraints, some of
+            which are documented, and some not
+            (https://learn.microsoft.com/en-us/windows/win32/msi/single-package-authoring):
+
+            * If ALLUSERS="" or 1, then:
+              * Whether elevation is required depends on the "Word Count Summary".
+              * Some folders are affected by the choice of "" or 1, but ProgramFiles
+                folders will always point at the per-machine location.
+              * MSIINSTALLPERUSER has no effect during startup.
+
+            * If ALLUSERS=2 and MSIINSTALLPERUSER=1, then:
+              * Elevation will not be required.
+              * ProgramFiles folders will point at the per-user location.
+              * If either phase is started with these values, then ALLUSERS will be
+                changed to "" before running any actions. However, if the UI phase ends
+                and both properties still have the same values (ALLUSERS="",
+                MSIINSTALLPERUSER=1), then it will reset ALLUSERS=2 before invoking the
+                execution phase.
+
+            * Properties that depend on a ProgramFiles folder are immediately
+              re-evaluated in the following circumstances. This is important for
+              the InstallDirDlg:
+              * Setting ALLUSERS=1 sets the per-machine location.
+              * Setting ALLUSERS="", MSIINSTALLPERUSER=1, in that order, sets the
+                per-user location.
+
+            * Most standard actions, such as FindRelatedProducts, interpret ALLUSERS=""
+              as per-user scope, and any other value as per-machine scope.
+
+            Based on this, our UI phase sets the properties to one of two states:
+              * Per-user: ALLUSERS="", MSIINSTALLPERUSER=1
+              * Per machine: ALLUSERS=1, MSIINSTALLPERUSER="" -->
+
+            <!-- Initial welcome dialog -->
+            <Publish
+                Dialog="WelcomeDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="LicenseAgreementDlg" />
+
+            <!-- License agreement -->
+            <Publish
+                Dialog="LicenseAgreementDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="WelcomeDlg" />
+
+            {% if cookiecutter.install_scope != "perUserOrMachine" %}
+            <!-- The scope is pre-determined, and the properties have already been set
+            to the correct values by the <Package> Scope attribute. -->
+            <Publish
+                Dialog="LicenseAgreementDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg"
+                Condition='LicenseAccepted = "1"'/>
+
+            <!-- Install Dir -->
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="LicenseAgreementDlg" />
+
+                {% if cookiecutter.install_options %}
+
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="InstallOptionsDlg"
+                Order="99"/>
+
+            <!-- Install Options -->
+            <Publish
+                Dialog="InstallOptionsDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg" />
+            <Publish
+                Dialog="InstallOptionsDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg" />
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="InstallOptionsDlg"
+                Order="1"
+                Condition="NOT Installed" />
+                {% else %}
+
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg"
+                Order="99"/>
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg"
+                Order="1"
+                Condition="NOT Installed" />
+                {% endif %}
+            {% else %}
+            <!-- Let the user choose the scope. -->
+
+            <Publish
+                Dialog="LicenseAgreementDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="InstallScopeDlg"
+                Condition='LicenseAccepted = "1"'/>
+
+            <!-- Per-user scope. Although this is the default, we still need code to set
+            it, because if we add more dialogs it will become possible to go back and
+            change the setting. -->
+            <Publish Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="1"
+                Condition='WixAppFolder = "WixPerUserFolder"'
+                Property="ALLUSERS"
+                Value="{}" />
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="2"
+                Condition='WixAppFolder = "WixPerUserFolder"'
+                Property="MSIINSTALLPERUSER"
+                Value="1" />
+                {% if cookiecutter.console_app %}
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="3"
+                Condition='WixAppFolder = "WixPerUserFolder"'
+                Event="AddLocal"
+                Value="UserPathEnvFeature" />
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="4"
+                Condition='WixAppFolder = "WixPerUserFolder"'
+                Event="Remove"
+                Value="MachinePathEnvFeature" />
+                {% endif %}
+
+            <!-- Per-machine scope -->
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="11"
+                Condition='WixAppFolder = "WixPerMachineFolder"'
+                Property="ALLUSERS"
+                Value="1" />
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="12"
+                Condition='WixAppFolder = "WixPerMachineFolder"'
+                Property="MSIINSTALLPERUSER"
+                Value="{}" />
+                {% if cookiecutter.console_app %}
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="13"
+                Condition='WixAppFolder = "WixPerMachineFolder"'
+                Event="AddLocal"
+                Value="MachinePathEnvFeature" />
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Order="14"
+                Condition='WixAppFolder = "WixPerMachineFolder"'
+                Event="Remove"
+                Value="UserPathEnvFeature" />
+                {% endif %}
+
+            <!-- Install scope -->
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="LicenseAgreementDlg" />
+
+            <Publish
+                Dialog="InstallScopeDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg"
+                Order="99"/>
+
+            <!-- Install Dir -->
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="InstallScopeDlg" />
+
+                {% if cookiecutter.install_options %}
+
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="InstallOptionsDlg"
+                Order="99"/>
+
+            <!-- Install Options -->
+            <Publish
+                Dialog="InstallOptionsDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg" />
+            <Publish
+                Dialog="InstallOptionsDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg" />
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="InstallOptionsDlg"
+                Order="1"
+                Condition="NOT Installed" />
+                {% else %}
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg"
+                Order="99"/>
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="CustomInstallDirDlg"
+                Order="1"
+                Condition="NOT Installed" />
+                {% endif %}
+            {% endif %}
+
+            <!-- Display the BrowseDlg when the "Change" button on InstallDirDlg
+            is pressed. -->
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="ChangeFolder"
+                Event="[_BrowseProperty]"
+                Value="[WIXUI_INSTALLDIR]"
+                Order="1"/>
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="ChangeFolder"
+                Event="SpawnDialog"
+                Value="BrowseDlg"
+                Order="2"/>
+            <!-- Display the standard DiskCostDlg (provided by WixUI_Common)
+            when the "Disk Usage" button on CustomInstallDirDlg is pressed. -->
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="DiskUsage"
+                Event="SpawnDialog"
+                Value="DiskCostDlg" />
+
+            {% if cookiecutter.create_desktop_shortcut != "" -%}
+            <!-- Desktop shortcut -->
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Order="1"
+                Condition='DESKTOP_SHORTCUT = "1"'
+                Event="AddLocal"
+                Value="DesktopShortcutFeature" />
+            <Publish
+                Dialog="CustomInstallDirDlg"
+                Control="Next"
+                Order="2"
+                Condition='DESKTOP_SHORTCUT &lt;&gt; "1"'
+                Event="Remove"
+                Value="DesktopShortcutFeature" />
+            {%- endif %}
+
+            <!-- Define the workflow through the uninstall dialogs.
+
+            The general workflow is:
+             * Maintenance Welcome
+             * (optional) Uninstall options
+             * Verify Ready
+             * Exit
+            -->
+
+            <Publish
+                Dialog="MaintenanceWelcomeDlg"
+                Control="Next"
+                Property="WixUI_InstallMode"
+                Value="Remove"
+                Order="98" />
+
+            {% if cookiecutter.uninstall_options %}
+            <Publish
+                Dialog="MaintenanceWelcomeDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="UninstallOptionsDlg"
+                Order="99" />
+
+            <!-- Uninstall Options -->
+            <Publish
+                Dialog="UninstallOptionsDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="MaintenanceWelcomeDlg" />
+            <Publish
+                Dialog="UninstallOptionsDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg" />
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="UninstallOptionsDlg"
+                Order="2"
+                Condition="Installed" />
+            {% else %}
+
+            <Publish
+                Dialog="MaintenanceWelcomeDlg"
+                Control="Next"
+                Event="NewDialog"
+                Value="VerifyReadyDlg"
+                Order="99" />
+
+            <!-- Verify -->
+            <Publish
+                Dialog="VerifyReadyDlg"
+                Control="Back"
+                Event="NewDialog"
+                Value="MaintenanceWelcomeDlg"
+                Order="2"
+                Condition="Installed" />
+
+            {% endif %}
+
+            <!-- Install complete -->
+            {%- if cookiecutter.completion_dialog.launch_app != "" %}
+            <Publish
+                Dialog="CompletionDlg"
+                Control="Finish"
+                Property="WixShellExecTarget"
+                Value="[INSTALLFOLDER]{{ cookiecutter.binary_path }}"
+                Order="1"
+                Condition='COMPLETION_LAUNCH = "1" AND NOT Installed' />
+            <Publish
+                Dialog="CompletionDlg"
+                Control="Finish"
+                Event="DoAction"
+                Value="LaunchApplication"
+                Order="2"
+                Condition='COMPLETION_LAUNCH = "1" AND NOT Installed' />
+            {%- endif %}
+            <Publish
+                Dialog="CompletionDlg"
+                Control="Finish"
+                Event="EndDialog"
+                Value="Return"
+                Order="99" />
+
+            <!-- Use CompletionDlg in place of the stock exit dialog -->
+            <InstallUISequence>
+                <Show Dialog="CompletionDlg" OnExit="success" />
+            </InstallUISequence>
+            <AdminUISequence>
+                <Show Dialog="CompletionDlg" OnExit="success" />
+            </AdminUISequence>
+        </UI>
+
+        {% if cookiecutter.completion_dialog.launch_app != "" -%}
+        <!-- Launch the app from the completion dialog. This runs in the UI
+        (client) process, which is normally unelevated. The target is set by
+        the Finish button's control events. A failure to launch is ignored, so
+        that it isn't reported as an error after a successful install. -->
+        <CustomAction
+            Id="LaunchApplication"
+            BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+            DllEntry="WixShellExec"
+            Return="ignore" />
+        {%- endif %}
+
+        {% if cookiecutter.post_install_script %}
+        <!-- Post-install and Pre-uninstall scripts -->
+        <!-- Execute="deferred" runs in server process where Impersonate="no" takes effect -->
+        <!-- This ensures scripts run with elevated privileges for per-machine installs -->
+        <SetProperty
+            Id="POST_INSTALL_CMD"
+            Value="&quot;[SystemFolder]cmd.exe&quot; /c &quot;&quot;[INSTALLFOLDER]{{ cookiecutter.installer_path }}\run_post_install.bat&quot; [OPTION_ALLUSERS] &quot;[OriginalDatabase]&quot; [INSTALL_UNATTENDED]{% for name in cookiecutter.install_options %} [OPTION_{{ name.upper() }}]{% endfor %}&quot;"
+            After="CostFinalize"
+            Sequence="execute"
+            Condition="NOT Installed" />
+
+        <CustomAction
+            Id="PostInstallActionInteractive"
+            Directory="INSTALLFOLDER"
+            ExeCommand="[POST_INSTALL_CMD]"
+            Execute="deferred"
+            Return="check"
+            Impersonate="no"/>
+
+        <CustomAction
+            Id="SetPostInstallQuietCmd"
+            Property="PostInstallActionQuiet"
+            Value="[POST_INSTALL_CMD]"
+            Execute="immediate"/>
+
+        <CustomAction
+            Id="PostInstallActionQuiet"
+            BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+            DllEntry="WixQuietExec"
+            Execute="deferred"
+            Return="check"
+            Impersonate="no"/>
+        {% endif %}
+        {% if cookiecutter.pre_uninstall_script %}
+        <SetProperty
+            Id="PRE_UNINSTALL_CMD"
+            Value="&quot;[SystemFolder]cmd.exe&quot;  /c &quot;&quot;[INSTALLFOLDER]{{ cookiecutter.installer_path }}\run_pre_uninstall.bat&quot; [INSTALL_UNATTENDED]{% for name in cookiecutter.uninstall_options %} [OPTION_{{ name.upper() }}]{% endfor %}&quot;"
+            After="InstallValidate"
+            Sequence="execute"
+            Condition='REMOVE="ALL"' />
+
+        <CustomAction
+            Id="PreUninstallActionInteractive"
+            Directory="INSTALLFOLDER"
+            ExeCommand="[PRE_UNINSTALL_CMD]"
+            Execute="deferred"
+            Return="check"
+            Impersonate="no"/>
+
+        <CustomAction
+            Id="SetPreUninstallQuietCmd"
+            Property="PreUninstallActionQuiet"
+            Value="[PRE_UNINSTALL_CMD]"
+            Execute="immediate"/>
+        <CustomAction
+            Id="PreUninstallActionQuiet"
+            BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+            DllEntry="WixQuietExec"
+            Execute="deferred"
+            Return="check"
+            Impersonate="no"/>
+        {% endif %}
+        <InstallExecuteSequence>
+        {% if cookiecutter.post_install_script %}
+            <!-- Interactive install -->
+            <Custom Action="PostInstallActionInteractive" Before="InstallFinalize" Condition='NOT Installed AND INSTALL_UNATTENDED = "0"' />
+
+            <!-- Quiet install -->
+            <Custom Action="SetPostInstallQuietCmd" Before="PostInstallActionQuiet" Condition='NOT Installed AND INSTALL_UNATTENDED = "1"' />
+            <Custom Action="PostInstallActionQuiet" Before="InstallFinalize" Condition='NOT Installed AND INSTALL_UNATTENDED = "1"' />
+        {% endif %}
+        {% if cookiecutter.pre_uninstall_script %}
+            <!-- Interactive uninstall -->
+            <Custom Action="PreUninstallActionInteractive" After="InstallInitialize" Condition='REMOVE="ALL" AND INSTALL_UNATTENDED = "0"' />
+
+            <!-- Quiet uninstall -->
+            <Custom Action="SetPreUninstallQuietCmd" Before="PreUninstallActionQuiet" Condition='REMOVE="ALL" AND INSTALL_UNATTENDED = "1"' />
+            <Custom Action="PreUninstallActionQuiet" After="InstallInitialize" Condition='REMOVE="ALL" AND INSTALL_UNATTENDED = "1"' />
+        {% endif %}
+        </InstallExecuteSequence>
+    </Package>
+</Wix>

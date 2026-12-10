@@ -29,6 +29,11 @@ locks, a layout that both libraries still read offline.
 - copies the Visual C++ runtime libraries that the folder lacks from the system
   folder of the build machine, so onnxruntime and OpenCV load them from beside
   the program rather than from whatever copy a machine has, or has not;
+- removes the ``InstallFolderPermissions`` component from the WiX file of the
+  app, ``BUNDLE/../<app>.wxs``, before ``briefcase package`` compiles it: its
+  ACL gives write access to administrators only, so a standard user cannot
+  write the first file into the install folder (error 1310, then 1603). It
+  serves a per-machine install, and this MSI installs per user (#118);
 - prints what it wrote, as JSON.
 
 Every file it writes lands in the MSI, since the installer takes the whole
@@ -43,6 +48,7 @@ the offline mode, so the manifest sets no environment.
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -69,6 +75,15 @@ VC_RUNTIME = (
 )
 
 
+# The Briefcase template sets a protected ACL on the install folder, meant for
+# a per-machine install, and applies it on the quiet install of a standard user.
+PERMISSIONS = "InstallFolderPermissions"
+_COMPONENT = re.compile(
+    rf'[ \t]*<Component\s+Id="{PERMISSIONS}"[^>]*>.*?</Component>[ \t]*\n?', re.DOTALL
+)
+_REFERENCE = re.compile(rf'[ \t]*<ComponentRef\s+Id="{PERMISSIONS}"\s*/>[ \t]*\n?')
+
+
 class Prepared(BaseModel):
     """What the script wrote into the bundle."""
 
@@ -77,6 +92,32 @@ class Prepared(BaseModel):
     runtime: list[str]
     already_there: list[str]
     not_found: list[str]
+    folder_permissions: str = ""
+
+
+def drop_folder_permissions(wxs: Path) -> str:
+    """Remove the folder-permissions component of ``wxs``: removed or absent."""
+    text = wxs.read_text(encoding="utf-8")
+    cleaned = _REFERENCE.sub("", _COMPONENT.sub("", text))
+    if PERMISSIONS in cleaned:
+        raise ValueError(
+            f"{wxs} still names {PERMISSIONS}: the WiX file of Briefcase changed, "
+            "update scripts/prepare_windows_bundle.py"
+        )
+    if cleaned == text:
+        return "absent"
+    wxs.write_text(cleaned, encoding="utf-8")
+    return "removed"
+
+
+def _wix_file(bundle: Path) -> Path:
+    found = sorted(bundle.parent.glob("*.wxs"))
+    if len(found) != 1:
+        raise FileNotFoundError(
+            f"expected one .wxs file beside {bundle}, found {len(found)}: "
+            "run briefcase create"
+        )
+    return found[0]
 
 
 def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
@@ -84,6 +125,7 @@ def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
     executable = bundle / app
     if not executable.is_file():
         raise FileNotFoundError(f"{executable} is not there: run briefcase build")
+    permissions = drop_folder_permissions(_wix_file(bundle))
     shutil.copy2(executable, bundle / COMMAND)
     # pip writes launchers for the wheel's console scripts here; they look for a
     # Python that the frozen app does not have, and one of them is also called
@@ -104,6 +146,7 @@ def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
         runtime=copied,
         already_there=present,
         not_found=missing,
+        folder_permissions=permissions,
     )
 
 
@@ -175,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         result = prepare(args.bundle, args.system)
-    except FileNotFoundError as error:
+    except (FileNotFoundError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result.model_dump(), indent=2))
