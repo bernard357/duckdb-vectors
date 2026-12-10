@@ -88,6 +88,7 @@
 - [Free tags results](https://bernard357.github.io/duckdb-vectors/metainformation-results-workbook): The measured results of the free tags experiment.
 - [Chunking results](https://bernard357.github.io/duckdb-vectors/chunking-results-workbook): Semantic chunking strategies for books transcoded to Markdown, and how they are measured.
 - [Footnotes results](https://bernard357.github.io/duckdb-vectors/footnotes-results-workbook): The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags, and of four projected annotations on the same book.
+- [Context prompt results](https://bernard357.github.io/duckdb-vectors/context-prompt-results-workbook): Shorter prompts for section contexts, measured against Anthropic's prompt on three corpora with two small embedders.
 
 ## Join the community
 

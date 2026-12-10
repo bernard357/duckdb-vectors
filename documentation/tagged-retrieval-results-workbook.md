@@ -100,6 +100,7 @@ The point estimates of title, headings and both are positive for both embedders 
 ## Next steps
 
 - [Tags reference](tags-reference): the concepts behind these measurements.
+- [Context prompt results](context-prompt-results-workbook): shorter prompts measured against Anthropic's.
 - [Performance workbook](performance-workbook): index size, query time and cost.
 - [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): re-run these measures on public corpora.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.

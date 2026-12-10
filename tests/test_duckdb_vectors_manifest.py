@@ -315,6 +315,21 @@ def test_the_prompts_section_takes_a_text_or_a_file(tmp_path):
     assert manifest.prompts.generate_section_context == resolved
 
 
+@pytest.mark.parametrize("name", ["short", "short-page-language"])
+def test_the_candidate_prompts_load_from_a_manifest(tmp_path, name):
+    from duckdb_vectors.generation.prompts import custom_prompt
+
+    path = Path(__file__).resolve().parent.parent / "fixtures" / "prompts"
+    path = path / f"{name}.md"
+    (tmp_path / MANIFEST_NAME).write_text(
+        yaml.safe_dump({"prompts": {"generate-section-context": str(path)}})
+    )
+    value = load_manifest(tmp_path, env={}).prompts.generate_section_context
+    prompt = custom_prompt("generate-section-context", value, "contextual-header")
+    assert prompt.label.startswith("generate-section-context@")
+    assert "20 words" in prompt.user
+
+
 def test_the_prompts_section_defaults_to_the_packaged_prompts(tmp_path):
     (tmp_path / MANIFEST_NAME).write_text("version: 1\n")
     assert load_manifest(tmp_path, env={}).prompts.generate_section_context is None

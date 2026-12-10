@@ -19,9 +19,19 @@ campaign is ``evaluate-campaign``, and this script only repeats it.
 With ``--scenarios DIR``, the scenarios of DIR are the matrix and nothing is
 generated. ``--methods`` narrows the generated matrix, ``--placements`` and
 ``--bm25`` its axes. ``--dry-run`` prints the matrix and writes nothing.
+
+With ``--prompt FILE`` (repeatable; ``default`` is the packaged prompt), each
+prompt gets its own copy of the pages and its own work folder under
+``RESULTS/prompts/NAME``. The script writes the section contexts of each copy
+with the generation model of the baseline, or ``--generation-model``, then runs
+the same campaigns on every copy and adds a table of the contexts: median words,
+output tokens and cost. ``--seed-cache DIR`` copies cached answers, such as the
+``cache/context`` folder of an earlier run, into each work folder, so a prompt
+already answered costs nothing; it defaults to that folder of the baseline.
 """
 
 import argparse
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -36,7 +46,11 @@ from duckdb_vectors.evaluation.campaign import (
     vocabulary_digests,
 )
 from duckdb_vectors.evaluation.reference import ReferenceError, load_reference_set
-from duckdb_vectors.manifest import ManifestError, load_manifest
+from duckdb_vectors.generation.prompts import Prompt, custom_prompt
+from duckdb_vectors.manifest import Manifest, ManifestError, load_manifest
+
+PROMPT_KEY = "generate-section-context"
+DEFAULT_PROMPT = "contextual-header"
 
 FIELDS = {
     "title": ["title: $.document.title"],
@@ -81,6 +95,88 @@ def write_matrix(scenarios: dict[str, dict], folder: Path) -> Path:
     return folder
 
 
+def prompts_of(values: list[str]) -> dict[str, Prompt]:
+    """The prompts to compare, by copy name; ``default`` is the packaged one.
+
+    Raises ``ValueError`` for a missing file or a prompt without placeholders.
+    """
+    prompts = {}
+    for value in values:
+        if value == "default":
+            prompts["default"] = custom_prompt(PROMPT_KEY, None, DEFAULT_PROMPT)
+            continue
+        path = Path(value)
+        if not path.is_file():
+            raise ValueError(f"prompt file {value} not found")
+        prompts[path.stem] = custom_prompt(PROMPT_KEY, str(path), DEFAULT_PROMPT)
+    return prompts
+
+
+def annotate_copy(
+    baseline: Manifest,
+    prompt: Prompt,
+    root: Path,
+    spec: str,
+    seed: Path | None,
+) -> tuple[Manifest, dict]:
+    """Copy the pages under ``root``, write their contexts with ``prompt``.
+
+    Returns the manifest of the copy, with the baseline's other settings, and
+    the report of ``annotate``. The baseline pages are left as they are.
+    """
+    from duckdb_vectors.annotation.annotate import annotate
+    from duckdb_vectors.generation import Model
+
+    pages, work = root / "pages", root / "work"
+    if pages.exists():
+        shutil.rmtree(pages)
+    shutil.copytree(baseline.pages, pages, ignore=shutil.ignore_patterns(".DS_Store"))
+    if seed is not None and seed.is_dir():
+        shutil.copytree(seed, work / "cache" / "context", dirs_exist_ok=True)
+    chunking = {
+        **baseline.chunking.options(),
+        "drop_repeated_lines": baseline.chunking.drop_repeated_lines,
+    }
+    config = baseline.annotation
+    model = Model(spec, attributes=baseline.attributes("annotation", spec))
+    report = annotate(
+        pages,
+        work,
+        model,
+        workers=config.workers,
+        max_document_chars=config.max_document_chars,
+        force=True,
+        write_to=config.write_to,
+        chunking=chunking,
+        prompt=prompt,
+    )
+    copy = baseline.model_copy(
+        update={
+            "pages": str(pages),
+            "work": str(work),
+            "database": str(root / "index.duckdb"),
+        }
+    )
+    return copy, report
+
+
+def contexts_table(reports: dict[str, dict]) -> str:
+    """One Markdown row per prompt: what its contexts cost and how long they are."""
+    lines = [
+        "| Prompt | Label | Median words | Output tokens | Calls | Cost (USD) |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for name, report in reports.items():
+        usage = report.get("usage", {})
+        cost = usage.get("usd_estimate")
+        lines.append(
+            f"| {name} | {report['prompt']} | {report['median_words']} | "
+            f"{usage.get('output_tokens', 0)} | {usage.get('calls', 0)} | "
+            f"{'n/a' if cost is None else f'{cost:.2f}'} |"
+        )
+    return "\n".join(lines)
+
+
 def verdict(row: dict) -> str:
     low, high = row["ci95"]
     if row["significant"]:
@@ -90,20 +186,28 @@ def verdict(row: dict) -> str:
     return "no effect shown"
 
 
-def table(campaigns: dict[str, dict]) -> str:
-    """One Markdown table over every model and scenario, in campaign order."""
+def table(campaigns: dict[str, dict], prompts: dict[str, str] | None = None) -> str:
+    """One Markdown table over every model and scenario, in campaign order.
+
+    With ``prompts``, the campaigns are keyed by run and ``prompts`` names the
+    prompt of each run, in a first column.
+    """
     first = next(iter(campaigns.values()))
     k = first["k"]
+    head = "| Prompt " if prompts else ""
     lines = [
-        f"| Model | Scenario | Mode | Failure@{k} | Gain | 95% interval | p | "
+        f"{head}| Model | Scenario | Mode | Failure@{k} | Gain | 95% interval | p | "
         "p (Holm) | Verdict |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- " * (10 if prompts else 9) + "|",
     ]
-    for model, campaign in campaigns.items():
+    for key, campaign in campaigns.items():
+        model = campaign["backend"] if prompts else key
+        cell = f"| {prompts[key]} " if prompts else ""
         for row in campaign["scenarios"]:
             low, high = row["ci95"]
             lines.append(
-                f"| {model} | {row['name']} | {row['mode']} | {row['failure']:.3f} | "
+                f"{cell}| {model} | {row['name']} | {row['mode']} | "
+                f"{row['failure']:.3f} | "
                 f"{row['difference']:+.3f} | [{low:+.3f}, {high:+.3f}] | "
                 f"{row['p']:.4f} | {row['p_adjusted']:.4f} | {verdict(row)} |"
             )
@@ -145,13 +249,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results", type=Path, help="Default: work/results.")
     parser.add_argument("--index-dir", type=Path)
     parser.add_argument("--time-embedding", action="store_true")
+    parser.add_argument(
+        "--prompt",
+        action="append",
+        help="Annotate a copy of the pages with this prompt file, or `default`; "
+        "repeat to compare prompts.",
+    )
+    parser.add_argument(
+        "--generation-model", help="Default: annotation.model of the baseline."
+    )
+    parser.add_argument(
+        "--seed-cache",
+        type=Path,
+        help="Cached answers to copy in each work folder "
+        "(default: cache/context of the baseline's work folder).",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     try:
         reference = load_reference_set(args.reference_set)
         baseline = load_manifest(args.baseline)
-    except (ReferenceError, ManifestError) as error:
+        prompts = prompts_of(args.prompt or [])
+    except (ReferenceError, ManifestError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
     models = args.models or [baseline.embeddings.model]
@@ -174,36 +294,103 @@ def main(argv: list[str] | None = None) -> int:
         f"{sorted(vocabulary_digests(baseline.vocabulary_folder)) or 'none'}"
     )
     if args.dry_run:
+        for name, prompt in prompts.items():
+            print(f"- prompt {name}: {prompt.label}")
         for model in models:
             for name in names:
                 print(f"- {model}: {name}")
         return 0
 
     results = Path(args.results or Path(baseline.work) / "results")
+    if prompts:
+        return compare_prompts(args, baseline, reference, prompts, models, generated)
     campaigns: dict[str, dict] = {}
     with tempfile.TemporaryDirectory() as scratch:
         folder = args.scenarios or write_matrix(generated, Path(scratch) / "matrix")
         for model in models:
-            baseline.embeddings.model = model
-            try:
-                entries = entries_of(baseline, scenario_paths(folder), None)
-                campaign, target = run_campaign(
-                    reference,
-                    baseline,
-                    entries,
-                    split=args.split,
-                    k=str(args.k),
-                    index_dir=args.index_dir,
-                    results=results / f"annotations-{slug(model)}-{args.split}",
-                    time_embedding=args.time_embedding,
-                )
-            except (CampaignError, ManifestError) as error:
-                print(f"{model}: {error}", file=sys.stderr)
+            campaign = run_one(args, baseline, reference, folder, model, results, "")
+            if campaign is None:
                 return 1
             campaigns[model] = campaign
-            print(f"{model}: {target}")
     print()
     print(table(campaigns))
+    return 0
+
+
+def run_one(
+    args: argparse.Namespace,
+    baseline: Manifest,
+    reference,
+    folder: Path,
+    model: str,
+    results: Path,
+    prefix: str,
+) -> dict | None:
+    """One campaign of ``folder`` with ``model``; ``None`` after an error."""
+    baseline.embeddings.model = model
+    try:
+        entries = entries_of(baseline, scenario_paths(folder), None)
+        campaign, target = run_campaign(
+            reference,
+            baseline,
+            entries,
+            split=args.split,
+            k=str(args.k),
+            index_dir=args.index_dir,
+            results=results / f"annotations-{prefix}{slug(model)}-{args.split}",
+            time_embedding=args.time_embedding,
+        )
+    except (CampaignError, ManifestError) as error:
+        print(f"{model}: {error}", file=sys.stderr)
+        return None
+    print(f"{model}: {target}")
+    return campaign
+
+
+def compare_prompts(
+    args: argparse.Namespace,
+    baseline: Manifest,
+    reference,
+    prompts: dict[str, Prompt],
+    models: list[str],
+    generated: dict[str, dict],
+) -> int:
+    """Annotate one copy per prompt, then run every campaign on each copy."""
+    results = Path(args.results or Path(baseline.work) / "results")
+    spec = args.generation_model or baseline.annotation.model
+    if not spec:
+        print(
+            "no generation model: set annotation.model in the baseline or pass "
+            "--generation-model",
+            file=sys.stderr,
+        )
+        return 1
+    seed = args.seed_cache or Path(baseline.work) / "cache" / "context"
+    reports: dict[str, dict] = {}
+    campaigns: dict[str, dict] = {}
+    names: dict[str, str] = {}
+    with tempfile.TemporaryDirectory() as scratch:
+        folder = args.scenarios or write_matrix(generated, Path(scratch) / "matrix")
+        for name, prompt in prompts.items():
+            root = results / "prompts" / name
+            try:
+                copy, reports[name] = annotate_copy(baseline, prompt, root, spec, seed)
+            except (OSError, ValueError, RuntimeError) as error:
+                print(f"{name}: {error}", file=sys.stderr)
+                return 1
+            print(f"{name}: {reports[name]['sections']} contexts in {root}")
+            for model in models:
+                campaign = run_one(
+                    args, copy, reference, folder, model, results, f"{name}-"
+                )
+                if campaign is None:
+                    return 1
+                campaigns[f"{name} {model}"] = campaign
+                names[f"{name} {model}"] = name
+    print()
+    print(table(campaigns, names))
+    print()
+    print(contexts_table(reports))
     return 0
 
 

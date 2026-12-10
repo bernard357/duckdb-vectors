@@ -36,7 +36,7 @@ def _main_name(text: str) -> str | None:
 def fake_invoke(system: str, blocks: list[dict], max_tokens: int) -> str:
     """Answer each curation prompt in the shape it asks for."""
     text = "\n".join(block.get("text", "") for block in blocks)
-    if "situate this chunk" in text:
+    if "situate this chunk" in text or ("</document>" in text and "<chunk>" in text):
         page = _main_name(_between(text, "<document>", "</document>")) or "the page"
         chunk = _words(_between(text, "<chunk>", "</chunk>"))[:4]
         return f"Part of the {page} page, about {' '.join(chunk)}."
