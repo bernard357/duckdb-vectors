@@ -20,6 +20,7 @@ tag-driven (`vYYMMDD`); pushing a tag publishes the release to PyPI.
 
 ### Fixed
 
+- __SKOS scenarios are scored with the scheme of the baseline.__ A campaign gave a scenario no SKOS scheme unless the scenario named one: `evaluate-campaign --baseline` and `scripts/benchmark_annotations.py` dropped it, so a `$.skos` projection embedded the baseline text and scored exactly no gain. A scenario now takes the scheme of the command, else that of the baseline, its `skos.scheme` or the `.skos.ttl` beside its pages, and one that projects `$.skos` with no scheme is refused. SKOS campaigns run with `--baseline` before this change measured nothing. (#119)
 - __A standard user can install the Windows MSI quietly.__ The WiX template of Briefcase gives the install folder an access list that lets only administrators and SYSTEM write, and the quiet install of a user without admin rights applied it, then failed to write its first file (error 1310, then 1603). The check on EC2 found it; the release workflow installs as an admin and could not. `scripts/prepare_windows_bundle.py` now removes that component from the WiX file before `briefcase package`, and fails when a later template names it in another way. The workflow checks that the installed folder inherits its permissions. The MSI of v261209 is affected. (#118)
 
 ## v261209
