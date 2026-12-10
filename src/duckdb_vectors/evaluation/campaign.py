@@ -120,10 +120,28 @@ def divergences(baseline: Manifest, scenario: Manifest) -> list[str]:
     return found
 
 
+def baseline_scheme(baseline: Manifest) -> str | None:
+    """The SKOS scheme ``index`` would use with the baseline manifest.
+
+    Its ``skos.scheme``, else the dot file of its pages, as for the settings of
+    the command line.
+    """
+    from duckdb_vectors.config import _convention, resolve_setting
+
+    value = resolve_setting("skos_scheme", None, baseline).value
+    return _convention(value, baseline, "skos")
+
+
 def entries_of(
     baseline: Manifest, paths: list[Path], fallback_skos: str | None
 ) -> list[Entry]:
-    """Load and check every scenario manifest against the baseline."""
+    """Load and check every scenario manifest against the baseline.
+
+    A scenario that names no SKOS scheme is scored with ``fallback_skos``, else
+    with the scheme of the baseline, so a projection of ``$.skos`` finds the
+    labels that ``index`` resolves.
+    """
+    fallback_skos = fallback_skos or baseline_scheme(baseline)
     entries: list[Entry] = []
     problems: list[str] = []
     names: set[str] = set()
@@ -136,6 +154,14 @@ def entries_of(
         names.add(name)
         problems += [f"{path}: {text}" for text in divergences(baseline, manifest)]
         skos = manifest.skos.scheme if "skos.scheme" in manifest.explicit else None
+        fields = [*manifest.prefix.fields, *manifest.suffix.fields]
+        if not (skos or fallback_skos) and any("$.skos" in f for f in fields):
+            problems.append(
+                f"{path}: projects $.skos, but no SKOS scheme was found: set "
+                "skos.scheme in the scenario or the baseline, or put .skos.ttl "
+                "beside the pages"
+            )
+            continue
         entries.append(
             Entry(
                 name=name,
