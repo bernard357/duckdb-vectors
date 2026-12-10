@@ -279,6 +279,14 @@ markers = [
     "FR-103: requirement 103 of specs/114-windows-installer/spec.md",
     "FR-104: requirement 104 of specs/114-windows-installer/spec.md",
     "FR-105: requirement 105 of specs/114-windows-installer/spec.md",
+    "FR-106: requirement 106 of specs/120-context-prompt/spec.md",
+    "FR-107: requirement 107 of specs/120-context-prompt/spec.md",
+    "FR-108: requirement 108 of specs/120-context-prompt/spec.md",
+    "FR-109: requirement 109 of specs/120-context-prompt/spec.md",
+    "FR-110: requirement 110 of specs/120-context-prompt/spec.md",
+    "FR-111: requirement 111 of specs/120-context-prompt/spec.md",
+    "FR-112: requirement 112 of specs/120-context-prompt/spec.md",
+    "FR-113: requirement 113 of specs/120-context-prompt/spec.md",
 ]
 
 [tool.coverage.run]
