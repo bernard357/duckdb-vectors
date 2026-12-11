@@ -458,8 +458,22 @@ def test_staging_grants_the_user_read_and_out_only_write():
     for prefix in ("msi", "documents", "pi"):
         assert f"-KeyPrefix '{prefix}/'" in script
     assert "-BucketName 'bucket-1'" in script
-    assert r'icacls C:\validation /grant "dvuser:(OI)(CI)RX"' in script
-    assert r'icacls C:\validation\out /grant "dvuser:(OI)(CI)M"' in script
+    assert r"@('C:\validation', '/grant', 'dvuser:(OI)(CI)RX', '/T'" in script
+    assert r"@('C:\validation\out', '/grant', 'dvuser:(OI)(CI)M'" in script
+
+
+def test_staging_retries_icacls_then_says_what_it_printed():
+    calls = []
+    validate_windows_ec2.stage_files(
+        lambda script: calls.append(script) or "", REGION, "bucket-1", USER
+    )
+    [script] = calls
+    assert "foreach ($try in 1..5)" in script
+    grant = script.index("function Grant-Access")
+    assert script.index("'Continue'", grant) < script.index("& icacls", grant)
+    assert "$LASTEXITCODE -eq 0" in script
+    assert "failed: $printed" in script
+    assert "| Out-Null',\n" not in script and "icacls C:" not in script
 
 
 SCANNED = r"C:\validation\documents\synthetic-scanned.pdf"
@@ -620,6 +634,32 @@ def test_each_search_failure_is_reported_per_model(change, expected):
     assert len(problems) == 1
     assert problems[0].startswith("gemma")
     assert expected in problems[0]
+
+
+def test_a_crash_of_index_shows_what_it_printed():
+    # The Briefcase launcher exits with -6 on an uncaught exception, and
+    # prints its traceback on stdout.
+    models = {**CLEAN_SEARCH["models"]}
+    trace = "Traceback (most recent call last):\nPermissionError: [WinError 5]"
+    models["potion"] = {**models["potion"], "index_exit": -6, "output_tail": trace}
+    [problem] = validate_windows_ec2.search_problems({"ok": True, "models": models})
+    assert "index exited with -6" in problem
+    assert problem.endswith("PermissionError: [WinError 5]")
+
+
+def test_the_search_task_keeps_the_output_of_each_command():
+    script = validate_windows_ec2.SEARCH
+    assert "| Out-Null" not in script
+    assert "*> $log" in script
+    assert "output_tail" in script
+    relaxed = script.index("$ErrorActionPreference = 'Continue'")
+    assert relaxed < script.index("*> $log") < script.index("= 'Stop'", relaxed)
+
+
+def test_an_mcp_failure_shows_what_the_server_printed():
+    result = {"ok": False, "error": "no answer to tools/call", "stderr_tail": "oops"}
+    [problem] = validate_windows_ec2.mcp_problems(result)
+    assert problem.endswith("it printed:\noops")
 
 
 def test_a_search_task_error_is_reported():
@@ -798,12 +838,34 @@ def test_log_on_user_asks_again_when_no_restart_is_seen(monkeypatch, capsys):
     assert "no restart seen" in capsys.readouterr().err
 
 
+def test_log_on_user_does_not_restart_again_while_probes_time_out(monkeypatch):
+    session, ssm = _console(
+        monkeypatch,
+        [{"boot": "b1", "user": None}]
+        + [{"error": "command did not end in 120 s"}] * 60
+        + [{"boot": "b2", "user": r"H\dvuser"}],
+    )
+    validate_windows_ec2.log_on_user(ssm, "i-1", USER, retry_after=300)
+    assert len(session.kwargs("ssm", "send_command")) == 1
+
+
+def test_log_on_user_does_not_restart_again_after_a_restart(monkeypatch):
+    session, ssm = _console(
+        monkeypatch,
+        [{"boot": "b1", "user": None}]
+        + [{"boot": "b2", "user": None}] * 60
+        + [{"boot": "b2", "user": r"H\dvuser"}],
+    )
+    validate_windows_ec2.log_on_user(ssm, "i-1", USER, retry_after=300)
+    assert len(session.kwargs("ssm", "send_command")) == 1
+
+
 def test_log_on_user_reports_what_it_saw_last(monkeypatch):
     stuck = {"boot": "b2", "user": None, "failures": ["Unknown user name"]}
     session, ssm = _console(monkeypatch, [{"boot": "b1", "user": None}, stuck])
     with pytest.raises(RuntimeError, match="Unknown user name"):
         validate_windows_ec2.log_on_user(ssm, "i-1", USER, timeout=900)
-    assert len(session.kwargs("ssm", "send_command")) == 2
+    assert len(session.kwargs("ssm", "send_command")) == 1
 
 
 def test_a_failed_msiexec_keeps_the_step_that_failed():

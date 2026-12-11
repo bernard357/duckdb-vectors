@@ -648,9 +648,9 @@ def log_on_user(
 ) -> None:
     """Restart with autologon, then wait until the user holds the console.
 
-    Each change of state is printed. When the instance has not restarted, or
-    the user is not at the console, ``retry_after`` seconds after a restart
-    was asked, the restart is asked once more.
+    Each change of state is printed. When the instance still answers with its
+    old boot time ``retry_after`` seconds after the restart was asked, the
+    restart is asked once more.
     """
     before = _probe(ssm, instance)
     _restart(ssm, instance, user)
@@ -667,16 +667,14 @@ def log_on_user(
         console = str(state.get("user") or "").lower()
         if console.endswith("\\" + user.name.lower()):
             return
-        if not retried and time.monotonic() - asked > retry_after:
-            restarted = "boot" in state and state.get("boot") != before.get("boot")
-            _say(
-                "restarting again: "
-                + ("the user is not at the console" if restarted else "no restart seen")
-            )
+        # Ask again only when the instance answers with the boot time it had
+        # before the first ask: a probe that times out may be a restart under
+        # way, and a second restart then lands after the logon.
+        stale = "boot" in state and state.get("boot") == before.get("boot")
+        if not retried and stale and time.monotonic() - asked > retry_after:
+            _say("restarting again: no restart seen")
             _restart(ssm, instance, user)
             retried = True
-            if "boot" in state:
-                before = state
         time.sleep(15)
     raise RuntimeError(
         f"{user.name} was not logged on at the console in {timeout} s; "
@@ -784,23 +782,38 @@ $result.models = [ordered]@{}
 foreach ($name in @($models.Keys)) {
   $database = "__WORK__\\out\\$name.duckdb"
   $watch = [Diagnostics.Stopwatch]::StartNew()
+  # The launcher prints the traceback of a crash on stdout, kept in a log.
+  # Windows PowerShell stops at the first line of a redirected stderr when
+  # errors stop the script, and the command logs its progress there.
+  $ErrorActionPreference = 'Continue'
+  $log = "__WORK__\\out\\$name.index.log"
   & $exe index '__WORK__\\documents' --database $database `
-    --embeddings $models[$name] | Out-Null
+    --embeddings $models[$name] *> $log
   $indexExit = $LASTEXITCODE
   $seconds = [math]::Round($watch.Elapsed.TotalSeconds, 1)
   $raw = & $exe search '__QUERY__' --database $database `
-    --embeddings $models[$name] --top-k 3 | Out-String
+    --embeddings $models[$name] --top-k 3 2> "__WORK__\\out\\$name.search.log" |
+    Out-String
   $searchExit = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
   $top = ''
+  $tail = ''
   if ($searchExit -eq 0) {
     $hits = @($raw | ConvertFrom-Json)
     if ($hits.Count -gt 0) { $top = $hits[0].chunk.source }
+  } else {
+    $tail = (@($raw -split "`n") + @(Get-Content "__WORK__\\out\\$name.search.log") |
+      Select-Object -Last 20) -join "`n"
+  }
+  if ($indexExit -ne 0) {
+    $tail = (Get-Content $log | Select-Object -Last 20) -join "`n"
   }
   $result.models[$name] = [ordered]@{
     index_exit = $indexExit
     index_seconds = $seconds
     search_exit = $searchExit
     top = $top
+    output_tail = $tail
   }
 }
 """
@@ -889,7 +902,7 @@ try {
   $server.StandardInput.Close()
   if (-not $server.WaitForExit(10000)) { $server.Kill() }
   if ($stderr.Wait(5000)) {
-    $tail = $stderr.Result -split "`n" | Select-Object -Last 5
+    $tail = $stderr.Result -split "`n" | Select-Object -Last 20
     $result.stderr_tail = $tail -join "`n"
   }
 }
@@ -1023,9 +1036,21 @@ def stage_files(
             f"Read-S3Object -BucketName '{bucket}' -KeyPrefix '{prefix}/' "
             rf"-Folder '{WORK}\{prefix}' -Region '{region}' | Out-Null"
         )
+    # icacls fails now and then right after the download, likely while a scan
+    # holds a file: try again, then fail with what it printed.
     lines += [
-        rf'icacls {WORK} /grant "{user.name}:(OI)(CI)RX" /T | Out-Null',
-        rf'icacls {WORK}\out /grant "{user.name}:(OI)(CI)M" | Out-Null',
+        "function Grant-Access($arguments) {",
+        "  # A line on stderr would stop the script before the exit code is read.",
+        "  $ErrorActionPreference = 'Continue'",
+        "  foreach ($try in 1..5) {",
+        "    $printed = & icacls @arguments 2>&1 | Out-String",
+        "    if ($LASTEXITCODE -eq 0) { return }",
+        "    Start-Sleep -Seconds 15",
+        "  }",
+        "  throw \"icacls $($arguments -join ' ') failed: $printed\"",
+        "}",
+        rf"Grant-Access @('{WORK}', '/grant', '{user.name}:(OI)(CI)RX', '/T', '/Q')",
+        rf"Grant-Access @('{WORK}\out', '/grant', '{user.name}:(OI)(CI)M', '/Q')",
         rf"(Get-ChildItem -Recurse -File {WORK}).Count",
     ]
     run("\n".join(lines))
@@ -1109,9 +1134,15 @@ def search_problems(result: dict[str, Any]) -> list[str]:
         if not seen:
             problems.append(f"{name}: not searched")
         elif seen.get("index_exit") != 0:
-            problems.append(f"{name}: index exited with {seen.get('index_exit')}")
+            problems.append(
+                f"{name}: index exited with {seen.get('index_exit')}"
+                + _output(seen.get("output_tail"))
+            )
         elif seen.get("search_exit") != 0:
-            problems.append(f"{name}: search exited with {seen.get('search_exit')}")
+            problems.append(
+                f"{name}: search exited with {seen.get('search_exit')}"
+                + _output(seen.get("output_tail"))
+            )
         elif not seen.get("top"):
             problems.append(f"{name}: no hit for '{QUERY}'")
         elif _basename(str(seen["top"])) != EXPECT:
@@ -1121,10 +1152,18 @@ def search_problems(result: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _output(tail: Any) -> str:
+    """The end of what a command printed, to append to a problem."""
+    return f"; it printed:\n{tail}" if tail else ""
+
+
 def mcp_problems(result: dict[str, Any]) -> list[str]:
     """What the MCP client could not do with the local server."""
     if not result.get("ok"):
-        return [f"MCP client failed: {result.get('error')}"]
+        return [
+            f"MCP client failed: {result.get('error')}"
+            + _output(result.get("stderr_tail"))
+        ]
     problems = []
     if "search" not in (result.get("tools") or []):
         problems.append("the server offers no search tool")
