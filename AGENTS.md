@@ -30,7 +30,9 @@ restate them here. The binding principles are in the
 - For a behavioural change, also run an end-to-end check: index a folder, then
   `search` or `status`, or exercise the affected code path.
 - When user-facing text changes, run `make build-documentation`.
-- Record user-visible changes in `CHANGES.md` under `## Unreleased`.
+- Never edit `CHANGES.md` during feature work: it is written at release time
+  only, with the `release-github-version` skill, from the commit history. Put
+  what a user must know (upgrade steps, breaking changes) in the commit body.
 
 ## Tests
 
@@ -65,8 +67,8 @@ restate them here. The binding principles are in the
 - `X | None`, never `Optional[X]`. 88-character lines; ruff and mypy clean.
 - Give boto-dependent code an optional, injectable boto3 `session`.
 - Prefer the stdlib and existing dependencies. A new runtime dependency goes
-  behind an optional extra in `pyproject.toml` and is justified in
-  `CHANGES.md`.
+  behind an optional extra in `pyproject.toml` and is justified in the
+  commit body.
 - The version comes from the `vYYMMDD` git tag (hatch-vcs). Never write a
   version string. Pushing a tag publishes to PyPI: tag only when asked.
 
