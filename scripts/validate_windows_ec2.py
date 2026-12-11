@@ -487,7 +487,9 @@ def cleanup(session: Any, region: str, run_id: str) -> list[str]:
     return runs
 
 
-def _wait_for_ssm(ssm: Any, instance: str, timeout: float = 1200) -> None:
+def _wait_for_ssm(
+    ssm: Any, instance: str, timeout: float = 1200, ec2: Any = None
+) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         found = ssm.describe_instance_information(
@@ -496,7 +498,31 @@ def _wait_for_ssm(ssm: Any, instance: str, timeout: float = 1200) -> None:
         if found and found[0].get("PingStatus") == "Online":
             return
         time.sleep(15)
-    raise RuntimeError(f"{instance} did not reach Systems Manager in {timeout} s")
+    health = _instance_health(ec2, instance) if ec2 is not None else ""
+    raise RuntimeError(
+        f"{instance} did not reach Systems Manager in {timeout} s" + health
+    )
+
+
+def _instance_health(ec2: Any, instance: str) -> str:
+    """The status checks and the end of the console output of ``instance``."""
+    lines = []
+    try:
+        statuses = ec2.describe_instance_status(
+            InstanceIds=[instance], IncludeAllInstances=True
+        ).get("InstanceStatuses", [])
+        for status in statuses:
+            lines.append(
+                f"state {status.get('InstanceState', {}).get('Name')}, "
+                f"system {status.get('SystemStatus', {}).get('Status')}, "
+                f"instance {status.get('InstanceStatus', {}).get('Status')}"
+            )
+        console = ec2.get_console_output(InstanceId=instance, Latest=True)
+        printed = [line for line in str(console.get("Output") or "").splitlines()]
+        lines += [line for line in printed if line.strip()][-15:] or ["no console"]
+    except ClientError as error:
+        lines.append(f"no health: {error}")
+    return "; it shows:\n" + "\n".join(lines)
 
 
 def run_powershell(ssm: Any, instance: str, script: str, timeout: int = 1800) -> str:
@@ -1209,7 +1235,7 @@ def run_checks(
     instance = resources.instance
     ssm = session.client("ssm", region_name=region)
     _say("waiting for Systems Manager on the instance")
-    _wait_for_ssm(ssm, instance)
+    _wait_for_ssm(ssm, instance, ec2=session.client("ec2", region_name=region))
     user = create_standard_user(ssm, instance)
     _say(f"standard user {user.name} ready")
     _say(f"restarting to log {user.name} on at the console")

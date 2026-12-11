@@ -872,3 +872,37 @@ def test_a_failed_msiexec_keeps_the_step_that_failed():
     for script in (validate_windows_ec2.INSTALL, validate_windows_ec2.UNINSTALL):
         assert "Return value 3" in script
         assert r"(Error|Info) \d{4}\." in script
+
+
+class _Unreachable:
+    """An SSM client that never sees the instance, and an EC2 client."""
+
+    def describe_instance_information(self, **kwargs):
+        return {"InstanceInformationList": []}
+
+    def describe_instance_status(self, **kwargs):
+        return {
+            "InstanceStatuses": [
+                {
+                    "InstanceState": {"Name": "running"},
+                    "SystemStatus": {"Status": "ok"},
+                    "InstanceStatus": {"Status": "impaired"},
+                }
+            ]
+        }
+
+    def get_console_output(self, **kwargs):
+        return {"Output": "2026/12/11 Windows is Ready to use\n\nSSM agent stopped\n"}
+
+
+def test_an_instance_that_never_reaches_ssm_shows_its_health(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(validate_windows_ec2.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(validate_windows_ec2.time, "sleep", clock.sleep)
+    client = _Unreachable()
+    with pytest.raises(RuntimeError) as raised:
+        validate_windows_ec2._wait_for_ssm(client, "i-1", timeout=60, ec2=client)
+    message = str(raised.value)
+    assert "did not reach Systems Manager in 60 s" in message
+    assert "instance impaired" in message
+    assert message.endswith("SSM agent stopped")
