@@ -9,7 +9,7 @@ pages of the documentation; this table only points at them.
 | Notes | The answer is in a footnote far from its call | No | No | None | No gain on one book with two embedders; the removed `attach` option gained +0.02 to +0.05, none counted | [notes-workbook](https://bernard357.github.io/duckdb-vectors/notes-workbook) |
 | Section context | Short sections that only make sense with their page | No | Yes, once per page | Model calls; 17% to 21% more time to embed | Measured: 4 of 6 tests help on 3 corpora; hurt on a French book with English contexts | [model-context-workbook](https://bernard357.github.io/duckdb-vectors/model-context-workbook) |
 | Topics | Queries name a theme spread over many pages | Yes: `assess-topics` | No | A reviewed list of 20 topics, at most 50 | No gain on one book; native page tags as a proxy | [topics-workbook](https://bernard357.github.io/duckdb-vectors/topics-workbook) |
-| SKOS concepts | Queries use a synonym or a broader term the pages lack | Yes: `assess-skos` | No | A reviewed scheme of at most 20 concepts, depth 3; the `skos` extra | Not measured | [skos-concepts-workbook](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook) |
+| SKOS concepts | Queries use a synonym or a broader term the pages lack | Yes: `assess-skos` | No | A reviewed scheme of at most 20 concepts, depth 3; the `skos` extra | Measured on one French book: a loss with 2 embedders, counted with mpnet | [skos-concepts-workbook](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook) |
 
 ## Order of adoption
 

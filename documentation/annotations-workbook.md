@@ -41,10 +41,10 @@ Read the failing hits first, as the [troubleshooting procedure](troubleshoot-ret
 | The right kind of passage, from the wrong page or product | Breadcrumbs, then a section context | None; then one model call per page | Measured on 4 corpora; context on 3 | [Breadcrumbs](breadcrumbs-workbook), [model contexts](model-context-workbook) |
 | A short section that only makes sense with its page | Section context | One model call per page, 17% to 21% more time to embed | Measured: 4 of 6 tests help | [Model contexts](model-context-workbook) |
 | The answer sits in a footnote | Notes | None | No gain on one book, with two embedders | [Notes](notes-workbook) |
-| Queries use a broader or a synonym term the page never says | SKOS concepts | A curated scheme | Not measured | [SKOS concepts](skos-concepts-workbook) |
+| Queries use a broader or a synonym term the page never says | SKOS concepts | A curated scheme | A loss on one book, counted with mpnet | [SKOS concepts](skos-concepts-workbook) |
 | Queries name a theme that spans many pages | Topics | A curated list of 20 topics, at most 50 | No gain on one book; native page tags as a proxy | [Topics](topics-workbook) |
 
-A method whose evidence says "not measured" may help on your pages. Nobody has shown it yet, so measure it before you keep it.
+Every method is now measured on at least one corpus, and none helps everywhere: a gain or a loss on one book does not carry to your pages, so measure a method before you keep it.
 
 ## Which files hold a vocabulary?
 

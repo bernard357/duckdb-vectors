@@ -78,9 +78,18 @@ The repository ships two scenarios: `skos-labels.yaml`, the labels before the ch
 
 ## What gain can you expect?
 
-__Not measured.__ No campaign has scored a SKOS projection yet, on any corpus. The closest evidence is indirect: native page tags that name what queries ask for, such as the company and period of a filing, gained +0.105 and +0.127 Pass@20 with two embedders on FinanceBench, and tags that name the form of a page gained nothing, as the [results workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. A concept label is a tag of the first kind only when searchers use it.
+__A loss, on the one book where it was measured.__ Issue #119 scored the two SKOS projections once on the test split of *Homo sapiens var. hortus*, a French book of 360 sections, each against the index without it. A person who knows the book curated the scheme first: 32 concepts in a hierarchy of depth 3, with six concepts that tag more than a quarter of the sections kept out of the embeddings. Pass@10, hybrid search, on the 337 test questions of the reference set `92a5108879726846`, with Holm over the two tests of each embedder:
 
-The campaign that will measure it scores `skos-labels.yaml` and `skos-hierarchy.yaml` against the baseline on a reference set with a contextual stratum. Until it runs, measure the scheme on your own questions before you keep it, with the [evaluation workbook](evaluation-workbook).
+| Embedder | Scenario | Failure@10 of the baseline | Gain | 95% interval | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| potion-256 | `skos-labels` | 0.265 | -0.018 | [-0.038, +0.002] | No effect shown |
+| potion-256 | `skos-hierarchy` | 0.265 | -0.023 | [-0.043, -0.002] | Not shown after correction |
+| mpnet-768 | `skos-labels` | 0.393 | -0.032 | [-0.061, -0.003] | Counted loss |
+| mpnet-768 | `skos-hierarchy` | 0.393 | -0.038 | [-0.068, -0.009] | Counted loss |
+
+No interval reaches a gain of +0.003. The loss is largest on the 56 contextual questions with mpnet, -0.091 [-0.176, -0.010] for the hierarchy, where a concept label was meant to help. A label such as "Climat" or "Cycle du carbone" names what a section is about, but the questions of this book name what it says, and the label takes room in a chunk that an embedder of 128 or 256 tokens reads in part. The dev split, 174 questions, pointed the same way before the test run, with a scheme proposed by `assess-skos` and with the curated one: curation cut the loss with mpnet from -0.092 to -0.064, and did not turn it into a gain.
+
+These questions were scored on test before, by #103 and #110, so this run is one more family of tests on the same split. The result files are in the work folder of the book, under `annotations/results/skos/`. One book is not every corpus: a scheme may still help where queries use a synonym or a broader term that the pages lack, which these questions seldom do. Keep a SKOS projection only after a campaign on your own questions shows a gain, as the [evaluation workbook](evaluation-workbook) explains. The scheme stays useful without the projection, to annotate, to filter in SQL and to draw the graph.
 
 ## What does it cost?
 
