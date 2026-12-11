@@ -184,6 +184,10 @@ serve-coverage:
 	@test -f htmlcov/index.html || { echo "No htmlcov/index.html — run 'make coverage' first."; exit 1; }
 	@uv run python -c "$$SERVE_COVERAGE_PYSCRIPT"
 
+stat-code:
+	@echo "Counting lines..."
+	uvx pygount  --format=summary .agents .claude .specify documentation features fixtures history scripts specs src tests Makefile .bandit *.cfg *.ini *.json *.js *.md *.py *.toml *.txt VERSION
+
 prune:
 	@echo "Scanning for dead-code candidates with vulture (advisory)..."
 	@uv run vulture || true
