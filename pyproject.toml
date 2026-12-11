@@ -95,18 +95,20 @@ source = "vcs"
 [tool.hatch.build.targets.wheel]
 packages = ["src/duckdb_vectors"]
 
-# The reference SQL statements live in fixtures/sql, beside the other fixtures,
-# and ship as package data so that `duckdb-vectors sql` finds them installed.
+# The reference SQL statements and prompts live in fixtures/, beside the other
+# fixtures, and ship as package data so that an installed package finds them.
 [tool.hatch.build.targets.wheel.force-include]
 "fixtures/sql" = "duckdb_vectors/references/sql"
+"fixtures/prompts" = "duckdb_vectors/references/prompts"
 
 # The sdist carries what the wheel needs and nothing else: no fixtures but the
-# reference SQL statements, no tests, scripts or documentation, so no derived
-# benchmark data is redistributed on PyPI.
+# reference SQL statements and prompts, no tests, scripts or documentation, so
+# no derived benchmark data is redistributed on PyPI.
 [tool.hatch.build.targets.sdist]
 only-include = [
     "src/duckdb_vectors",
     "fixtures/sql",
+    "fixtures/prompts",
     "README.md",
     "CHANGES.md",
     "LICENSE",
@@ -287,6 +289,11 @@ markers = [
     "FR-111: requirement 111 of specs/120-context-prompt/spec.md",
     "FR-112: requirement 112 of specs/120-context-prompt/spec.md",
     "FR-113: requirement 113 of specs/120-context-prompt/spec.md",
+    "FR-114: requirement 114 of specs/124-prompts-section/spec.md",
+    "FR-115: requirement 115 of specs/124-prompts-section/spec.md",
+    "FR-116: requirement 116 of specs/124-prompts-section/spec.md",
+    "FR-117: requirement 117 of specs/124-prompts-section/spec.md",
+    "FR-118: requirement 118 of specs/124-prompts-section/spec.md",
 ]
 
 [tool.coverage.run]

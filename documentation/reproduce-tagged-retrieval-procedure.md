@@ -120,7 +120,7 @@ To apply the same measurement to your own pages, follow the [evaluation procedur
 - Splits, frozen by page: engineering pages `b0389e706464bead`, LegalBench-RAG `3a12ea0599e4425b`, FinanceBench `a67fb18cc0c6ca02`, code set `da768fde2106de04`.
 - Embedding models through fastembed: `minishlab/potion-multilingual-128M` and `BAAI/bge-small-en-v1.5`. A third model of the runs reads 128 tokens of each chunk, and its results are left out.
 - Section tags, questions, page tags and judgements: `eu.anthropic.claude-haiku-4-5-20251001-v1:0` on Amazon Bedrock, temperature 0.
-- Prompts, versioned in `fixtures/prompts/`: `contextual-header.v1`, Anthropic's prompt; `query-local.v1`; `query-contextual.v1`; `relevance-judge.v1`; `schema-discovery.v2`; `tagging.v2`.
+- Prompts, versioned in `fixtures/prompts/`: `contextual-header.v1`, Anthropic's prompt; `query-local.v1`; `query-contextual.v1`; `relevance-judge.v1`. The prompts that discovered the schema and wrote the tags were removed by #98.
 
 ## Next steps
 

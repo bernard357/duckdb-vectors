@@ -25,6 +25,7 @@ from pydantic import (
     Field,
     PrivateAttr,
     ValidationError,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -184,22 +185,48 @@ class TopicsConfig(_Strict):
     scheme: str | None = None
 
 
+def _prompt_field(alias: str, description: str) -> Any:
+    return Field(default=None, alias=alias, description=description)
+
+
 class PromptsConfig(_Strict):
     """The ``prompts`` section: one key per prompt that a knowledge base tunes.
 
     A value is the text of the prompt or the path of a file that holds it,
     relative to the manifest. A prompt that is not set runs its packaged
-    version. The keys name a task and its unit, in kebab case.
+    version. The keys name a task and its unit, in kebab case, and match
+    ``PROMPTS`` in :mod:`duckdb_vectors.generation.prompts`.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    generate_section_context: str | None = Field(
-        default=None,
-        alias="generate-section-context",
-        description="Writes the context of each Markdown section and PDF page "
-        "for annotate. A text holds {document} then {chunk}; any other value "
-        "is the path of a file.",
+    generate_section_context: str | None = _prompt_field(
+        "generate-section-context",
+        "Writes the context of each Markdown section and PDF page for annotate. "
+        "A text holds {document} then {chunk}; any other value is a file path.",
+    )
+    generate_local_questions: str | None = _prompt_field(
+        "generate-local-questions",
+        "Writes questions from single passages for generate-questions --local. "
+        "A text holds {passage} and {count}; any other value is a file path.",
+    )
+    generate_contextual_questions: str | None = _prompt_field(
+        "generate-contextual-questions",
+        "Writes questions from look-alike passages of different pages for "
+        "generate-questions --contextual. A text holds {page}, {passage}, "
+        "{confuser_page} and {confuser}; any other value is a file path.",
+    )
+    generate_footnote_questions: str | None = _prompt_field(
+        "generate-footnote-questions",
+        "Writes questions from a passage and the footnote it calls for "
+        "generate-questions --footnote. A text holds {page}, {passage}, {label} "
+        "and {note}; any other value is a file path.",
+    )
+    judge_passage_relevance: str | None = _prompt_field(
+        "judge-passage-relevance",
+        "Grades each pooled passage 0, 1 or 2 for judge-passages. A text holds "
+        "{question}, {answer}, {page} and {passage}; any other value is a file "
+        "path.",
     )
 
     @model_validator(mode="before")
@@ -215,25 +242,28 @@ class PromptsConfig(_Strict):
                 )
         return data
 
-    @field_validator("generate_section_context")
+    @field_validator(
+        "generate_section_context",
+        "generate_local_questions",
+        "generate_contextual_questions",
+        "generate_footnote_questions",
+        "judge_passage_relevance",
+    )
     @classmethod
-    def _text(cls, value: str | None) -> str | None:
-        from duckdb_vectors.generation.prompts import is_prompt_text
+    def _text(cls, value: str | None, info: ValidationInfo) -> str | None:
+        from duckdb_vectors.generation.prompts import is_prompt_text, prompt_for
 
         if value is not None and is_prompt_text(value):
-            _check_prompt("generate-section-context", value)
+            assert info.field_name is not None
+            prompt_for(str(cls.model_fields[info.field_name].alias), value)
         return value
 
-
-# The packaged prompt behind each key of the ``prompts`` section.
-DEFAULT_PROMPTS = {"generate-section-context": "contextual-header"}
-
-
-def _check_prompt(name: str, value: str) -> None:
-    """Refuse the text of a prompt that lacks the placeholders of its default."""
-    from duckdb_vectors.generation.prompts import custom_prompt
-
-    custom_prompt(name, value, DEFAULT_PROMPTS[name])
+    def value(self, key: str) -> str | None:
+        """The value set for the prompt ``key``, or ``None``."""
+        for name, field in type(self).model_fields.items():
+            if field.alias == key:
+                return getattr(self, name)
+        raise KeyError(key)
 
 
 class BatchConfig(_Strict):
@@ -439,7 +469,7 @@ def _resolve_paths(manifest: Manifest, folder: Path) -> None:
 
 def _resolve_prompts(manifest: Manifest, folder: Path) -> None:
     """Resolve each prompt path against ``folder`` and check the file it names."""
-    from duckdb_vectors.generation.prompts import custom_prompt, is_prompt_text
+    from duckdb_vectors.generation.prompts import is_prompt_text, prompt_for
 
     prompts = manifest.prompts
     for name, field in type(prompts).model_fields.items():
@@ -448,7 +478,7 @@ def _resolve_prompts(manifest: Manifest, folder: Path) -> None:
             continue
         path = str((folder / Path(value).expanduser()).resolve())
         try:
-            custom_prompt(str(field.alias), path, DEFAULT_PROMPTS[str(field.alias)])
+            prompt_for(str(field.alias), path)
         except ValueError as error:
             raise ManifestError(
                 f"{manifest.path}: prompts.{field.alias}: {error}"

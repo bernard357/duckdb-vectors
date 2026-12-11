@@ -189,16 +189,35 @@ def test_init_proposes_the_context_key_for_new_and_legacy_files(tmp_path, entry)
     assert '- "context: $.context"' in text and "retrieval.context" not in text
 
 
-def test_init_writes_the_full_default_prompt(tmp_path):
-    from duckdb_vectors.generation import load_prompt
+def test_init_names_every_prompt_and_its_reference_file(tmp_path):
+    from duckdb_vectors.generation.prompts import PROMPTS
     from duckdb_vectors.manifest import load_manifest
 
     assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
     written = tmp_path / ".duckdb-vectors.yaml"
     text = written.read_text()
-    assert "\nprompts:\n  generate-section-context: |\n" in text
-    value = load_manifest(written, env={}).prompts.generate_section_context
-    assert value.strip() == load_prompt("contextual-header").user
+    assert "\n# prompts:\n" in text and "\nprompts:" not in text
+    for key, entry in PROMPTS.items():
+        line = f"#   {key}: {entry.file()}  # {entry.label}"
+        assert line in text and entry.file().is_file()
+        assert load_manifest(written, env={}).prompts.value(key) is None
+
+
+def test_an_uncommented_prompt_line_runs_the_packaged_prompt(tmp_path):
+    from duckdb_vectors.cli._common import manifest_prompt
+    from duckdb_vectors.generation.prompts import PROMPTS
+    from duckdb_vectors.manifest import load_manifest
+
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 0
+    written = tmp_path / ".duckdb-vectors.yaml"
+    text = written.read_text()
+    text = text.replace("# prompts:", "prompts:").replace("#   judge-", "  judge-")
+    written.write_text(text)
+    manifest = load_manifest(written, env={})
+    entry = PROMPTS["judge-passage-relevance"]
+    assert manifest.prompts.value(entry.key) == str(entry.file())
+    prompt = manifest_prompt(manifest, entry.key)
+    assert prompt == entry.default() and prompt.label == "relevance-judge.v1"
 
 
 def test_config_reports_the_origin_of_each_value_and_the_active_provider(

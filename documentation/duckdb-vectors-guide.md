@@ -50,6 +50,8 @@ Each key lands in `chunk.metadata`, is returned with every hit, and can be refer
 
 The values are stored as JSON, and some types are normalized on the way in; see [Metadata types](python-api-reference#metadata-types).
 
+A model can also write a short context for each section, with `duckdb-vectors annotate`; see the [model contexts workbook](model-context-workbook). The prompts it sends, and those of the question commands, are listed under `prompts` in the manifest, where a knowledge base tunes them; see the [manifest reference](manifest-reference).
+
 ## How to index content?
 
 Indexing chunks each document, embeds the chunks, and writes them to a DuckDB file. The folder indexer embeds only what changed since the last run.

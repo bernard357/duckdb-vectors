@@ -1,12 +1,13 @@
-"""The versioned prompts of the generation commands, shipped as package data.
+"""The versioned prompts of the generation commands, and the keys that tune them.
 
+The reference prompts live in ``fixtures/prompts``, beside the reference SQL
+statements, and ship in the wheel under ``duckdb_vectors/references/prompts``.
 A prompt file has a YAML front matter (name, version, inputs, what the model
-sees) and two sections, ``## System`` and ``## User``. Files are read through
-:mod:`importlib.resources`, so they load from an installed wheel as well as from
-a clone.
+sees) and two sections, ``## System`` and ``## User``.
 
-A knowledge base may replace a packaged prompt with its own, from the
-``prompts`` section of its manifest: see :func:`custom_prompt`.
+:data:`PROMPTS` maps each key of the ``prompts`` section of the manifest to the
+packaged prompt it runs by default. A knowledge base may replace any of them
+with its own: see :func:`prompt_for`.
 """
 
 import hashlib
@@ -61,20 +62,75 @@ class Prompt(BaseModel):
         return _PLACEHOLDER.sub(lambda m: str(values[m.group(1)]), self.user)
 
 
+_PACKAGED_NAME = re.compile(r"^[a-z][a-z-]*\.v\d+\.md$")
+
+
+def prompts_folder() -> Path:
+    """The folder of the reference prompts.
+
+    An installed package carries them under ``duckdb_vectors/references/prompts``.
+    A checkout of the repository reads them from ``fixtures/prompts``.
+    """
+    packaged = resources.files("duckdb_vectors") / "references" / "prompts"
+    if packaged.is_dir():
+        return Path(str(packaged))
+    return Path(__file__).resolve().parents[3] / "fixtures" / "prompts"
+
+
 def prompt_names() -> list[str]:
-    """The file names (``name.vN.md``) of the shipped prompts, sorted."""
-    folder = resources.files("duckdb_vectors.generation") / "prompts"
-    return sorted(item.name for item in folder.iterdir() if item.name.endswith(".md"))
+    """The file names (``name.vN.md``) of the packaged prompts, sorted.
+
+    Other files of the folder, such as the candidate prompts of a benchmark,
+    are recipes to copy, not packaged prompts.
+    """
+    return sorted(
+        item.name
+        for item in prompts_folder().iterdir()
+        if _PACKAGED_NAME.match(item.name)
+    )
 
 
 def load_prompt(name: str, version: int = 1) -> Prompt:
-    """Read ``{name}.v{version}.md`` from the package data."""
-    resource = (
-        resources.files("duckdb_vectors.generation")
-        / "prompts"
-        / f"{name}.v{version}.md"
+    """Read ``{name}.v{version}.md`` from the reference prompts."""
+    path = prompts_folder() / f"{name}.v{version}.md"
+    return parse_prompt(path.read_text(encoding="utf-8"))
+
+
+class PromptKey(BaseModel):
+    """One key of the ``prompts`` section and the packaged prompt behind it."""
+
+    key: str
+    name: str
+    version: int
+
+    @property
+    def label(self) -> str:
+        """``name.vN``, the label of the packaged prompt."""
+        return f"{self.name}.v{self.version}"
+
+    def file(self) -> Path:
+        """The reference file of the packaged prompt."""
+        return prompts_folder() / f"{self.label}.md"
+
+    def default(self) -> Prompt:
+        """The packaged prompt."""
+        return load_prompt(self.name, self.version)
+
+
+# Each key names a task and its unit, in kebab case. Retired versions of a
+# prompt get no key: they stay packaged so their cached answers are found.
+PROMPTS: dict[str, PromptKey] = {
+    entry.key: entry
+    for entry in (
+        PromptKey(key="generate-section-context", name="contextual-header", version=1),
+        PromptKey(key="generate-local-questions", name="query-local", version=2),
+        PromptKey(
+            key="generate-contextual-questions", name="query-contextual", version=2
+        ),
+        PromptKey(key="generate-footnote-questions", name="query-footnote", version=1),
+        PromptKey(key="judge-passage-relevance", name="relevance-judge", version=1),
     )
-    return parse_prompt(resource.read_text(encoding="utf-8"))
+}
 
 
 def parse_prompt(text: str) -> Prompt:
@@ -96,15 +152,16 @@ def parse_prompt(text: str) -> Prompt:
 def is_prompt_text(value: str) -> bool:
     """Whether a prompt value of the manifest is the text itself, not a path.
 
-    The text of a prompt holds its ``{chunk}`` placeholder; a path does not.
+    The text of a prompt holds ``{placeholders}``; a path does not.
     """
-    return "{chunk}" in value
+    return bool(_PLACEHOLDER.search(value))
 
 
 def check_prompt(user: str, inputs: list[str]) -> None:
-    """Refuse a user text that lacks one of ``inputs``, in their order, or has more.
+    """Refuse a user text that lacks one of ``inputs``, or has more.
 
-    The first input is the document, sent as a cached prefix, so it comes first.
+    The ``{document}`` input is sent as a cached prefix, so it comes before the
+    others; the other inputs may come in any order.
     """
     found = _PLACEHOLDER.findall(user)
     for name in inputs:
@@ -114,13 +171,23 @@ def check_prompt(user: str, inputs: list[str]) -> None:
     if unknown:
         listed = ", ".join(f"{{{name}}}" for name in unknown)
         raise ValueError(f"the prompt has unknown placeholders: {listed}")
-    positions = [user.index(f"{{{name}}}") for name in inputs]
-    if positions != sorted(positions):
-        ordered = " before ".join(f"{{{name}}}" for name in inputs)
-        raise ValueError(f"the prompt must place {ordered}")
+    if "document" in inputs:
+        start = user.index("{document}")
+        late = [name for name in inputs if user.index(f"{{{name}}}") < start]
+        if late:
+            ordered = " before ".join(f"{{{name}}}" for name in ["document", *late])
+            raise ValueError(f"the prompt must place {ordered}")
 
 
-def custom_prompt(name: str, value: str | None, default: str) -> Prompt:
+def prompt_for(key: str, value: str | None) -> Prompt:
+    """The prompt that the ``prompts.<key>`` value of the manifest asks for."""
+    entry = PROMPTS[key]
+    return custom_prompt(key, value, entry.name, entry.version)
+
+
+def custom_prompt(
+    name: str, value: str | None, default: str, version: int = 1
+) -> Prompt:
     """The prompt that a ``prompts.<name>`` value of the manifest asks for.
 
     ``value`` is the text of the prompt, a path to a file that holds it, or
@@ -130,7 +197,7 @@ def custom_prompt(name: str, value: str | None, default: str) -> Prompt:
     is the packaged prompt, so its cached answers are kept. Raises
     ``ValueError`` for a missing file or a prompt without its placeholders.
     """
-    packaged = load_prompt(default)
+    packaged = load_prompt(default, version)
     if value is None:
         return packaged
     text = value

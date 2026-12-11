@@ -18,6 +18,7 @@ from duckdb_vectors.cli._common import (
     emit,
     excluded,
     exit_with,
+    manifest_prompt,
     pages_of,
     say,
     scheme_of,
@@ -205,12 +206,7 @@ def annotate(
 
 def section_context_prompt(manifest: Manifest | None) -> Prompt:
     """The prompt that writes section contexts: the manifest's, or the packaged one."""
-    from duckdb_vectors.annotation.annotate import PROMPT
-    from duckdb_vectors.generation.prompts import custom_prompt
-
-    value = manifest.prompts.generate_section_context if manifest else None
-    with usage_errors():
-        return custom_prompt("generate-section-context", value, PROMPT)
+    return manifest_prompt(manifest, "generate-section-context")
 
 
 def _move(ctx: typer.Context, reverse: bool, dry_run: bool, output: OutputFormat):

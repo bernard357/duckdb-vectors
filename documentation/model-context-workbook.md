@@ -50,7 +50,7 @@ The annotation skill, `skills/annotate-duckdb-vectors/`, runs the same steps and
 
 ## How do I tune the prompt?
 
-Anthropic's prompt asks for a short, succinct context, and models answer with 50 to 100 words. A small embedder handles chunks of a similar length, so the context can weigh as much as the text it situates. Write your own prompt under `prompts.generate-section-context` in the manifest, which `init` fills with the default:
+Anthropic's prompt asks for a short, succinct context, and models answer with 50 to 100 words. A small embedder handles chunks of a similar length, so the context can weigh as much as the text it situates. Write your own prompt under `prompts.generate-section-context` in the manifest. `init` lists that key commented out, set to the path of the default prompt, `contextual-header.v1.md`: copy that file beside the manifest and edit it, or write the text in place:
 
 ```yaml
 prompts:
@@ -68,6 +68,18 @@ prompts:
 ```
 
 The value may also be the path of a file, relative to the manifest. Keep `{document}` before `{chunk}`, and end the paragraph that holds `{document}` before the instructions about the section: everything up to there is sent once per page as a cached prefix.
+
+The same section tunes the prompts of the question commands, for instance to write questions in the language of the pages. Each key has its own placeholders:
+
+| Key | Packaged prompt | Placeholders |
+| --- | --- | --- |
+| `generate-section-context` | `contextual-header.v1` | `{document}`, then `{chunk}` |
+| `generate-local-questions` | `query-local.v2` | `{passage}`, `{count}` |
+| `generate-contextual-questions` | `query-contextual.v2` | `{page}`, `{passage}`, `{confuser_page}`, `{confuser}` |
+| `generate-footnote-questions` | `query-footnote.v1` | `{page}`, `{passage}`, `{label}`, `{note}` |
+| `judge-passage-relevance` | `relevance-judge.v1` | `{question}`, `{answer}`, `{page}`, `{passage}` |
+
+`validation.json` logs the label of the prompt behind each step, so two reference sets built with different prompts are not compared by mistake.
 
 Two such prompts are measured in the [context prompt results](context-prompt-results-workbook#does-a-shorter-context-keep-the-gain): `short-page-language`, close to the one above, and `short`, the same without the language. Their files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts). On code they keep the gain of the default at a third of its length, and embed in a third of the extra time with potion-256. On engineering prose they lose two thirds of the gain or more. Keep the default for prose, and try a short prompt on code or on pages not in English, then measure it.
 

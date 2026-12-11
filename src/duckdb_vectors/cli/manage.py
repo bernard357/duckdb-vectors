@@ -61,11 +61,14 @@ embeddings:
 #   workers: 8
 #   max_document_chars: 12000
 
-# The prompts that the generation commands send, one key per prompt. Each holds
-# the text of the prompt or the path of a file, relative to this manifest.
-# generate-section-context writes, for `annotate`, the context of each Markdown
-# section and PDF page; keep {{document}} before {{chunk}}. Shorten it for a small
-# embedder, then run `annotate --force` and rebuild the index.
+# The prompts that the generation commands send, one key per prompt. A key that
+# is not set runs the packaged prompt, named after the path of its reference
+# file. To tune one, copy its file beside this manifest, edit it, and set the
+# key to the copy, or to the text of the prompt; keep its {{placeholders}}.
+# generate-section-context writes the contexts of `annotate`: keep {{document}}
+# before {{chunk}}, then run `annotate --force` and rebuild the index.
+# generate-*-questions write the questions of `generate-questions`, and
+# judge-passage-relevance grades the passages of `judge-passages`.
 {prompts}
 
 # With a batch section, `index` (bedrock: embeddings), `annotate` and
@@ -137,16 +140,16 @@ def render_manifest(folder: Path) -> str:
 
 
 def render_prompts() -> str:
-    """The ``prompts`` section of ``init``, with the full text of each default."""
-    from duckdb_vectors.generation import load_prompt
-    from duckdb_vectors.manifest import DEFAULT_PROMPTS
+    """The ``prompts`` section of ``init``: every key, commented out.
 
-    lines = ["prompts:"]
-    for key, name in DEFAULT_PROMPTS.items():
-        lines.append(f"  {key}: |")
-        lines += [
-            f"    {line}".rstrip() for line in load_prompt(name).user.splitlines()
-        ]
+    Each key is set to the path of its reference file and followed by the label
+    of the packaged prompt, so uncommenting a line runs that same prompt.
+    """
+    from duckdb_vectors.generation.prompts import PROMPTS
+
+    lines = ["# prompts:"]
+    for key, entry in PROMPTS.items():
+        lines.append(f"#   {key}: {entry.file()}  # {entry.label}")
     return "\n".join(lines)
 
 

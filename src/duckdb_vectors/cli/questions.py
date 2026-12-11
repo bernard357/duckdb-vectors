@@ -22,6 +22,7 @@ from duckdb_vectors.cli._common import (
     chunking_of,
     emit,
     exit_with,
+    manifest_prompt,
     pages_of,
     say,
     settings_for,
@@ -101,6 +102,7 @@ def generate_questions(
     settings = settings_for(ctx, embeddings=embeddings)
     folder, validation = _load(ctx, work)
     pages = pages_of(ctx)
+    manifest = state_of(ctx).manifest()
     v.set_min_words(min_words)
     with usage_errors():
         chunking = chunking_of(ctx)
@@ -110,7 +112,14 @@ def generate_questions(
         reports = {}
         if local:
             reports["local"] = v.generate_local(
-                validation, chunks, generator, cache, local, per_chunk, seed
+                validation,
+                chunks,
+                generator,
+                cache,
+                local,
+                per_chunk,
+                seed,
+                prompt=manifest_prompt(manifest, "generate-local-questions"),
             )
         if contextual:
             reports["contextual"] = v.generate_contextual(
@@ -122,6 +131,7 @@ def generate_questions(
                 contextual,
                 settings.backend,
                 seed,
+                prompt=manifest_prompt(manifest, "generate-contextual-questions"),
             )
         if footnote:
             reports["footnote"] = v.generate_footnote(
@@ -132,6 +142,7 @@ def generate_questions(
                 cache,
                 footnote,
                 seed,
+                prompt=manifest_prompt(manifest, "generate-footnote-questions"),
             )
         reports["usage"] = generator.report()
         v.save_set(folder, validation)
@@ -266,11 +277,12 @@ def judge_passages(
     folder, validation = _load(ctx, work, "pooled")
     chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
     queue = batch_queue_for(ctx, spec, no_batch, folder)
+    prompt = manifest_prompt(state_of(ctx).manifest(), "judge-passage-relevance")
 
     def run(active) -> dict:
         judge_model = Model(spec, batch=active, attributes=attributes)
         cache = AnswerCache(folder / "cache" / "validation", judge_model.usage)
-        report = v.judge(validation, chunks, judge_model, cache, workers)
+        report = v.judge(validation, chunks, judge_model, cache, workers, prompt=prompt)
         if active is not None and active.deferred:
             raise Deferred("judge")
         report["usage"] = judge_model.report()

@@ -77,10 +77,12 @@ from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries, resolve_sections
 from duckdb_vectors.evaluation.support import write_json
-from duckdb_vectors.generation import AnswerCache, Model, Prompt, load_prompt
+from duckdb_vectors.generation import AnswerCache, Model, Prompt
+from duckdb_vectors.generation.prompts import prompt_for
 from duckdb_vectors.skos import Scheme
 
-PROMPT = "contextual-header"
+# Key of the context prompt in the ``prompts`` section of the manifest.
+PROMPT_KEY = "generate-section-context"
 # Key of the context in a ``sections`` or ``pages`` entry, as ``$.context``.
 FIELD = "context"
 LEGACY_KEYS = (NAMESPACE, LEGACY_NAMESPACE)
@@ -93,7 +95,7 @@ def blocks_for(document: str, section: str, prompt: Prompt | None = None) -> lis
     prompt that places the page first sends it as a cached prefix. A prompt
     with nothing after that paragraph is sent as one block.
     """
-    prompt = prompt or load_prompt(PROMPT)
+    prompt = prompt or prompt_for(PROMPT_KEY, None)
     values = {"document": document, "chunk": section}
     start = prompt.user.index("{document}")
     end = prompt.user.find("\n\n", start)
@@ -199,7 +201,7 @@ def contexts_for_units(
     unit, by its opening and the unit's neighbourhood (see :func:`window`).
     ``prompt`` replaces the packaged prompt.
     """
-    prompt = prompt or load_prompt(PROMPT)
+    prompt = prompt or prompt_for(PROMPT_KEY, None)
     full = document if document is not None else "\n\n".join(units.values()).strip()
     ordered = list(units.values())
     result: dict[str, str] = {}
@@ -672,7 +674,7 @@ def annotate(
         len(text.split()) for page in contexts.values() for text in page.values()
     )
     report: dict = {
-        "prompt": (prompt or load_prompt(PROMPT)).label,
+        "prompt": (prompt or prompt_for(PROMPT_KEY, None)).label,
         "model": model.spec,
         "pages": len(contexts),
         "sections": len(sizes),

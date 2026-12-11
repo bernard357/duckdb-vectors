@@ -18,7 +18,7 @@ removed; the costs are in the
 
 The contexts were written by Claude Haiku 4.5
 (`eu.anthropic.claude-haiku-4-5-20251001-v1:0` on Amazon Bedrock, temperature 0)
-with the prompt `src/duckdb_vectors/generation/prompts/contextual-header.v1.md`, which is Anthropic's
+with the prompt `fixtures/prompts/contextual-header.v1.md`, which is Anthropic's
 prompt word for word.
 
 Apply a pack to the pages that `scripts/benchmark_kb_datasets.py` prepares for

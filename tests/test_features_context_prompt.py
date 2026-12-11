@@ -1,4 +1,4 @@
-"""Steps of the section context scenarios in ``features/`` (issue #120)."""
+"""Steps of the section context scenarios in ``features/`` (issues #120, #124)."""
 
 import json
 import shutil
@@ -302,16 +302,24 @@ def init_runs(world: dict) -> None:
     world["text"] = world["manifest"].read_text(encoding="utf-8")
 
 
-@then("the manifest has an active prompts section")
-def active_prompts(world: dict) -> None:
-    assert "\nprompts:\n  generate-section-context: |\n" in world["text"]
+@then("the manifest names each prompt key with its reference file, commented out")
+def every_prompt_commented(world: dict) -> None:
+    from duckdb_vectors.generation.prompts import PROMPTS
 
-
-@then("its generate-section-context is the full default prompt")
-def full_default_prompt(world: dict) -> None:
+    assert "\n# prompts:\n" in world["text"] and "\nprompts:" not in world["text"]
+    for key, entry in PROMPTS.items():
+        assert f"#   {key}: {entry.file()}  # {entry.label}" in world["text"]
     world["loaded"] = load_manifest(world["manifest"], env={})
-    value = world["loaded"].prompts.generate_section_context
-    assert value.strip() == load_prompt("contextual-header").user
+    assert world["loaded"].prompts.generate_section_context is None
+
+
+@when("the generate-section-context line is uncommented")
+def uncomment_context_line(world: dict) -> None:
+    text = world["text"].replace("# prompts:", "prompts:")
+    text = text.replace("#   generate-section-context:", "  generate-section-context:")
+    world["manifest"].write_text(text, encoding="utf-8")
+    world["loaded"] = load_manifest(world["manifest"], env={})
+    assert world["loaded"].prompts.generate_section_context
 
 
 @then(parsers.parse('annotate would name the prompt "{name}"'))

@@ -356,3 +356,52 @@ def test_an_unknown_prompt_lists_the_known_prompts(tmp_path):
     (tmp_path / MANIFEST_NAME).write_text("prompts:\n  generate-chunk-context: x\n")
     with pytest.raises(ManifestError, match="generate-section-context"):
         load_manifest(tmp_path, env={})
+
+
+QUESTION_TEXTS = {
+    "generate-local-questions": "Écris {count} questions sur :\n\n{passage}",
+    "generate-contextual-questions": "{page}\n{passage}\n{confuser_page}\n{confuser}",
+    "generate-footnote-questions": "{page}\n{passage}\n{label}\n{note}",
+    "judge-passage-relevance": "{question}\n{answer}\n{page}\n{passage}",
+}
+
+
+@pytest.mark.parametrize("key", sorted(QUESTION_TEXTS))
+def test_each_prompt_key_takes_a_text_or_a_file(tmp_path, key):
+    attribute = key.replace("-", "_")
+    text = QUESTION_TEXTS[key]
+    (tmp_path / MANIFEST_NAME).write_text(yaml.safe_dump({"prompts": {key: text}}))
+    manifest = load_manifest(tmp_path, env={})
+    assert getattr(manifest.prompts, attribute) == text
+    assert manifest.origin(f"prompts.{key}") == "manifest"
+    (tmp_path / "mine.md").write_text(text, encoding="utf-8")
+    (tmp_path / MANIFEST_NAME).write_text(f"prompts:\n  {key}: mine.md\n")
+    resolved = str((tmp_path / "mine.md").resolve())
+    assert getattr(load_manifest(tmp_path, env={}).prompts, attribute) == resolved
+
+
+@pytest.mark.parametrize("key", sorted(QUESTION_TEXTS))
+def test_a_prompt_text_without_a_placeholder_fails_with_its_key(tmp_path, key):
+    text = QUESTION_TEXTS[key].replace("{passage}", "")
+    (tmp_path / MANIFEST_NAME).write_text(yaml.safe_dump({"prompts": {key: text}}))
+    with pytest.raises(ManifestError, match=f"prompts.{key}.*passage"):
+        load_manifest(tmp_path, env={})
+
+
+def test_an_unknown_prompt_lists_every_key(tmp_path):
+    from duckdb_vectors.generation.prompts import PROMPTS
+
+    (tmp_path / MANIFEST_NAME).write_text("prompts:\n  generate-chunk-context: x\n")
+    with pytest.raises(ManifestError) as error:
+        load_manifest(tmp_path, env={})
+    for key in PROMPTS:
+        assert key in str(error.value)
+
+
+def test_the_prompts_section_has_one_field_per_key_of_the_registry():
+    from duckdb_vectors.generation.prompts import PROMPTS
+    from duckdb_vectors.manifest import PromptsConfig
+
+    fields = PromptsConfig.model_fields.values()
+    assert sorted(str(field.alias) for field in fields) == sorted(PROMPTS)
+    assert all(field.description for field in fields)

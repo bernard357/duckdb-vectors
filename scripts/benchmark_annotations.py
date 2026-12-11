@@ -46,11 +46,10 @@ from duckdb_vectors.evaluation.campaign import (
     vocabulary_digests,
 )
 from duckdb_vectors.evaluation.reference import ReferenceError, load_reference_set
-from duckdb_vectors.generation.prompts import Prompt, custom_prompt
+from duckdb_vectors.generation.prompts import Prompt, prompt_for
 from duckdb_vectors.manifest import Manifest, ManifestError, load_manifest
 
 PROMPT_KEY = "generate-section-context"
-DEFAULT_PROMPT = "contextual-header"
 
 FIELDS = {
     "title": ["title: $.document.title"],
@@ -103,12 +102,12 @@ def prompts_of(values: list[str]) -> dict[str, Prompt]:
     prompts = {}
     for value in values:
         if value == "default":
-            prompts["default"] = custom_prompt(PROMPT_KEY, None, DEFAULT_PROMPT)
+            prompts["default"] = prompt_for(PROMPT_KEY, None)
             continue
         path = Path(value)
         if not path.is_file():
             raise ValueError(f"prompt file {value} not found")
-        prompts[path.stem] = custom_prompt(PROMPT_KEY, str(path), DEFAULT_PROMPT)
+        prompts[path.stem] = prompt_for(PROMPT_KEY, str(path))
     return prompts
 
 

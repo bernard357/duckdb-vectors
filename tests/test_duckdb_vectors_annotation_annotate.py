@@ -498,7 +498,7 @@ def test_the_page_is_a_cached_prefix_for_any_prompt_that_puts_it_first():
 
 
 def test_annotate_with_a_custom_prompt_calls_the_model_again(kb, tmp_path):
-    from duckdb_vectors.generation.prompts import custom_prompt
+    from duckdb_vectors.generation.prompts import custom_prompt, load_prompt
 
     model = fake_model()
     cache = AnswerCache(tmp_path / "cache", model.usage)
@@ -506,7 +506,7 @@ def test_annotate_with_a_custom_prompt_calls_the_model_again(kb, tmp_path):
     calls = model.usage.calls
     default_text = custom_prompt(
         "generate-section-context",
-        kb_context.load_prompt(kb_context.PROMPT).user,
+        load_prompt("contextual-header").user,
         "contextual-header",
     )
     again = kb_context.contextualize_folder(

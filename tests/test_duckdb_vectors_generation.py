@@ -297,3 +297,57 @@ def test_a_custom_prompt_without_its_placeholders_is_refused(value, message):
 
     with pytest.raises(ValueError, match=message):
         custom_prompt("x", value, "contextual-header")
+
+
+REGISTRY = {
+    "generate-section-context": ("contextual-header", 1),
+    "generate-local-questions": ("query-local", 2),
+    "generate-contextual-questions": ("query-contextual", 2),
+    "generate-footnote-questions": ("query-footnote", 1),
+    "judge-passage-relevance": ("relevance-judge", 1),
+}
+
+
+def test_the_reference_prompts_are_read_from_fixtures_in_a_checkout():
+    from pathlib import Path
+
+    from duckdb_vectors.generation.prompts import prompts_folder
+
+    checkout = Path(__file__).resolve().parents[1] / "fixtures" / "prompts"
+    assert prompts_folder() == checkout
+    for name in prompt_names():
+        assert (checkout / name).is_file()
+
+
+def test_the_candidate_prompts_are_no_packaged_prompts():
+    assert "short.md" not in prompt_names()
+    assert all(name.count(".v") == 1 for name in prompt_names())
+
+
+def test_the_registry_names_the_packaged_prompt_of_each_key():
+    from duckdb_vectors.generation.prompts import PROMPTS, prompt_for
+
+    assert {key: (p.name, p.version) for key, p in PROMPTS.items()} == REGISTRY
+    for key, (name, version) in REGISTRY.items():
+        assert prompt_for(key, None) == load_prompt(name, version)
+        assert PROMPTS[key].file().name == f"{name}.v{version}.md"
+        assert PROMPTS[key].file().is_file()
+
+
+@pytest.mark.parametrize("key", sorted(REGISTRY))
+def test_a_prompt_text_without_its_placeholders_is_refused_for_each_key(key):
+    from duckdb_vectors.generation.prompts import prompt_for
+
+    with pytest.raises(ValueError, match="no \\{"):
+        prompt_for(key, "Answer in French: {nothing}")
+
+
+def test_a_question_prompt_may_order_its_placeholders_freely():
+    from duckdb_vectors.generation.prompts import prompt_for
+
+    text = "Écris {count} questions en français sur ce passage :\n\n{passage}"
+    prompt = prompt_for("generate-local-questions", text)
+    assert prompt.label.startswith("generate-local-questions@")
+    assert prompt.system == load_prompt("query-local", 2).system
+    reversed_text = "Passage : {passage}\n\nÉcris {count} questions."
+    assert prompt_for("generate-local-questions", reversed_text).user == reversed_text

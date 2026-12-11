@@ -28,8 +28,9 @@ folder:
   blind, and ``score-audit`` to measure the agreement of that person with the
   judge.
 
-Answers are cached by content; every step records its prompt versions, model and
-usage in the file.
+Answers are cached by content; every step records the label of its prompt, model
+and usage in the file. A step runs the packaged prompt (``name.vN``) unless it is
+given another one, such as a prompt of the manifest (``key@digest``).
 """
 
 import datetime
@@ -57,9 +58,10 @@ from duckdb_vectors.evaluation.support import (
 from duckdb_vectors.generation import (
     AnswerCache,
     Model,
-    load_prompt,
+    Prompt,
     parse_json_answer,
 )
+from duckdb_vectors.generation.prompts import prompt_for
 from duckdb_vectors.models import Chunk
 
 DEFAULT_BACKENDS = (
@@ -198,16 +200,15 @@ def generate_local(
     per_chunk: int = 2,
     seed: int = 0,
     workers: int = 8,
+    prompt: Prompt | None = None,
 ) -> dict:
     """Add local questions written from a seeded sample of passages."""
-    prompt = load_prompt("query-local", 2)
+    prompt = prompt or prompt_for("generate-local-questions", None)
     pool = eligible(chunks)
     sample = random.Random(seed).sample(pool, min(size, len(pool)))
 
     def one(chunk: Chunk) -> list[dict]:
-        key = cache.key(
-            prompt.name, prompt.version, model.model_id, per_chunk, chunk.text
-        )
+        key = cache.key(*prompt.cache_parts(), model.model_id, per_chunk, chunk.text)
         answer = cache.get(key)
         if answer is None:
             raw = model.text(
@@ -237,7 +238,7 @@ def generate_local(
                 )
             )
     report = {"passages": len(sample), **keeper.report}
-    validation.log("local", prompt=f"{prompt.name}.v{prompt.version}", **report)
+    validation.log("local", prompt=prompt.label, **report)
     return report
 
 
@@ -311,9 +312,10 @@ def generate_contextual(
     backend: str = DEFAULT_BACKENDS[0],
     seed: int = 0,
     workers: int = 8,
+    prompt: Prompt | None = None,
 ) -> dict:
     """Add context-dependent questions written from mined look-alike pairs."""
-    prompt = load_prompt("query-contextual", 2)
+    prompt = prompt or prompt_for("generate-contextual-questions", None)
     pairs = mine_pairs(chunks, backend, size, seed)
     openings: dict[str, str] = {}
 
@@ -334,7 +336,7 @@ def generate_contextual(
             "confuser_page": openings[other.source],
             "confuser": other.text,
         }
-        key = cache.key(prompt.name, prompt.version, model.model_id, *values.values())
+        key = cache.key(*prompt.cache_parts(), model.model_id, *values.values())
         answer = cache.get(key)
         if answer is None:
             raw = model.text(prompt.system, prompt.render(**values), 600)
@@ -374,7 +376,7 @@ def generate_contextual(
     }
     validation.log(
         "contextual",
-        prompt=f"{prompt.name}.v{prompt.version}",
+        prompt=prompt.label,
         backend=backend,
         **report,
     )
@@ -423,6 +425,7 @@ def generate_footnote(
     size: int,
     seed: int = 0,
     workers: int = 8,
+    prompt: Prompt | None = None,
 ) -> dict:
     """Add footnote questions, each from a calling passage and its note.
 
@@ -432,7 +435,7 @@ def generate_footnote(
     definition share a chunk, so the stratum is not biased towards the cases
     that the footnotes option changes.
     """
-    prompt = load_prompt("query-footnote")
+    prompt = prompt or prompt_for("generate-footnote-questions", None)
     calls = footnote_calls(folder, chunks)
     sample = random.Random(seed).sample(calls, min(size, len(calls)))
     openings: dict[str, str] = {}
@@ -448,7 +451,7 @@ def generate_footnote(
             "label": label,
             "note": note,
         }
-        key = cache.key(prompt.name, prompt.version, model.model_id, *values.values())
+        key = cache.key(*prompt.cache_parts(), model.model_id, *values.values())
         answer = cache.get(key)
         if answer is None:
             raw = model.text(prompt.system, prompt.render(**values), 600)
@@ -479,7 +482,7 @@ def generate_footnote(
         )
     report = {"calls": len(calls), "sampled": len(sample), "declined": declined}
     report.update(keeper.report)
-    validation.log("footnote", prompt=f"{prompt.name}.v{prompt.version}", **report)
+    validation.log("footnote", prompt=prompt.label, **report)
     return report
 
 
@@ -666,6 +669,7 @@ def judge(
     cache: AnswerCache,
     workers: int = 8,
     keep_native: bool = True,
+    prompt: Prompt | None = None,
 ) -> dict:
     """Grade every pooled passage and derive golden chunks.
 
@@ -681,7 +685,7 @@ def judge(
     ``keep_native``; the judged ones are recorded in ``grades`` for a
     sensitivity analysis.
     """
-    prompt = load_prompt("relevance-judge")
+    prompt = prompt or prompt_for("judge-passage-relevance", None)
     by_id = {chunk.chunk_id: chunk for chunk in chunks}
     tasks = [
         (item, chunk_id)
@@ -697,7 +701,7 @@ def judge(
             "page": page,
             "passage": passage,
         }
-        key = cache.key(prompt.name, prompt.version, model.model_id, *values.values())
+        key = cache.key(*prompt.cache_parts(), model.model_id, *values.values())
         answer = cache.get(key)
         if answer is None:
             try:
@@ -765,7 +769,7 @@ def judge(
         "median_golden": golden_sizes[len(golden_sizes) // 2] if golden_sizes else 0,
         "usage": model.usage.report(),
     }
-    validation.log("judge", prompt=f"{prompt.name}.v{prompt.version}", **report)
+    validation.log("judge", prompt=prompt.label, **report)
     return report
 
 

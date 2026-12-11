@@ -40,8 +40,9 @@ skos:
   scheme: .skos.ttl             # SKOS concept scheme, proposed by assess-skos
 topics:
   scheme: .topics.yaml          # topic vocabulary, proposed by assess-topics
-prompts:
-  generate-section-context: |   # or the path of a file, such as prompts/context.md
+prompts:                        # init lists every key, commented out
+  generate-local-questions: prompts/local-questions.md   # a copy, tuned
+  generate-section-context: |   # or the text itself
     <document>
     {document}
     </document>
@@ -82,14 +83,18 @@ batch:
 | `annotation.max_document_chars` | integer | none | none | `--max-document-chars` |
 | `skos.scheme` | Turtle file | `.skos.ttl` in `pages`, when it exists | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
 | `topics.scheme` | YAML file | `.topics.yaml` in `pages`, when it exists | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
-| `prompts.generate-section-context` | prompt text or file | Anthropic's Contextual Retrieval prompt | none | none |
+| `prompts.generate-section-context` | prompt text or file | `contextual-header.v1`, Anthropic's Contextual Retrieval prompt | none | none |
+| `prompts.generate-local-questions` | prompt text or file | `query-local.v2` | none | none |
+| `prompts.generate-contextual-questions` | prompt text or file | `query-contextual.v2` | none | none |
+| `prompts.generate-footnote-questions` | prompt text or file | `query-footnote.v1` | none | none |
+| `prompts.judge-passage-relevance` | prompt text or file | `relevance-judge.v1` | none | none |
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
 `chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
-`prompts` holds one key per prompt that a knowledge base tunes; a prompt left out runs its packaged version. `prompts.generate-section-context` writes the context of each Markdown section and each PDF page for `annotate`. Its value is the text of the prompt when it holds `{chunk}`, otherwise the path of a file, relative to the manifest. The text is the user message, with `{document}` placed before `{chunk}`: the page is sent once as a cached prefix, up to the end of the paragraph that holds `{document}`. A file that starts with a front matter and has `## System` and `## User` sections, like the packaged prompts, also sets the system message. A missing file, a missing or misplaced placeholder, or an unknown key under `prompts` fails with the key path. `init` writes the full default prompt, so you can shorten it in place. The [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) explains when and how.
+`prompts` holds one key per prompt that a knowledge base tunes; a prompt left out runs its packaged version, and gets its next version with the package. `generate-section-context` writes the context of each Markdown section and each PDF page for `annotate`. `generate-local-questions`, `generate-contextual-questions` and `generate-footnote-questions` write the questions of `generate-questions --local`, `--contextual` and `--footnote`, and `judge-passage-relevance` grades the passages of `judge-passages`. A value is the text of the prompt when it holds a `{placeholder}`, otherwise the path of a file, relative to the manifest. The text is the user message, and must hold the placeholders of the packaged prompt, which the table of the [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) lists. `{document}` comes before the others: the page is sent once as a cached prefix, up to the end of the paragraph that holds it. A file that starts with a front matter and has `## System` and `## User` sections, like the packaged prompts, also sets the system message. A missing file, a missing or unknown placeholder, or an unknown key under `prompts` fails with the key path. `init` lists every key, commented out, set to the path of its reference file and followed by its label, such as `contextual-header.v1`: open the file to read the prompt, and copy it beside the manifest to tune it. The reference files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts), and ship with the package. The [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) explains when and how.
 `embeddings.models_folder` and `embeddings.offline` let a knowledge base run with no network: the [embedders reference](embedders-reference#offline-use) explains both.
 `embeddings: local:…` is a shorthand for `embeddings: {model: local:…}`. An unknown key, a wrong type or a `version` other than 1 fails with the key path and the file path.
 `DUCKDB_VECTORS_LOCK_TIMEOUT`, `DUCKDB_VECTORS_VECTOR_SQL` and `DUCKDB_VECTORS_TEXT_SQL` keep working and have no manifest key.

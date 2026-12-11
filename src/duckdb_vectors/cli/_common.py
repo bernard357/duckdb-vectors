@@ -22,6 +22,7 @@ from duckdb_vectors.config import Settings, resolve_setting
 
 if TYPE_CHECKING:
     from duckdb_vectors.annotation.topics import TopicList
+    from duckdb_vectors.generation.prompts import Prompt
     from duckdb_vectors.skos import Scheme
 from duckdb_vectors.manifest import (
     ChunkingConfig,
@@ -143,6 +144,15 @@ def usage_errors() -> Iterator[None]:
         raise typer.BadParameter(str(error)) from error
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
+
+
+def manifest_prompt(manifest: "Manifest | None", key: str) -> "Prompt":
+    """The prompt ``key`` of the manifest, or its packaged version."""
+    from duckdb_vectors.generation.prompts import prompt_for
+
+    value = manifest.prompts.value(key) if manifest else None
+    with usage_errors():
+        return prompt_for(key, value)
 
 
 def first(*values: Any) -> Any:

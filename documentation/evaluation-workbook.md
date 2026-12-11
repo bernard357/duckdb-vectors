@@ -23,7 +23,7 @@ flowchart TD
 1. __Questions.__ Real questions from a search or support log come first. When there are too few, generate the two strata that the [procedure](evaluate-retrieval-procedure#which-questions-to-use) describes: local questions, which a passage answers alone, and contextual questions, which only the page tells apart.
 2. __Split.__ `split-questions` assigns whole pages to dev and test, about 30% dev, and freezes the assignment with a digest. Choose on dev; report on test.
 3. __Pool and judge.__ `pool-passages` collects the top 20 of several systems for each question; `judge-passages` grades each pooled passage 0, 1 or 2 without seeing any tag or context. A passage graded 1 or more is golden.
-4. __Audit.__ A person grades a balanced sample blind, with `audit-judge` and `score-audit`. Cohen's κ on golden or not must reach 0.6, or the judge prompt is revised and the pool judged again.
+4. __Audit.__ A person grades a balanced sample blind, with `audit-judge` and `score-audit`. Cohen's κ on golden or not must reach 0.6, or the judge prompt is revised, under `prompts.judge-passage-relevance` in the manifest, and the pool judged again.
 5. __Export.__ `export-reference-set` writes the questions, answers, grades and split as one portable file, under a licence, with a digest.
 6. __Annotate.__ Only now assess a vocabulary and write the annotations. The questions cannot be shaped by them.
 7. __Dev.__ Score the scenarios on dev, iterate, and choose the few that deserve a test.

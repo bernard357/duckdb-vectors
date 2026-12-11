@@ -72,11 +72,11 @@ The default prompt asks for a context of 50 to 100 words, too long for the chunk
 - **FR-106**: `annotate` MUST write the context of each Markdown section at `sections.<path>.context` and of each PDF page at `pages.<n>.context`, in the sidematter or the front matter, and keep document tags under `retrieval`.
 - **FR-107**: Every `annotate` run that writes MUST move a context found under `retrieval.context` or `llm.context` to `context` with no model call, drop the legacy namespace when it is left empty and keep it when it still holds tags; a legacy context MUST count as present.
 - **FR-108**: `annotate --check` MUST list the pages whose context sits under a legacy key, and exit 1.
-- **FR-109**: The manifest MUST accept `prompts.generate-section-context` as prompt text, recognised by `{chunk}`, or as a file path resolved against the manifest folder; a file in the packaged format MUST set both the system and the user message.
+- **FR-109**: The manifest MUST accept `prompts.generate-section-context` as prompt text, recognised by `{chunk}`, or as a file path resolved against the manifest folder; a file in the packaged format MUST set both the system and the user message. Since #124, a text is recognised by any placeholder: FR-115 of `specs/124-prompts-section/spec.md`.
 - **FR-110**: Loading the manifest MUST fail, naming the key, on an unknown prompt name, a missing prompt file, a prompt without `{document}` or `{chunk}`, `{chunk}` before `{document}`, or an unknown placeholder.
 - **FR-111**: `annotate` MUST key saved answers on the prompt text, so a changed prompt calls the model again and an unchanged one does not; a prompt equal to the default MUST keep the cache key of the default.
 - **FR-112**: `context-report.json` MUST name the prompt that ran: `contextual-header.v1` for the default, `generate-section-context@` and 12 hexadecimal digits for another.
-- **FR-113**: `init` MUST write an active `prompts` section with the full default prompt, and propose `context: $.context` when existing sidematter holds a context under either key.
+- **FR-113**: `init` MUST propose `context: $.context` when existing sidematter holds a context under either key. Until #124, it also wrote an active `prompts` section with the full default prompt; FR-118 of `specs/124-prompts-section/spec.md` replaces that part.
 
 ### Key Entities
 

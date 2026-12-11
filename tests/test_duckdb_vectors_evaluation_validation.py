@@ -192,3 +192,38 @@ def test_the_judge_cache_of_another_work_folder_is_copied_without_overwriting(
     assert (target / "a.json").read_text() == '{"grade": 2}'
     assert (target / "b.json").read_text() == '{"grade": 0}'
     assert v.copy_cache(tmp_path / "none", tmp_path / "attach") == 0
+
+
+def test_a_question_step_logs_its_prompt_and_keys_its_cache_on_it(kb, tmp_path):
+    from duckdb_vectors.generation.prompts import PROMPTS, prompt_for
+
+    entry = PROMPTS["generate-local-questions"]
+    validation, chunks, model, cache = _validation(kb, tmp_path)
+    kb_validation.generate_local(validation, chunks, model, cache, size=4)
+    calls = model.usage.calls
+    assert validation.steps[-1]["prompt"] == "query-local.v2"
+    reference = prompt_for(entry.key, str(entry.file()))
+    kb_validation.generate_local(
+        validation, chunks, model, cache, size=4, prompt=reference
+    )
+    assert model.usage.calls == calls
+    assert validation.steps[-1]["prompt"] == "query-local.v2"
+    french = prompt_for(entry.key, entry.default().user + "\n\nRéponds en français.")
+    kb_validation.generate_local(
+        validation, chunks, model, cache, size=4, prompt=french
+    )
+    assert model.usage.calls == 2 * calls
+    assert validation.steps[-1]["prompt"] == f"generate-local-questions@{french.digest}"
+
+
+def test_the_judge_logs_the_prompt_it_ran(kb, tmp_path):
+    from duckdb_vectors.generation.prompts import PROMPTS, prompt_for
+
+    entry = PROMPTS["judge-passage-relevance"]
+    validation, chunks, model, cache = _validation(kb, tmp_path)
+    kb_validation.generate_local(validation, chunks, model, cache, size=4)
+    kb_validation.pool(validation, chunks, [HASHING], [], 5)
+    judge = prompt_for(entry.key, entry.default().user + "\n\nSois strict.")
+    kb_validation.judge(validation, chunks, model, cache, workers=1, prompt=judge)
+    assert validation.steps[-1]["prompt"] == judge.label
+    assert judge.label.startswith("judge-passage-relevance@")
