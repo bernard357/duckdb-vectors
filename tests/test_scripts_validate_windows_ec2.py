@@ -743,25 +743,67 @@ def test_autologon_puts_the_standard_user_at_the_console():
     assert "DefaultPassword -Value 'pw-Aa1!'" in script
 
 
-def test_log_on_user_restarts_then_waits_for_the_console(monkeypatch):
-    sent = []
-    replies = iter(["", r"EC2AMAZ-1\\dvuser"])
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def _console(monkeypatch, states):
+    """Answer each console probe with the next state, then keep the last."""
+    clock = _Clock()
+    replies = list(states)
+    monkeypatch.setattr(validate_windows_ec2.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(validate_windows_ec2.time, "sleep", clock.sleep)
 
     def run(ssm, instance, script, timeout=1800):
-        sent.append(script)
-        return next(replies)
+        state = replies.pop(0) if len(replies) > 1 else replies[0]
+        return json.dumps(state)
 
     monkeypatch.setattr(validate_windows_ec2, "run_powershell", run)
-    monkeypatch.setattr(validate_windows_ec2.time, "sleep", lambda seconds: None)
     session = _FakeSession()
-    ssm = session.client("ssm")
+    return session, session.client("ssm")
+
+
+def test_log_on_user_restarts_then_waits_for_the_console(monkeypatch, capsys):
+    session, ssm = _console(
+        monkeypatch,
+        [
+            {"boot": "b1", "user": None},
+            {"boot": "b1", "user": None},
+            {"boot": "b2", "user": r"EC2AMAZ-1\dvuser"},
+        ],
+    )
     validate_windows_ec2.log_on_user(ssm, "i-1", USER)
     [restart] = session.kwargs("ssm", "send_command")
     command = restart["Parameters"]["commands"][0]
     assert command.endswith("exit 3010")
     assert "DisableMSI -Value 0" in command
     assert command.index("DisableMSI") < command.index("AutoAdminLogon")
-    assert len(sent) == 2
+    assert "dvuser" in capsys.readouterr().err
+
+
+def test_log_on_user_asks_again_when_no_restart_is_seen(monkeypatch, capsys):
+    session, ssm = _console(
+        monkeypatch,
+        [{"boot": "b1", "user": None}] * 60 + [{"boot": "b2", "user": r"H\dvuser"}],
+    )
+    validate_windows_ec2.log_on_user(ssm, "i-1", USER, retry_after=300)
+    assert len(session.kwargs("ssm", "send_command")) == 2
+    assert "no restart seen" in capsys.readouterr().err
+
+
+def test_log_on_user_reports_what_it_saw_last(monkeypatch):
+    stuck = {"boot": "b2", "user": None, "failures": ["Unknown user name"]}
+    session, ssm = _console(monkeypatch, [{"boot": "b1", "user": None}, stuck])
+    with pytest.raises(RuntimeError, match="Unknown user name"):
+        validate_windows_ec2.log_on_user(ssm, "i-1", USER, timeout=900)
+    assert len(session.kwargs("ssm", "send_command")) == 2
 
 
 def test_a_failed_msiexec_keeps_the_step_that_failed():

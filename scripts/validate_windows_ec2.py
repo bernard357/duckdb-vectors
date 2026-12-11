@@ -595,13 +595,35 @@ def client_policy_script() -> str:
     )
 
 
-def log_on_user(
-    ssm: Any, instance: str, user: StandardUser, timeout: float = 1200
-) -> None:
-    """Restart with autologon, then wait until the user holds the console."""
+CONSOLE_PROBE = r"""
+$os = Get-CimInstance Win32_OperatingSystem
+$key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+$failures = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4625 } `
+  -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object {
+    ($_.Message -split "`n" | Select-String 'Failure Reason').Line.Trim() })
+[ordered]@{
+  boot = $os.LastBootUpTime.ToUniversalTime().ToString('o')
+  user = (Get-CimInstance Win32_ComputerSystem).UserName
+  autologon = (Get-ItemProperty -Path $key).AutoAdminLogon
+  failures = $failures
+} | ConvertTo-Json -Compress
+"""
+
+
+def _probe(ssm: Any, instance: str) -> dict[str, Any]:
+    """Boot time, console user and autologon state, or the error that hid them."""
+    try:
+        output = run_powershell(ssm, instance, CONSOLE_PROBE, timeout=120)
+        state: dict[str, Any] = json.loads(output.lstrip("\ufeff").strip())
+        return state
+    except (RuntimeError, ClientError, ValueError) as error:
+        return {"error": str(error)[:200]}
+
+
+def _restart(ssm: Any, instance: str, user: StandardUser) -> None:
     # Exit code 3010 asks the SSM agent to restart the instance. The command
     # is not awaited: after the restart, its status took more than 30 minutes
-    # to settle, while the console check below answers within a few minutes.
+    # to settle, while the console probe answers within a few minutes.
     ssm.send_command(
         InstanceIds=[instance],
         DocumentName="AWS-RunPowerShellScript",
@@ -615,22 +637,51 @@ def log_on_user(
             ]
         },
     )
+
+
+def log_on_user(
+    ssm: Any,
+    instance: str,
+    user: StandardUser,
+    timeout: float = 1800,
+    retry_after: float = 600,
+) -> None:
+    """Restart with autologon, then wait until the user holds the console.
+
+    Each change of state is printed. When the instance has not restarted, or
+    the user is not at the console, ``retry_after`` seconds after a restart
+    was asked, the restart is asked once more.
+    """
+    before = _probe(ssm, instance)
+    _restart(ssm, instance, user)
+    asked = time.monotonic()
+    retried = False
+    deadline = asked + timeout
+    last: dict[str, Any] = before
     time.sleep(60)
-    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        try:
-            console = run_powershell(
-                ssm,
-                instance,
-                "(Get-CimInstance Win32_ComputerSystem).UserName",
-                timeout=120,
-            )
-        except (RuntimeError, ClientError):
-            console = ""
-        if console.strip().lower().endswith("\\" + user.name.lower()):
+        state = _probe(ssm, instance)
+        if state != last:
+            _say(f"console: {json.dumps(state)}")
+            last = state
+        console = str(state.get("user") or "").lower()
+        if console.endswith("\\" + user.name.lower()):
             return
+        if not retried and time.monotonic() - asked > retry_after:
+            restarted = "boot" in state and state.get("boot") != before.get("boot")
+            _say(
+                "restarting again: "
+                + ("the user is not at the console" if restarted else "no restart seen")
+            )
+            _restart(ssm, instance, user)
+            retried = True
+            if "boot" in state:
+                before = state
         time.sleep(15)
-    raise RuntimeError(f"{user.name} was not logged on at the console in {timeout} s")
+    raise RuntimeError(
+        f"{user.name} was not logged on at the console in {timeout} s; "
+        f"last seen: {json.dumps(last)}"
+    )
 
 
 WORK = r"C:\validation"
