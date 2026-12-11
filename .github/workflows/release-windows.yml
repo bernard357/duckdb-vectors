@@ -2,7 +2,7 @@
 # Desktop extension (#115), and attach both to the GitHub release of the tag.
 # Run by hand on a branch, it only builds, checks and keeps them as workflow
 # artifacts.
-name: deploy-windows
+name: release-windows
 
 on:
   push:
