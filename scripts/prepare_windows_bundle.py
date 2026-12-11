@@ -8,6 +8,11 @@ and, before ``briefcase create windows``, on the model folder of the app:
 
     python -m scripts.prepare_windows_bundle --flatten-models MODELS
 
+and, before ``briefcase create windows`` too, on the extension folder of the app,
+with the version of DuckDB that the app freezes (#118):
+
+    python -m scripts.prepare_windows_bundle --fetch-extensions EXTENSIONS
+
 and, once the bundle is prepared, to lay out the Claude Desktop extension (#115):
 
     python -m scripts.prepare_windows_bundle BUNDLE --mcpb OUT --version 26.12.9
@@ -52,6 +57,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -186,6 +192,35 @@ def flatten_models(models: Path) -> int:
     return replaced
 
 
+def fetch_extensions(folder: Path, connect: Any = None) -> list[str]:
+    """Install the DuckDB extensions of the package into ``folder``.
+
+    ``INSTALL`` downloads each one for this machine and this version of DuckDB,
+    under ``folder/v<version>/<platform>/``; the app then finds them there
+    with no network. Returns the paths of the files, relative to ``folder``.
+    """
+    from duckdb_vectors.extensions import EXTENSIONS
+
+    folder.mkdir(parents=True, exist_ok=True)
+    con = (connect or _duckdb_connect)(config={"extension_directory": str(folder)})
+    for name, repository in EXTENSIONS:
+        suffix = "" if repository == "core" else f" FROM {repository}"
+        con.execute(f"INSTALL {name}{suffix}")
+    con.close()
+    found = sorted(folder.rglob("*.duckdb_extension"))
+    names = {path.name.split(".")[0] for path in found}
+    missing = [name for name, _ in EXTENSIONS if name not in names]
+    if missing:
+        raise FileNotFoundError(f"no file in {folder} for {', '.join(missing)}")
+    return [path.relative_to(folder).as_posix() for path in found]
+
+
+def _duckdb_connect(**kwargs: Any) -> Any:
+    import duckdb
+
+    return duckdb.connect(**kwargs)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -196,6 +231,11 @@ def main(argv: list[str] | None = None) -> int:
         "--flatten-models", type=Path, help="Flatten this model folder instead."
     )
     parser.add_argument(
+        "--fetch-extensions",
+        type=Path,
+        help="Install the DuckDB extensions of the package here instead.",
+    )
+    parser.add_argument(
         "--mcpb", type=Path, help="Lay out the Claude Desktop extension here instead."
     )
     parser.add_argument("--version", help="The version of the extension.")
@@ -203,6 +243,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.flatten_models:
         count = flatten_models(args.flatten_models)
         print(json.dumps({"models": str(args.flatten_models), "flattened": count}))
+        return 0
+    if args.fetch_extensions:
+        try:
+            files = fetch_extensions(args.fetch_extensions)
+        except FileNotFoundError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 1
+        print(json.dumps({"extensions": str(args.fetch_extensions), "files": files}))
         return 0
     if args.bundle is None:
         parser.error("give the BUNDLE folder, or --flatten-models MODELS")

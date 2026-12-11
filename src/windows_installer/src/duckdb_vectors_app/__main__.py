@@ -2,14 +2,16 @@
 
 It uses the models shipped beside it, in ``models/``, and turns the offline
 mode on, as defaults only: a flag, a ``DUCKDB_VECTORS_*`` variable or a
-manifest key still wins. ``--selfcheck PDF`` is for the release workflow: it
-loads onnxruntime and reads one page of ``PDF`` with OCR.
+manifest key still wins. DuckDB loads its extensions from ``extensions/``, so
+that ``INSTALL`` needs no network (#118). ``--selfcheck PDF`` is for the release
+workflow: it loads onnxruntime and reads one page of ``PDF`` with OCR.
 """
 
 import sys
 from pathlib import Path
 
 MODELS = Path(__file__).resolve().parent / "models"
+EXTENSIONS = Path(__file__).resolve().parent / "extensions"
 
 
 def selfcheck(pdf: str) -> int:
@@ -24,6 +26,7 @@ def selfcheck(pdf: str) -> int:
     text = " ".join(line[1] for line in result or [])
     print("ocr", len(result or []), "lines:", text[:120])
     print("models", MODELS if MODELS.is_dir() else "none")
+    print("extensions", EXTENSIONS if EXTENSIONS.is_dir() else "none")
     return 0 if text else 1
 
 
@@ -32,9 +35,12 @@ def main() -> None:
         sys.exit(selfcheck(sys.argv[2]))
     from duckdb_vectors.cli import main as cli
     from duckdb_vectors.config import use_bundled_models
+    from duckdb_vectors.extensions import use_bundled_extensions
 
     if MODELS.is_dir():
         use_bundled_models(MODELS)
+    if EXTENSIONS.is_dir():
+        use_bundled_extensions(EXTENSIONS)
     cli(prog_name="duckdb-vectors")
 
 

@@ -53,3 +53,4 @@ tmp/
 documentation/public/manifest.schema.json
 .briefcase/
 src/windows_installer/src/duckdb_vectors_app/models/
+src/windows_installer/src/duckdb_vectors_app/extensions/

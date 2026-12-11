@@ -20,6 +20,7 @@ jobs:
     env:
       APP: src/windows_installer
       MODELS: src/windows_installer/src/duckdb_vectors_app/models
+      EXTENSIONS: src/windows_installer/src/duckdb_vectors_app/extensions
       MCPB: 2.1.2
     steps:
       - uses: actions/checkout@v5
@@ -37,6 +38,12 @@ jobs:
             --to "$MODELS"
           uv run python -m scripts.prepare_windows_bundle --flatten-models "$MODELS"
           du -sh "$MODELS"
+      - name: Fetch the DuckDB extensions (#118)
+        # With the DuckDB of uv.lock, the version that the app freezes: INSTALL
+        # then finds the files in the app and needs no network.
+        run: |
+          uv run python -m scripts.prepare_windows_bundle \
+            --fetch-extensions "$EXTENSIONS"
       - name: Set the MSI version from the tag, YYMMDD as YY.MM.DD
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then STAMP="${GITHUB_REF_NAME#v}"
@@ -93,6 +100,12 @@ jobs:
           "$EXE" --selfcheck "$(cygpath -m fixtures/pdf/synthetic-scanned.pdf)"
           mkdir kb && cp fixtures/pdf/synthetic-scanned.pdf fixtures/pdf/20121128-*.pdf kb/
           "$EXE" config | grep -A2 '"offline"'
+          # The runner is online: INSTALL would download a missing extension
+          # into the app folder, so the folder must not change (#118).
+          BUNDLED="$(dirname "$EXE")/app/duckdb_vectors_app/extensions"
+          find "$BUNDLED" -type f | sort | tee extensions-before.txt
+          grep -q "/windows_amd64/fts.duckdb_extension$" extensions-before.txt
+          grep -q "/windows_amd64/markdown.duckdb_extension$" extensions-before.txt
           "$EXE" index ./kb --database e2e.duckdb
           "$EXE" search "ESRS alpha bravo" --database e2e.duckdb --top-k 1 \
             | tee hits.json
@@ -103,6 +116,9 @@ jobs:
           "$EXE" search "ESRS alpha bravo" --database long.duckdb --top-k 1 \
             --embeddings "$LONG" | tee hits.json
           grep -q '"chunk_id": "synthetic-scanned.pdf' hits.json
+          mkdir md && cp fixtures/docker-agent/README.md md/
+          "$EXE" index ./md --database md.duckdb
+          find "$BUNDLED" -type f | sort | diff extensions-before.txt -
       - name: Pack the Claude Desktop extension (#115)
         # The same frozen folder as the MSI: nothing is frozen twice.
         run: |

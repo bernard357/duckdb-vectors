@@ -62,7 +62,9 @@ $ duckdb-vectors search "travel expenses abroad" --database C:\Users\you\policie
 
 Search returns JSON: each hit has its `chunk_id`, its `source` file, its text and its score. A scanned page is read with the bundled OCR, on your machine.
 
-The installed command uses its bundled models and runs in offline mode by default, so it never tries the network. Check it with `config`, which prints each setting with its origin:
+On a machine without internet access, `index` fails with the MSI of v261209 and v261211, with __Failed to download extension "fts"__: these releases do not carry the DuckDB extensions that indexing needs. Use a later release, which ships them.
+
+The installed command uses its bundled models and DuckDB extensions, and runs in offline mode by default, so it never tries the network. Check it with `config`, which prints each setting with its origin:
 
 ```shell
 $ duckdb-vectors config

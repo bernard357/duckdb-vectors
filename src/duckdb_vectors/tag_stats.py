@@ -39,9 +39,9 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 
-import duckdb
 from pydantic import BaseModel
 
+from duckdb_vectors import extensions
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 from duckdb_vectors.tagging import (
@@ -231,7 +231,7 @@ def _separation(
     """Return ``(margin, cohen_d)`` or ``None`` when a group has too few pairs."""
     if len(same) < 2 or len(cross) < 2:
         return None
-    con = duckdb.connect()
+    con = extensions.connect()
     try:
         con.execute("CREATE TABLE v (i INTEGER, e FLOAT[])")
         con.execute(

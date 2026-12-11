@@ -12,6 +12,7 @@ from scripts.prepare_windows_bundle import (
     VC_RUNTIME,
     assemble_mcpb,
     drop_folder_permissions,
+    fetch_extensions,
     main,
     prepare,
 )
@@ -207,3 +208,42 @@ def test_the_real_briefcase_template_loses_the_component(tmp_path):
     text = wxs.read_text(encoding="utf-8")
     assert "InstallFolderPermissions" not in text
     assert text.count("<Component ") + text.count("<Component\n") > 0
+
+
+class _Installer:
+    """Write an extension file for each INSTALL, as DuckDB would."""
+
+    def __init__(self, skip=()):
+        self.skip = skip
+        self.statements = []
+        self.folder = None
+
+    def __call__(self, config):
+        self.folder = Path(config["extension_directory"])
+        return self
+
+    def execute(self, statement):
+        self.statements.append(statement)
+        name = statement.split()[1]
+        if name not in self.skip:
+            target = self.folder / "v2.0.1" / "windows_amd64"
+            target.mkdir(parents=True, exist_ok=True)
+            (target / f"{name}.duckdb_extension").write_bytes(b"ext")
+
+    def close(self):
+        pass
+
+
+def test_the_extensions_of_the_package_are_installed_in_the_folder(tmp_path):
+    installer = _Installer()
+    files = fetch_extensions(tmp_path / "extensions", installer)
+    assert installer.statements == ["INSTALL fts", "INSTALL markdown FROM community"]
+    assert files == [
+        "v2.0.1/windows_amd64/fts.duckdb_extension",
+        "v2.0.1/windows_amd64/markdown.duckdb_extension",
+    ]
+
+
+def test_an_extension_left_out_fails(tmp_path):
+    with pytest.raises(FileNotFoundError, match="markdown"):
+        fetch_extensions(tmp_path, _Installer(skip=("markdown",)))

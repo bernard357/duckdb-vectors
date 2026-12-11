@@ -21,6 +21,7 @@ from collections.abc import Callable
 
 import duckdb
 
+from duckdb_vectors import extensions
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
@@ -217,7 +218,7 @@ class VectorStore:
                 os.makedirs(folder, exist_ok=True)
         path = self.settings.db_path
         return open_when_free(
-            lambda: duckdb.connect(path), path, self.settings.lock_timeout
+            lambda: extensions.connect(path), path, self.settings.lock_timeout
         )
 
     def _ensure_schema(self) -> None:

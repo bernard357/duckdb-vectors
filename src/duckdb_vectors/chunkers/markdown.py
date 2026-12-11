@@ -33,6 +33,7 @@ import duckdb
 import yaml
 from pydantic import BaseModel
 
+from duckdb_vectors import extensions
 from duckdb_vectors.chunkers.filesystem import (
     DOCUMENT_KEY,
     FilesystemChunker,
@@ -254,7 +255,7 @@ class MarkdownChunker(FilesystemChunker):
         for every file in a run and closed in :meth:`end_indexing`.
         """
         if self._connection is None:
-            con = duckdb.connect()
+            con = extensions.connect()
             con.execute("INSTALL markdown FROM community")
             con.execute("LOAD markdown")
             self._connection = con

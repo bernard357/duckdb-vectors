@@ -16,8 +16,9 @@ would silently drop tags the knowledge manager chose.
 import json
 from collections.abc import Iterable
 
-import duckdb
 from pydantic import BaseModel
+
+from duckdb_vectors import extensions
 
 SEPARATOR = ";"
 _LIST_JOIN = ", "
@@ -78,7 +79,7 @@ def _values(metadatas: list[dict], fields: list[TagField]) -> list[list[str]]:
         return [["" for _ in fields] for _ in metadatas]
     documents = [json.dumps(metadata, sort_keys=True) for metadata in metadatas]
     unique = list(dict.fromkeys(documents))
-    con = duckdb.connect()
+    con = extensions.connect()
     try:
         columns: list[list[str]] = []
         for field in fields:
