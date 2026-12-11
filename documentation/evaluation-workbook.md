@@ -160,6 +160,8 @@ The first command downloads the code set from Anthropic's cookbook, pinned to on
 
 Before that, check the commands with the smoke test of [`fixtures/evaluation/tagged/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/evaluation/tagged), which runs in seconds with the offline embedder.
 
+__Replayed at release v261211.__ On December 11, 2026, Claude Code, the agent that maintains this repository with its author, cloned tag `v261211` from GitHub into an empty folder, with empty caches for uv and the embedding model, and ran the smoke test and the commands above as printed. The smoke test scored its nine scenarios on 14 questions in 18 seconds, and the campaign gave reference set `949d4693607e5286`, failure@20 0.129 and gain +0.062 [+0.018, +0.108], p 0.0083, the published figures exactly, in 37 seconds with the download of the model. This replay ran on the author's machine and was not done by a second person, so it shows that the tag and its documentation reproduce the result, not that a newcomer can follow them. A rehearsal before the tag found two broken steps, both fixed in this release: a context pack that no longer matched the section ids of the pages, and a smoke test that refused its SKOS scenarios.
+
 ## What must a report carry?
 
 `campaign.json` records what a reader needs to replay the run:

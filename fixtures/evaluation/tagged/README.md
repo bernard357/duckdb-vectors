@@ -16,7 +16,8 @@ ids of the default `composite` chunker; another chunking needs another set.
 Fourteen questions are too few for any conclusion: a campaign on this set checks
 that the commands run and that the files carry their provenance, nothing more.
 
-Replay it on a copy of the pages, with the offline embedder:
+Replay it on a copy of the pages, with the offline embedder. From a clone of the
+repository, run `uv run duckdb-vectors` instead of `duckdb-vectors`:
 
 ```bash
 cp -r fixtures/tagged /tmp/tagged
