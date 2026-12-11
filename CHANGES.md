@@ -10,6 +10,28 @@
 
 ### Removed
 
+## v261211.210249
+
+The offline Windows MSI indexes with no internet access, and a check on an EC2
+instance with no egress now says why a step fails.
+
+### Changed
+
+- the EC2 check prints the console state, asks for a second restart only when
+  the instance has not restarted, retries icacls, and shows the output of a
+  failing command (#118)
+
+### Fixed
+
+- the Windows MSI ships the DuckDB extensions fts and markdown, so index works
+  offline; the MSI of v261209 and v261211 could not index (#118)
+
+### Metrics
+
+- test coverage: 93% (1325 tests)
+- python: 28049 lines (189 files)
+- markdown: 7272 lines (199 files)
+
 ## v261211
 
 A knowledge base becomes queryable and checkable in SQL, from the CLI and from
