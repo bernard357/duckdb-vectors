@@ -213,14 +213,17 @@ ping-agentcore:
 	uv run bash scripts/ping_agentcore.sh
 
 # Check the Windows MSI on a disposable EC2 instance with no internet access
-# (#118). It creates billable resources for about an hour and removes them,
-# after a failure too. Pass MODEL, the Bedrock model that Pi uses.
+# (#118). It creates billable resources for about 20 minutes and removes them,
+# after a failure too. Pass MODEL, the Bedrock model that Pi uses, and PI_ONLY=1
+# to check Pi alone, without an MSI.
 MSI ?= $(firstword $(wildcard tmp/duckdb-vectors-*.msi))
 REGION ?= eu-west-1
 MODEL ?=
 PI ?= tmp/pi-bundle
+PI_ONLY ?=
 ping-windows-ec2:
-	uv run python -m scripts.validate_windows_ec2 --msi "$(MSI)" \
+	uv run python -m scripts.validate_windows_ec2 \
+		$(if $(PI_ONLY),--pi-only,--msi "$(MSI)") \
 		--region "$(REGION)" --bedrock-model "$(MODEL)" --pi-bundle "$(PI)"
 
 # Documentation site (VitePress). Node-only targets, namespaced to avoid any

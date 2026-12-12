@@ -26,9 +26,9 @@ flowchart LR
 - An AWS profile allowed to create a VPC, VPC endpoints, an IAM role and instance profile, an S3 bucket and an EC2 instance. Select it with `AWS_PROFILE`.
 - Access, in the chosen region, to a Bedrock model that supports tool use. Pi calls it to drive the MCP server.
 - The MSI to check: `duckdb-vectors-YY.MM.DD.msi` from a [release](https://github.com/bernard357/duckdb-vectors/releases), or one built locally.
-- A folder with the Windows x64 ZIP of Node.js and a packed Pi with its MCP adapter extension. The instance has no internet access, so the script uploads this folder through the bucket.
+- `pi-windows-x64.zip`, the standalone Windows build of the [Pi coding agent](https://github.com/earendil-works/pi/releases), in a folder of its own. It needs no Node.js, and its MCP client is built in. The instance has no internet access, so the script uploads this folder through the bucket.
 - The development environment of this repository, after `make setup`.
-- About one hour of a `t3.large` Windows instance, plus the VPC endpoints for the same hour.
+- About 20 minutes of a `t3.large` Windows instance and of the VPC endpoints.
 
 ## Step 1: get the MSI {#step-1}
 
@@ -36,6 +36,14 @@ Download the MSI of the release to check, for example `duckdb-vectors-26.12.9.ms
 
 ```shell
 $ gh release download v261209 --pattern "*.msi" --dir tmp/
+```
+
+Download Pi and compare its checksum with the one of the release:
+
+```shell
+$ gh release download v1.10.0 -R earendil-works/pi \
+    --pattern pi-windows-x64.zip --pattern SHA256SUMS --dir tmp/pi-bundle
+$ (cd tmp/pi-bundle && grep windows-x64 SHA256SUMS | shasum -a 256 -c -)
 ```
 
 ## Step 2: run the check {#step-2}
@@ -51,6 +59,8 @@ $ AWS_PROFILE=sandbox uv run python -m scripts.validate_windows_ec2 \
 ```
 
 `make ping-windows-ec2 MODEL=MODEL_ID` runs the same command with the first MSI found in `tmp/`, the region `eu-west-1` and the Pi folder `tmp/pi-bundle`; set `MSI`, `REGION` or `PI` to change them.
+
+To try another version of Pi or another model without an MSI, run `make ping-windows-ec2 PI_ONLY=1 MODEL=MODEL_ID`: Pi unpacks, starts and gets one answer from Bedrock, and the other checks are left out.
 
 The script prints the run ID and the instance ID first, so that you can find the resources in the console while it runs. It then:
 
@@ -70,7 +80,8 @@ The script prints one line per check, then a JSON summary, and exits with a non-
 | Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` returns `synthetic-scanned.pdf`; potion ranks it second over the four PDFs of `fixtures/pdf`, on any system |
 | Search, EmbeddingGemma 2 | the same with `--embeddings huggingface:onnx-community/embeddinggemma-2-ONNX` |
 | MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `report` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
-| Agent | not checked yet: Pi, on Bedrock through the VPC endpoint, answers a question about the PDF files with the local MCP server |
+| Pi | Pi unpacks in the user's profile, prints its version, and gets an answer from Bedrock through the VPC endpoint |
+| Agent | Pi starts the installed MCP server from its `mcp.json`, calls the `search` tool, and answers with the words `charlie delta echo` and the source `synthetic-scanned.pdf`, which the question does not give |
 | Uninstall | `msiexec /x /qn` removes the install folder and the `PATH` entry |
 
 The scanned PDF is read with the bundled OCR, so a pass also proves that RapidOCR and onnxruntime load on a clean Windows Server.

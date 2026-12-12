@@ -13,6 +13,9 @@ the run ID. It uploads the MSI, the PDF files and the Pi folder to the bucket,
 creates a local standard user on the instance, runs the checks, and removes
 everything it created, after a failure too.
 
+``--pi-only`` checks the Pi folder alone, without an MSI: Pi unpacks, starts
+and gets an answer from Bedrock.
+
 ``--cleanup RUN_ID`` removes what an interrupted run left, and ``--cleanup
 all`` removes every run of the region.
 """
@@ -239,8 +242,11 @@ def _bucket(s3: Any, region: str, run_id: str, resources: Resources) -> None:
     s3.put_bucket_tagging(Bucket=bucket, Tagging={"TagSet": _tags(run_id)})
 
 
-def _upload(s3: Any, bucket: str, msi: Path, documents: Path, pi_bundle: Path):
-    s3.upload_file(Filename=str(msi), Bucket=bucket, Key=f"msi/{msi.name}")
+def _upload(
+    s3: Any, bucket: str, msi: Path | None, documents: Path, pi_bundle: Path
+) -> None:
+    if msi is not None:
+        s3.upload_file(Filename=str(msi), Bucket=bucket, Key=f"msi/{msi.name}")
     for pdf in sorted(documents.glob("*.pdf")):
         s3.upload_file(Filename=str(pdf), Bucket=bucket, Key=f"documents/{pdf.name}")
     for path in sorted(pi_bundle.rglob("*")):
@@ -286,7 +292,7 @@ def provision(
     session: Any,
     region: str,
     run_id: str,
-    msi: Path,
+    msi: Path | None,
     documents: Path,
     pi_bundle: Path,
 ) -> Resources:
@@ -302,7 +308,7 @@ def provision(
         _say("creating the bucket and uploading files")
         _bucket(s3, region, run_id, resources)
         assert resources.bucket
-        _upload(s3, resources.bucket, Path(msi), Path(documents), Path(pi_bundle))
+        _upload(s3, resources.bucket, msi, documents, pi_bundle)
         _say("creating the role")
         _role(iam, run_id, resources.bucket, resources)
         _say("launching the instance")
@@ -647,18 +653,22 @@ def _probe(ssm: Any, instance: str) -> dict[str, Any]:
 
 
 def _restart(ssm: Any, instance: str, user: StandardUser) -> None:
-    # Exit code 3010 asks the SSM agent to restart the instance. The command
-    # is not awaited: after the restart, its status took more than 30 minutes
-    # to settle, while the console probe answers within a few minutes.
+    # Exit code 3010 asks the SSM agent to restart the instance, then to run
+    # this script again. The marker ends that second pass: without it, the
+    # instance restarts every few minutes, under the checks.
+    marker = rf"C:\Windows\Temp\duckdb-vectors-restart-{secrets.token_hex(4)}"
     ssm.send_command(
         InstanceIds=[instance],
         DocumentName="AWS-RunPowerShellScript",
         Parameters={
             "commands": [
                 "$ErrorActionPreference = 'Stop'\n"
+                f"$marker = '{marker}'\n"
+                "if (Test-Path $marker) { exit 0 }\n"
                 + client_policy_script()
                 + "\n"
                 + autologon_script(user)
+                + "\nNew-Item -ItemType File -Path $marker | Out-Null"
                 + "\nexit 3010"
             ]
         },
@@ -757,6 +767,19 @@ MODELS = {
     "potion": "local:minishlab/potion-multilingual-128M",
     "gemma": "huggingface:onnx-community/embeddinggemma-2-ONNX",
 }
+
+
+# The standalone Windows build of Pi: no Node.js, and an MCP client built in.
+PI_ZIP = "pi-windows-x64.zip"
+PI_TOOL = "mcp__documents__search"
+# The question gives the search query, so that the check does not depend on the
+# wording that the model picks, but not the words to find.
+QUESTION = (
+    f"Call the search tool with the query {QUERY} and top_k 3. One hit is a scanned "
+    f"page that lists marker words. Which words follow {QUERY} on that page? "
+    "Answer with these words and the source file name."
+)
+ANSWER = ("charlie", "delta", "echo")
 
 
 def _ps(text: str) -> str:
@@ -1066,8 +1089,8 @@ def stage_files(
             f"Read-S3Object -BucketName '{bucket}' -KeyPrefix '{prefix}/' "
             rf"-Folder '{WORK}\{prefix}' -Region '{region}' | Out-Null"
         )
-    # icacls fails now and then right after the download, likely while a scan
-    # holds a file: try again, then fail with what it printed.
+    # A failed icacls would leave the user without the files: try again, then
+    # fail with what it printed.
     lines += [
         "function Grant-Access($arguments) {",
         "  # A line on stderr would stop the script before the exit code is read.",
@@ -1088,6 +1111,106 @@ def stage_files(
 
 def _same_folder(left: str, right: str) -> bool:
     return left.rstrip("\\").lower() == right.rstrip("\\").lower()
+
+
+# Pi takes AWS credentials from the environment, not from the metadata service
+# of the instance, so the task reads those of the instance role there.
+_PI = r"""
+$service = 'http://169.254.169.254/latest'
+$token = Invoke-RestMethod -Method Put -Uri "$service/api/token" `
+  -Headers @{ 'X-aws-ec2-metadata-token-ttl-seconds' = '3600' }
+$headers = @{ 'X-aws-ec2-metadata-token' = $token }
+$roles = "$service/meta-data/iam/security-credentials/"
+$role = Invoke-RestMethod -Uri $roles -Headers $headers
+$keys = Invoke-RestMethod -Uri "$roles$role" -Headers $headers
+$env:AWS_ACCESS_KEY_ID = $keys.AccessKeyId
+$env:AWS_SECRET_ACCESS_KEY = $keys.SecretAccessKey
+$env:AWS_SESSION_TOKEN = $keys.Token
+$env:AWS_REGION = '@REGION@'
+$env:PI_OFFLINE = '1'
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
+$target = Join-Path $env:LOCALAPPDATA 'Programs\pi'
+$pi = Join-Path $target 'pi.exe'
+Set-Location '@WORK@\out'
+
+# Run one prompt and keep the tools it called and its last answer: Pi prints
+# one JSON event per line, and exits with 0 even when the answer is no use.
+function Invoke-Pi($name, $prompt, $options) {
+  $ErrorActionPreference = 'Continue'
+  $errors = "@WORK@\out\$name.pi.log"
+  $common = @('-p', '--mode', 'json', '--no-session', '--no-context-files',
+    '--no-skills', '--no-approve', '--model', 'amazon-bedrock/@MODEL@')
+  $lines = @($null | & $pi @common @options $prompt 2> $errors)
+  $seen = [ordered]@{ exit = $LASTEXITCODE; answer = ''; error = ''; tools = @() }
+  foreach ($line in $lines) {
+    if ($line -notmatch '"type":"(tool_execution_end|message_end)"') { continue }
+    try { $entry = $line | ConvertFrom-Json } catch { continue }
+    if ($entry.type -eq 'tool_execution_end') {
+      if (-not $entry.isError) { $seen.tools += $entry.toolName }
+    } elseif ($entry.message.role -eq 'assistant') {
+      $seen.answer = (@($entry.message.content) | ForEach-Object { $_.text }) -join ''
+      $seen.error = "$($entry.message.errorMessage)"
+    }
+  }
+  $seen.stderr_tail = (@(Get-Content $errors) | Select-Object -Last 20) -join "`n"
+  return $seen
+}
+"""
+
+_PI_SETUP = r"""
+Expand-Archive -Path '@WORK@\pi\@ZIP@' -DestinationPath $target -Force
+$result.version = (& $pi --version | Out-String).Trim()
+$result.prompt = Invoke-Pi 'setup' 'Reply with the single word: ready' `
+  @('--no-tools', '--no-mcp')
+"""
+
+# The database of the MCP check is indexed already. `pi mcp list` starts the
+# server once, and Pi waits only 10 seconds for it before the first prompt: ask
+# again when the model answered without the tool.
+_AGENT = r"""
+$folder = Join-Path $env:LOCALAPPDATA '@FOLDER@'
+$agent = Join-Path $env:USERPROFILE '.pi\agent'
+New-Item -ItemType Directory -Force -Path $agent | Out-Null
+$server = [ordered]@{
+  command = (Join-Path $folder 'duckdb-vectors.exe')
+  args = @('mcp', '--index', '@WORK@\documents', '--database', '@WORK@\out\mcp.duckdb')
+  timeout = 300
+  exposure = 'direct'
+  description = 'Search the local documents'
+}
+$config = @{ mcpServers = @{ documents = $server } } | ConvertTo-Json -Depth 6
+[IO.File]::WriteAllText((Join-Path $agent 'mcp.json'), $config)
+$result.servers = (& $pi mcp list | Out-String).Trim()
+foreach ($attempt in 1..3) {
+  $result.attempts = $attempt
+  $result.prompt = Invoke-Pi 'agent' '@QUESTION@' @('--tools', '@TOOL@')
+  if ($result.prompt.tools.Count -gt 0) { break }
+}
+"""
+
+
+def _pi_ps(text: str, region: str, model: str) -> str:
+    for placeholder, value in (
+        ("@REGION@", region),
+        ("@MODEL@", model),
+        ("@WORK@", WORK),
+        ("@ZIP@", PI_ZIP),
+        ("@FOLDER@", INSTALL_FOLDER),
+        ("@QUESTION@", QUESTION),
+        ("@TOOL@", PI_TOOL),
+    ):
+        text = text.replace(placeholder, value)
+    return text
+
+
+def pi_script(region: str, model: str) -> str:
+    """Unpack Pi, start it, and get one answer from Bedrock without any tool."""
+    return _pi_ps(_PI + _PI_SETUP, region, model)
+
+
+def agent_script(region: str, model: str) -> str:
+    """Declare the installed MCP server to Pi, and ask about the documents."""
+    return _pi_ps(_PI + _AGENT, region, model)
 
 
 def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]:
@@ -1219,6 +1342,44 @@ def mcp_problems(result: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _prompt_problem(prompt: dict[str, Any]) -> str:
+    """Why a prompt of Pi gave no answer, or an empty string."""
+    if prompt.get("exit") == 0 and not prompt.get("error") and prompt.get("answer"):
+        return ""
+    detail = f": {prompt['error']}" if prompt.get("error") else ""
+    return f"gave no answer, exit {prompt.get('exit')}{detail}" + _output(
+        prompt.get("stderr_tail")
+    )
+
+
+def pi_problems(result: dict[str, Any]) -> list[str]:
+    """Why Pi alone does not work on the instance."""
+    if not result.get("ok"):
+        return [f"Pi failed: {result.get('error')}"]
+    if not result.get("version"):
+        return ["Pi prints no version"]
+    problem = _prompt_problem(result.get("prompt") or {})
+    return [f"Pi {problem}"] if problem else []
+
+
+def agent_problems(result: dict[str, Any]) -> list[str]:
+    """Why Pi did not answer from the documents through the MCP server."""
+    if not result.get("ok"):
+        return [f"agent failed: {result.get('error')}"]
+    prompt = result.get("prompt") or {}
+    problem = _prompt_problem(prompt)
+    if problem:
+        return [f"agent {problem}"]
+    answer = str(prompt.get("answer"))
+    if PI_TOOL not in (prompt.get("tools") or []):
+        servers = result.get("servers")
+        return [f"agent did not call {PI_TOOL}: {answer}; servers: {servers}"]
+    missing = [word for word in (*ANSWER, EXPECT) if word not in answer.lower()]
+    if missing:
+        return [f"agent answer lacks {', '.join(missing)}: {answer}"]
+    return []
+
+
 def uninstall_problems(result: dict[str, Any]) -> list[str]:
     """What the silent uninstall left behind."""
     if not result.get("ok"):
@@ -1270,6 +1431,16 @@ def run_checks(
         _say(f"{name}: running as {user.name}")
         return run_as_user(ssm, instance, user, name, body, timeout)
 
+    def check_pi() -> tuple[dict[str, Any], list[str]]:
+        pi = check("pi", pi_script(region, args.bedrock_model))
+        return pi, pi_problems(pi)
+
+    if args.pi_only:
+        pi, problems = check_pi()
+        if problems:
+            raise RuntimeError("; ".join(problems))
+        return {"standard_user": user.name, "pi": pi}
+
     install = check("install", INSTALL)
     path = check("path", PATH_CHECK)
     problems = install_problems(install, path)
@@ -1295,13 +1466,19 @@ def run_checks(
         mcp = check("mcp", MCP_CLIENT)
         problems += mcp_problems(mcp)
         results["mcp"] = {key: mcp.get(key) for key in ("indexing", "sources")}
+        results["pi"], pi_found = check_pi()
+        problems += pi_found
+        if not pi_found:
+            agent = check("agent", agent_script(region, args.bedrock_model))
+            problems += agent_problems(agent)
+            results["agent"] = agent
     finally:
         uninstall = check("uninstall", UNINSTALL)
         problems += uninstall_problems(uninstall)
         results["uninstall"] = {
             key: uninstall.get(key) for key in ("exit_code", "folder_exists")
         }
-    for name in ("offline", "search", "mcp", "uninstall"):
+    for name in ("offline", "search", "mcp", "pi", "agent", "uninstall"):
         if name in results:
             _say(f"{name}: seen")
     if problems:
@@ -1337,7 +1514,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--region", required=True, help="the AWS region")
     parser.add_argument("--bedrock-model", help="the Bedrock model that Pi uses")
     parser.add_argument(
-        "--pi-bundle", type=Path, help="a folder with Node.js and a packed Pi"
+        "--pi-bundle",
+        type=Path,
+        help=f"a folder that holds {PI_ZIP}, from a release of Pi",
+    )
+    parser.add_argument(
+        "--pi-only", action="store_true", help="check Pi alone, without an MSI"
     )
     parser.add_argument(
         "--documents",
@@ -1355,7 +1537,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         missing = [
             option
             for option, value in (
-                ("--msi", args.msi),
+                ("--msi", args.msi or args.pi_only),
                 ("--bedrock-model", args.bedrock_model),
                 ("--pi-bundle", args.pi_bundle),
             )
@@ -1365,10 +1547,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error(f"missing {', '.join(missing)}")
         # Check the files before anything is created on AWS: an empty MSI
         # from the Makefile becomes Path("."), which is not a file.
-        if not args.msi.is_file():
+        if args.pi_only:
+            args.msi = None
+        elif not args.msi.is_file():
             parser.error(f"--msi {args.msi} is not a file")
         if not args.pi_bundle.is_dir():
             parser.error(f"--pi-bundle {args.pi_bundle} is not a folder")
+        if not (args.pi_bundle / PI_ZIP).is_file():
+            parser.error(f"--pi-bundle {args.pi_bundle} holds no {PI_ZIP}")
         if not any(args.documents.glob("*.pdf")):
             parser.error(f"--documents {args.documents} holds no PDF file")
     return args

@@ -4,6 +4,7 @@ A fake boto3 session records every call, so the tests reach no AWS account.
 """
 
 import json
+import re
 import tomllib
 from itertools import count
 from pathlib import Path
@@ -115,7 +116,7 @@ def files(tmp_path):
     (documents / "synthetic-scanned.pdf").write_bytes(b"%PDF")
     pi_bundle = tmp_path / "pi-bundle"
     pi_bundle.mkdir()
-    (pi_bundle / "node.zip").write_bytes(b"zip")
+    (pi_bundle / "pi-windows-x64.zip").write_bytes(b"zip")
     return msi, documents, pi_bundle
 
 
@@ -508,15 +509,41 @@ CLEAN_UNINSTALL = {
     "folder_exists": False,
     "user_path": r"C:\Other",
 }
+CLEAN_PI = {
+    "ok": True,
+    "version": "1.10.0",
+    "prompt": {"exit": 0, "answer": "ready", "tools": []},
+}
+CLEAN_AGENT = {
+    "ok": True,
+    "servers": "documents: connected, 5 tools (direct, global)",
+    "attempts": 1,
+    "prompt": {
+        "exit": 0,
+        "answer": "**charliedeltaecho**, from synthetic-scanned.pdf",
+        "tools": ["mcp__documents__search"],
+    },
+}
 CLEAN = {
     "install": CLEAN_INSTALL,
     "path": CLEAN_PATH,
     "offline": CLEAN_OFFLINE,
     "search": CLEAN_SEARCH,
     "mcp": CLEAN_MCP,
+    "pi": CLEAN_PI,
+    "agent": CLEAN_AGENT,
     "uninstall": CLEAN_UNINSTALL,
 }
-ORDER = ["install", "path", "offline", "search", "mcp", "uninstall"]
+ORDER = [
+    "install",
+    "path",
+    "offline",
+    "search",
+    "mcp",
+    "pi",
+    "agent",
+    "uninstall",
+]
 
 
 def _patched_checks(monkeypatch, **replies):
@@ -579,7 +606,7 @@ def test_uninstall_runs_after_a_check_that_times_out(files, monkeypatch):
     ran = _patched_checks(monkeypatch, mcp=RuntimeError("task mcp did not end"))
     with pytest.raises(RuntimeError, match="task mcp did not end"):
         _run_checks(files)
-    assert ran == ORDER
+    assert ran == [name for name in ORDER if name not in ("pi", "agent")]
 
 
 def test_a_failed_uninstall_is_reported_with_the_other_problems(files, monkeypatch):
@@ -963,3 +990,124 @@ def test_every_check_looks_in_the_folder_that_briefcase_installs_to():
     assert folder == validate_windows_ec2.INSTALL_FOLDER
     workflow = root / ".github/workflows/release-windows.yml"
     assert f"'{folder}'" in workflow.read_text(encoding="utf-8")
+
+
+def test_a_clean_pi_and_agent_have_no_problem():
+    assert validate_windows_ec2.pi_problems(CLEAN_PI) == []
+    assert validate_windows_ec2.agent_problems(CLEAN_AGENT) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"ok": False, "error": "no zip"}, "no zip"),
+        ({"version": ""}, "version"),
+        ({"prompt": {"exit": 1, "answer": "", "stderr_tail": "denied"}}, "denied"),
+        ({"prompt": {"exit": 0, "answer": "", "error": "throttled"}}, "throttled"),
+    ],
+)
+def test_each_pi_failure_is_reported(change, expected):
+    [problem] = validate_windows_ec2.pi_problems({**CLEAN_PI, **change})
+    assert problem.startswith("Pi")
+    assert expected in problem
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"exit": 1, "stderr_tail": "boom"}, "boom"),
+        # Pi exits with 0 when the model answers without the tool.
+        ({"tools": []}, "did not call"),
+        ({"answer": "I found nothing"}, "I found nothing"),
+        ({"answer": "charlie delta echo"}, "synthetic-scanned.pdf"),
+    ],
+)
+def test_each_agent_failure_is_reported(change, expected):
+    prompt = {**CLEAN_AGENT["prompt"], **change}
+    [problem] = validate_windows_ec2.agent_problems({**CLEAN_AGENT, "prompt": prompt})
+    assert problem.startswith("agent")
+    assert expected in problem
+
+
+def test_the_agent_question_does_not_give_the_answer_away():
+    question = validate_windows_ec2.QUESTION.lower()
+    for word in validate_windows_ec2.ANSWER:
+        assert word not in question
+
+
+def test_the_agent_is_skipped_when_pi_does_not_work(files, monkeypatch):
+    broken = {"ok": False, "error": "no zip"}
+    ran = _patched_checks(monkeypatch, pi=broken)
+    with pytest.raises(RuntimeError, match="no zip"):
+        _run_checks(files)
+    assert ran == [name for name in ORDER if name != "agent"]
+
+
+def test_pi_scripts_reach_bedrock_with_the_role_of_the_instance():
+    for script in (
+        validate_windows_ec2.pi_script(REGION, "model-1"),
+        validate_windows_ec2.agent_script(REGION, "model-1"),
+    ):
+        assert "'http://169.254.169.254/latest'" in script
+        assert '"$service/api/token"' in script
+        assert f"$env:AWS_REGION = '{REGION}'" in script
+        assert "amazon-bedrock/model-1" in script
+        assert "__" not in script.replace("mcp__documents__search", "")
+
+
+def test_pi_only_needs_no_msi_and_checks_pi_alone(files, monkeypatch):
+    _, documents, pi_bundle = files
+    args = parse_args(
+        [
+            "--pi-only",
+            "--region",
+            REGION,
+            "--bedrock-model",
+            "model-1",
+            "--pi-bundle",
+            str(pi_bundle),
+            "--documents",
+            str(documents),
+        ]
+    )
+    assert args.msi is None
+    ran = _patched_checks(monkeypatch)
+    resources = Resources(instance="i-1", bucket="bucket-1")
+    results = validate_windows_ec2.run_checks(_FakeSession(), REGION, resources, args)
+    assert ran == ["pi"]
+    assert results["pi"]["version"] == "1.10.0"
+
+
+def test_pi_only_uploads_no_msi(files):
+    _, documents, pi_bundle = files
+    session = _FakeSession()
+    provision(session, REGION, RUN_ID, None, documents, pi_bundle)
+    keys = [call["Key"] for call in session.kwargs("s3", "upload_file")]
+    assert "pi/pi-windows-x64.zip" in keys
+    assert not [key for key in keys if key.startswith("msi/")]
+
+
+def test_a_pi_folder_without_the_windows_zip_is_refused(files, capsys):
+    (files[2] / "pi-windows-x64.zip").unlink()
+    with pytest.raises(SystemExit):
+        _args(files)
+    assert "pi-windows-x64.zip" in capsys.readouterr().err
+
+
+def test_the_restart_happens_once_per_ask():
+    # After exit code 3010, the SSM agent restarts the instance and runs the
+    # same script again: without a marker, it restarts for ever.
+    session = _FakeSession()
+    ssm = session.client("ssm")
+    for _ in range(2):
+        validate_windows_ec2._restart(ssm, "i-1", USER)
+    markers = []
+    for call in session.kwargs("ssm", "send_command"):
+        command = call["Parameters"]["commands"][0]
+        marker = re.search(r"\$marker = '([^']+)'", command).group(1)
+        markers.append(marker)
+        done = command.index("if (Test-Path $marker) { exit 0 }")
+        written = command.index("New-Item -ItemType File -Path $marker")
+        assert done < command.index("DisableMSI") < written
+        assert written < command.index("exit 3010")
+    assert len(set(markers)) == 2
