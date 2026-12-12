@@ -10,6 +10,40 @@
 
 ### Removed
 
+## v261212.171028
+
+The server becomes a LangChain vector store and a containerized MCP server, and
+its registry listing is stamped from the release tag. Knowledge-base jobs and
+the questions file lifecycle gain the pieces they needed in production.
+
+### Added
+
+- `DuckDBVectorsStore`, a LangChain `VectorStore` over the local index with
+  filtering, vector search and ID lookups, behind the `langchain` extra (#128)
+- a `Dockerfile` for the read-only MCP server, listed on Glama and submitted
+  to the Docker MCP Catalog (#128)
+- citation contexts, a plain-text chunker and persisted indexing jobs for a
+  knowledge base (#126)
+- a multi-document `.questions-and-answers.yaml` lifecycle with importers and
+  staged questions (#125)
+
+### Changed
+
+- `server.json` takes its version from the release tag, and the release
+  workflow publishes the server to the MCP registry after PyPI (#128)
+- the server is listed in the LangChain vector-store directory and in the
+  communication kit's live listings (#128)
+- discovery: GitHub and PyPI keywords, an embedded-alternatives workbook, and
+  disambiguation from DuckDB's VSS extension (#128)
+- knowledge-base job records are hardened, with BDD scenarios for their edges
+  (#126)
+
+### Fixed
+
+- stale quotes in review questions are repaired before scoring (#125)
+
+### Removed
+
 ## v261212
 
 The Windows MSI installs to a folder without the name of the author, and the
