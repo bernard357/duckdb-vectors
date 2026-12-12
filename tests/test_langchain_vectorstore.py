@@ -1,0 +1,69 @@
+"""The LangChain adapter exposes a DuckDB index as a VectorStore."""
+
+import pytest
+from langchain_core.documents import Document
+
+from duckdb_vectors import VectorStore
+from duckdb_vectors.integrations.langchain import DuckDBVectorsStore
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = VectorStore(db_path=str(tmp_path / "test.duckdb"), backend="hashing")
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def adapter(store):
+    return DuckDBVectorsStore(store=store)
+
+
+def test_add_texts_returns_the_ids_and_writes_the_chunks(adapter, store):
+    ids = adapter.add_texts(["alpha text", "beta text"])
+    assert len(ids) == 2
+    assert store.count() == 2
+
+
+def test_add_texts_keeps_ids_and_metadata(adapter, store):
+    ids = adapter.add_texts(
+        ["alpha text"], metadatas=[{"section": "intro"}], ids=["chunk-1"]
+    )
+    assert ids == ["chunk-1"]
+    assert store.get_vectors(["chunk-1"])[0].metadata == {"section": "intro"}
+
+
+def test_similarity_search_returns_documents(adapter):
+    adapter.add_texts(["the agent searches its own documents"], ids=["a"])
+    documents = adapter.similarity_search("documents", k=1)
+    assert isinstance(documents[0], Document)
+    assert documents[0].metadata["chunk_id"] == "a"
+
+
+def test_similarity_search_with_score_is_ranked(adapter):
+    adapter.add_texts(["alpha text", "beta text", "gamma text"])
+    hits = adapter.similarity_search_with_score("beta", k=3)
+    scores = [score for _, score in hits]
+    assert len(hits) == 3
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_a_filter_narrows_the_search(adapter):
+    adapter.add_texts(
+        ["alpha text", "alpha other"],
+        metadatas=[{"kind": "kept"}, {"kind": "dropped"}],
+    )
+    hits = adapter.similarity_search_with_score("alpha", k=5, filter={"kind": "kept"})
+    assert [document.metadata["kind"] for document, _ in hits] == ["kept"]
+
+
+def test_delete_removes_the_chunks(adapter, store):
+    ids = adapter.add_texts(["alpha text", "beta text"])
+    adapter.delete(ids[:1])
+    assert store.count() == 1
+
+
+def test_from_texts_uses_an_explicit_store(store):
+    adapter = DuckDBVectorsStore.from_texts(["alpha text"], store=store)
+    assert isinstance(adapter, DuckDBVectorsStore)
+    assert store.count() == 1

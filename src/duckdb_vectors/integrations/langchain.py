@@ -1,0 +1,109 @@
+"""LangChain ``VectorStore`` adapter over a duckdb-vectors index.
+
+LangChain is optional: install ``duckdb-vectors[langchain]``. The adapter
+wraps a :class:`duckdb_vectors.VectorStore`, which owns chunking and
+embedding; the LangChain ``Embeddings`` accepted by ``from_texts`` is kept
+for interface compatibility and is not used.
+"""
+
+from collections.abc import Callable, Iterable
+from typing import Any
+from uuid import uuid4
+
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
+from langchain_core.vectorstores import VectorStore as LangChainVectorStore
+
+from duckdb_vectors.models import SearchResult
+from duckdb_vectors.store import VectorStore
+
+
+def _document(result: SearchResult) -> Document:
+    """Map one duckdb-vectors hit to a LangChain document."""
+    chunk = result.chunk
+    metadata: dict[str, Any] = {
+        **chunk.metadata,
+        "chunk_id": chunk.chunk_id,
+        "source": chunk.source,
+        "title": chunk.title,
+        "position": chunk.position,
+        "vector_rank": result.vector_rank,
+        "text_rank": result.text_rank,
+        "score": result.score,
+    }
+    return Document(page_content=chunk.text, metadata=metadata)
+
+
+class DuckDBVectorsStore(LangChainVectorStore):
+    """A LangChain ``VectorStore`` over one DuckDB file.
+
+    The wrapped store owns embedding and hybrid ranking. ``embedding`` is
+    stored only so that LangChain helpers which read it do not fail.
+    """
+
+    def __init__(self, store: VectorStore, embedding: Embeddings | None = None) -> None:
+        self._store = store
+        self.embedding = embedding
+
+    @property
+    def store(self) -> VectorStore:
+        """The wrapped duckdb-vectors store."""
+        return self._store
+
+    def add_texts(
+        self,
+        texts: Iterable[str],
+        metadatas: list[dict[str, Any]] | None = None,
+        *,
+        ids: list[str] | None = None,
+        **kwargs: Any,
+    ) -> list[str]:
+        """Upsert texts and return their ids, generated when omitted."""
+        texts = list(texts)
+        ids = ids or [uuid4().hex for _ in texts]
+        self._store.add_texts(ids=ids, texts=texts, metadatas=metadatas)
+        return ids
+
+    def similarity_search(
+        self, query: str, k: int = 4, **kwargs: Any
+    ) -> list[Document]:
+        """Return the top-k documents for a query."""
+        hits = self.similarity_search_with_score(query, k=k, **kwargs)
+        return [document for document, _ in hits]
+
+    def similarity_search_with_score(
+        self, query: str, k: int = 4, **kwargs: Any
+    ) -> list[tuple[Document, float]]:
+        """Return the top-k documents with their fused score, best first."""
+        results = self._store.query(query, top_k=k, filter=kwargs.get("filter"))
+        return [(_document(result), result.score) for result in results]
+
+    def delete(self, ids: list[str] | None = None, **kwargs: Any) -> None:
+        """Delete documents by id."""
+        self._store.delete_vectors(list(ids or []))
+
+    def _select_relevance_score_fn(self) -> Callable[[float], float]:
+        """The fused score already grows with relevance."""
+        return lambda score: score
+
+    @classmethod
+    def from_texts(
+        cls,
+        texts: list[str],
+        embedding: Embeddings | None = None,
+        metadatas: list[dict[str, Any]] | None = None,
+        *,
+        ids: list[str] | None = None,
+        store: VectorStore | None = None,
+        **kwargs: Any,
+    ) -> "DuckDBVectorsStore":
+        """Build an adapter from texts.
+
+        Pass ``store`` to reuse an open index, or the keyword arguments of
+        :class:`duckdb_vectors.VectorStore` (``db_path``, ``backend``, ...)
+        to open one. ``embedding`` is accepted for interface compatibility
+        and ignored: the store embeds with its own backend.
+        """
+        adapter = cls(store=store or VectorStore(**kwargs), embedding=embedding)
+        adapter.add_texts(texts, metadatas=metadatas, ids=ids)
+        return adapter
