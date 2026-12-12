@@ -222,6 +222,23 @@ class VectorStore:
         )
 
     def _ensure_schema(self) -> None:
+        """Create the schema once, retrying a catalog write-write conflict.
+
+        Another connection of this process, such as the background indexing job,
+        can hold the catalog write lock while this one runs ``CREATE ... IF NOT
+        EXISTS``. DuckDB reports that as a transaction conflict rather than
+        waiting, so retry briefly instead of failing a report or a search.
+        """
+        for attempt in range(5):
+            try:
+                self._ensure_schema_once()
+                return
+            except duckdb.TransactionException as error:
+                if "write-write conflict" not in str(error) or attempt == 4:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
+
+    def _ensure_schema_once(self) -> None:
         self._con.execute(
             f"""
             CREATE TABLE IF NOT EXISTS chunks (
@@ -699,6 +716,16 @@ class VectorStore:
             "SELECT value FROM index_state WHERE key = ?", [key]
         ).fetchone()
         return str(row[0]) if row else None
+
+    def read_state(self, key: str) -> str | None:
+        """Return the value stored under ``key`` in ``index_state``, or ``None``."""
+        return self._state(key)
+
+    def write_state(self, key: str, value: str) -> None:
+        """Store ``value`` under ``key`` in ``index_state``, replacing any value."""
+        self._con.execute(
+            "INSERT OR REPLACE INTO index_state VALUES (?, ?)", [key, value]
+        )
 
     def count(self) -> int:
         """Return the number of stored chunks."""

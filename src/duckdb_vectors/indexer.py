@@ -17,10 +17,13 @@ the database, so the file lock covers only the lookups and the writes. A row's
 import datetime
 import json
 import logging
+import threading
+import uuid
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import reserve
@@ -65,6 +68,94 @@ class IndexReport(BaseModel):
     pruned: int = 0
 
 
+INDEX_JOB_KEY = "index_job"
+
+IndexJobStatus = Literal["running", "succeeded", "failed", "cancelled", "interrupted"]
+
+_ACTIVE_RUNS: set[str] = set()
+_ACTIVE_LOCK = threading.Lock()
+
+
+class IndexJob(BaseModel):
+    """The persisted state of the last indexing job of a database.
+
+    One record lives under :data:`INDEX_JOB_KEY` in ``index_state``. ``run_id``
+    names the process run that owns a ``running`` record, so a later writer can
+    tell a live job from one a crash left behind. ``status`` is internal: the
+    MCP ``report`` tool exposes it under ``indexing.last_job`` and keeps its own
+    ``idle`` / ``running`` / ``failed`` state unchanged.
+    """
+
+    version: int = 1
+    run_id: str = ""
+    status: IndexJobStatus = "running"
+    folder: str = ""
+    recursive: bool = False
+    started_at: str = ""
+    updated_at: str = ""
+    files_done: int = 0
+    files_total: int = 0
+    chunks: int = 0
+    embedded: int = 0
+    reused: int = 0
+    written: int = 0
+    pruned: int = 0
+    error: str | None = None
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+
+
+def read_index_job(store: VectorStore) -> IndexJob | None:
+    """The persisted job record, or ``None`` when the database has none.
+
+    A record that does not parse comes back as an ``interrupted`` job carrying
+    the parse error, so a caller can show it without failing.
+    """
+    raw = store.read_state(INDEX_JOB_KEY)
+    if not raw:
+        return None
+    try:
+        return IndexJob.model_validate_json(raw)
+    except ValidationError as error:
+        return IndexJob(
+            status="interrupted",
+            updated_at=_now(),
+            error=f"unreadable index job record: {error}",
+        )
+
+
+def write_index_job(store: VectorStore, job: IndexJob) -> None:
+    """Persist ``job`` as the last indexing job of the database."""
+    store.write_state(INDEX_JOB_KEY, job.model_dump_json())
+
+
+def settle_index_job(store: VectorStore) -> IndexJob | None:
+    """Mark a ``running`` record ``interrupted`` when its run is gone.
+
+    The check is safe under DuckDB's single-writer lock: a process that can
+    open the database for writing is the only writer, and any other run that
+    left a ``running`` record is dead. A run of this process stays untouched.
+    """
+    job = read_index_job(store)
+    if job is None or job.status != "running":
+        return job
+    with _ACTIVE_LOCK:
+        active = job.run_id in _ACTIVE_RUNS
+    if active:
+        return job
+    job = job.model_copy(
+        update={
+            "status": "interrupted",
+            "updated_at": _now(),
+            "error": job.error or "the process that ran this job is gone",
+        }
+    )
+    write_index_job(store, job)
+    return job
+
+
 def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
     """Whether the file of ``source`` is at or under one of the ``skipped`` paths."""
     if not skipped:
@@ -80,7 +171,7 @@ def index_folder(
     recursive: bool = False,
     exclude: Iterable[str | Path] = (),
     batch_size: int | None = None,
-    progress: Callable[[IndexProgress], None] | None = None,
+    progress: Callable[[IndexProgress], bool | None] | None = None,
 ) -> IndexReport:
     """Index every file ``chunker`` handles under ``folder`` into ``store``.
 
@@ -102,7 +193,15 @@ def index_folder(
     a finished batch before the run ends. The keyword index is rebuilt once,
     at the end; a keyword search during the run repairs it first. ``progress``
     receives the counts of the run when it starts, with the number of files to
-    index, then after each batch.
+    index, then after each batch. Returning ``False`` from ``progress`` asks
+    the run to stop at the next batch boundary; the index keeps the batches
+    already written and returns a report with status ``cancelled``.
+
+    The run is recorded under :data:`INDEX_JOB_KEY` in ``index_state``:
+    ``running`` at the start, then ``succeeded``, ``failed``, ``cancelled``, or
+    ``interrupted`` when a later writer finds a ``running`` record whose run is
+    gone. The record is the only write of an otherwise unchanged re-index, so
+    the chunks and the keyword index stay untouched.
     """
     chunker = chunker or resolve_chunker("composite")
     folder = Path(folder)
@@ -115,8 +214,53 @@ def index_folder(
     written: list[Chunk] = []
     pending: list[Chunk] = []
     done: set[str] = set()
+    settle_index_job(store)
+    job = IndexJob(
+        run_id=uuid.uuid4().hex,
+        status="running",
+        folder=str(folder),
+        recursive=recursive,
+        started_at=_now(),
+        updated_at=_now(),
+        files_total=status.files_total,
+    )
+    with _ACTIVE_LOCK:
+        _ACTIVE_RUNS.add(job.run_id)
+    write_index_job(store, job)
+    cancelled = False
 
-    def flush() -> None:
+    def sync_job(files_done: int | None = None) -> None:
+        nonlocal job
+        job = job.model_copy(
+            update={
+                "updated_at": _now(),
+                "files_done": status.files_done if files_done is None else files_done,
+                "files_total": max(status.files_total, status.files_done),
+                "chunks": report.chunks,
+                "embedded": report.embedded,
+                "reused": report.reused,
+                "written": report.written,
+                "pruned": report.pruned,
+            }
+        )
+        write_index_job(store, job)
+
+    def finish(state: IndexJobStatus, error: str | None = None) -> None:
+        nonlocal job
+        sync_job(report.files or status.files_done)
+        job = job.model_copy(
+            update={"status": state, "error": error, "updated_at": _now()}
+        )
+        write_index_job(store, job)
+
+    def notify() -> bool:
+        nonlocal cancelled
+        sync_job()
+        if progress is not None and progress(status.model_copy()) is False:
+            cancelled = True
+        return not cancelled
+
+    def flush() -> bool:
         _write_batch(store, pending, scheme, stamp, report)
         written.extend(pending)
         done.update(chunk.source for chunk in pending)
@@ -125,43 +269,72 @@ def index_folder(
         status.chunks = report.chunks
         status.embedded = report.embedded
         status.reused = report.reused
-        if progress is not None:
-            progress(status.model_copy())
+        return notify()
 
-    if progress is not None:
-        progress(status.model_copy())
-    chunker.begin_indexing()
     try:
-        for chunk in chunker.chunk_folder(folder, recursive=recursive):
-            if _is_excluded(folder, chunk.source, skipped):
-                continue
-            if pending and len(pending) >= size and chunk.source != pending[-1].source:
+        if not notify():
+            finish("cancelled")
+            return report
+        chunker.begin_indexing()
+        try:
+            for chunk in chunker.chunk_folder(folder, recursive=recursive):
+                if _is_excluded(folder, chunk.source, skipped):
+                    continue
+                if (
+                    pending
+                    and len(pending) >= size
+                    and chunk.source != pending[-1].source
+                ):
+                    if not flush():
+                        break
+                if cancelled:
+                    break
+                pending.append(chunk)
+            if pending and not cancelled:
                 flush()
-            pending.append(chunk)
-        if pending:
-            flush()
-    finally:
-        chunker.end_indexing()
+        finally:
+            chunker.end_indexing()
 
-    report.files = getattr(chunker, "_files_seen", len(done))
-    graph = graph_rows(scheme, written) if scheme is not None else None
-    namespace = scheme.namespace if scheme is not None else ""
-    if not written:
-        report.pruned = _purge_all(store)
-    else:
-        current = {chunk.chunk_id for chunk in written}
-        rows = store._con.execute("SELECT chunk_id FROM chunks").fetchall()
-        stored = [row[0] for row in rows]
-        report.pruned = _delete_chunks(
-            store, [chunk_id for chunk_id in stored if chunk_id not in current]
-        )
-        if report.written or report.pruned or store.keyword_fields_changed():
-            store._rebuild_fts()
-    store.refresh_graph(graph, namespace)
-    if status.files_done != report.files and progress is not None:
-        status.files_done = report.files
-        progress(status.model_copy())
-    return report
+        if cancelled:
+            report.files = len(done)
+            finish("cancelled")
+            return report
+
+        report.files = getattr(chunker, "_files_seen", len(done))
+        graph = graph_rows(scheme, written) if scheme is not None else None
+        namespace = scheme.namespace if scheme is not None else ""
+        if not written:
+            report.pruned = _purge_all(store)
+        else:
+            current = {chunk.chunk_id for chunk in written}
+            rows = store._con.execute("SELECT chunk_id FROM chunks").fetchall()
+            stored = [row[0] for row in rows]
+            report.pruned = _delete_chunks(
+                store, [chunk_id for chunk_id in stored if chunk_id not in current]
+            )
+            if report.written or report.pruned or store.keyword_fields_changed():
+                store._rebuild_fts()
+        store.refresh_graph(graph, namespace)
+        if status.files_done != report.files and progress is not None:
+            status.files_done = report.files
+            progress(status.model_copy())
+        finish("succeeded")
+        return report
+    except KeyboardInterrupt:
+        try:
+            finish("cancelled", error="cancelled")
+        except Exception:  # pragma: no cover - the record must not mask the stop
+            logger.exception("Could not record the cancelled indexing job")
+        raise
+    except BaseException as error:
+        try:
+            finish("failed", error=f"{type(error).__name__}: {error}")
+        except Exception:  # pragma: no cover - the record must not mask the error
+            logger.exception("Could not record the failed indexing job")
+        raise
+    finally:
+        with _ACTIVE_LOCK:
+            _ACTIVE_RUNS.discard(job.run_id)
 
 
 def _count_files(chunker: Chunker, folder: Path, recursive: bool) -> int:

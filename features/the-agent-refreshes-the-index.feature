@@ -37,4 +37,4 @@ Feature: The agent refreshes the index
   Scenario: The index tool takes no path
     Given a folder of 2 documents
     When the server starts with --index
-    Then the index tool accepts no argument
+    Then the index tool accepts no path argument

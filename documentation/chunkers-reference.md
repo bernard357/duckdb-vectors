@@ -19,12 +19,13 @@ A chunker owns the folder walk, not just text splitting. The contract has three 
 - __Per-file handling__ — a chunker declares a `mimetypes` frozenset of the MIME types it claims (the markdown chunker claims `text/markdown`), and the base `handles(path)` matches a path's MIME type against it; a subclass may still override `handles` when MIME detection is ambiguous. `chunk_file(path)` reads one file and yields its chunks. `chunk(text, source)` stays available for direct text input.
 - __Lifecycle hooks__ — three begin/end pairs with no-op defaults fire in a strict nesting order: `begin_indexing` / `end_indexing` wrap a whole run, `begin_folder` / `end_folder` wrap each directory, and `begin_file` / `end_file` wrap each handled file. `end_indexing` always runs, even if indexing raises.
 
-Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` declaration and `chunk_file`; the base provides MIME-based matching, the recursive walk, the relative-`source` assignment, and the no-op hooks. The `pdf` chunker is the second consumer: it claims `application/pdf`, loads a local OCR engine once in `begin_indexing`, and emits one chunk per page from `chunk_file` (see [PDF ingestion](#pdf-ingestion)).
+Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` declaration and `chunk_file`; the base provides MIME-based matching, the recursive walk, the relative-`source` assignment, and the no-op hooks. The `pdf` and `text` chunkers are the other consumers: `pdf` claims `application/pdf`, loads a local OCR engine once in `begin_indexing`, and emits one chunk per page from `chunk_file` (see [PDF ingestion](#pdf-ingestion)); `text` claims the text-family types and keeps structural blocks together (see [Text ingestion](#text-ingestion)).
 
 | Chunker | MIME type(s) | Use for |
 | --- | --- | --- |
 | MarkdownChunker | `text/markdown` | heading-scoped sections with word-window splitting |
 | PdfChunker | `application/pdf` | per-page text with local OCR for scanned pages |
+| TextChunker | `text/plain`, `text/csv` | structural blocks with word-window splitting |
 | CompositeChunker | dispatches by MIME type | default; dispatches a mixed folder to the matching chunker per file in one pass |
 
 The markdown chunker opens one section per heading of level 1 to `max_depth` (3 by default), and its `section_path` is the chain of heading slugs. The text under a deeper heading is appended to the nearest enclosing section, in page order, after a line with that heading's text, so a `####` or `#####` part is indexed and searched with its parent. A page whose first heading is deeper than `max_depth` starts a section at that heading.
@@ -52,7 +53,7 @@ The options `footnotes` and `note_words` were removed. A chunker spec or a manif
 
 ## Indexing a mixed folder in one pass
 
-A real folder often mixes formats — some `.md`, some `.pdf`. The composite chunker is the default indexing path, so `index_folder` handles a mixed folder in a single pass with no selector: it dispatches each file to the first registered chunker that claims its MIME type, so markdown files go to the markdown chunker and PDFs go to the PDF chunker, with ids byte-identical to what each chunker would produce on its own.
+A real folder often mixes formats — some `.md`, some `.pdf`, some `.txt`. The composite chunker is the default indexing path, so `index_folder` handles a mixed folder in a single pass with no selector: it dispatches each file to the first registered chunker that claims its MIME type, so markdown files go to the markdown chunker, PDFs go to the PDF chunker, and plain text files go to the text chunker, with ids byte-identical to what each chunker would produce on its own.
 
 ```python
 from duckdb_vectors import VectorStore, index_folder
@@ -62,6 +63,23 @@ report = index_folder(store, "documents", recursive=True)
 ```
 
 The composite builds its members from every other registered chunker, so coverage grows with the registry. There are two ways to extend format coverage: open a __PR against an existing chunker__ (for example to teach the PDF chunker a new OCR path), or __register a new chunker__ with `register_chunker` for a format no chunker claims yet. A newly registered chunker is picked up by the composite automatically — no extra wiring.
+
+## Text ingestion
+
+The `text` chunker reads `text/plain` and `text/csv` files as UTF-8, replacing undecodable bytes instead of failing. It keeps blank-line-separated blocks together, never splits a fenced code block on its inner blank lines, and merges a heading with the block that follows it when the pair fits. A block longer than `target_words` is cut into overlapping word windows, as the Markdown and PDF chunkers do.
+
+```python
+from duckdb_vectors.chunkers.registry import resolve_chunker
+
+chunker = resolve_chunker("text:target_words=200,overlap_words=20")
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `target_words` | 300 | Soft upper bound of a chunk, in words. |
+| `overlap_words` | 40 | Words shared by two consecutive windows of a long block. |
+
+The chunker claims two MIME types only. HTML waits for a parser, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them), so a `.html` or `.json` file is still not indexed by the composite default.
 
 ## PDF ingestion
 

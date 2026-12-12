@@ -122,6 +122,14 @@ for hit in store.query("how do retries work?", top_k=5):
 hits = store.query("refund window", filter={"kind": "faq"})
 ```
 
+To paste the hits into a prompt with citation markers, format them with `format_context`:
+
+```python
+from duckdb_vectors import format_context
+
+print(format_context(store.query("how do retries work?", top_k=5)))
+```
+
 To scope the search or rank by your own rule, inject a `SELECT`: the [ranking SQL reference](ranking-sql-reference) lists the tokens and gives two examples.
 
 For a quick check from the shell, the `search` verb runs the same hybrid query and prints the ranked hits:

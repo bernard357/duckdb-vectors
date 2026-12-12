@@ -39,9 +39,10 @@ from pydantic import BaseModel, Field
 
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
+from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
-from duckdb_vectors.indexer import IndexProgress, index_folder
+from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.statements import available, connect_locked, is_name
 from duckdb_vectors.store import VectorStore
@@ -181,6 +182,7 @@ class _IndexingJob:
         self._chunker = chunker
         self._exclude = tuple(exclude)
         self._lock = threading.Lock()
+        self._cancel = threading.Event()
         self._state = IndexingState()
 
     def snapshot(self) -> IndexingState:
@@ -220,11 +222,18 @@ class _IndexingJob:
 
     def _begin(self, folder: str) -> None:
         """Mark the job running on ``folder``; the caller holds the lock."""
+        self._cancel.clear()
         self._state = IndexingState(state="running", folder=folder, started_at=_now())
 
-    def _progress(self, progress: IndexProgress) -> None:
+    def cancel(self) -> None:
+        """Ask the running job to stop at its next batch boundary."""
+        self._cancel.set()
+
+    def _progress(self, progress: IndexProgress) -> bool:
         with self._lock:
             self._state = self._state.model_copy(update=progress.model_dump())
+            cancelled = self._cancel.is_set()
+        return not cancelled
 
     def _run(self, folder: str, recursive: bool, raise_errors: bool) -> None:
         try:
@@ -338,8 +347,10 @@ def build_server(
 
     @server.tool()
     def search(
-        query: str, top_k: int = resolved.top_k
-    ) -> Annotated[CallToolResult, list[dict]]:
+        query: str,
+        top_k: int = resolved.top_k,
+        format: Literal["json", "context"] = "json",
+    ) -> Annotated[CallToolResult, list[dict] | str]:
         """Search the knowledge base for passages relevant to a query.
 
         Runs hybrid retrieval over a local document index — semantic (vector)
@@ -356,9 +367,13 @@ def build_server(
                 identifiers both work.
             top_k: The maximum number of chunks to return, best first
                 (default 20, the server's ``top_k`` setting).
+            format: ``"json"`` (the default) returns one JSON object per hit.
+                ``"context"`` returns one numbered text block, ready to paste
+                into a prompt, with each passage's id, file, title, text and a
+                citation instruction.
 
-        Returns a JSON array of the top-ranked chunks, best first. Each element
-        is an object with these fields:
+        Returns the top-ranked chunks, best first. In the default JSON form,
+        it is an array of objects with these fields:
 
         - ``chunk_id`` (str): stable identifier of the chunk, derived from its
           source and position at index time. Re-indexing the same position
@@ -410,16 +425,22 @@ def build_server(
             }
             for result in results
         ]
-        content: list[ContentBlock] = [
-            TextContent(
-                type="text",
-                text=pydantic_core.to_json(hit, fallback=str, indent=2).decode(),
-            )
-            for hit in hits
-        ]
+        if format == "context":
+            block = format_context(results)
+            content: list[ContentBlock] = [TextContent(type="text", text=block)]
+            structured: dict = {"result": block}
+        else:
+            content = [
+                TextContent(
+                    type="text",
+                    text=pydantic_core.to_json(hit, fallback=str, indent=2).decode(),
+                )
+                for hit in hits
+            ]
+            structured = {"result": hits}
         if building:
             content.append(TextContent(type="text", text=_BUILDING_NOTICE))
-        answer = CallToolResult(content=content, structured_content={"result": hits})
+        answer = CallToolResult(content=content, structured_content=structured)
         if building:
             answer.meta = {"indexing": "running"}
         return answer
@@ -461,10 +482,15 @@ def build_server(
           stopped on an error (see ``error``), and ``idle`` otherwise. It also
           gives ``folder``, ``files_done`` out of ``files_total``, ``chunks``,
           ``embedded`` and ``reused`` counts, and ``started_at`` and
-          ``ended_at`` in ISO 8601.
+          ``ended_at`` in ISO 8601. ``last_job`` is the persisted record of the
+          last run, or null: it survives a restart and carries ``status``
+          (``running``, ``succeeded``, ``failed``, ``cancelled`` or
+          ``interrupted``), the same counters plus ``written`` and ``pruned``,
+          and ``error``.
         """
         store = VectorStore(settings=resolved, embedder=shared.for_store())
         try:
+            last_job = settle_index_job(store)
             chunks = store.list_vectors()
             sources = sorted({chunk.source for chunk in chunks if chunk.source})
             row = store._con.execute(
@@ -473,6 +499,8 @@ def build_server(
                 "(SELECT count(DISTINCT subject) FROM kb_subjects)"
             ).fetchone()
             documents, topics, subjects = row if row else (0, 0, 0)
+            indexing = job.snapshot().model_dump()
+            indexing["last_job"] = last_job.model_dump() if last_job else None
             return {
                 "db_path": store.settings.db_path,
                 "backend": store.settings.backend,
@@ -482,7 +510,7 @@ def build_server(
                 "topics": topics,
                 "subjects": subjects,
                 "sources": sources,
-                "indexing": job.snapshot().model_dump(),
+                "indexing": indexing,
             }
         finally:
             store.close()
@@ -622,15 +650,15 @@ def build_server(
         configured = folder
 
         @server.tool()
-        def index() -> dict:
+        def index(cancel: bool = False) -> dict:
             """Refresh the index from the folder of documents the server serves.
 
             Call it when the user says documents were added to the folder or
-            changed, so that ``search`` finds the new content. It takes no
-            argument: it re-indexes only the folder the server was started
-            with. Indexing is incremental, so only new or changed files are
-            embedded, and files that disappeared leave the index. It never
-            changes the documents themselves.
+            changed, so that ``search`` finds the new content. It re-indexes
+            only the folder the server was started with. Indexing is
+            incremental, so only new or changed files are embedded, and files
+            that disappeared leave the index. It never changes the documents
+            themselves.
 
             It returns at once, while the job runs in the background. The
             result is the ``indexing`` object of ``report``: the job it
@@ -638,7 +666,17 @@ def build_server(
             at a time. Call ``report`` until ``indexing.state`` is ``idle``
             (done) or ``failed`` (see ``error``); while it is ``running``,
             searches return what is indexed so far.
+
+            Args:
+                cancel: Ask the running job to stop at its next batch
+                    boundary. The batches already written stay in the index,
+                    and a later ``index`` resumes cheaply through etag reuse.
+                    The final status of the run is in
+                    ``report().indexing.last_job.status``.
             """
+            if cancel:
+                job.cancel()
+                return job.snapshot().model_dump()
             return job.start(configured, recursive).model_dump()
 
     if index_folder is not None:

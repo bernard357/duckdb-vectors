@@ -170,10 +170,11 @@ def lists_only(context, names):
     assert _tool_names(context) == set(re.findall(r'"([^"]+)"', names))
 
 
-@then("the index tool accepts no argument")
-def no_argument(context):
+@then("the index tool accepts no path argument")
+def no_path_argument(context):
     tools = {tool.name: tool for tool in asyncio.run(context["server"].list_tools())}
-    assert not tools["index"].input_schema.get("properties")
+    properties = tools["index"].input_schema.get("properties", {})
+    assert "path" not in properties and "folder" not in properties
     result = _call(context, "index", {"folder": "/etc"})
     assert result.is_error is False
     assert json.loads(result.content[0].text)["folder"] == str(context["docs"])

@@ -113,6 +113,23 @@ def test_search_tool_respects_top_k(indexed_db):
     assert len(result.structured_content["result"]) == 1
 
 
+def test_search_tool_can_return_a_context_block(indexed_db):
+    server = _server(indexed_db)
+    result = asyncio.run(
+        server.call_tool(
+            "search",
+            {"query": "analytical database", "top_k": 2, "format": "context"},
+        )
+    )
+    assert result.is_error is False
+    block = result.content[0].text
+    assert block.startswith("# Context")
+    assert "1. id: db" in block
+    assert "title: DuckDB" in block
+    assert "# Objective" in block
+    assert result.structured_content == {"result": block}
+
+
 def test_report_tool_describes_index(indexed_db):
     server = _server(indexed_db)
     result = asyncio.run(server.call_tool("report", {}))
@@ -626,3 +643,53 @@ def test_report_counts_documents_topics_and_subjects(topics_server):
 def test_the_instructions_point_to_schema_and_sql(topics_server):
     assert "`schema`" in topics_server.instructions
     assert "`sql`" in topics_server.instructions
+
+
+def test_report_shows_the_persisted_job_after_a_restart(tmp_path):
+    docs = _three_docs(tmp_path)
+    db = str(tmp_path / "persisted.duckdb")
+    first = build_server(
+        Settings(db_path=db, backend="hashing"),
+        index_folder=str(docs),
+        foreground=True,
+    )
+    assert _report(first)["indexing"]["last_job"]["status"] == "succeeded"
+
+    second = build_server(Settings(db_path=db, backend="hashing"))
+    indexing = _report(second)["indexing"]
+    assert indexing["state"] == "idle"
+    assert indexing["last_job"]["status"] == "succeeded"
+    assert indexing["last_job"]["files_done"] == 3
+
+
+def test_report_settles_a_stale_running_job(tmp_path):
+    from duckdb_vectors.indexer import IndexJob, write_index_job
+
+    db = str(tmp_path / "stale.duckdb")
+    store = VectorStore(db_path=db, backend="hashing")
+    try:
+        write_index_job(
+            store,
+            IndexJob(run_id="gone", folder="old", started_at="x", updated_at="x"),
+        )
+    finally:
+        store.close()
+
+    indexing = _report(_server(db))["indexing"]
+    assert indexing["last_job"]["status"] == "interrupted"
+    assert "gone" in indexing["last_job"]["error"]
+
+
+def test_index_can_cancel_a_background_job(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        _wait_for(server, lambda item: item["files_done"] >= 1)
+        result = asyncio.run(server.call_tool("index", {"cancel": True}))
+        assert json.loads(result.content[0].text)["state"] == "running"
+    finally:
+        embedder.release.set()
+
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "idle"
+    assert indexing["last_job"]["status"] == "cancelled"

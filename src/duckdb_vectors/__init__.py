@@ -10,6 +10,7 @@ from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
 from duckdb_vectors.config import Settings
+from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import register_embedder, resolve_embedder
 from duckdb_vectors.etag import compute_etag
@@ -32,6 +33,7 @@ __all__ = [
     "VectorStore",
     "build_server",
     "compute_etag",
+    "format_context",
     "index_folder",
     "register_chunker",
     "register_embedder",

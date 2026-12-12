@@ -77,6 +77,12 @@ def _pdf_factory(variant: str | None) -> Chunker:
     return PdfChunker.from_variant(variant)
 
 
+def _text_factory(variant: str | None) -> Chunker:
+    from duckdb_vectors.chunkers.text import TextChunker
+
+    return TextChunker.from_variant(variant)
+
+
 def _composite_factory(variant: str | None) -> Chunker:
     """Build a composite over every other real format chunker.
 
@@ -104,4 +110,9 @@ def _composite_factory(variant: str | None) -> Chunker:
 
 register_chunker("markdown", _markdown_factory)
 register_chunker("pdf", _pdf_factory, options=PdfChunker.options)
+register_chunker(
+    "text",
+    _text_factory,
+    options=frozenset({"target_words", "overlap_words"}),
+)
 register_chunker("composite", _composite_factory)

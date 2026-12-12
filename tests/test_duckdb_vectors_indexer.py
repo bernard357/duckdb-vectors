@@ -4,12 +4,20 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
-from duckdb_vectors.indexer import IndexProgress, index_folder
+from duckdb_vectors.indexer import (
+    IndexJob,
+    IndexProgress,
+    index_folder,
+    read_index_job,
+    settle_index_job,
+    write_index_job,
+)
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -137,14 +145,15 @@ def test_markdown_tree_indexing_is_stable(tmp_path):
 
     Locks the concrete chunk ids and sources the folder walk produces, then
     exercises re-index reuse, single-file re-embed, and prune so the refactor
-    cannot silently change indexing behavior.
+    cannot silently change indexing behavior. The text chunker claims
+    ``sub/notes.txt``, so it is part of the walk too.
     """
     docs = tmp_path / "docs"
     shutil.copytree(TREE, docs)
     store = _store(tmp_path)
 
     report = index_folder(store, docs, recursive=True)
-    assert report.files == 5
+    assert report.files == 6
     rows = _stored_rows(store)
     ids = [row[0] for row in rows]
     sources = [row[1] for row in rows]
@@ -152,6 +161,7 @@ def test_markdown_tree_indexing_is_stable(tmp_path):
         "aaa.md:0",
         "sub/deeper/leaf.md:0",
         "sub/nested.md:0",
+        "sub/notes.txt:0",
         "top.md:0",
         "zebra.md:0",
     ]
@@ -159,17 +169,18 @@ def test_markdown_tree_indexing_is_stable(tmp_path):
         "aaa.md",
         "sub/deeper/leaf.md",
         "sub/nested.md",
+        "sub/notes.txt",
         "top.md",
         "zebra.md",
     ]
     assert all(row[2] == 0 for row in rows)
-    assert report.chunks == 5
+    assert report.chunks == 6
     assert report.embedded == report.chunks
     assert report.reused == 0
 
     rerun = index_folder(store, docs, recursive=True)
-    assert rerun.files == 5
-    assert rerun.chunks == 5
+    assert rerun.files == 6
+    assert rerun.chunks == 6
     assert rerun.embedded == 0
     assert rerun.reused == rerun.chunks
     assert _stored_rows(store) == rows
@@ -183,7 +194,7 @@ def test_markdown_tree_indexing_is_stable(tmp_path):
 
     (docs / "sub" / "deeper" / "leaf.md").unlink()
     pruned = index_folder(store, docs, recursive=True)
-    assert pruned.files == 4
+    assert pruned.files == 5
     assert pruned.pruned >= 1
     remaining = {row[1] for row in _stored_rows(store)}
     assert "sub/deeper/leaf.md" not in remaining
@@ -605,3 +616,83 @@ def test_batched_indexing_prunes_and_reuses_like_one_batch(tmp_path):
         assert {chunk.source for chunk in store.list_vectors()} == {"a.md", "b.md"}
     finally:
         store.close()
+
+
+def test_a_run_persists_its_job_record(tmp_path):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    try:
+        report = index_folder(store, docs)
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert job is not None
+    assert job.version == 1
+    assert job.status == "succeeded"
+    assert job.folder == str(docs)
+    assert job.files_done == job.files_total == report.files
+    assert (job.chunks, job.embedded, job.reused) == (
+        report.chunks,
+        report.embedded,
+        report.reused,
+    )
+    assert job.error is None
+
+
+def test_a_cancelled_run_keeps_the_written_batches(tmp_path):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    try:
+        index_folder(store, docs)
+        before = store.count()
+        (docs / "d.md").write_text("# Delta\n\nZebra crossing.\n")
+        seen = []
+
+        def stop(progress):
+            seen.append(progress)
+            return False
+
+        report = index_folder(store, docs, progress=stop, batch_size=1)
+        job = read_index_job(store)
+        assert job.status == "cancelled"
+        assert report.files == 0
+        assert store.count() == before
+    finally:
+        store.close()
+    assert len(seen) == 1
+
+
+def test_a_stale_running_record_is_settled_to_interrupted(tmp_path):
+    store = _store(tmp_path)
+    try:
+        write_index_job(
+            store,
+            IndexJob(run_id="gone", folder="old", started_at="x", updated_at="x"),
+        )
+        job = settle_index_job(store)
+        assert job.status == "interrupted"
+        assert read_index_job(store).status == "interrupted"
+    finally:
+        store.close()
+
+
+def test_a_failed_run_is_recorded(tmp_path):
+    class Exploding:
+        def chunk_folder(self, folder, recursive=True):
+            raise RuntimeError("boom")
+
+        def begin_indexing(self):
+            pass
+
+        def end_indexing(self):
+            pass
+
+    store = _store(tmp_path)
+    try:
+        with pytest.raises(RuntimeError, match="boom"):
+            index_folder(store, tmp_path, chunker=Exploding())
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert job.status == "failed"
+    assert "RuntimeError: boom" in job.error

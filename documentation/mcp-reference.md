@@ -85,11 +85,14 @@ searches keep working on what was indexed.
 
 When documents are added to the folder or changed, the agent calls the `index`
 tool to bring the index up to date, with no CLI and no restart of the server.
-The tool takes no argument: it re-indexes only the folder the server was
+The tool takes no folder argument: it re-indexes only the folder the server was
 configured with, so an agent cannot index an arbitrary path of the machine.
-It returns at once with the `indexing` object described under `report`, and
-the agent calls `report` until `state` is `idle` again. A call while a job is
-running starts nothing: it returns the running job.
+It returns at once with the live fields of the `indexing` object described
+under `report`, and the agent calls `report` until `state` is `idle` again. A
+call while a job is running starts nothing: it returns the running job. Pass
+`cancel=true` to ask the running job to stop at its next batch boundary; the
+batches already written stay in the index, and a later call resumes cheaply
+through etag reuse.
 
 The tool is registered only when a folder is configured: `--index FOLDER`, or
 a manifest that names its `pages`. A search-only server keeps its four read-only tools.
@@ -110,7 +113,7 @@ client approves automatically and confirm each call.
 
 ## The shape of a `search` result
 
-`search` takes a `query` string and an optional `top_k` (default 20, the `top_k` setting of the server). It returns a JSON array of the top-ranked chunks, best first. Each element is an object with these fields:
+`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), and an optional `format` (`json` by default, or `context`). It returns a JSON array of the top-ranked chunks, best first. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -132,6 +135,17 @@ client approves automatically and confirm each call.
     "score": 0.0328
   }
 ]
+```
+
+With `format="context"`, the same hit becomes:
+
+```text
+# Context
+1. id: faq/billing.md:0 | file: faq/billing.md | title: Refund window
+Refunds are processed within 14 days of the request.
+
+# Objective
+When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), for example [(1)](citation#faq/billing.md:0 'faq/billing.md').
 ```
 
 While the server indexes a folder in the background, the array keeps this
@@ -169,6 +183,9 @@ The `indexing` object has these fields:
 | `started_at` | string or null | When the job started, in ISO 8601. |
 | `ended_at` | string or null | When the job ended, in ISO 8601; null while it runs. |
 | `error` | string or null | The error that stopped the job, when `state` is `failed`. |
+| `last_job` | object or null | The persisted record of the last indexing run, or null when the database has none. It survives a restart. |
+
+`last_job` is additive: `state`, `folder`, counters and timestamps keep their meaning for the running job. The record has `version`, `run_id`, `status`, `folder`, `recursive`, `started_at`, `updated_at`, `files_done`, `files_total`, `chunks`, `embedded`, `reused`, `written`, `pruned` and `error`. `status` is `running`, `succeeded`, `failed`, `cancelled` or `interrupted`; a `running` record left by a process that is gone is reported as `interrupted` the next time the database is opened for writing.
 
 ```json
 {
@@ -190,7 +207,8 @@ The `indexing` object has these fields:
     "reused": 0,
     "started_at": "2026-12-08T09:14:02+00:00",
     "ended_at": null,
-    "error": null
+    "error": null,
+    "last_job": null
   }
 }
 ```
@@ -282,9 +300,7 @@ indexing job writes, a `sql` call waits for the file, and the job waits for a
 
 ## The shape of an `index` result
 
-`index` takes no argument. It returns the `indexing` object of `report`, with
-`state` set to `running`: the job it started, or the job that was already
-running. Follow the job with `report`.
+`index` takes an optional `cancel` flag. It returns the live fields of the `indexing` object of `report`, with `state` set to `running` when it starts a job: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop and returns its current state; `report().indexing.last_job.status` gives the outcome once it has stopped. Follow the job with `report`.
 
 ## See also
 
