@@ -137,7 +137,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### generate-questions
 `duckdb-vectors generate-questions --local N|--contextual N|--footnote N` mines questions from the pages into the work folder. With `--file FILE`, the new questions are also appended to the questions file with their quotes, skipping a question already there.
 ### review-questions
-`duckdb-vectors review-questions --file FILE` fills what is missing in the questions file: a stale hash (matched on the question and quotes) recreates the evidence, a missing hash is computed without touching it, and missing quotes, agent grades, ids and splits are added. Existing values are never changed. Options: `--dev-share`, `--seed`, `--model`.
+`duckdb-vectors review-questions --file FILE` fills what is missing in the questions file: a stale hash (matched on the question and quotes) recreates the evidence, a missing hash is computed without touching it, and missing quotes, agent grades, ids and splits are added. Existing values are never changed. Options: `--dev-share`, `--seed`, `--stale`, `--model`.
 ### hash-questions
 `duckdb-vectors hash-questions --file FILE` recomputes only the hash of each question, after a cosmetic edit such as a typo fix, and prints the question it re-blessed. `--check` writes nothing and exits 1 on a stale hash.
 ### lint-questions

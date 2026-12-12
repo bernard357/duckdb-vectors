@@ -186,3 +186,26 @@ def test_review_refuses_without_a_judge_model(pages):
     assert result.exit_code == 2
     assert "annotation.model" in result.output or "generation model" in result.output
     assert path.read_text(encoding="utf-8") == before
+
+
+def test_review_stale_recreates_evidence_that_left_the_pages(pages):
+    from duckdb_vectors.evaluation.reference import content_hash
+
+    path = pages / ".questions-and-answers.yaml"
+    reference = load_reference_set(path)
+    first = reference.questions[0]
+    gone = "A sentence that is not in the page."
+    first.evidence[0].quote = gone
+    first.hash = content_hash(first.question, first.quotes)
+    dump_reference_set(reference, path)
+    kept = run(*manifest(pages), "review-questions", "--model", "fake")
+    assert kept.exit_code == 0, kept.output
+    assert gone in [
+        evidence.quote for evidence in load_reference_set(path).questions[0].evidence
+    ]
+    result = run(*manifest(pages), "review-questions", "--stale", "--model", "fake")
+    assert result.exit_code == 0, result.output
+    after = load_reference_set(path).questions[0]
+    assert after.evidence
+    assert gone not in [evidence.quote for evidence in after.evidence]
+    assert after.hash == content_hash(after.question, after.quotes)

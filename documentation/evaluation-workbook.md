@@ -63,7 +63,7 @@ evidence:
 | A question has at least one golden quote, graded 1 or more | A question without a golden passage cannot pass or fail |
 | `page` is optional | A file belongs to one knowledge base, so a quote can be searched everywhere |
 
-`hash` covers the normalized question and its sorted normalized quotes. A matching hash keeps the evidence; a mismatch makes `review-questions` recreate it. After a typo fix, `hash-questions` re-blesses the text and keeps the evidence. The `digest` identifies the whole set: a SHA-256 over the canonical questions (id, question, answer, split, page, quote and effective grade), independent of order, comments and `hash`.
+`hash` covers the normalized question and its sorted normalized quotes. A matching hash keeps the evidence; a mismatch makes `review-questions` recreate it. After a typo fix, `hash-questions` re-blesses the text and keeps the evidence. `review-questions --stale` also recreates the evidence whose quoted passage left the pages. The `digest` identifies the whole set: a SHA-256 over the canonical questions (id, question, answer, split, page, quote and effective grade), independent of order, comments and `hash`.
 
 ```shell
 $ duckdb-vectors generate-questions --file .questions-and-answers.yaml

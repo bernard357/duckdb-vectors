@@ -414,8 +414,12 @@ def _open_search(ctx: typer.Context, pages: Path):
 
 
 def _suggest(store, pages: Path, question, limit: int = 5) -> list:
-    """Quotes of the best passages for a question, as evidence without grades."""
-    from duckdb_vectors.evaluation.quotes import best_quote, page_body
+    """Quotes of the best passages for a question, as evidence without grades.
+
+    A quote that is not in the page text is dropped: a suggestion must be
+    grounded, or it would come back as a stale question.
+    """
+    from duckdb_vectors.evaluation.quotes import best_quote, normalize, page_body
     from duckdb_vectors.evaluation.reference import Evidence
 
     bodies: dict[str, str] = {}
@@ -424,9 +428,9 @@ def _suggest(store, pages: Path, question, limit: int = 5) -> list:
     for hit in store.query(question.question, top_k=limit):
         page = hit.chunk.source
         if page not in bodies:
-            bodies[page] = page_body(pages / page)
+            bodies[page] = normalize(page_body(pages / page))
         quote, _ = best_quote(hit.chunk.text, question.answer, bodies[page])
-        if quote and quote not in seen:
+        if quote and quote not in seen and normalize(quote) in bodies[page]:
             seen.add(quote)
             found.append(Evidence(page=page, quote=quote))
     return found
@@ -467,6 +471,14 @@ def review_questions(
     file: Path | None = FILE_OPTION,
     dev_share: float = typer.Option(0.3, "--dev-share", help="Share of pages in dev."),
     seed: int = typer.Option(0, "--seed", help="Seed of the split."),
+    drift: bool = typer.Option(
+        False,
+        "--stale",
+        help=(
+            "Drop the stale quotes, and recreate the evidence when no "
+            "golden quote is left."
+        ),
+    ),
     model: str | None = MODEL_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
@@ -475,6 +487,9 @@ def review_questions(
     A question whose hash no longer matches its text or quotes has its evidence
     recreated. A missing hash is computed without touching the evidence.
     Missing quotes, agent grades, ids and splits are added, never replaced.
+    With --stale, a quote that left the pages is dropped, and a question left
+    with no golden quote is recreated, so page drift does not leave dead
+    evidence behind.
     """
     from uuid import uuid4
 
@@ -485,6 +500,7 @@ def review_questions(
     with usage_errors():
         reference = r.load_reference_set(path)
     stale = []
+    repaired: list[str] = []
     for question in reference.questions:
         wanted = r.content_hash(question.question, question.quotes)
         if not question.hash:
@@ -493,6 +509,24 @@ def review_questions(
             stale.append(question)
             question.evidence = []
             question.hash = wanted
+    if drift:
+        from duckdb_vectors.evaluation.quotes import Pages
+
+        bodies = Pages(pages_of(ctx))
+        for question in reference.questions:
+            kept = [
+                evidence
+                for evidence in question.evidence
+                if evidence.grade() < r.GOLDEN_GRADE or bodies.has(evidence)
+            ]
+            if len(kept) == len(question.evidence):
+                continue
+            question.evidence = kept
+            if question.golden_quotes():
+                repaired.append(question.id)
+            else:
+                question.evidence = []
+                stale.append(question)
     directory = None
     store = None
     if stale or any(not question.evidence for question in reference.questions):
@@ -501,8 +535,8 @@ def review_questions(
         except Exception as error:  # no index or model: never guess
             if stale:
                 raise typer.BadParameter(
-                    f"{len(stale)} questions changed but no search index is "
-                    f"available ({error}); run hash-questions for a cosmetic edit"
+                    f"{len(stale)} questions need evidence but no search index "
+                    f"is available ({error}); run hash-questions for a cosmetic edit"
                 ) from error
             say(f"no search index ({error}); evidence left empty")
         if store is not None:
@@ -534,6 +568,7 @@ def review_questions(
         {
             "file": str(path),
             "regenerated": [question.id for question in stale],
+            "repaired": repaired,
             "judged": judged,
             **reference.summary(),
         },

@@ -17,17 +17,18 @@ duckdb-vectors generate-questions --file FILE [--manifest FILE]
 ## review-questions
 
 ```text
-duckdb-vectors review-questions --file FILE [--manifest FILE] [--dev-share 0.3] [--seed 0] [--model SPEC]
+duckdb-vectors review-questions --file FILE [--manifest FILE] [--dev-share 0.3] [--seed 0] [--stale] [--model SPEC]
 ```
 
 For each document, in this order:
 
 1. If `hash` is missing, compute it and keep the evidence.
 2. If `hash` differs, drop the evidence, recompute the hash and recreate the evidence.
-3. If the evidence list is empty, suggest quotes from the knowledge base.
-4. For each evidence without an `agent` grade, grade it.
-5. If `id` is missing, generate and write it.
-6. If `split` is missing, assign it from the first evidence page or the id.
+3. With `--stale`, if a golden quote is no longer in the pages, drop the evidence, recreate it and refresh the hash.
+4. If the evidence list is empty, suggest quotes from the knowledge base.
+5. For each evidence without an `agent` grade, grade it.
+6. If `id` is missing, generate and write it.
+7. If `split` is missing, assign it from the first evidence page or the id.
 
 Existing values are never changed. Without a model, it fills the hash, id and split but does not drop evidence it cannot recreate; it reports the stale hashes and exits 2. A second run writes the same bytes. Exit 0 on success.
 

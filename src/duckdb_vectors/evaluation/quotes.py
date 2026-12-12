@@ -65,35 +65,47 @@ def _pages(folder: Path) -> list[Path]:
     )
 
 
+class Pages:
+    """The page bodies of a knowledge base, normalized and cached."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = Path(folder)
+        self._bodies: dict[str, str | None] = {}
+        self._everywhere: list[str] | None = None
+
+    def body(self, page: str) -> str | None:
+        if page not in self._bodies:
+            path = self.folder / page
+            self._bodies[page] = normalize(page_body(path)) if path.is_file() else None
+        return self._bodies[page]
+
+    def anywhere(self, quote: str) -> bool:
+        if self._everywhere is None:
+            self._everywhere = [
+                normalize(page_body(path)) for path in _pages(self.folder)
+            ]
+        return any(quote in text for text in self._everywhere)
+
+    def has(self, evidence) -> bool:
+        """Whether the quote of ``evidence`` is still in the pages."""
+        wanted = normalize(evidence.quote)
+        if evidence.page:
+            text = self.body(evidence.page)
+            return text is not None and wanted in text
+        return self.anywhere(wanted)
+
+
 def stale_questions(reference: "ReferenceSet", folder: Path) -> dict[str, list[str]]:
-    """The valid questions with a golden quote missing from the pages under
+    """The questions with a golden quote missing from the pages under
     ``folder``, each with its missing ``page: quote`` lines."""
-    bodies: dict[str, str | None] = {}
-    everywhere: list[str] | None = None
-
-    def body(page: str) -> str | None:
-        if page not in bodies:
-            path = Path(folder) / page
-            bodies[page] = normalize(page_body(path)) if path.is_file() else None
-        return bodies[page]
-
-    def anywhere(quote: str) -> bool:
-        nonlocal everywhere
-        if everywhere is None:
-            everywhere = [normalize(page_body(path)) for path in _pages(folder)]
-        return any(quote in text for text in everywhere)
-
+    pages = Pages(folder)
     stale: dict[str, list[str]] = {}
     for question in reference.questions:
-        missing = []
-        for evidence in question.golden_quotes():
-            wanted = normalize(evidence.quote)
-            if evidence.page:
-                text = body(evidence.page)
-                if text is None or wanted not in text:
-                    missing.append(f"{evidence.page}: {evidence.quote}")
-            elif not anywhere(wanted):
-                missing.append(evidence.quote)
+        missing = [
+            f"{evidence.page}: {evidence.quote}" if evidence.page else evidence.quote
+            for evidence in question.golden_quotes()
+            if not pages.has(evidence)
+        ]
         if missing:
             stale[question.id or question.question] = missing
     return stale
