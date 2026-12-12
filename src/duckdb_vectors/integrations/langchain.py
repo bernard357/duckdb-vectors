@@ -6,7 +6,7 @@ embedding; the LangChain ``Embeddings`` accepted by ``from_texts`` is kept
 for interface compatibility and is not used.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 from uuid import uuid4
 
@@ -14,24 +14,31 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.vectorstores import VectorStore as LangChainVectorStore
 
-from duckdb_vectors.models import SearchResult
+from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.store import VectorStore
 
 
-def _document(result: SearchResult) -> Document:
-    """Map one duckdb-vectors hit to a LangChain document."""
-    chunk = result.chunk
-    metadata: dict[str, Any] = {
+def _metadata(chunk: Chunk) -> dict[str, Any]:
+    """Map the stored fields of a chunk to document metadata."""
+    return {
         **chunk.metadata,
         "chunk_id": chunk.chunk_id,
         "source": chunk.source,
         "title": chunk.title,
         "position": chunk.position,
+    }
+
+
+def _document(result: SearchResult) -> Document:
+    """Map one duckdb-vectors hit to a LangChain document."""
+    metadata = _metadata(result.chunk) | {
         "vector_rank": result.vector_rank,
         "text_rank": result.text_rank,
         "score": result.score,
     }
-    return Document(page_content=chunk.text, metadata=metadata)
+    return Document(
+        id=result.chunk.chunk_id, page_content=result.chunk.text, metadata=metadata
+    )
 
 
 class DuckDBVectorsStore(LangChainVectorStore):
@@ -77,6 +84,26 @@ class DuckDBVectorsStore(LangChainVectorStore):
         """Return the top-k documents with their fused score, best first."""
         results = self._store.query(query, top_k=k, filter=kwargs.get("filter"))
         return [(_document(result), result.score) for result in results]
+
+    def similarity_search_by_vector(
+        self, embedding: list[float], k: int = 4, **kwargs: Any
+    ) -> list[Document]:
+        """Return the top-k documents for a query embedding."""
+        results = self._store.query_vectors(
+            embedding, top_k=k, filter=kwargs.get("filter")
+        )
+        return [_document(result) for result in results]
+
+    def get_by_ids(self, ids: Sequence[str], /) -> list[Document]:
+        """Return the documents stored under ``ids``, in the order given."""
+        return [
+            Document(
+                id=chunk.chunk_id,
+                page_content=chunk.text,
+                metadata=_metadata(chunk),
+            )
+            for chunk in self._store.get_vectors(list(ids))
+        ]
 
     def delete(self, ids: list[str] | None = None, **kwargs: Any) -> None:
         """Delete documents by id."""

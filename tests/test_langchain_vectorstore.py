@@ -67,3 +67,17 @@ def test_from_texts_uses_an_explicit_store(store):
     adapter = DuckDBVectorsStore.from_texts(["alpha text"], store=store)
     assert isinstance(adapter, DuckDBVectorsStore)
     assert store.count() == 1
+
+
+def test_similarity_search_by_vector_returns_documents(adapter, store):
+    adapter.add_texts(["alpha text", "beta text"], ids=["a", "b"])
+    embedding = store.embedder.embed(["beta text"])[0]
+    documents = adapter.similarity_search_by_vector(embedding, k=1)
+    assert documents[0].id == "b"
+
+
+def test_get_by_ids_returns_documents(adapter):
+    adapter.add_texts(["alpha text"], ids=["a"], metadatas=[{"kind": "kept"}])
+    documents = adapter.get_by_ids(["a"])
+    assert documents[0].id == "a"
+    assert documents[0].metadata["kind"] == "kept"

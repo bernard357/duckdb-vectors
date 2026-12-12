@@ -129,6 +129,37 @@ tools = await client.get_tools()
 
 <!--@include: ./_include-db-path.md-->
 
+## The VectorStore adapter
+
+When the rest of your pipeline already speaks LangChain, use the adapter
+instead of a bare tool. Install the extra and wrap the store:
+
+```shell
+$ pip install "duckdb-vectors[langchain]"
+```
+
+```python
+from duckdb_vectors import VectorStore
+from duckdb_vectors.integrations.langchain import DuckDBVectorsStore
+
+store = VectorStore(db_path="vectors.duckdb")
+vectorstore = DuckDBVectorsStore(store=store)
+
+vectorstore.add_texts(["the agent searches its own documents"], ids=["a"])
+documents = vectorstore.similarity_search("documents", k=3)
+```
+
+`DuckDBVectorsStore` is a `langchain_core` `VectorStore`: `add_texts`,
+`similarity_search`, `similarity_search_with_score`,
+`similarity_search_by_vector`, `get_by_ids` and `delete` delegate to the
+DuckDB store, and `filter=` reaches the hybrid query. The store owns
+embedding, so the LangChain `Embeddings` accepted by `from_texts` is ignored:
+configure the embedder on the `VectorStore` (see the
+[embedders reference](embedders-reference.md)).
+
+Close the store when the pipeline ends: `store.close()` releases the file
+lock and rebuilds the keyword index.
+
 ## Next steps
 
 - The [LangGraph guide](langgraph-guide.md) turns the same `store.query` call
