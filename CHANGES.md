@@ -10,6 +10,34 @@
 
 ### Removed
 
+## v261212
+
+The Windows MSI installs to a folder without the name of the author, and the
+check on an offline EC2 instance now ends with an agent that answers from the
+documents.
+
+### Added
+
+- the EC2 check runs the Pi coding agent on Bedrock against the installed MCP
+  server; `PI_ONLY=1` checks Pi without an MSI (#118)
+
+### Changed
+
+- the Windows MSI installs to `%LOCALAPPDATA%\Programs\duckdb-vectors`; after an
+  upgrade, correct the old path, `Programs\Bernard Paques\duckdb-vectors`, in
+  the configuration of MCP clients (#118)
+
+### Fixed
+
+- the EC2 check restarts the instance once, judges search on its top 3, and
+  shows the health of an instance that misses Systems Manager (#118)
+
+### Metrics
+
+- test coverage: 93% (1350 tests)
+- python: 28297 lines (189 files)
+- markdown: 7288 lines (199 files)
+
 ## v261211.210249
 
 The offline Windows MSI indexes with no internet access, and a check on an EC2
