@@ -112,7 +112,10 @@ A line for an awesome-list:
 | MCP manifest | [server.json](https://github.com/bernard357/duckdb-vectors/blob/main/server.json) |
 
 ## Live listings
-The package is listed on [PyPI](https://pypi.org/project/duckdb-vectors/). This page lists only venues where the entry is live.
+This page lists only venues where the entry is live.
+
+- [PyPI](https://pypi.org/project/duckdb-vectors/): the published package.
+- [Glama](https://glama.ai/mcp/servers/bernard357/duckdb-vectors): the MCP server directory.
 
 ## Tell us
 Did you mention `duckdb-vectors` somewhere, or do you know a venue where it belongs? [Open an issue](https://github.com/bernard357/duckdb-vectors/issues) or a pull request, and we will add it here.
