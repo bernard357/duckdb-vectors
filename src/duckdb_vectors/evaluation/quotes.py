@@ -1,22 +1,24 @@
 """Quoted evidence: which chunks hold a quote, and which questions can be scored.
 
-A version 2 reference set, ``.questions-and-answers.yaml`` at the root of the
-pages, names each relevant passage by its page and a quote of its text rather
-than by a chunk id, so the same questions score any chunking of the pages.
+A question file, ``.questions-and-answers.yaml`` at the root of the pages,
+names each relevant passage by a quote of its text, and optionally by its page,
+so the same questions score any chunking of the pages.
 
 Before scoring, :func:`resolve` turns every golden quote into the group of the
-chunks of its page that match it, and the metrics score those groups as they
-score ``alternatives``: a passage is found when any chunk of its group is
-retrieved. A chunk matches a quote when, after case folding and whitespace
-collapsing, it contains the whole quote, or it is shorter than the quote and
-lies wholly inside it. Matching reads ``Chunk.text``, the text cut from the
-page, never the tags or context that a projection adds at indexing time.
+chunks that match it, and the metrics score those groups as they score
+``alternatives``: a passage is found when any chunk of its group is retrieved.
+A chunk matches a quote when, after case folding and whitespace collapsing, it
+contains the whole quote, or it is shorter than the quote and lies wholly
+inside it. Matching reads ``Chunk.text``, the text cut from the page, never the
+tags or context that a projection adds at indexing time.
 
 A question is *stale* when a golden quote is no longer in the body of its page,
-or the page is gone; it is *unreachable* under a chunking when a golden quote
-matches no chunk. Both are left out of the score and reported.
+or anywhere in the knowledge base when the page is not given; it is
+*unreachable* under a chunking when a golden quote matches no chunk. Both are
+left out of the score and reported.
 """
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,6 +29,9 @@ if TYPE_CHECKING:
     from duckdb_vectors.evaluation.reference import ReferenceSet
 
 FILE_NAME = ".questions-and-answers.yaml"
+EFFECTIVE = "effective"
+_END = re.compile(r"(?<=[.!?…])[ \t]+|\n+")
+_WORD = re.compile(r"\w{3,}", re.UNICODE)
 
 
 def normalize(text: str) -> str:
@@ -50,10 +55,21 @@ def page_body(path: Path) -> str:
     return body
 
 
+def _pages(folder: Path) -> list[Path]:
+    root = Path(folder)
+    return sorted(
+        path
+        for path in root.rglob("*.md")
+        if path.is_file()
+        and not any(part.startswith(".") for part in path.relative_to(root).parts)
+    )
+
+
 def stale_questions(reference: "ReferenceSet", folder: Path) -> dict[str, list[str]]:
-    """The valid questions with a golden quote missing from its page under
+    """The valid questions with a golden quote missing from the pages under
     ``folder``, each with its missing ``page: quote`` lines."""
     bodies: dict[str, str | None] = {}
+    everywhere: list[str] | None = None
 
     def body(page: str) -> str | None:
         if page not in bodies:
@@ -61,54 +77,62 @@ def stale_questions(reference: "ReferenceSet", folder: Path) -> dict[str, list[s
             bodies[page] = normalize(page_body(path)) if path.is_file() else None
         return bodies[page]
 
+    def anywhere(quote: str) -> bool:
+        nonlocal everywhere
+        if everywhere is None:
+            everywhere = [normalize(page_body(path)) for path in _pages(folder)]
+        return any(quote in text for text in everywhere)
+
     stale: dict[str, list[str]] = {}
     for question in reference.questions:
-        if not question.valid:
-            continue
-        missing = [
-            f"{e.page}: {e.quote}"
-            for e in question.golden_quotes
-            if (text := body(e.page)) is None or normalize(e.quote) not in text
-        ]
+        missing = []
+        for evidence in question.golden_quotes():
+            wanted = normalize(evidence.quote)
+            if evidence.page:
+                text = body(evidence.page)
+                if text is None or wanted not in text:
+                    missing.append(f"{evidence.page}: {evidence.quote}")
+            elif not anywhere(wanted):
+                missing.append(evidence.quote)
         if missing:
-            stale[question.id] = missing
+            stale[question.id or question.question] = missing
     return stale
 
 
 def resolve(
-    reference: "ReferenceSet", chunks: list[Chunk]
+    reference: "ReferenceSet", chunks: list[Chunk], channel: str = EFFECTIVE
 ) -> tuple[list[Item], list[str]]:
-    """The scoreable items of a version 2 set under ``chunks``, and the ids of
-    the valid questions that are unreachable."""
+    """The scoreable items of the set under ``chunks``, and the ids of the
+    valid questions that are unreachable."""
     by_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
         by_page.setdefault(chunk.source, []).append(chunk)
+    every = [chunk for group in by_page.values() for chunk in group]
     items: list[Item] = []
     unreachable: list[str] = []
     for question in reference.questions:
-        if not question.valid:
-            continue
         groups: list[list[str]] = []
         grades: dict[str, int] = {}
-        for evidence in question.golden_quotes:
+        for evidence in question.golden_quotes(channel):
+            holders = by_page.get(evidence.page, []) if evidence.page else every
             group = [
                 chunk.chunk_id
-                for chunk in by_page.get(evidence.page, [])
+                for chunk in holders
                 if matches(chunk.text, evidence.quote)
             ]
             groups.append(group)
             for chunk_id in group:
-                grades[chunk_id] = max(grades.get(chunk_id, 0), evidence.grade)
+                grades[chunk_id] = max(grades.get(chunk_id, 0), evidence.grade(channel))
         if not groups or not all(groups):
-            unreachable.append(question.id)
+            unreachable.append(question.id or question.question)
             continue
         items.append(
             Item(
                 id=question.id,
                 text=question.question,
-                stratum=question.stratum,
+                stratum="skos",
                 answer=question.answer,
-                source=question.source,
+                source=question.evidence[0].page if question.evidence else "",
                 alternatives=groups,
                 grades=grades,
                 pooled=sorted(grades),
@@ -117,3 +141,58 @@ def resolve(
             )
         )
     return items, unreachable
+
+
+def sentences(text: str) -> list[tuple[int, int]]:
+    """Spans of the sentences of ``text``: cut after ``.``, ``!``, ``?`` or ``…``
+    followed by a space, and at every line break."""
+    spans = []
+    start = 0
+    for match in _END.finditer(text):
+        spans.append((start, match.start()))
+        start = match.end()
+    spans.append((start, len(text)))
+    trimmed = []
+    for a, b in spans:
+        while a < b and text[a].isspace():
+            a += 1
+        while b > a and text[b - 1].isspace():
+            b -= 1
+        if a < b:
+            trimmed.append((a, b))
+    return trimmed
+
+
+def _words(text: str) -> set[str]:
+    return set(_WORD.findall(text.casefold()))
+
+
+def best_quote(text: str, answer: str, page: str) -> tuple[str, bool]:
+    """The quote of a passage, and whether it is a fallback to review.
+
+    Runs of one or two consecutive sentences are ranked by the number of words
+    of three letters or more they share with ``answer``; on a tie one sentence
+    wins over two, then the earliest. A run that is not in ``page`` is skipped.
+    With no shared word, the first two sentences are kept.
+    """
+    spans = sentences(text)
+    body = normalize(page)
+    wanted = _words(answer)
+    runs = []
+    for index, (start, end) in enumerate(spans):
+        runs.append((start, end, 1, index))
+        if index + 1 < len(spans):
+            runs.append((start, spans[index + 1][1], 2, index))
+    ranked = sorted(
+        runs,
+        key=lambda run: (-len(_words(text[run[0] : run[1]]) & wanted), run[2], run[3]),
+    )
+    present = [run for run in ranked if normalize(text[run[0] : run[1]]) in body]
+    if present and _words(text[present[0][0] : present[0][1]]) & wanted:
+        start, end, _, _ = present[0]
+        return text[start:end], False
+    in_order = sorted(present, key=lambda run: (run[3], -run[2]))
+    if in_order:
+        start, end, _, _ = in_order[0]
+        return text[start:end], True
+    return text.strip(), True

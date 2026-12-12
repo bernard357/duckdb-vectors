@@ -26,24 +26,18 @@ def _reference(*evidence: dict, **changes) -> ReferenceSet:
         "id": "q1",
         "question": "How long is the refund window?",
         "answer": "Thirty days from the invoice.",
-        "stratum": "local",
-        "source": "refund-policy.md",
         "split": "test",
-        "valid": True,
         "evidence": list(evidence)
-        or [{"page": "refund-policy.md", "quote": QUOTE, "grade": 2}],
+        or [
+            {
+                "page": "refund-policy.md",
+                "quote": QUOTE,
+                "grades": {"agent": 2},
+            }
+        ],
     }
     question.update(changes)
-    return ReferenceSet.model_validate(
-        {
-            "version": 2,
-            "corpus": "tagged",
-            "licence": "CC0-1.0",
-            "strata": ["local"],
-            "split": {"dev_share": 0.3, "seed": 0},
-            "questions": [question],
-        }
-    )
+    return ReferenceSet.model_validate({"questions": [question]})
 
 
 def test_normalize_folds_case_and_collapses_whitespace():
@@ -86,8 +80,8 @@ def test_a_question_whose_page_is_gone_is_stale(tmp_path):
 
 def test_grade_0_evidence_never_makes_a_question_stale(tmp_path):
     reference = _reference(
-        {"page": "refund-policy.md", "quote": QUOTE, "grade": 2},
-        {"page": "gone.md", "quote": "Not here.", "grade": 0},
+        {"page": "refund-policy.md", "quote": QUOTE, "grades": {"agent": 2}},
+        {"page": "gone.md", "quote": "Not here.", "grades": {"agent": 0}},
     )
     (tmp_path / "refund-policy.md").write_text(QUOTE)
     assert stale_questions(reference, tmp_path) == {}
@@ -111,12 +105,28 @@ def test_resolve_groups_the_matching_chunks_of_the_evidence_page():
 
 def test_a_chunk_takes_the_highest_grade_of_the_quotes_it_matches():
     reference = _reference(
-        {"page": "a.md", "quote": "First fact.", "grade": 1},
-        {"page": "a.md", "quote": "Second fact.", "grade": 2},
+        {"page": "a.md", "quote": "First fact.", "grades": {"agent": 1}},
+        {"page": "a.md", "quote": "Second fact.", "grades": {"agent": 2}},
     )
     items, _ = resolve(reference, [_chunk("a.md", 0, "First fact. Second fact.")])
     assert items[0].alternatives == [["a.md:0"], ["a.md:0"]]
     assert items[0].grades == {"a.md:0": 2}
+
+
+def test_a_quote_without_a_page_is_matched_across_the_knowledge_base():
+    reference = _reference({"quote": QUOTE, "grades": {"agent": 2}})
+    chunks = [_chunk("a.md", 0, "Intro."), _chunk("b.md", 0, QUOTE)]
+    items, unreachable = resolve(reference, chunks)
+    assert unreachable == []
+    assert items[0].alternatives == [["b.md:0"]]
+
+
+def test_a_quote_without_a_page_is_stale_when_no_page_holds_it(tmp_path):
+    reference = _reference({"quote": QUOTE, "grades": {"agent": 2}})
+    (tmp_path / "a.md").write_text("Nothing.")
+    assert list(stale_questions(reference, tmp_path)) == ["q1"]
+    (tmp_path / "b.md").write_text(QUOTE)
+    assert stale_questions(reference, tmp_path) == {}
 
 
 def test_a_quote_cut_by_a_chunk_boundary_is_unreachable():
@@ -129,6 +139,9 @@ def test_a_quote_cut_by_a_chunk_boundary_is_unreachable():
     assert items == []
 
 
-def test_resolve_skips_invalid_questions():
-    items, unreachable = resolve(_reference(valid=False), [])
-    assert items == [] and unreachable == []
+def test_a_question_with_no_golden_quote_is_unreachable():
+    reference = _reference(
+        {"page": "refund-policy.md", "quote": QUOTE, "grades": {"agent": 0}}
+    )
+    items, unreachable = resolve(reference, [_chunk("refund-policy.md", 0, QUOTE)])
+    assert items == [] and unreachable == ["q1"]

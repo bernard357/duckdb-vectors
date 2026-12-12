@@ -48,6 +48,39 @@ def run(base, *args, ok=True):
     return result
 
 
+def test_generate_questions_appends_to_the_file_without_duplicates(base, tmp_path):
+    from duckdb_vectors.evaluation.quotes import normalize
+    from duckdb_vectors.evaluation.reference import load_reference_set
+
+    target = tmp_path / ".questions-and-answers.yaml"
+    run(
+        base,
+        "generate-questions",
+        "--local",
+        "5",
+        "--min-words",
+        "10",
+        "--file",
+        str(target),
+    )
+    first = load_reference_set(target).questions
+    assert first and all(question.evidence for question in first)
+    run(
+        base,
+        "generate-questions",
+        "--local",
+        "5",
+        "--min-words",
+        "10",
+        "--file",
+        str(target),
+    )
+    second = load_reference_set(target).questions
+    texts = [normalize(question.question) for question in second]
+    assert len(texts) == len(set(texts))
+    assert {normalize(question.question) for question in first} <= set(texts)
+
+
 def test_the_whole_workflow_runs_offline_from_the_manifest(base):
     assert run(base, "annotate", "--check", ok=False).exit_code == 1
     run(base, "annotate")

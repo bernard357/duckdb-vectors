@@ -96,12 +96,11 @@ The result file is named after the stem of the manifest, so the runs do not over
 Results go to `results/` in the work folder. Iterate on dev. When the choice is made, run `--split test` once and report that. Then copy the projection of the scenario into the main manifest and index, as in the [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags). To look at the tags that you kept, use the [inspection procedure](inspect-knowledge-base-procedure).
 To compare two chunkings, such as two values of `chunking.max_depth`, keep the questions in `.questions-and-answers.yaml` at the root of the pages. Its evidence is quoted, so each chunking scores the same file, with no new pooling or judging; give each chunking its own manifest and run `evaluate-retrieval` under both. Questions that a chunking cannot match are reported as unreachable and left out, and `compare-results` pairs the two runs on the questions they share.
 
-Questions judged by chunk id, in a work folder or a reference set of version 1, are converted once by a script of the repository, with no model:
+An existing single-document questions file is migrated once to the multi-document format, with no model, then linted:
 
 ```shell
-$ python -m scripts.convert_questions_and_answers --manifest .duckdb-vectors.yaml \
-    --from reference-set.yaml
-$ duckdb-vectors check-questions-and-answers
+$ uv run python -m scripts.migrate_questions_and_answers --file .questions-and-answers.yaml
+$ duckdb-vectors lint-questions
 ```
 
 Without a quoted file, give each chunking its own manifest and work folder. Build, split and judge the questions with the first, then copy them into the second, pool and judge them again, since chunk ids change with the chunking:
@@ -115,11 +114,10 @@ $ duckdb-vectors compare-results questions/shallow/results/dev.json questions/de
 
 `import-questions --from` copies the questions, the frozen split and the cached answers of the judge, so a passage that both chunkings share is judged once. `compare-results` pairs the two result files on the questions they share, per mode, k and stratum.
 
-A gain counts when its interval excludes zero. If you test several scenarios at once, then correct for the number of tests. `evaluate-campaign` does it for you: it scores a folder of scenario manifests against the main manifest, on a reference set exported with `export-reference-set`, builds the baseline once and applies one Holm correction across the scenarios:
+A gain counts when its interval excludes zero. If you test several scenarios at once, then correct for the number of tests. `evaluate-campaign` does it for you: it scores a folder of scenario manifests against the main manifest, on the questions file of the pages, builds the baseline once and applies one Holm correction across the scenarios:
 
 ```shell
-$ duckdb-vectors export-reference-set reference-set.yaml --licence CC-BY-4.0
-$ duckdb-vectors evaluate-campaign --reference-set reference-set.yaml \
+$ duckdb-vectors evaluate-campaign --file .questions-and-answers.yaml \
     --scenarios scenarios/ --split dev
 ```
 

@@ -87,8 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     reference = campaign["reference_set"]
     print("\n## Provenance\n")
     print(
-        f"- reference set: {reference['digest']} "
-        f"({reference['questions']} questions, {reference['licence']})"
+        f"- reference set: {reference['digest']} ({reference['questions']} questions)"
     )
     print(f"- split digest: {campaign.get('split_digest')}")
     print(f"- embeddings: {campaign['backend']}; chunker: {campaign['chunker']}")

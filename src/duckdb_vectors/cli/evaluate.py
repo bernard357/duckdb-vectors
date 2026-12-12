@@ -55,8 +55,14 @@ def evaluate_retrieval(
     reference_set: Path | None = typer.Option(
         None,
         "--reference-set",
+        "--file",
         help="The questions to score (default: .questions-and-answers.yaml at "
         "the root of the pages, else validation.json of the work folder).",
+    ),
+    grades: str = typer.Option(
+        "effective",
+        "--grades",
+        help="Grading channel: effective, human or agent.",
     ),
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
@@ -121,6 +127,7 @@ def evaluate_retrieval(
             results=results,
             chunker_spec=chunking_of(ctx).spec(),
             reference_set=reference_set,
+            grades=grades,
         )
     say(ev.summary(report))
     emit(

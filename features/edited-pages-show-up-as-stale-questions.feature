@@ -28,10 +28,10 @@ Feature: Edited pages show up as stale questions
   @FR-075
   Scenario: The check lists stale questions without scoring
     Given a copy of "fixtures/tagged" with its questions and answers
-    When duckdb-vectors runs "check-questions-and-answers"
+    When duckdb-vectors runs "lint-questions"
     Then it exits with status 0
     When a sentence quoted by a question is edited in its page
-    And duckdb-vectors runs "check-questions-and-answers"
+    And duckdb-vectors runs "lint-questions"
     Then it exits with status 1
     And the output names that question
     And nothing was indexed

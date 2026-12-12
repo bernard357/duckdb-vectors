@@ -55,21 +55,22 @@ def check(args: argparse.Namespace) -> list[str]:
     pages = Path(baseline.pages)
     missing = sorted(
         {
-            e.chunk.rsplit(":", 1)[0]
+            e.page
             for q in reference.questions
             for e in q.evidence
-            if not (pages / e.chunk.rsplit(":", 1)[0]).is_file()
+            if e.page and not (pages / e.page).is_file()
         }
     )
     if missing:
         problems.append(
             f"the evidence names pages that are not in {pages}: {', '.join(missing)}"
         )
-    valid = [q for q in reference.questions if q.valid]
-    if args.split != "all" and not any(q.split == args.split for q in valid):
-        problems.append(f"no valid question in the {args.split} split")
+    if args.split != "all" and not any(
+        q.split == args.split for q in reference.questions
+    ):
+        problems.append(f"no question in the {args.split} split")
     print(
-        f"reference set {reference.digest()[:16]}: {len(valid)} valid questions; "
+        f"questions {reference.digest()[:16]}: {len(reference.questions)} questions; "
         f"{len(entries)} scenarios against {baseline.path}"
     )
     return problems

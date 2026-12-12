@@ -1,59 +1,52 @@
-"""A reference set: questions, answers and verified evidence, in a portable file.
+"""Questions and answers of a knowledge base, in one multi-document YAML file.
 
-``validation.json`` is the working file of one knowledge base: it carries the
-pools, the cache keys and the log of every step that built it. A reference set
-is what is left once a person has rated it: each question with its reference
-answer, its stratum, its split, whether it is valid, and the passages graded
-against it. It is one YAML file that travels with a corpus, under a licence,
-so a third party can replay a campaign on the same questions::
+``.questions-and-answers.yaml`` at the root of the pages is a stream of YAML
+documents, one per question, separated by ``---``. There is no envelope: the
+knowledge base names the corpus, its licence covers the file, and git carries
+the provenance. Each document holds the question, an optional answer, the
+split, and the evidence quotes graded against it::
 
-    version: 1
-    corpus: tagged
-    licence: CC-BY-4.0
-    provenance: {generated_by: ..., judged_by: ..., verified_by: ...}
-    strata: [local, contextual]
-    split: {dev_share: 0.3, seed: 0}
-    questions:
-      - id: local-1a2b3c
-        question: How long does a refund take?
-        answer: Thirty days from the purchase.
-        stratum: local
-        source: refund-policy.md
-        split: test
-        valid: true
-        evidence:
-          - {chunk: "refund-policy.md:0", grade: 2}
+    id: q-7f3c9a1b2e4d
+    question: How long does a refund take?
+    hash: 9f2a3c1b7d4e
+    answer: Thirty days from the purchase.
+    split: test
+    evidence:
+    - page: refund-policy.md
+      quote: A refund takes thirty days from the purchase.
+      grades: {agent: 2, human: 2}
+    ---
+    id: q-91b0de4421a7
+    ...
 
-The golden chunks of a question are the evidence graded 1 or more. A question a
-person has not rated (``valid`` left blank) is refused, and so is a valid
-question without golden evidence: a reference set is the end of the manual
-work, not a draft of it. :meth:`ReferenceSet.digest` is a SHA-256 over the
-fields that change a score, so two files with the same digest give the same
-results, whatever their order, comments or provenance.
+A question is set aside by commenting its document out: the loader skips it and
+the writer keeps it. The ``hash`` covers the normalized question and the sorted
+normalized quotes, so a cosmetic edit keeps the evidence while a substantive
+one makes ``review-questions`` recreate it. The digest identifies the question
+set across runs, whatever the order, the comments or the grading channel.
 """
 
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
-from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from duckdb_vectors.evaluation.quotes import normalize
-from duckdb_vectors.evaluation.validation import (
-    Item,
-    ValidationSet,
-    split_digest,
-)
 
 GOLDEN_GRADE = 1
+GRADES = (0, 1, 2)
 SPLITS = ("dev", "test")
+EFFECTIVE = "effective"
+_SPLIT = re.compile(r"(?m)^---[ \t]*$\n?")
+_HASH = re.compile(r"^[0-9a-f]{12}$")
 
 
 class ReferenceError(ValueError):
-    """The reference set cannot be used; the message names the question."""
+    """The questions file cannot be used; the message names the document."""
 
 
 class _Strict(BaseModel):
@@ -61,60 +54,64 @@ class _Strict(BaseModel):
 
 
 class Evidence(_Strict):
-    """One passage graded against a question: 0, 1 or 2.
+    """One quoted passage graded against a question, by channel."""
 
-    Version 1 names the passage by its chunk id; version 2 by its page and a
-    quote of its text, so that any chunking of the pages can be scored.
-    """
-
-    chunk: str = ""
     page: str = ""
-    quote: str = ""
-    grade: int = Field(ge=0, le=2)
+    quote: str
+    grades: dict[str, int] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def _one_kind(self) -> "Evidence":
-        if self.chunk and (self.page or self.quote):
-            raise ValueError("evidence names a chunk or a page and a quote, not both")
-        if not self.chunk:
-            if not self.page.strip():
-                raise ValueError("evidence needs a chunk, or a page and a quote")
-            if not self.quote.strip():
-                raise ValueError(f"evidence on {self.page} has an empty quote")
+    def _valid(self) -> "Evidence":
+        if not self.quote.strip():
+            where = self.page or "the knowledge base"
+            raise ValueError(f"evidence on {where} has an empty quote")
+        for channel, grade in self.grades.items():
+            if not channel.strip():
+                raise ValueError("a grade needs a channel name")
+            if grade not in GRADES:
+                raise ValueError(f"grade {grade} of {channel} is not 0, 1 or 2")
         return self
 
-    @property
-    def quoted(self) -> bool:
-        return bool(self.quote)
+    def grade(self, channel: str = EFFECTIVE) -> int:
+        """The grade of ``channel``; the effective one by default.
+
+        The effective grade is the human one when present, else the agent one,
+        else the highest known channel. A channel that is asked for but absent
+        falls back to the effective grade.
+        """
+        if channel != EFFECTIVE and channel in self.grades:
+            return self.grades[channel]
+        if "human" in self.grades:
+            return self.grades["human"]
+        if "agent" in self.grades:
+            return self.grades["agent"]
+        return max(self.grades.values(), default=0)
 
     def canonical(self) -> tuple:
-        if self.quoted:
-            return (self.page, normalize(self.quote), self.grade)
-        return (self.chunk, self.grade)
+        return (self.page, normalize(self.quote), self.grade())
 
 
 class ReferenceQuestion(_Strict):
-    """One question of a reference set, with what a person verified."""
+    """One question of the file, with its evidence."""
 
-    id: str
+    id: str = ""
     question: str
+    hash: str = ""
     answer: str = ""
-    stratum: str
-    source: str = ""
     split: str = ""
-    valid: bool | None = None
-    evidence: list[Evidence] = []
-    alternatives: list[list[str]] = []
+    evidence: list[Evidence] = Field(default_factory=list)
 
     @property
-    def golden(self) -> list[str]:
-        """The chunks graded 1 or more, in the order of the evidence."""
-        return [e.chunk for e in self.evidence if e.grade >= GOLDEN_GRADE and e.chunk]
+    def quotes(self) -> list[str]:
+        return [evidence.quote for evidence in self.evidence]
 
-    @property
-    def golden_quotes(self) -> list[Evidence]:
+    def golden_quotes(self, channel: str = EFFECTIVE) -> list[Evidence]:
         """The quoted passages graded 1 or more, in the order of the evidence."""
-        return [e for e in self.evidence if e.grade >= GOLDEN_GRADE and e.quoted]
+        return [
+            evidence
+            for evidence in self.evidence
+            if evidence.grade(channel) >= GOLDEN_GRADE
+        ]
 
     def canonical(self) -> dict:
         """The fields that change a score, in a stable shape."""
@@ -122,238 +119,255 @@ class ReferenceQuestion(_Strict):
             "id": self.id,
             "question": self.question,
             "answer": self.answer,
-            "stratum": self.stratum,
             "split": self.split,
-            "valid": self.valid,
-            "evidence": sorted(e.canonical() for e in self.evidence),
-            "alternatives": sorted(sorted(group) for group in self.alternatives),
+            "evidence": sorted(evidence.canonical() for evidence in self.evidence),
         }
 
 
 class ReferenceSet(_Strict):
-    """A portable, manually verified set of questions over one corpus."""
+    """The questions of one knowledge base, in file order."""
 
-    version: Literal[1, 2] = 1
-    corpus: str
-    licence: str
-    provenance: dict = {}
-    strata: list[str] = []
-    split: dict = {}
-    questions: list[ReferenceQuestion] = []
+    questions: list[ReferenceQuestion] = Field(default_factory=list)
 
     def digest(self) -> str:
-        """SHA-256 over the questions, the strata and the split rule."""
-        canonical = {
-            "corpus": self.corpus,
-            "strata": sorted(self.strata),
-            "split": {
-                key: self.split.get(key)
-                for key in ("dev_share", "seed")
-                if key in self.split
-            },
-            "questions": sorted(
-                (q.canonical() for q in self.questions), key=lambda q: q["id"]
-            ),
-        }
+        """SHA-256 over the canonical questions, whatever their order."""
+        canonical = sorted(
+            (question.canonical() for question in self.questions),
+            key=lambda question: question["id"],
+        )
         text = json.dumps(canonical, sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def check(self) -> "ReferenceSet":
         """Raise :class:`ReferenceError` on the first problem; return ``self``."""
-        if not self.licence.strip():
-            raise ReferenceError("the reference set has no licence")
         if not self.questions:
-            raise ReferenceError("the reference set holds no question")
-        counts = Counter(q.id for q in self.questions)
+            raise ReferenceError("the file holds no question")
+        counts = Counter(question.id for question in self.questions if question.id)
         duplicates = sorted(name for name, count in counts.items() if count > 1)
         if duplicates:
             raise ReferenceError(f"duplicate question id: {', '.join(duplicates)}")
-        strata = set(self.strata)
         for question in self.questions:
-            where = f"question {question.id}"
-            if question.valid is None:
-                raise ReferenceError(
-                    f"{where} is not rated: set valid to true or false"
-                )
-            if strata and question.stratum not in strata:
-                raise ReferenceError(
-                    f"{where}: unknown stratum {question.stratum!r}; "
-                    f"declare it under strata ({', '.join(sorted(strata))})"
-                )
-            if question.split not in SPLITS:
+            where = f"question {question.id}" if question.id else "a question"
+            if not question.question.strip():
+                raise ReferenceError(f"{where}: the question text is empty")
+            if question.split and question.split not in SPLITS:
                 raise ReferenceError(
                     f"{where}: split {question.split!r} is not dev or test"
                 )
-            for evidence in question.evidence:
-                if evidence.quoted != (self.version == 2):
-                    kind = "quotes" if self.version == 2 else "chunk ids"
-                    raise ReferenceError(
-                        f"{where}: a version {self.version} set names its "
-                        f"evidence by {kind}"
-                    )
-            golden = question.golden or question.golden_quotes
-            if question.valid and not (golden or question.alternatives):
+            if question.hash and not _HASH.match(question.hash):
                 raise ReferenceError(
-                    f"{where} is valid but has no golden evidence "
-                    f"(no passage graded {GOLDEN_GRADE} or more)"
+                    f"{where}: hash {question.hash!r} is not 12 lowercase hex"
                 )
         return self
 
     def summary(self) -> dict:
-        """Counts a person reads before a campaign: per split and stratum."""
-        valid = [q for q in self.questions if q.valid]
+        """Counts a person reads before a run."""
         return {
-            "corpus": self.corpus,
-            "licence": self.licence,
             "digest": self.digest(),
             "questions": len(self.questions),
-            "valid": len(valid),
-            "splits": dict(sorted(Counter(q.split for q in valid).items())),
-            "strata": dict(sorted(Counter(q.stratum for q in valid).items())),
+            "splits": dict(
+                sorted(Counter(q.split for q in self.questions if q.split).items())
+            ),
+            "channels": dict(
+                sorted(
+                    Counter(
+                        channel
+                        for question in self.questions
+                        for evidence in question.evidence
+                        for channel in evidence.grades
+                    ).items()
+                )
+            ),
         }
 
 
+def content_hash(question: str, quotes: list[str]) -> str:
+    """12 hex characters over the normalized question and sorted quotes."""
+    parts = [
+        normalize(question),
+        *sorted(normalize(quote) for quote in quotes if quote.strip()),
+    ]
+    text = "\x00".join(parts)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def _legacy_error(path: Path, data: dict) -> ReferenceError:
+    questions = data.get("questions") or []
+    evidence = [
+        item
+        for question in questions
+        if isinstance(question, dict)
+        for item in question.get("evidence") or []
+        if isinstance(item, dict)
+    ]
+    if data.get("version") == 1 or any(item.get("chunk") for item in evidence):
+        return ReferenceError(
+            f"{path}: version 1 reference set; only quoted evidence is read now"
+        )
+    return ReferenceError(
+        f"{path}: single-document reference set; migrate it with "
+        f"`uv run python -m scripts.migrate_questions_and_answers --file {path}`"
+    )
+
+
 def load_reference_set(path: Path) -> ReferenceSet:
-    """Read and check the reference set at ``path``."""
+    """Read and check the multi-document questions file at ``path``."""
     path = Path(path)
     if not path.is_file():
-        raise ReferenceError(f"{path}: reference set not found")
+        raise ReferenceError(f"{path}: questions file not found")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        documents = [
+            document for document in yaml.safe_load_all(text) if document is not None
+        ]
     except (yaml.YAMLError, UnicodeDecodeError) as error:
         raise ReferenceError(f"{path}: not readable as YAML: {error}") from error
-    if not isinstance(data, dict):
-        raise ReferenceError(f"{path}: a reference set is a mapping")
+    if not documents:
+        raise ReferenceError(f"{path}: the file holds no question")
+    if (
+        len(documents) == 1
+        and isinstance(documents[0], dict)
+        and "questions" in documents[0]
+    ):
+        raise _legacy_error(path, documents[0])
+    questions = []
+    for index, document in enumerate(documents, start=1):
+        if not isinstance(document, dict):
+            raise ReferenceError(f"{path}: document {index} is not a mapping")
+        try:
+            questions.append(ReferenceQuestion.model_validate(document))
+        except ValidationError as error:
+            raise ReferenceError(
+                f"{path}: document {index} is not a valid question: {error}"
+            ) from error
     try:
-        reference = ReferenceSet.model_validate(data)
-    except ValidationError as error:
-        raise ReferenceError(f"{path}: not a valid reference set: {error}") from error
-    try:
-        return reference.check()
+        return ReferenceSet(questions=questions).check()
     except ReferenceError as error:
         raise ReferenceError(f"{path}: {error}") from error
 
 
+def _blocks(text: str) -> list[str]:
+    return [block for block in _SPLIT.split(text) if block.strip()]
+
+
+def _parse(block: str) -> object:
+    try:
+        return yaml.safe_load(block)
+    except yaml.YAMLError as error:
+        raise ReferenceError(f"not readable as YAML: {error}") from error
+
+
+def _dump_question(question: ReferenceQuestion) -> str:
+    data = question.model_dump()
+    for key in ("id", "hash", "answer", "split"):
+        if not data[key]:
+            del data[key]
+    for evidence in data["evidence"]:
+        if not evidence["page"]:
+            del evidence["page"]
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88)
+
+
+def _join(blocks: list[str]) -> str:
+    cleaned = [block.strip("\n") for block in blocks if block.strip("\n")]
+    return "\n---\n".join(cleaned) + "\n" if cleaned else ""
+
+
+def _rebuild(block: str, question: ReferenceQuestion) -> str:
+    """The dumped question, with the leading and trailing comments of ``block``.
+
+    Comments attached to the fields of a changed document are lost; the ones
+    around it, including a commented-out record just before or after it, stay.
+    """
+    lines = block.splitlines()
+    start = 0
+    while start < len(lines) and (
+        not lines[start].strip() or lines[start].lstrip().startswith("#")
+    ):
+        start += 1
+    end = len(lines)
+    while end > start and (
+        not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")
+    ):
+        end -= 1
+    body = _dump_question(question).rstrip("\n").splitlines()
+    return "\n".join([*lines[:start], *body, *lines[end:]]) + "\n"
+
+
 def dump_reference_set(reference: ReferenceSet, path: Path) -> None:
-    """Write ``reference`` as YAML, questions in the order they are held."""
-    data = reference.model_dump()
-    for question in data["questions"]:
-        if not question["alternatives"]:
-            del question["alternatives"]
-    for question in data["questions"]:
-        question["evidence"] = [
-            {key: value for key, value in evidence.items() if value != ""}
-            for evidence in question["evidence"]
-        ]
-    if reference.version == 2:
-        header = (
-            f"# Questions and answers of {reference.corpus}; "
-            f"digest {reference.digest()}\n"
-            "# Score them with `duckdb-vectors evaluate-retrieval` or\n"
-            "# `evaluate-campaign`; check them with\n"
-            "# `duckdb-vectors check-questions-and-answers`.\n"
-        )
+    """Write ``reference``, keeping comments and untouched documents as they are.
+
+    Every document of the existing file that parses as a question is paired, in
+    order, with a question of ``reference``: an unchanged pair keeps its raw
+    text (comments included), a changed one is re-dumped, and a comment-only
+    block is preserved in place. Extra questions are appended.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    blocks = _blocks(path.read_text(encoding="utf-8")) if path.is_file() else []
+    out: list[str] = []
+    pending = list(reference.questions)
+    for block in blocks:
+        data = _parse(block)
+        if not isinstance(data, dict):
+            out.append(block)
+            continue
+        if not pending:
+            continue
+        new = pending.pop(0)
+        try:
+            old = ReferenceQuestion.model_validate(data)
+        except ValidationError:
+            out.append(_dump_question(new))
+            continue
+        out.append(block if old == new else _rebuild(block, new))
+    out.extend(_dump_question(question) for question in pending)
+    path.write_text(_join(out), encoding="utf-8")
+
+
+def _with_hash(block: str, wanted: str) -> str:
+    lines = block.rstrip("\n").splitlines()
+    for index, line in enumerate(lines):
+        if re.match(r"^hash:", line):
+            lines[index] = f"hash: {wanted}"
+            break
     else:
-        header = (
-            f"# Reference set of {reference.corpus}; digest {reference.digest()}\n"
-            "# Replay it with `duckdb-vectors import-reference-set` or\n"
-            "# `duckdb-vectors evaluate-campaign --reference-set`.\n"
-        )
-    text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88)
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(header + text, encoding="utf-8")
+        lines.append(f"hash: {wanted}")
+    return "\n".join(lines) + "\n"
 
 
-def to_validation(reference: ReferenceSet) -> ValidationSet:
-    """The :class:`ValidationSet` that ``evaluate-retrieval`` scores.
+def rehash_questions(path: Path, check: bool = False) -> list[dict]:
+    """Recompute every hash, changing nothing else; returns what changed.
 
-    Only version 1 sets name chunks; a version 2 set is resolved against the
-    chunks of a run by :func:`duckdb_vectors.evaluation.quotes.resolve`.
+    With ``check``, nothing is written and the changes are only returned, so a
+    caller can exit non-zero when the list is not empty.
     """
-    if reference.version != 1:
-        raise ReferenceError(
-            "a version 2 set quotes its evidence and has no chunk ids: "
-            "score it with evaluate-retrieval or evaluate-campaign"
+    path = Path(path)
+    blocks = _blocks(path.read_text(encoding="utf-8"))
+    changed: list[dict] = []
+    out: list[str] = []
+    for block in blocks:
+        data = _parse(block)
+        if not isinstance(data, dict):
+            out.append(block)
+            continue
+        try:
+            question = ReferenceQuestion.model_validate(data)
+        except ValidationError as error:
+            raise ReferenceError(f"not a valid question: {error}") from error
+        wanted = content_hash(question.question, question.quotes)
+        if question.hash == wanted:
+            out.append(block)
+            continue
+        changed.append(
+            {
+                "id": question.id,
+                "question": question.question,
+                "before": question.hash,
+                "after": wanted,
+            }
         )
-    items = [
-        Item(
-            id=q.id,
-            text=q.question,
-            stratum=q.stratum,
-            answer=q.answer,
-            source=q.source,
-            golden=q.golden,
-            alternatives=q.alternatives,
-            grades={e.chunk: e.grade for e in q.evidence},
-            pooled=[e.chunk for e in q.evidence],
-            split=q.split,
-            valid=bool(q.valid),
-        )
-        for q in reference.questions
-    ]
-    validation = ValidationSet(corpus=reference.corpus, items=items)
-    counts = Counter(item.split for item in items)
-    validation.split = {
-        **{
-            k: reference.split[k] for k in ("dev_share", "seed") if k in reference.split
-        },
-        "digest": split_digest(validation),
-        "dev": counts["dev"],
-        "test": counts["test"],
-    }
-    validation.log(
-        "import-reference-set",
-        digest=reference.digest(),
-        licence=reference.licence,
-        questions=len(items),
-    )
-    return validation
-
-
-def from_validation(
-    validation: ValidationSet,
-    licence: str,
-    provenance: dict | None = None,
-    strata: list[str] | None = None,
-) -> ReferenceSet:
-    """The reference set of a judged and split :class:`ValidationSet`.
-
-    Every item is exported; the ones a person marked invalid keep
-    ``valid: false``. Raises :class:`ReferenceError` when the set is not split
-    yet, or when a valid item has no golden evidence.
-    """
-    if not validation.split:
-        raise ReferenceError("the questions are not split: run split-questions first")
-    questions = []
-    for item in validation.items:
-        grades = dict(item.grades)
-        for chunk in item.golden:
-            grades.setdefault(chunk, GOLDEN_GRADE)
-        questions.append(
-            ReferenceQuestion(
-                id=item.id,
-                question=item.text,
-                answer=item.answer,
-                stratum=item.stratum,
-                source=item.source,
-                split=item.split,
-                valid=item.valid,
-                evidence=[Evidence(chunk=c, grade=g) for c, g in grades.items()],
-                alternatives=item.alternatives,
-            )
-        )
-    found = sorted({q.stratum for q in questions})
-    steps = sorted({step.get("step", "") for step in validation.steps} - {""})
-    reference = ReferenceSet(
-        corpus=validation.corpus,
-        licence=licence,
-        provenance=provenance if provenance is not None else {"steps": steps},
-        strata=strata or found,
-        split={
-            k: validation.split[k]
-            for k in ("dev_share", "seed")
-            if k in validation.split
-        },
-        questions=questions,
-    )
-    return reference.check()
+        out.append(_with_hash(block, wanted))
+    if changed and not check:
+        path.write_text(_join(out), encoding="utf-8")
+    return changed

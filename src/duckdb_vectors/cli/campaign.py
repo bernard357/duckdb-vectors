@@ -1,5 +1,4 @@
-"""Reference sets and campaigns: ``import-reference-set``,
-``export-reference-set`` and ``evaluate-campaign``."""
+"""Question files and campaigns: ``lint-questions`` and ``evaluate-campaign``."""
 
 from pathlib import Path
 
@@ -17,119 +16,77 @@ from duckdb_vectors.cli._common import (
     settings_for,
     state_of,
     usage_errors,
-    work_of,
 )
 
 
-@app.command("export-reference-set")
-def export_reference_set(
+@app.command("lint-questions")
+def lint_questions(
     ctx: typer.Context,
-    file: Path = typer.Argument(..., help="The reference set to write (YAML)."),
-    licence: str = typer.Option(
-        ...,
-        "--licence",
-        help="The licence of the questions and answers, such as CC-BY-4.0.",
-    ),
-    force: bool = typer.Option(False, "--force", help="Replace an existing file."),
-    work: str | None = WORK_OPTION,
-    output: OutputFormat = OUTPUT_OPTION,
-) -> None:
-    """Write the judged and split questions of the work folder as a reference set.
-
-    The reference set is the portable form of validation.json: each question
-    with its answer, stratum, split, validity and graded evidence, under a
-    licence, with a digest. A question that is valid but has no golden passage
-    is refused: judge it, or mark it invalid, first.
-    """
-    from duckdb_vectors.evaluation import reference as r
-    from duckdb_vectors.evaluation.validation import load_set
-
-    folder = work_of(ctx, work)
-    if not (folder / "validation.json").is_file():
-        raise typer.BadParameter(f"{folder}: no validation.json to export")
-    if file.exists() and not force:
-        say(f"{file} exists; nothing written. Replace it with --force")
-        exit_with(1)
-        return
-    with usage_errors():
-        reference = r.from_validation(load_set(folder), licence=licence)
-    r.dump_reference_set(reference, file)
-    say(f"wrote {file}")
-    emit({"file": str(file), **reference.summary()}, output)
-
-
-@app.command("import-reference-set")
-def import_reference_set(
-    ctx: typer.Context,
-    file: Path = typer.Argument(..., help="The reference set to read (YAML)."),
-    force: bool = typer.Option(
-        False, "--force", help="Replace the questions of the work folder."
-    ),
-    work: str | None = WORK_OPTION,
-    output: OutputFormat = OUTPUT_OPTION,
-) -> None:
-    """Make a reference set the questions of the work folder.
-
-    The set is checked first: every question rated, golden evidence for every
-    valid one, known strata, a dev or test split. Its frozen split is kept as it
-    is, so evaluate-retrieval scores exactly the questions of the file. Existing
-    questions are never replaced without --force.
-    """
-    from duckdb_vectors.evaluation import reference as r
-    from duckdb_vectors.evaluation.validation import save_set
-
-    with usage_errors():
-        reference = r.load_reference_set(file)
-    folder = work_of(ctx, work)
-    if (folder / "validation.json").exists() and not force:
-        say(
-            f"{folder / 'validation.json'} exists; nothing imported. "
-            "Replace it with --force"
-        )
-        exit_with(1)
-        return
-    folder.mkdir(parents=True, exist_ok=True)
-    with usage_errors():
-        validation = r.to_validation(reference)
-    save_set(folder, validation)
-    say(f"imported {len(reference.questions)} questions into {folder}")
-    emit({"work": str(folder), **reference.summary()}, output)
-
-
-@app.command("check-questions-and-answers")
-def check_questions_and_answers(
-    ctx: typer.Context,
-    file: Path | None = typer.Argument(
+    file: Path | None = typer.Option(
         None,
+        "--file",
         help="The questions to check (default: .questions-and-answers.yaml at the "
         "root of the pages).",
     ),
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
-    """List the questions whose quotes are no longer in their pages.
+    """Report every question that needs a review pass.
 
-    Every golden quote must still be in the text of its page, front matter
-    aside, after case and whitespace are normalized. The pages are read from
-    the folder of the file. Nothing is indexed and nothing is scored. Exits
-    with status 1 when a question is stale, so that CI can catch an edit that
-    breaks the questions.
+    Checks the structure, the unique ids, the split, the hash alignment, the
+    quotes still present in the knowledge base, the grades and the golden
+    evidence. Nothing is indexed and nothing is scored. Exits with status 1
+    when a question has a problem, so CI catches an edit that breaks the file.
     """
     from duckdb_vectors.evaluation import reference as r
     from duckdb_vectors.evaluation.quotes import FILE_NAME, stale_questions
 
     path = file or pages_of(ctx) / FILE_NAME
-    with usage_errors():
+    try:
         reference = r.load_reference_set(path)
-        if reference.version != 2:
-            raise ValueError(
-                f"{path} is a version 1 reference set: it names chunk ids and "
-                "has no quotes to check"
-            )
+    except r.ReferenceError as error:
+        say(str(error))
+        emit({"file": str(path), "error": str(error)}, output)
+        exit_with(1)
+        return
     stale = stale_questions(reference, path.parent)
-    valid = sum(1 for question in reference.questions if question.valid)
-    say(f"{len(stale)} stale of {valid} valid questions in {path}")
-    emit({"file": str(path), "questions": valid, "stale": stale}, output)
-    if stale:
+    stale_hashes = r.rehash_questions(path, check=True)
+    problems: list[str] = []
+    for question in reference.questions:
+        where = f"question {question.id}" if question.id else "a question"
+        if not question.id:
+            problems.append(f"{where}: no id (run review-questions)")
+        if not question.split:
+            problems.append(f"{where}: no split (run review-questions)")
+        for evidence in question.evidence:
+            if not evidence.grades:
+                problems.append(f"{where}: a quote has no grade (run review-questions)")
+        if question.evidence and not question.golden_quotes():
+            problems.append(f"{where}: no quote graded {r.GOLDEN_GRADE} or more")
+    report = {
+        "file": str(path),
+        "questions": len(reference.questions),
+        "stale": stale,
+        "hashes": stale_hashes,
+        "problems": problems,
+    }
+    say(
+        f"{len(reference.questions)} questions, {len(stale)} stale, "
+        f"{len(stale_hashes)} stale hashes, {len(problems)} problems in {path}"
+    )
+    for row in stale_hashes:
+        hint = (
+            "review-questions"
+            if row["before"]
+            else "review-questions or hash-questions"
+        )
+        say(
+            f"  {row['id'] or 'a question'}: hash {row['before']!r} -> "
+            f"{row['after']} ({hint})"
+        )
+    for problem in problems:
+        say(f"  {problem}")
+    emit(report, output)
+    if stale or stale_hashes or problems:
         exit_with(1)
 
 
@@ -139,7 +96,8 @@ def evaluate_campaign(
     reference_set: Path | None = typer.Option(
         None,
         "--reference-set",
-        help="The reference set every scenario is scored on (default: "
+        "--file",
+        help="The questions every scenario is scored on (default: "
         ".questions-and-answers.yaml at the root of the pages).",
     ),
     scenarios: Path = typer.Option(
@@ -156,6 +114,11 @@ def evaluate_campaign(
     ),
     split: str = typer.Option("test", "--split", help="dev, test or all."),
     k: int = typer.Option(10, "--k", help="The k of the primary test."),
+    grades: str = typer.Option(
+        "effective",
+        "--grades",
+        help="Grading channel: effective, human or agent.",
+    ),
     results: Path | None = typer.Option(
         None, "--results", help="Folder of the result files and campaign.json."
     ),
@@ -165,14 +128,14 @@ def evaluate_campaign(
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
-    """Score a folder of scenarios against one baseline, on one reference set.
+    """Score a folder of scenarios against one baseline, on one question file.
 
     The baseline is indexed once. Each scenario is scored on the same questions
     and chunks, and one Holm correction is applied across the scenarios. A
     scenario that sets pages, work, embeddings, chunking or annotation to
     another value than the baseline is refused before anything runs. The run
-    writes one result file per scenario and campaign.json, with the
-    reference-set digest, the manifest digests and the git state.
+    writes one result file per scenario and campaign.json, with the question
+    digest, the manifest digests and the git state.
     """
     from duckdb_vectors.evaluation import campaign as c
     from duckdb_vectors.evaluation import reference as r
@@ -209,6 +172,7 @@ def evaluate_campaign(
             results=results,
             time_embedding=time_embedding,
             reference_path=reference_set,
+            channel=grades,
         )
     say(c.summary(campaign))
     emit(

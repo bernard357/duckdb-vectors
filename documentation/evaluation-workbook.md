@@ -24,66 +24,57 @@ flowchart TD
 2. __Split.__ `split-questions` assigns whole pages to dev and test, about 30% dev, and freezes the assignment with a digest. Choose on dev; report on test.
 3. __Pool and judge.__ `pool-passages` collects the top 20 of several systems for each question; `judge-passages` grades each pooled passage 0, 1 or 2 without seeing any tag or context. A passage graded 1 or more is golden.
 4. __Audit.__ A person grades a balanced sample blind, with `audit-judge` and `score-audit`. Cohen's κ on golden or not must reach 0.6, or the judge prompt is revised, under `prompts.judge-passage-relevance` in the manifest, and the pool judged again.
-5. __Export.__ `export-reference-set` writes the questions, answers, grades and split as one portable file, under a licence, with a digest.
+5. __Questions file.__ The questions, answers, grades and split live in `.questions-and-answers.yaml` at the root of the pages, with a digest over the set.
 6. __Annotate.__ Only now assess a vocabulary and write the annotations. The questions cannot be shaped by them.
 7. __Dev.__ Score the scenarios on dev, iterate, and choose the few that deserve a test.
 8. __Test, once.__ Score the chosen scenarios on test in one campaign, with one correction across them.
 9. __Report__ the gain, its interval, both p-values and the provenance.
 
-## What is a reference set?
+## What is the questions file?
 
-The working file of the question steps, `validation.json`, holds pools, caches and a log. A reference set is what remains once a person has rated it: one YAML file that travels with the corpus, so that a third party scores the same questions.
+The questions of a knowledge base live in `.questions-and-answers.yaml` at the root of its pages: a multi-document YAML stream, one question per document, with no envelope. The folder names the corpus, the repository licence covers the file, and git carries the provenance.
 
 ```yaml
-version: 1
-corpus: tagged
-licence: CC-BY-4.0
-provenance: {written_by: ..., judged_by: ..., verified_by: ..., prompts: {}}
-strata: [local, contextual]
-split: {dev_share: 0.3, seed: 0}
-questions:
-  - id: local-0001
-    question: How long does a refund take?
-    answer: Thirty days from the purchase.
-    stratum: local
-    source: refund-policy.md
-    split: test
-    valid: true
-    evidence:
-      - {chunk: "refund-policy.md:0", grade: 2}
-      - {chunk: "pricing.md:1", grade: 0}
+# One document per question. Comment a document out to set it aside.
+id: q-7f3c9a1b2e4d
+question: How long does a refund take?
+hash: 9f2a3c1b7d4e
+answer: Thirty days from the purchase.
+split: test
+evidence:
+  - page: refund-policy.md
+    quote: A refund takes thirty days from the purchase.
+    grades: {agent: 2, human: 2}
+---
+id: q-91b0de4421a7
+question: When is a backup restored?
+hash: 4c2e8a1f9b3d
+split: dev
+evidence:
+  - quote: Backups age out after a further 30 days.
+    grades: {agent: 1}
 ```
 
 | Rule | Why |
 | --- | --- |
-| Every question has `valid: true` or `false` | A set is the end of the manual work, not a draft of it |
-| A valid question has evidence graded 1 or more | A question without a golden passage cannot pass or fail |
-| Ids are unique, strata are declared, `split` is `dev` or `test` | The split and the strata are what the tests are computed over |
-| A licence is set | A set without one cannot be shared |
+| One document per question; comment a document out to set it aside | The file stays the single source of truth |
+| `split` is `dev` or `test` | The tests are computed over the split |
+| Ids are unique | Result files and the split key name a question by id |
+| A question has at least one golden quote, graded 1 or more | A question without a golden passage cannot pass or fail |
+| `page` is optional | A file belongs to one knowledge base, so a quote can be searched everywhere |
 
-The digest is a SHA-256 over the corpus, the strata, the split rule and the questions, in a stable order. Licence, provenance and comments are not part of it, so two files with the same digest give the same scores. A commented template is in [`fixtures/evaluation/reference-set.template.yaml`](https://github.com/bernard357/duckdb-vectors/blob/main/fixtures/evaluation/reference-set.template.yaml), and a 14-question smoke test in [`fixtures/evaluation/tagged/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/evaluation/tagged).
+`hash` covers the normalized question and its sorted normalized quotes. A matching hash keeps the evidence; a mismatch makes `review-questions` recreate it. After a typo fix, `hash-questions` re-blesses the text and keeps the evidence. The `digest` identifies the whole set: a SHA-256 over the canonical questions (id, question, answer, split, page, quote and effective grade), independent of order, comments and `hash`.
 
 ```shell
-$ duckdb-vectors export-reference-set reference-set.yaml --licence CC-BY-4.0
-$ duckdb-vectors import-reference-set reference-set.yaml
+$ duckdb-vectors generate-questions --file .questions-and-answers.yaml
+$ duckdb-vectors review-questions --file .questions-and-answers.yaml
+$ duckdb-vectors hash-questions --file .questions-and-answers.yaml
+$ duckdb-vectors lint-questions --file .questions-and-answers.yaml
 ```
 
-### Why quote the evidence?
+Before a run, each quote becomes the group of chunks that match it: the chunks of its page when `page` is given, the whole knowledge base otherwise. A chunk that holds the whole quote, or a shorter chunk that lies inside it, matches, after case and spacing are normalized. Matching reads the text cut from the page, never projected tags. A question whose quote left the pages is stale, and one whose quote no chunk can match is unreachable under that chunking. Both are left out of the score and listed in the result. `lint-questions` reports the stale ones and exits with status 1, so CI can catch an edit that breaks the file.
 
-A chunk id holds for one chunking only. Version 2 of the format names each passage by its page and a quote of its text, so the same questions score any chunking of the same pages. Keep it as `.questions-and-answers.yaml` at the root of the pages: `evaluate-retrieval` and `evaluate-campaign` read it when `--reference-set` is not given.
-
-```yaml
-version: 2
-questions:
-  - id: local-0001
-    # question, answer, stratum, source, split and valid as in version 1
-    evidence:
-      - {page: refund-policy.md, quote: "The refund window is 30 days.", grade: 2}
-```
-
-Before a run, each quote becomes the group of chunks of its page that match it: a chunk that holds the whole quote, or a shorter chunk that lies inside it, after case and spacing are normalized. Matching reads the text cut from the page, never projected tags. A question whose quote left its page is stale, and one whose quote no chunk can match is unreachable under that chunking. Both are left out of the score and listed in the result. `check-questions-and-answers` lists the stale ones and exits with status 1, so CI can catch an edit that breaks a question.
-
-`import-reference-set` makes a set the questions of a work folder, keeps its frozen split, and refuses to replace existing questions without `--force`. The chunk ids depend on the chunking: a set made with one chunker needs pooling and judging again for another.
+`evaluate-retrieval` and `evaluate-campaign` read the file when `--file` (also spelled `--reference-set`) is not given. `--grades human|agent|effective` picks which grade a quote resolves with.
 
 ## Which metrics are reported?
 
@@ -120,7 +111,7 @@ context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   
 1 tests, Holm at 0.05; reference set 949d4693607e5286
 ```
 
-This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios), alone in its folder, on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The reference set was written from the set's `validation.json` with `export-reference-set --licence MIT`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
+This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios), alone in its folder, on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The questions came from the set's `validation.json`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
 - refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;
@@ -148,11 +139,7 @@ $ printf 'version: 1\npages: pages\nwork: .\nembeddings: fastembed:minishlab/pot
 $ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
     annotate --from-pack fixtures/benchmarks/anthropic-contexts.json.gz
 $ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
-    export-reference-set tmp/kb/anthropic/reference-set.yaml --licence MIT
-$ mkdir -p tmp/kb/anthropic/scenarios
-$ cp fixtures/scenarios/context.yaml tmp/kb/anthropic/scenarios/
-$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
-    evaluate-campaign --reference-set tmp/kb/anthropic/reference-set.yaml \
+    evaluate-campaign --file .questions-and-answers.yaml \
     --scenarios tmp/kb/anthropic/scenarios --split test --k 20
 ```
 

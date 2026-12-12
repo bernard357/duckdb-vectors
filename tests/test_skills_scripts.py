@@ -11,12 +11,13 @@ import pytest
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
+from duckdb_vectors.evaluation.reference import load_reference_set
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 ANNOTATE = ROOT / "skills" / "annotate-duckdb-vectors" / "scripts"
 EVALUATE = ROOT / "skills" / "evaluate-duckdb-vectors" / "scripts"
-REFERENCE = FIXTURES / "evaluation" / "tagged" / "reference-set.yaml"
+REFERENCE = FIXTURES / "tagged" / ".questions-and-answers.yaml"
 
 
 def script(path: Path, *args, cwd: Path | None = None) -> subprocess.CompletedProcess:
@@ -104,14 +105,14 @@ def test_validate_reference_set_accepts_the_fixture_and_rejects_a_broken_set(
 ):
     done = script(EVALUATE / "validate_reference_set.py", REFERENCE)
     assert done.returncode == 0, done.stdout
-    assert "digest: ddec5195" in done.stdout
+    assert f"digest: {load_reference_set(REFERENCE).digest()[:8]}" in done.stdout
     broken = tmp_path / "broken.yaml"
     broken.write_text(
-        REFERENCE.read_text(encoding="utf-8").replace("valid: true", "valid:", 1),
+        REFERENCE.read_text(encoding="utf-8") + "---\n- not a mapping\n",
         encoding="utf-8",
     )
     done = script(EVALUATE / "validate_reference_set.py", broken)
-    assert done.returncode == 1 and "not rated" in done.stdout
+    assert done.returncode == 1 and "not a mapping" in done.stdout
     done = script(
         EVALUATE / "validate_reference_set.py", REFERENCE, "--pages", tmp_path
     )
@@ -134,7 +135,8 @@ def test_run_campaign_checks_then_runs_and_summarize_prints_every_row(tagged, tm
     assert done.returncode == 0, done.stderr
     assert "| breadcrumbs | hybrid |" in done.stdout
     assert "| title | hybrid |" in done.stdout
-    assert "## Provenance" in done.stdout and "ddec5195" in done.stdout
+    assert "## Provenance" in done.stdout
+    assert load_reference_set(REFERENCE).digest()[:8] in done.stdout
     (scenarios / "other.yaml").write_text(
         "version: 1\nembeddings: local:other\nbm25: true\n", encoding="utf-8"
     )

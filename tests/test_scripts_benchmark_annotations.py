@@ -9,7 +9,7 @@ import pytest
 from scripts.benchmark_annotations import FIELDS, main, matrix
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
-REFERENCE = FIXTURES / "evaluation" / "tagged" / "reference-set.yaml"
+REFERENCE = FIXTURES / "tagged" / ".questions-and-answers.yaml"
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def test_one_campaign_per_model_and_one_table(kb, tmp_path, capsys):
 
 def test_a_broken_reference_set_stops_it(kb, tmp_path):
     broken = tmp_path / "broken.yaml"
-    broken.write_text(REFERENCE.read_text().replace("licence: MIT", "licence: ''"))
+    broken.write_text(REFERENCE.read_text() + "---\n- not a mapping\n")
     assert main(["--baseline", str(kb), "--reference-set", str(broken)]) == 1
 
 

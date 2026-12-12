@@ -38,12 +38,13 @@ from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.evaluation import metrics
-from duckdb_vectors.evaluation.quotes import FILE_NAME, resolve, stale_questions
-from duckdb_vectors.evaluation.reference import (
-    ReferenceSet,
-    load_reference_set,
-    to_validation,
+from duckdb_vectors.evaluation.quotes import (
+    EFFECTIVE,
+    FILE_NAME,
+    resolve,
+    stale_questions,
 )
+from duckdb_vectors.evaluation.reference import ReferenceSet, load_reference_set
 from duckdb_vectors.evaluation.support import (
     CachedEmbedder,
     chunk_folder,
@@ -118,39 +119,36 @@ def scored_questions(
     folder: Path,
     chunks: list[Chunk] | None,
     path: Path | None = None,
+    channel: str = EFFECTIVE,
 ) -> Questions:
-    """The questions a run scores from a reference set.
+    """The questions a run scores from a question file.
 
-    A version 1 set names its chunks. A version 2 set is checked against the
-    pages under ``folder``, then its quotes are resolved into ``chunks``; the
-    stale and the unreachable questions are left out and listed.
+    The set is checked against the pages under ``folder``, then its quotes are
+    resolved into ``chunks``; the stale and the unreachable questions are left
+    out and listed. ``channel`` picks the grade that resolves a quote.
     """
+    corpus = Path(folder).name
     origin = {
         "path": str(path) if path else None,
-        "version": reference.version,
         "digest": reference.digest(),
+        "grades": channel,
     }
-    placement = {q.id: (q.split, q.stratum) for q in reference.questions}
-    if reference.version == 1:
-        return Questions(
-            validation=to_validation(reference), origin=origin, placement=placement
-        )
+    placement = {q.id: (q.split, "skos") for q in reference.questions}
     stale = stale_questions(reference, folder)
     fresh = reference.model_copy(
         update={"questions": [q for q in reference.questions if q.id not in stale]}
     )
-    items, unreachable = resolve(fresh, chunks or [])
+    items, unreachable = resolve(fresh, chunks or [], channel)
     every = ValidationSet(
-        corpus=reference.corpus,
+        corpus=corpus,
         items=[
-            Item(id=q.id, text=q.question, stratum=q.stratum, split=q.split)
+            Item(id=q.id, text=q.question, stratum="skos", split=q.split)
             for q in reference.questions
         ],
     )
-    rule = {k: v for k, v in reference.split.items() if k in ("dev_share", "seed")}
-    split = {**rule, "digest": split_digest(every)}
+    split = {"digest": split_digest(every)}
     return Questions(
-        validation=ValidationSet(corpus=reference.corpus, items=items, split=split),
+        validation=ValidationSet(corpus=corpus, items=items, split=split),
         origin=origin,
         stale=sorted(stale),
         unreachable=unreachable,
@@ -494,6 +492,7 @@ def evaluate_retrieval(
     results: Path | None = None,
     chunker_spec: str = "composite",
     reference_set: Path | None = None,
+    grades: str = EFFECTIVE,
 ) -> tuple[dict, Path]:
     """Score one scenario against the baseline on the judged questions.
 
@@ -505,7 +504,9 @@ def evaluate_retrieval(
     or when no valid item with golden evidence is left in the split.
     """
     scenario = scenario or Scenario()
-    questions, chunks = load_questions(folder, work, chunker_spec, reference_set)
+    questions, chunks = load_questions(
+        folder, work, chunker_spec, reference_set, grades
+    )
     validation = questions.validation
     excluded = questions.excluded(split, strata)
     items = select_items(validation, split, strata)
@@ -558,14 +559,17 @@ def load_questions(
     work: Path,
     chunker_spec: str = "composite",
     reference_set: Path | None = None,
+    channel: str = EFFECTIVE,
 ) -> tuple[Questions, list[Chunk] | None]:
-    """The questions of a run and, for quoted evidence, the chunks they were
-    resolved on."""
+    """The questions of a run and the chunks their quotes were resolved on."""
     path = questions_file(folder, reference_set)
     if path is not None:
         reference = load_reference_set(path)
-        chunks = chunk_folder(folder, chunker_spec) if reference.version == 2 else None
-        return scored_questions(reference, folder, chunks, path), chunks
+        chunks = chunk_folder(folder, chunker_spec)
+        return (
+            scored_questions(reference, folder, chunks, path, channel),
+            chunks,
+        )
     validation_file = Path(work) / "validation.json"
     if validation_file.is_file():
         validation = ValidationSet.model_validate(read_json(validation_file))

@@ -117,7 +117,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### score-audit
 `duckdb-vectors score-audit` measures the agreement of the person with the judge, as Cohen's kappa. Option: `--sheet`.
 ### evaluate-retrieval
-`duckdb-vectors evaluate-retrieval` scores one scenario against a baseline, on the judged questions, and writes the results to `results/` in the work folder. A scenario is the projection that `index` would use: `prefix.fields`, `suffix.fields` and `bm25`, from the manifest given with `--manifest`, overridden by the same flags as `index`. The baseline projects nothing. The result file is named after the stem of the manifest, with `+flags` when a flag changed it, so two scenario manifests give two files that `compare-results` pairs. When the knowledge base is in a git work tree, it records the git state.
+`duckdb-vectors evaluate-retrieval` scores one scenario against a baseline, on the judged questions, and writes the results to `results/` in the work folder. A scenario is the projection `index` would use: `prefix.fields`, `suffix.fields` and `bm25`, from `--manifest` or the same flags. The baseline projects nothing. The result file is named after the manifest stem, with `+flags` when a flag changed it, so two scenarios give two files that `compare-results` pairs. When the knowledge base is in a git work tree, it records the git state.
 
 | Option | Meaning |
 | --- | --- |
@@ -127,18 +127,21 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `--time-embedding` | Record the uncached time to embed the texts of each condition. |
 | `--strata`, `--top-k` | Strata to score, and the values of k. |
 | `--results PATH` | Write the result file here. |
-| `--reference-set FILE` | The questions; default `.questions-and-answers.yaml` of the pages, else `validation.json`. Stale and unreachable ones are left out. |
+| `--reference-set FILE`, `--file FILE` | The questions; default `.questions-and-answers.yaml` of the pages, else `validation.json`. Stale and unreachable ones are left out. |
+| `--grades` | `effective` (default), `human` or `agent`. |
 
 ### compare-results
 `duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
-### export-reference-set
-`duckdb-vectors export-reference-set FILE --licence ID` writes the judged and split questions of the work folder as a reference set: one YAML file with each question, its answer, stratum, split, validity and graded evidence, under a licence, with a SHA-256 digest. It refuses a valid question without golden evidence, and an existing file without `--force`.
-### import-reference-set
-`duckdb-vectors import-reference-set FILE` makes a reference set the questions of the work folder, with its frozen split as it is. It refuses an unrated question, a valid question without golden evidence, a duplicate id, an unknown stratum and a split other than `dev` or `test`, and never replaces existing questions without `--force`. `fixtures/evaluation/reference-set.template.yaml` explains every field.
 ### evaluate-campaign
-`duckdb-vectors evaluate-campaign --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on `--reference-set FILE` or `.questions-and-answers.yaml` of the pages. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that changes one of them is refused before anything runs. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), with one Holm correction across the scenarios. It writes one result file per scenario and `campaign.json`, with digests, git state, model, chunker, p-values and gains. Options: `--split`, `--index-dir`, `--results DIR`, `--time-embedding`.
-### check-questions-and-answers
-`duckdb-vectors check-questions-and-answers [FILE]` lists the questions whose quotes left their pages, read from the folder of `FILE` (default: `.questions-and-answers.yaml` of the pages), and exits with status 1 if any.
+`duckdb-vectors evaluate-campaign --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on `--reference-set FILE` (also `--file`) or `.questions-and-answers.yaml` of the pages. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that changes one of them is refused before anything runs. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), with one Holm correction across the scenarios. It writes one result file per scenario and `campaign.json`, with digests, git state, p-values and gains. Options: `--split`, `--grades`, `--index-dir`, `--results DIR`, `--time-embedding`.
+### generate-questions
+`duckdb-vectors generate-questions --local N|--contextual N|--footnote N` mines questions from the pages into the work folder. With `--file FILE`, the new questions are also appended to the questions file with their quotes, skipping a question already there.
+### review-questions
+`duckdb-vectors review-questions --file FILE` fills what is missing in the questions file: a stale hash (matched on the question and quotes) recreates the evidence, a missing hash is computed without touching it, and missing quotes, agent grades, ids and splits are added. Existing values are never changed. Options: `--dev-share`, `--seed`, `--model`.
+### hash-questions
+`duckdb-vectors hash-questions --file FILE` recomputes only the hash of each question, after a cosmetic edit such as a typo fix, and prints the question it re-blessed. `--check` writes nothing and exits 1 on a stale hash.
+### lint-questions
+`duckdb-vectors lint-questions --file FILE` checks the questions file without indexing or scoring: structure, unique ids, split, hash alignment, quotes still present in the knowledge base, grades and golden evidence. It exits 1 on any problem, so CI catches an edit that breaks it. Option: `--output text|json`.
 
 ## Which command replaces which?
 
@@ -159,8 +162,6 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `make kb-validation STEP=kappa` | `score-audit` |
 | `make kb-evaluate` | `evaluate-retrieval` |
 | `duckdb-vectors init-skos` | `assess-skos` |
-| `make kb-batch STEP=submit\|status\|fetch` | none: run the command that queued the requests again, and read `status` |
-| `make kb-tags` | none: page-level tag classification was removed |
 
 ## See also
 - [Manifest reference](manifest-reference): the keys that the commands read.

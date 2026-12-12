@@ -11,7 +11,7 @@ from duckdb_vectors.cli import app
 
 runner = CliRunner()
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
-REFERENCE = FIXTURES / "evaluation" / "tagged" / "reference-set.yaml"
+REFERENCE = FIXTURES / "tagged" / ".questions-and-answers.yaml"
 
 
 @pytest.fixture
@@ -72,7 +72,7 @@ def test_a_campaign_scores_every_scenario_once(kb, scenarios, tmp_path):
     for row in campaign["scenarios"]:
         assert row["p_adjusted"] >= row["p"]
         assert len(row["manifest_digest"]) == 64
-        assert {"local", "contextual", "all"} <= set(row["strata"])
+        assert {"skos", "all"} <= set(row["strata"])
         result = json.loads(Path(row["result"]).read_text())
         assert set(result["conditions"]) == {"baseline", "scenario"}
         assert result["reference_digest"] == campaign["reference_set"]["digest"]
@@ -151,24 +151,33 @@ def test_without_a_reference_set_the_file_of_the_pages_is_used(kb, scenarios, tm
     )
     assert result.exit_code == 0, result.output
     campaign = json.loads((tmp_path / "out" / "campaign.json").read_text())
-    assert campaign["questions_from"]["version"] == 2
+    assert campaign["questions_from"]["grades"] == "effective"
     assert campaign["questions_from"]["path"].endswith(".questions-and-answers.yaml")
     assert campaign["excluded"] == {"stale": [], "unreachable": []}
 
 
 def test_a_given_reference_set_wins_in_a_campaign(kb, scenarios, tmp_path):
-    result = run(
-        kb,
-        "--scenarios",
-        str(scenarios),
-        "--split",
-        "all",
-        "--results",
-        str(tmp_path / "out"),
+    other = tmp_path / "other.yaml"
+    other.write_text(REFERENCE.read_text(encoding="utf-8"), encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "--manifest",
+            str(kb / ".duckdb-vectors.yaml"),
+            "evaluate-campaign",
+            "--reference-set",
+            str(other),
+            "--scenarios",
+            str(scenarios),
+            "--split",
+            "all",
+            "--results",
+            str(tmp_path / "out"),
+        ],
     )
     assert result.exit_code == 0, result.output
     campaign = json.loads((tmp_path / "out" / "campaign.json").read_text())
-    assert campaign["questions_from"]["version"] == 1
+    assert campaign["questions_from"]["path"] == str(other)
 
 
 def test_a_campaign_without_questions_is_a_usage_error(kb, scenarios):

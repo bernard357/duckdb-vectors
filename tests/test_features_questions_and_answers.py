@@ -5,29 +5,29 @@ the ``hashing`` embedder. Commands run in-process through Typer's runner, and
 the conversion script through its ``main``.
 """
 
-import contextlib
-import io
 import json
 import shlex
 import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
 from duckdb_vectors.evaluation.quotes import resolve
-from duckdb_vectors.evaluation.reference import ReferenceSet, load_reference_set
+from duckdb_vectors.evaluation.reference import (
+    ReferenceSet,
+    dump_reference_set,
+    load_reference_set,
+)
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
-from scripts import convert_questions_and_answers as conversion
 
 ROOT = Path(__file__).resolve().parent.parent
 FEATURES = ROOT / "features"
-REFERENCE = ROOT / "fixtures" / "evaluation" / "tagged" / "reference-set.yaml"
+REFERENCE = ROOT / "fixtures" / "tagged" / ".questions-and-answers.yaml"
 FILE = ".questions-and-answers.yaml"
 OFFLINE = "version: 1\nembeddings: local:hashing\n"
 QUOTE = "The refund window is 30 days from the invoice date."
@@ -37,7 +37,6 @@ runner = CliRunner()
 
 scenarios(
     str(FEATURES / "one-file-scores-any-chunking.feature"),
-    str(FEATURES / "existing-judged-questions-become-quotes.feature"),
     str(FEATURES / "edited-pages-show-up-as-stale-questions.feature"),
 )
 
@@ -157,15 +156,11 @@ def a_quote_across_a_boundary(world: dict) -> None:
     """The quote runs from the end of one section into the next one: it is in
     the page, but no chunk of the section chunker holds it or lies inside it."""
     path = _kb(world) / FILE
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for question in data["questions"]:
-        if question["id"] == DATA_RETENTION:
-            question["evidence"][0]["quote"] = (
-                "is closed.\n\n## Details\n\nBackups age out"
-            )
-    path.write_text(
-        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
+    reference = load_reference_set(path)
+    for question in reference.questions:
+        if question.id == DATA_RETENTION:
+            question.evidence[0].quote = "is closed.\n\n## Details\n\nBackups age out"
+    dump_reference_set(reference, path)
     world["question"] = DATA_RETENTION
 
 
@@ -180,16 +175,6 @@ def run_command(world: dict, args: str) -> None:
     )
     world["outcome"] = Outcome(result.exit_code, result.output)
     world.pop("result", None)
-
-
-@when(parsers.re(r'the conversion script runs "(?P<args>[^"]+)"$'))
-def run_script(world: dict, args: str) -> None:
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        status = conversion.main(shlex.split(_expand(world, args)))
-    world["outcome"] = Outcome(status, out.getvalue() + err.getvalue())
-    if status == 0:
-        world["summary"] = json.loads(out.getvalue())
 
 
 @when("evaluate-retrieval runs under two manifests with different chunkings")
@@ -256,18 +241,13 @@ def unchanged(world: dict, name: str) -> None:
 @then(parsers.re(r'the result scores the dev questions of "(?P<name>[^"]+)"$'))
 def scores_dev(world: dict, name: str) -> None:
     reference = load_reference_set(_kb(world) / name)
-    dev = {q.id for q in reference.questions if q.split == "dev" and q.valid}
+    dev = {q.id for q in reference.questions if q.split == "dev"}
     assert set(_result(world)["items"]) == dev
 
 
 @then(parsers.re(r'the result names the file "(?P<name>[^"]+)"$'))
 def names_the_file(world: dict, name: str) -> None:
     assert _result(world)["questions_from"]["path"].endswith(name)
-
-
-@then("the result names a file of version 1")
-def names_version_1(world: dict) -> None:
-    assert _result(world)["questions_from"]["version"] == 1
 
 
 @then("both results carry the same file digest")
@@ -311,19 +291,18 @@ def not_indexed(world: dict, name: str) -> None:
 def _one_question(quote: str, grade: int) -> ReferenceSet:
     return ReferenceSet.model_validate(
         {
-            "version": 2,
-            "corpus": "unit",
-            "licence": "CC0-1.0",
             "questions": [
                 {
                     "id": "q1",
                     "question": "How long?",
                     "answer": "Thirty days.",
-                    "stratum": "local",
                     "split": "test",
-                    "valid": True,
                     "evidence": [
-                        {"page": "refund-policy.md", "quote": quote, "grade": grade}
+                        {
+                            "page": "refund-policy.md",
+                            "quote": quote,
+                            "grades": {"agent": grade},
+                        }
                     ],
                 }
             ],
@@ -371,101 +350,6 @@ def does_not_count(world: dict) -> None:
     assert world["grades"] == {}
 
 
-# Conversion
-
-
-@then(
-    parsers.re(
-        r'"(?P<name>[^"]+)" holds every valid question with its answer, '
-        r"stratum, source, split and validity$"
-    )
-)
-def holds_every_question(world: dict, name: str) -> None:
-    written = load_reference_set(_kb(world) / name)
-    source = load_reference_set(REFERENCE)
-    fields = ("question", "answer", "stratum", "source", "split", "valid")
-    assert [[getattr(q, f) for f in fields] for q in written.questions] == [
-        [getattr(q, f) for f in fields] for q in source.questions
-    ]
-
-
-@then(parsers.re(r'"(?P<name>[^"]+)" holds one quote per golden passage$'))
-def one_quote_per_golden(world: dict, name: str) -> None:
-    written = {q.id: q for q in load_reference_set(_kb(world) / name).questions}
-    for question in load_reference_set(REFERENCE).questions:
-        assert len(written[question.id].golden_quotes) == len(question.golden)
-
-
-@then(
-    parsers.re(
-        r'the files "(?P<first>[^"]+)" and "(?P<second>[^"]+)" '
-        r"have the same questions and quotes$"
-    )
-)
-def same_questions(world: dict, first: str, second: str) -> None:
-    a, b = (load_reference_set(_kb(world) / name) for name in (first, second))
-    assert a.digest() == b.digest()
-
-
-@then(
-    parsers.re(r'the files "(?P<first>[^"]+)" and "(?P<second>[^"]+)" are identical$')
-)
-def identical(world: dict, first: str, second: str) -> None:
-    kb = _kb(world)
-    assert (kb / first).read_bytes() == (kb / second).read_bytes()
-
-
-CHUNK = (
-    "Plans renew yearly. The refund window is 30 days. "
-    "It starts from the invoice date. Support answers questions."
-)
-
-
-@given("a graded chunk and a reference answer")
-def a_graded_chunk(world: dict) -> None:
-    world["chunk_text"] = CHUNK
-    world["answer"] = "30 days from the invoice date"
-
-
-@given("a graded chunk with no sentence sharing a word with the answer")
-def a_chunk_without_the_answer(world: dict) -> None:
-    world["chunk_text"] = CHUNK
-    world["answer"] = "nothing in common"
-
-
-@when("the chunk becomes a quote")
-def becomes_a_quote(world: dict) -> None:
-    page = "# Refunds\n\n" + world["chunk_text"]
-    world["quote"], world["fallback"] = conversion.best_quote(
-        world["chunk_text"], world["answer"], page
-    )
-
-
-@then(
-    "the quote is the run of at most two consecutive sentences that shares the "
-    "most words with the answer"
-)
-def best_run(world: dict) -> None:
-    assert world["quote"] == (
-        "The refund window is 30 days. It starts from the invoice date."
-    )
-
-
-@then("the quote is taken from the page text, not from projected tags or context")
-def from_the_page(world: dict) -> None:
-    assert world["quote"] in world["chunk_text"]
-
-
-@then("the quote is the first sentences of the chunk")
-def first_sentences(world: dict) -> None:
-    assert world["quote"] == "Plans renew yearly. The refund window is 30 days."
-
-
-@then("the conversion summary lists the quote for review")
-def listed_for_review(world: dict) -> None:
-    assert world["fallback"]
-
-
 # Stale and unreachable questions
 
 
@@ -478,7 +362,7 @@ def none_stale(world: dict) -> None:
 def stale_with_quote(world: dict) -> None:
     assert _result(world)["excluded"]["stale"] == [world["question"]]
     outcome = runner.invoke(
-        app, ["--manifest", str(_manifest(world)), "check-questions-and-answers"]
+        app, ["--manifest", str(_manifest(world)), "lint-questions"]
     )
     assert QUOTE in outcome.output
 

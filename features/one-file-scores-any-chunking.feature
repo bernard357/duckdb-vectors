@@ -54,13 +54,6 @@ Feature: One file of questions and answers scores any chunking
     Then it exits with status 0
     And the campaign records the digest of the given reference set
 
-  @FR-079
-  Scenario: A version 1 file is still scored by chunk id
-    Given a copy of "fixtures/tagged"
-    When duckdb-vectors runs "evaluate-retrieval --split all --reference-set {reference}"
-    Then it exits with status 0
-    And the result names a file of version 1
-
   @FR-078
   Scenario: The file is never indexed
     Given a copy of "fixtures/tagged" with its questions and answers

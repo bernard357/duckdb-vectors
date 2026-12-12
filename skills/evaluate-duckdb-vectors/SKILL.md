@@ -30,7 +30,7 @@ before the report.
 
 - `duckdb-vectors` installed, or run with `uv run --with duckdb-vectors python`.
   Generating or judging questions needs the extra of the provider in
-  `annotation.model`; scoring a reference set needs no model at all.
+  `annotation.model`; scoring a questions file needs no model at all.
 - A baseline manifest, `.duckdb-vectors.yaml`, that sets `pages` and
   `embeddings`. Provider keys come from the environment only.
 - Scenario manifests, one projection each; `annotate-duckdb-vectors` writes
@@ -38,17 +38,19 @@ before the report.
 
 ## Workflow
 
-1. __Get a reference set.__ If the user has one, go to step 2. If not, build
-   the questions with the procedure: `generate-questions` or
-   `import-questions`, `split-questions`, `pool-passages`, `judge-passages`,
-   `audit-judge` and `score-audit`. Stop at the audit: a person grades the
-   sheet, and a κ below 0.6 means the judge prompt is revised first. Then
-   `duckdb-vectors export-reference-set reference-set.yaml --licence <id>`.
-2. __Validate it.__ `python scripts/validate_reference_set.py reference-set.yaml
-   --pages <pages>`. A rejection names the question; fix the file, never the
-   checker. Tell the user about every warning, small strata first.
+1. __Get a questions file.__ If the user has `.questions-and-answers.yaml`, go
+   to step 2. If not, build it: `generate-questions --file
+   .questions-and-answers.yaml` mines questions from the pages,
+   `review-questions --file .questions-and-answers.yaml` fills quotes, agent
+   grades, ids and splits, and a person edits the file between the two. After
+   a typo fix, `hash-questions --file .questions-and-answers.yaml` re-blesses
+   the text without losing evidence.
+2. __Lint it.__ `duckdb-vectors lint-questions --file .questions-and-answers.yaml`
+   and `python scripts/validate_reference_set.py .questions-and-answers.yaml
+   --pages <pages>`. A report names each problem; fix the file, never the
+   checker. Tell the user about every warning, stale questions first.
 3. __Check the campaign.__ `python scripts/run_campaign.py --reference-set
-   reference-set.yaml --scenarios scenarios --check-only`. It refuses a
+   .questions-and-answers.yaml --scenarios scenarios --check-only`. It refuses a
    scenario that changes the pages, the work folder, the embeddings, the
    chunking or the annotation of the baseline.
 4. __Score dev.__ The same command without `--check-only`, with `--split dev`.

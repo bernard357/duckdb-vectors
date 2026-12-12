@@ -213,18 +213,19 @@ def run_campaign(
     time_embedding: bool = False,
     embedder=None,
     reference_path: Path | None = None,
+    channel: str = "effective",
 ) -> tuple[dict, Path]:
     """Score every scenario against one baseline; returns the campaign and its
     folder.
 
-    A version 2 set is resolved on the chunks of the baseline: its stale and
+    The question file is resolved on the chunks of the baseline: its stale and
     unreachable questions are left out and listed in ``campaign.json``.
     """
     folder = Path(baseline.pages)
     backend = baseline.embeddings.model
     chunker = baseline.chunking.spec()
-    chunks = chunk_folder(folder, chunker) if reference.version == 2 else None
-    questions = scored_questions(reference, folder, chunks, reference_path)
+    chunks = chunk_folder(folder, chunker)
+    questions = scored_questions(reference, folder, chunks, reference_path, channel)
     validation = questions.validation
     excluded = questions.excluded(split, None)
     items = select_items(validation, split, None)
@@ -263,7 +264,7 @@ def run_campaign(
     target.mkdir(parents=True, exist_ok=True)
     meta = {
         "git": git,
-        "corpus": reference.corpus,
+        "corpus": Path(folder).name,
         "backend": backend,
         "chunker": chunker,
         "split": split,
@@ -337,10 +338,8 @@ def run_campaign(
         "excluded": meta["excluded"],
         "reference_set": {
             "digest": digest,
-            "licence": reference.licence,
             "questions": len(reference.questions),
         },
-        "prompt_versions": reference.provenance.get("prompts", {}),
         "vocabularies": vocabulary_digests(baseline.vocabulary_folder),
         "baseline": {
             "manifest": str(baseline.path) if baseline.path else None,

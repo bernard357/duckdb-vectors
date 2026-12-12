@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FEATURES = ROOT / "features"
 DOCUMENTATION = ROOT / "documentation"
 SKILLS = ROOT / "skills"
-REFERENCE = ROOT / "fixtures" / "evaluation" / "tagged" / "reference-set.yaml"
+REFERENCE = ROOT / "fixtures" / "tagged" / ".questions-and-answers.yaml"
 VOCABULARIES = (".skos.ttl", ".skos.yaml", ".topics.yaml")
 OFFLINE = "version: 1\nembeddings: local:hashing\n"
 runner = CliRunner()
@@ -51,7 +51,6 @@ scenarios(
     str(FEATURES / "a-collection-proposes-its-own-vocabulary.feature"),
     str(FEATURES / "sections-carry-the-topics-of-the-collection.feature"),
     str(FEATURES / "free-annotations-need-no-model.feature"),
-    str(FEATURES / "verified-questions-travel-with-the-corpus.feature"),
     str(FEATURES / "a-campaign-measures-every-projection.feature"),
     str(FEATURES / "one-page-says-which-annotation-to-try.feature"),
     str(FEATURES / "agents-annotate-and-evaluate-with-skills.feature"),

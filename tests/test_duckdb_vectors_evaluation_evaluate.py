@@ -240,9 +240,6 @@ def test_a_scenario_with_a_scheme_projects_the_concepts(skos_kb, tmp_path):
 # Questions and answers at the root of the pages (#117)
 
 TAGGED = Path(__file__).parent.parent / "fixtures" / "tagged"
-TAGGED_V1 = (
-    Path(__file__).parent.parent / "fixtures" / "evaluation" / "tagged"
-) / "reference-set.yaml"
 
 
 @pytest.fixture
@@ -260,37 +257,21 @@ def test_the_file_at_the_root_of_the_pages_is_used_by_default(tagged, tmp_path):
     )
     origin = report["questions_from"]
     assert origin["path"].endswith(".questions-and-answers.yaml")
-    assert origin["version"] == 2
+    assert origin["grades"] == "effective"
     assert report["queries"] == 5
     assert report["excluded"] == {"stale": [], "unreachable": []}
 
 
 def test_a_given_reference_set_wins_over_the_file(tagged, tmp_path):
+    other = tmp_path / "other.yaml"
+    other.write_text(
+        (tagged / ".questions-and-answers.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
     report, _ = kb_evaluate.evaluate_retrieval(
-        tagged, tmp_path / "work", HASHING, top_k=(5,), reference_set=TAGGED_V1
+        tagged, tmp_path / "work", HASHING, top_k=(5,), reference_set=other
     )
-    assert report["questions_from"]["version"] == 1
-
-
-def test_quotes_and_chunk_ids_give_the_same_scores(tagged, tmp_path):
-    quoted, _ = kb_evaluate.evaluate_retrieval(
-        tagged, tmp_path / "work", HASHING, split="all", top_k=(5,)
-    )
-    by_id, _ = kb_evaluate.evaluate_retrieval(
-        tagged,
-        tmp_path / "work",
-        HASHING,
-        split="all",
-        top_k=(5,),
-        reference_set=TAGGED_V1,
-        results=tmp_path / "v1.json",
-    )
-    assert quoted["items"] == by_id["items"]
-    for mode in ("vector", "hybrid"):
-        assert (
-            quoted["conditions"]["baseline"][mode]["k"]["5"]["scores"]
-            == by_id["conditions"]["baseline"][mode]["k"]["5"]["scores"]
-        )
+    assert report["questions_from"]["path"] == str(other)
 
 
 def test_two_chunkings_score_the_same_file(tagged, tmp_path):
@@ -337,12 +318,25 @@ def test_without_the_file_the_work_folder_is_used_then_refused(tagged, tmp_path)
     (tagged / ".questions-and-answers.yaml").unlink()
     with pytest.raises(ValueError, match="no questions"):
         kb_evaluate.evaluate_retrieval(tagged, tmp_path / "work", HASHING)
-    from duckdb_vectors.evaluation.reference import (
-        load_reference_set,
-        to_validation,
-    )
+    from duckdb_vectors.evaluation.validation import Item, ValidationSet
 
     work = tmp_path / "work"
-    kb_validation.save_set(work, to_validation(load_reference_set(TAGGED_V1)))
+    kb_validation.save_set(
+        work,
+        ValidationSet(
+            corpus="tagged",
+            items=[
+                Item(
+                    id="q-1",
+                    text="How long does a refund take?",
+                    stratum="local",
+                    golden=["refund-policy.md:0"],
+                    split="test",
+                    valid=True,
+                )
+            ],
+            split={"digest": "test"},
+        ),
+    )
     report, _ = kb_evaluate.evaluate_retrieval(tagged, work, HASHING, top_k=(5,))
     assert report["questions_from"]["path"].endswith("validation.json")

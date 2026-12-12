@@ -82,6 +82,11 @@ def generate_questions(
         None, "--embeddings", help="Embeddings model that mines contextual pairs."
     ),
     model: str | None = MODEL_OPTION,
+    file: Path | None = typer.Option(
+        None,
+        "--file",
+        help="Also append the new questions to this questions file.",
+    ),
     work: str | None = WORK_OPTION,
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
@@ -90,7 +95,9 @@ def generate_questions(
     --local N writes questions from single passages; --contextual N from
     near-identical passages of different pages, so that only the page context
     tells them apart; --footnote N from a passage and the footnote that it
-    calls. Build the questions before you write any tag or context.
+    calls. Build the questions before you write any tag or context. With
+    --file, the new questions are also appended to the questions file, quotes
+    included, and a question already in the file is skipped.
     """
     from duckdb_vectors.evaluation import validation as v
     from duckdb_vectors.evaluation.support import chunk_folder
@@ -104,6 +111,7 @@ def generate_questions(
     pages = pages_of(ctx)
     manifest = state_of(ctx).manifest()
     v.set_min_words(min_words)
+    start = len(validation.items)
     with usage_errors():
         chunking = chunking_of(ctx)
         chunks = chunk_folder(pages, chunking.spec())
@@ -145,6 +153,10 @@ def generate_questions(
                 prompt=manifest_prompt(manifest, "generate-footnote-questions"),
             )
         reports["usage"] = generator.report()
+        if file is not None:
+            reports["file"] = _append_generated(
+                file, validation.items[start:], chunks, pages
+            )
         v.save_set(folder, validation)
     emit(reports, output)
 
@@ -366,3 +378,232 @@ def score_audit(
     validation.log("kappa", **report)
     v.save_set(folder, validation)
     emit(report, output)
+
+
+FILE_OPTION = typer.Option(
+    None,
+    "--file",
+    help="The questions file (default: .questions-and-answers.yaml of the pages).",
+)
+
+
+def _question_file(ctx: typer.Context, file: Path | None) -> Path:
+    from duckdb_vectors.evaluation.quotes import FILE_NAME
+
+    return file or pages_of(ctx) / FILE_NAME
+
+
+def _open_search(ctx: typer.Context, pages: Path):
+    """A temporary index of the pages, and the directory that owns it."""
+    import tempfile
+
+    from duckdb_vectors.embedders.registry import resolve_embedder
+    from duckdb_vectors.evaluation.evaluate import Scenario, open_index
+
+    settings = settings_for(ctx)
+    directory = tempfile.TemporaryDirectory()
+    store = open_index(
+        pages,
+        Path(directory.name) / "index.duckdb",
+        settings.backend,
+        Scenario(),
+        resolve_embedder(settings.backend),
+        chunking_of(ctx).spec(),
+    )
+    return directory, store
+
+
+def _suggest(store, pages: Path, question, limit: int = 5) -> list:
+    """Quotes of the best passages for a question, as evidence without grades."""
+    from duckdb_vectors.evaluation.quotes import best_quote, page_body
+    from duckdb_vectors.evaluation.reference import Evidence
+
+    bodies: dict[str, str] = {}
+    found = []
+    seen = set()
+    for hit in store.query(question.question, top_k=limit):
+        page = hit.chunk.source
+        if page not in bodies:
+            bodies[page] = page_body(pages / page)
+        quote, _ = best_quote(hit.chunk.text, question.answer, bodies[page])
+        if quote and quote not in seen:
+            seen.add(quote)
+            found.append(Evidence(page=page, quote=quote))
+    return found
+
+
+def _judge(ctx: typer.Context, model: str | None):
+    from duckdb_vectors.generation import Model
+    from duckdb_vectors.generation.prompts import prompt_for
+
+    spec, attributes = annotation_model(ctx, model)
+    judge = Model(spec, attributes=attributes)
+    return judge, prompt_for("judge-passage-relevance", None)
+
+
+def _grade_agent(judge, prompt, question) -> int:
+    """Grade the ungraded evidence of a question with the agent channel."""
+    from duckdb_vectors.evaluation.validation import JUDGE_TOKENS, judge_answer
+
+    graded = 0
+    for evidence in question.evidence:
+        if "agent" in evidence.grades:
+            continue
+        values = {
+            "question": question.question,
+            "answer": question.answer,
+            "page": evidence.page,
+            "passage": evidence.quote,
+        }
+        raw = judge.text(prompt.system, prompt.render(**values), JUDGE_TOKENS)
+        evidence.grades["agent"] = int(judge_answer(raw).get("grade", 0))
+        graded += 1
+    return graded
+
+
+@app.command("review-questions")
+def review_questions(
+    ctx: typer.Context,
+    file: Path | None = FILE_OPTION,
+    dev_share: float = typer.Option(0.3, "--dev-share", help="Share of pages in dev."),
+    seed: int = typer.Option(0, "--seed", help="Seed of the split."),
+    model: str | None = MODEL_OPTION,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Fill what is missing in the questions file; refresh stale evidence.
+
+    A question whose hash no longer matches its text or quotes has its evidence
+    recreated. A missing hash is computed without touching the evidence.
+    Missing quotes, agent grades, ids and splits are added, never replaced.
+    """
+    from uuid import uuid4
+
+    from duckdb_vectors.evaluation import reference as r
+    from duckdb_vectors.evaluation.validation import assign_split
+
+    path = _question_file(ctx, file)
+    with usage_errors():
+        reference = r.load_reference_set(path)
+    stale = []
+    for question in reference.questions:
+        wanted = r.content_hash(question.question, question.quotes)
+        if not question.hash:
+            question.hash = wanted
+        elif question.hash != wanted:
+            stale.append(question)
+            question.evidence = []
+            question.hash = wanted
+    directory = None
+    store = None
+    if stale or any(not question.evidence for question in reference.questions):
+        try:
+            directory, store = _open_search(ctx, pages_of(ctx))
+        except Exception as error:  # no index or model: never guess
+            if stale:
+                raise typer.BadParameter(
+                    f"{len(stale)} questions changed but no search index is "
+                    f"available ({error}); run hash-questions for a cosmetic edit"
+                ) from error
+            say(f"no search index ({error}); evidence left empty")
+        if store is not None:
+            pages = pages_of(ctx)
+            for question in reference.questions:
+                if not question.evidence:
+                    question.evidence = _suggest(store, pages, question)
+        if directory is not None:
+            directory.cleanup()
+    judged = 0
+    if any(
+        "agent" not in evidence.grades
+        for question in reference.questions
+        for evidence in question.evidence
+    ):
+        with usage_errors():
+            judge, prompt = _judge(ctx, model)
+        for question in reference.questions:
+            judged += _grade_agent(judge, prompt, question)
+    for question in reference.questions:
+        question.hash = r.content_hash(question.question, question.quotes)
+        if not question.id:
+            question.id = f"q-{uuid4().hex[:12]}"
+        if not question.split:
+            page = question.evidence[0].page if question.evidence else ""
+            question.split = assign_split(page or question.id, dev_share, seed)
+    r.dump_reference_set(reference, path)
+    emit(
+        {
+            "file": str(path),
+            "regenerated": [question.id for question in stale],
+            "judged": judged,
+            **reference.summary(),
+        },
+        output,
+    )
+
+
+@app.command("hash-questions")
+def hash_questions(
+    ctx: typer.Context,
+    file: Path | None = FILE_OPTION,
+    check: bool = typer.Option(
+        False, "--check", help="Write nothing; exit 1 when a hash is stale."
+    ),
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Recompute the question hashes, after cosmetic edits only.
+
+    The hash covers the question text and its quotes. After fixing typos, this
+    re-blesses the text and keeps the evidence; after a change of meaning, run
+    review-questions instead, so the evidence is recreated.
+    """
+    from duckdb_vectors.evaluation import reference as r
+
+    path = _question_file(ctx, file)
+    with usage_errors():
+        changed = r.rehash_questions(path, check=check)
+    for row in changed:
+        say(
+            f"{row['id'] or 'a question'}: {row['before'] or '(none)'} -> "
+            f"{row['after']}  {row['question']}"
+        )
+    emit({"file": str(path), "changed": changed, "check": check}, output)
+    if check and changed:
+        exit_with(1)
+
+
+def _append_generated(file: Path, items: list, chunks: list, pages: Path) -> dict:
+    """Append new validation items to a questions file, quotes included."""
+    from duckdb_vectors.evaluation import reference as r
+    from duckdb_vectors.evaluation.quotes import best_quote, normalize, page_body
+
+    by_id = {chunk.chunk_id: chunk for chunk in chunks}
+    path = Path(file)
+    reference = r.load_reference_set(path) if path.is_file() else r.ReferenceSet()
+    known = {normalize(question.question) for question in reference.questions}
+    added = 0
+    for item in items:
+        if normalize(item.text) in known:
+            continue
+        bodies: dict[str, str] = {}
+        evidence: list[r.Evidence] = []
+        for chunk_id in item.pooled or item.origin:
+            chunk = by_id.get(chunk_id)
+            if chunk is None:
+                continue
+            if chunk.source not in bodies:
+                bodies[chunk.source] = page_body(pages / chunk.source)
+            quote, _ = best_quote(chunk.text, item.answer, bodies[chunk.source])
+            if quote and all(e.quote != quote for e in evidence):
+                evidence.append(r.Evidence(page=chunk.source, quote=quote))
+        question = r.ReferenceQuestion(
+            id=item.id,
+            question=item.text,
+            answer=item.answer,
+            evidence=evidence,
+        )
+        question.hash = r.content_hash(question.question, question.quotes)
+        reference.questions.append(question)
+        known.add(normalize(item.text))
+        added += 1
+    r.dump_reference_set(reference, path)
+    return {"path": str(path), "added": added}

@@ -1,18 +1,20 @@
-"""import-reference-set and export-reference-set: a portable, checked file."""
+"""lint-questions and hash-questions: the questions file checked in place."""
 
 import json
-import re
 import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
-from duckdb_vectors.evaluation.reference import load_reference_set
+from duckdb_vectors.evaluation.reference import (
+    dump_reference_set,
+    load_reference_set,
+)
 
 runner = CliRunner()
+TAGGED = Path(__file__).resolve().parent.parent / "fixtures" / "tagged"
 REFERENCE = (
     Path(__file__).resolve().parent.parent
     / "fixtures"
@@ -20,94 +22,6 @@ REFERENCE = (
     / "tagged"
     / "reference-set.yaml"
 )
-
-
-@pytest.fixture
-def work(tmp_path):
-    return tmp_path / "work"
-
-
-def run(*args):
-    return runner.invoke(app, [*args])
-
-
-def flat(output: str) -> str:
-    """The words of an error panel, whatever its width and the length of its paths."""
-    return " ".join(re.sub("[\u2500-\u257f]", " ", output).split())
-
-
-def test_import_then_export_round_trips(work, tmp_path):
-    imported = run("import-reference-set", str(REFERENCE), "--work", str(work))
-    assert imported.exit_code == 0, imported.output
-    validation = json.loads((work / "validation.json").read_text(encoding="utf-8"))
-    assert {item["split"] for item in validation["items"]} == {"dev", "test"}
-    target = tmp_path / "out.yaml"
-    exported = run(
-        "export-reference-set", str(target), "--licence", "MIT", "--work", str(work)
-    )
-    assert exported.exit_code == 0, exported.output
-    assert load_reference_set(target).digest() == load_reference_set(REFERENCE).digest()
-
-
-def test_the_frozen_split_is_kept(work):
-    run("import-reference-set", str(REFERENCE), "--work", str(work))
-    validation = json.loads((work / "validation.json").read_text(encoding="utf-8"))
-    expected = {q.id: q.split for q in load_reference_set(REFERENCE).questions}
-    assert {item["id"]: item["split"] for item in validation["items"]} == expected
-    assert validation["split"]["digest"]
-
-
-def test_nothing_is_replaced_without_force(work, tmp_path):
-    assert (
-        run("import-reference-set", str(REFERENCE), "--work", str(work)).exit_code == 0
-    )
-    again = run("import-reference-set", str(REFERENCE), "--work", str(work))
-    assert again.exit_code == 1 and "--force" in again.output
-    forced = run("import-reference-set", str(REFERENCE), "--work", str(work), "--force")
-    assert forced.exit_code == 0
-    target = tmp_path / "out.yaml"
-    target.write_text("keep me", encoding="utf-8")
-    refused = run(
-        "export-reference-set", str(target), "--licence", "MIT", "--work", str(work)
-    )
-    assert refused.exit_code == 1 and target.read_text(encoding="utf-8") == "keep me"
-    assert (
-        run(
-            "export-reference-set",
-            str(target),
-            "--licence",
-            "MIT",
-            "--work",
-            str(work),
-            "--force",
-        ).exit_code
-        == 0
-    )
-
-
-def test_a_malformed_set_is_refused(work, tmp_path):
-    data = yaml.safe_load(REFERENCE.read_text(encoding="utf-8"))
-    data["questions"][0]["valid"] = None
-    broken = tmp_path / "broken.yaml"
-    broken.write_text(yaml.safe_dump(data), encoding="utf-8")
-    result = run("import-reference-set", str(broken), "--work", str(work))
-    assert result.exit_code == 2
-    assert "not rated" in flat(result.output)
-    assert not (work / "validation.json").exists()
-
-
-def test_the_template_is_refused_until_it_is_filled(work):
-    template = REFERENCE.parent.parent / "reference-set.template.yaml"
-    shutil.copy(template, work.parent / "t.yaml")
-    result = run(
-        "import-reference-set", str(work.parent / "t.yaml"), "--work", str(work)
-    )
-    assert result.exit_code == 2
-
-
-# check-questions-and-answers (#117)
-
-TAGGED = Path(__file__).resolve().parent.parent / "fixtures" / "tagged"
 
 
 @pytest.fixture
@@ -120,19 +34,25 @@ def pages(tmp_path):
     return folder
 
 
-def check(pages, *args):
-    return run(
-        "--manifest",
-        str(pages / ".duckdb-vectors.yaml"),
-        "check-questions-and-answers",
-        *args,
-    )
+def run(*args):
+    return runner.invoke(app, [*args])
+
+
+def manifest(pages):
+    return ["--manifest", str(pages / ".duckdb-vectors.yaml")]
+
+
+def lint(pages, *args):
+    return run(*manifest(pages), "lint-questions", *args)
 
 
 def test_a_fresh_file_passes_the_check(pages):
-    result = check(pages)
+    result = lint(pages)
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["stale"] == {}
+    report = json.loads(result.stdout)
+    assert report["stale"] == {}
+    assert report["hashes"] == []
+    assert report["problems"] == []
     assert not (pages / "chunks.duckdb").exists()
 
 
@@ -142,7 +62,7 @@ def test_an_edited_page_makes_its_questions_stale(pages):
         page.read_text(encoding="utf-8").replace("30 days", "31 days"), encoding="utf-8"
     )
     (pages / "rotate-keys.md").unlink()
-    result = check(pages)
+    result = lint(pages)
     assert result.exit_code == 1
     stale = json.loads(result.stdout)["stale"]
     assert set(stale) == {
@@ -158,23 +78,111 @@ def test_a_file_given_is_checked_against_its_own_folder(pages, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
     shutil.copy(pages / ".questions-and-answers.yaml", other)
-    result = check(pages, str(other / ".questions-and-answers.yaml"))
+    result = lint(pages, "--file", str(other / ".questions-and-answers.yaml"))
     assert result.exit_code == 1
     assert len(json.loads(result.stdout)["stale"]) == 14
 
 
-def test_a_version_1_file_cannot_be_checked(pages):
-    result = check(pages, str(REFERENCE))
-    assert result.exit_code == 2
+def test_a_version_1_file_is_refused(pages):
+    result = lint(pages, "--file", str(REFERENCE))
+    assert result.exit_code == 1
     assert "version 1" in result.output
 
 
-def test_a_version_2_file_cannot_become_a_work_folder(pages, work):
-    result = run(
-        "import-reference-set",
-        str(pages / ".questions-and-answers.yaml"),
-        "--work",
-        str(work),
+def test_a_stale_hash_is_reported(pages):
+    path = pages / ".questions-and-answers.yaml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "How soon must the on-call engineer acknowledge a page?",
+            "How quickly must the on-call engineer acknowledge a page?",
+        ),
+        encoding="utf-8",
     )
+    result = lint(pages)
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["hashes"]
+    assert "review-questions" in result.output
+
+
+def test_hash_questions_rewrites_only_the_hash(pages):
+    path = pages / ".questions-and-answers.yaml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "How soon must the on-call engineer acknowledge a page?",
+            "How quickly must the on-call engineer acknowledge a page?",
+        ),
+        encoding="utf-8",
+    )
+    before = load_reference_set(path).questions[0]
+    result = run(*manifest(pages), "hash-questions")
+    assert result.exit_code == 0, result.output
+    after = load_reference_set(path).questions[0]
+    assert after.hash != before.hash
+    assert after.evidence == before.evidence
+    assert lint(pages).exit_code == 0
+
+
+def test_hash_questions_check_exits_1_without_writing(pages):
+    path = pages / ".questions-and-answers.yaml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "How soon must the on-call engineer acknowledge a page?",
+            "How quickly must the on-call engineer acknowledge a page?",
+        ),
+        encoding="utf-8",
+    )
+    before = path.read_text(encoding="utf-8")
+    result = run(*manifest(pages), "hash-questions", "--check")
+    assert result.exit_code == 1
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_review_questions_fills_what_is_missing(pages):
+    path = pages / ".questions-and-answers.yaml"
+    reference = load_reference_set(path)
+    first = reference.questions[0]
+    first.id = ""
+    first.split = ""
+    first.hash = ""
+    for evidence in first.evidence:
+        evidence.grades.pop("agent", None)
+    dump_reference_set(reference, path)
+    result = run(*manifest(pages), "review-questions", "--model", "fake")
+    assert result.exit_code == 0, result.output
+    again = load_reference_set(path).questions[0]
+    assert again.id and again.split and again.hash
+    assert all("agent" in evidence.grades for evidence in again.evidence)
+    before = path.read_text(encoding="utf-8")
+    second = run(*manifest(pages), "review-questions", "--model", "fake")
+    assert second.exit_code == 0, second.output
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_review_recreates_evidence_when_the_question_changed(pages):
+    from duckdb_vectors.evaluation.reference import content_hash
+
+    path = pages / ".questions-and-answers.yaml"
+    reference = load_reference_set(path)
+    reference.questions[
+        0
+    ].question = "How quickly must the on-call engineer acknowledge a page?"
+    dump_reference_set(reference, path)
+    result = run(*manifest(pages), "review-questions", "--model", "fake")
+    assert result.exit_code == 0, result.output
+    after = load_reference_set(path).questions[0]
+    assert after.evidence
+    assert after.hash == content_hash(after.question, after.quotes)
+
+
+def test_review_refuses_without_a_judge_model(pages):
+    path = pages / ".questions-and-answers.yaml"
+    reference = load_reference_set(path)
+    reference.questions[
+        0
+    ].question = "How quickly must the on-call engineer acknowledge a page?"
+    dump_reference_set(reference, path)
+    before = path.read_text(encoding="utf-8")
+    result = run(*manifest(pages), "review-questions", "--file", str(path))
     assert result.exit_code == 2
-    assert "version 2" in result.output
+    assert "annotation.model" in result.output or "generation model" in result.output
+    assert path.read_text(encoding="utf-8") == before

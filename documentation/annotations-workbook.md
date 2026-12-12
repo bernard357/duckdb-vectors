@@ -82,7 +82,7 @@ flowchart LR
 Each step is a stopping point. Stop when the measured gain is enough.
 
 1. __Project what you already have.__ Breadcrumbs and the title cost nothing. Follow the [projection procedure](project-tags-in-embeddings-procedure).
-2. __Measure.__ Build the reference set once with the [evaluation procedure](evaluate-retrieval-procedure), and keep it as a file with `export-reference-set`.
+2. __Measure.__ Build the questions once with the [evaluation procedure](evaluate-retrieval-procedure), and keep them as `.questions-and-answers.yaml` at the root of the pages.
 3. __Write a section context__ when the pages carry little metadata. Follow the [generation procedure](generate-contextual-tags-procedure).
 4. __Add a vocabulary__ when queries use words that the pages do not: [SKOS concepts](skos-concepts-workbook) for synonyms and hierarchy, [topics](topics-workbook) for a flat list of themes.
 5. __Run a campaign__ over every scenario that you consider, as the [evaluation workbook](evaluation-workbook#how-does-a-campaign-run) explains, and keep only what counts.
