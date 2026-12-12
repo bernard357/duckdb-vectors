@@ -23,7 +23,7 @@ configuration (`--manifest`, `--database` / `--embeddings` or the
 | Tool | Does |
 | --- | --- |
 | `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
-| `find` | Every chunk matching filters, ordered by most recent change first, paged with an opaque cursor |
+| `find` | Every chunk matching filters, in one of four stable orders (default most recent change), paged with an opaque cursor |
 | `count` | Number of chunks matching filters, optionally grouped by one attribute |
 | `schema` | The attributes available as filters, with their type, coverage, origin and operators |
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
@@ -35,8 +35,9 @@ The server is self-describing at the `initialize` handshake: alongside the
 per-tool descriptions it returns a server-level `description` and an
 `instructions` block that frame the tools together — scope the index with
 `report`, learn attributes with `schema` and `stat` and subjects with
-`vocabulary`, then ground answers with `search`, enumerate with `find` or count
-with `count`, and call `index` after documents were added or changed. No tool
+`vocabulary`, then ground answers with `search`, enumerate in the order you
+need with `find` or count with `count`, and call `index` after documents were
+added or changed. No tool
 changes your documents: the read-only tools only read the index (opening it for
 `search` or `report` can create an empty database file), and `index` writes the
 index only. All tools return JSON, so a client gets that guidance even with no
@@ -262,12 +263,34 @@ current index are reported as unavailable rather than returned as empty.
 ## The shape of a `find` result
 
 `find` requires a non-empty `filters` object, and accepts `limit` (default 20,
-maximum 100) and an opaque `cursor`. It returns full chunks ordered by
-`stamped_at DESC, chunk_id ASC`, with `returned`, `has_more` and a
-`next_cursor` when more remain. Every chunk satisfies the filters. A cursor
-bound to a different filter or a changed index is rejected as stale. `search`
-does not page: it returns one ranked set and may return fewer than `top_k`
-hits under a selective filter.
+maximum 100), an opaque `cursor` and an `order`. `order` is a closed enum of
+`stamp` (the default), `source`, `title` and `chunk_id`; any other value is
+rejected with the four valid values named. It returns full chunks with
+`returned`, `has_more` and a `next_cursor` when more remain. Every chunk
+satisfies the filters.
+
+The order selects the sort tuple, and paging uses that whole tuple as a keyset,
+not an offset:
+
+| `order` | Sort expression |
+| --- | --- |
+| `stamp` (default) | `stamped_at DESC, chunk_id ASC` |
+| `source` | `source ASC, position ASC, chunk_id ASC` |
+| `title` | `title ASC, source ASC, position ASC, chunk_id ASC` |
+| `chunk_id` | `chunk_id ASC` |
+
+Use `source` to read a document in section order, `title` to group chunks under
+their heading, and `chunk_id` for stable identity order. Chunks that share the
+named value are separated by the remaining tuple, so paging produces every
+matching chunk exactly once on an unchanged index.
+
+The cursor is opaque version 2. It carries `order`, the full last sort tuple, a
+hash of the filter object and an index identity. A cursor is rejected as stale
+when its version, order, filter hash or index identity differs from the
+request; the error names the order and asks the agent to restart paging from
+the first page. A version 1 cursor is rejected the same way. `search` does not
+page: it returns one ranked set and may return fewer than `top_k` hits under a
+selective filter.
 
 ## The shape of a `count` result
 

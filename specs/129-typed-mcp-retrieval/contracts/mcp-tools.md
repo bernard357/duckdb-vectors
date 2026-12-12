@@ -22,11 +22,20 @@ The top level is AND. Supported operators: `eq`, `ne`, `in`, `nin`, `all`, `exis
 
 ## `find`
 
-**Arguments**: `filters` (object, required and non-empty), `limit` (integer, default 20, maximum 100), `cursor` (string, optional).
+**Arguments**: `filters` (object, required and non-empty), `limit` (integer, default 20, maximum 100), `cursor` (string, optional), `order` (one of `stamp`, `source`, `title`, `chunk_id`; default `stamp`).
 
-**Returns**: `{chunks: [...], returned: n, has_more: bool, next_cursor: string | null}`. Chunks are full content, ordered by `stamped_at DESC, chunk_id ASC`. The cursor is opaque and bound to the filter object and the index identity.
+**Returns**: `{chunks: [...], returned: n, has_more: bool, next_cursor: string | null}`. Chunks are full content. `order` selects the sort tuple, and each page uses keyset paging on that full tuple:
 
-**Errors**: empty filter object; invalid filter; malformed cursor; stale cursor with a different filter or index; limit above the maximum.
+| `order` | Sort expression | Keyset predicate on the last tuple |
+| --- | --- | --- |
+| `stamp` (default) | `stamped_at DESC, chunk_id ASC` | `stamped_at < ? OR (stamped_at = ? AND chunk_id > ?)` |
+| `source` | `source ASC, position ASC, chunk_id ASC` | `source > ? OR (source = ? AND (position > ? OR (position = ? AND chunk_id > ?)))` |
+| `title` | `title ASC, source ASC, position ASC, chunk_id ASC` | `title > ? OR (title = ? AND (source > ? OR (source = ? AND (position > ? OR (position = ? AND chunk_id > ?)))))` |
+| `chunk_id` | `chunk_id ASC` | `chunk_id > ?` |
+
+The cursor is opaque and version 2. It carries `v`, `order`, the full last sort tuple for that order, a hash of the filter object and the index identity. A page must be requested with the same `order` that issued its cursor.
+
+**Errors**: empty filter object; invalid filter; unknown `order`, naming the four valid values; malformed cursor; stale cursor when the version, order, filter hash or index identity differs, with an instruction to restart paging; limit above the maximum.
 
 ## `count`
 

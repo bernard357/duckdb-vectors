@@ -48,7 +48,7 @@ The same filter object is accepted by `search`, `find` and `count`, and compiled
 
 ## Cursor (opaque contract)
 
-A short encoded token carrying: tool version, order identifier (`stamp` in v1), last sort tuple `(stamped_at, chunk_id)`, a hash of the filter object and an index identity. Keyset paging uses the full sort tuple, including the `chunk_id` tiebreaker. A token whose version, order, filter hash or index identity does not match the request is rejected with a corrective message.
+A short encoded token carrying: tool version (`2`), an order identifier (`stamp`, `source`, `title` or `chunk_id`), the full last sort tuple for that order, a hash of the filter object and an index identity. Keyset paging uses the whole tuple, including the `chunk_id` tiebreaker where the order has one. A token whose version, order, filter hash or index identity does not match the request is rejected with a corrective message that names the order and asks the agent to restart from the first page.
 
 ## Vocabulary concept (derived at indexing time)
 

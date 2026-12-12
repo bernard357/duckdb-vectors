@@ -74,7 +74,9 @@ _SERVER_INSTRUCTIONS = (
     "the most relevant chunks; add `filters` when you know attributes. Use "
     "`find` with filters when you need every matching chunk, paged with an "
     "opaque cursor, and `count` with the same filters to get a number or a "
-    "grouping. `find` orders by most recent change first; `search` returns one "
+    "grouping. `find` orders by `stamp` (most recent change first) by default, "
+    "or by `source`, `title` or `chunk_id` when you ask; a cursor must be "
+    "reused with the same order. `search` returns one "
     "ranked set and may return fewer chunks than requested under a selective "
     "filter. When `report` shows the indexing job running, the index is still "
     "being built: searches return what is indexed so far, so results may be "
@@ -95,6 +97,50 @@ _MAX_FIND = 100
 _MAX_SCHEMA = 500
 _MAX_STAT = 10
 _MAX_GROUPS = 20
+
+# Sort tuples for `find`: column and direction, in keyset order. `stamp` keeps
+# its original mixed direction; every other order reads forward, so the whole
+# tuple is the cursor's tiebreaker chain.
+_FIND_ORDERS: dict[str, tuple[tuple[str, str], ...]] = {
+    "stamp": (("stamped_at", "DESC"), ("chunk_id", "ASC")),
+    "source": (("source", "ASC"), ("position", "ASC"), ("chunk_id", "ASC")),
+    "title": (
+        ("title", "ASC"),
+        ("source", "ASC"),
+        ("position", "ASC"),
+        ("chunk_id", "ASC"),
+    ),
+    "chunk_id": (("chunk_id", "ASC"),),
+}
+_FIND_ROW_INDEX = {
+    "chunk_id": 0,
+    "source": 2,
+    "position": 3,
+    "title": 4,
+    "stamped_at": 6,
+}
+
+
+def _order_sql(order: str) -> tuple[str, str]:
+    """Return the ORDER BY clause and keyset predicate for one `find` order."""
+    columns = _FIND_ORDERS[order]
+    order_by = ", ".join(f"{name} {direction}" for name, direction in columns)
+    terms = []
+    for index, (name, direction) in enumerate(columns):
+        comparator = "<" if direction == "DESC" else ">"
+        preceding = " AND ".join(f"{key} = ?" for key, _ in columns[:index])
+        term = f"{name} {comparator} ?"
+        terms.append(f"({preceding} AND {term})" if preceding else term)
+    return order_by, " OR ".join(terms)
+
+
+def _find_last(row: tuple, order: str) -> list:
+    """Read the full sort tuple of a row for the cursor's `last` field."""
+    last = []
+    for name, _ in _FIND_ORDERS[order]:
+        value = row[_FIND_ROW_INDEX[name]]
+        last.append(value.isoformat() if hasattr(value, "isoformat") else value)
+    return last
 
 
 def _typed_group(value: str, type_name: str) -> object:
@@ -613,21 +659,25 @@ def build_server(
         raw = json.dumps(payload, sort_keys=True).encode()
         return base64.urlsafe_b64encode(raw).decode()
 
-    def _read_cursor(cursor: str, filters: dict | None, index: str) -> list:
+    def _read_cursor(cursor: str, filters: dict | None, index: str, order: str) -> list:
         try:
             payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
         except (ValueError, TypeError) as error:
             raise ToolError("invalid cursor") from error
         if (
-            payload.get("v") != 1
-            or payload.get("order") != "stamp"
+            payload.get("v") != 2
+            or payload.get("order") != order
             or payload.get("filters") != _filter_identity(filters)
             or payload.get("index") != index
         ):
             raise ToolError(
-                "stale cursor: filters or index changed since it was issued"
+                f"stale cursor: restart paging from the first page with order "
+                f"{order!r}; the filter, index or order changed"
             )
-        return payload["last"]
+        last = payload.get("last")
+        if not isinstance(last, list) or len(last) != len(_FIND_ORDERS[order]):
+            raise ToolError("invalid cursor")
+        return last
 
     def _hit(row: tuple) -> dict:
         chunk_id, text, source, position, title, metadata = row[:6]
@@ -745,24 +795,35 @@ def build_server(
         filters: dict,
         limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = 20,
         cursor: str | None = None,
+        order: Literal["stamp", "source", "title", "chunk_id"] = "stamp",
     ) -> dict:
         """Enumerate every chunk matching filters, paged and in stable order.
 
-        Unlike ``search`` this tool does not rank by relevance: it returns
-        full chunks ordered by most recent change first, with ``chunk_id`` as
-        a stable tiebreaker. Use it when you need all matching records rather
-        than the best few.
+        Unlike ``search`` this tool does not rank by relevance: it returns full
+        chunks in one of four stable orders. ``stamp`` (the default) is most
+        recent change first with ``chunk_id`` as a tiebreaker; ``source`` reads
+        a document in section order, ``title`` groups chunks under their
+        heading, and ``chunk_id`` sorts by stable identity. The other orders
+        sort forward with ``chunk_id`` as the final tiebreaker where needed.
+        Use it when you need all matching records rather than the best few.
 
         Args:
             filters: required, non-empty attribute constraints, AND-combined.
             limit: chunks per page (default 20, maximum 100).
             cursor: opaque token from a previous page, to continue where it
-                stopped.
+                stopped. It must carry the same ``order`` as the request.
+            order: ``stamp`` (default), ``source``, ``title`` or ``chunk_id``.
 
         Returns ``chunks`` with full content, ``returned``, ``has_more`` and a
         ``next_cursor`` when more chunks remain. A cursor from a different
-        filter or a changed index is rejected as stale.
+        order, filter or index is rejected as stale, and a version-1 cursor
+        must be replaced by a fresh first page.
         """
+        if order not in _FIND_ORDERS:
+            raise ToolError(
+                f"invalid order {order!r}; use one of {', '.join(_FIND_ORDERS)}"
+            )
+        order_by, keyset = _order_sql(order)
         con = _locked()
         try:
             predicate = _predicate(filters, con)
@@ -772,16 +833,13 @@ def build_server(
                 params.append(predicate)
             where = f" WHERE {params.pop(0)}" if params else ""
             if cursor is not None:
-                last = _read_cursor(cursor, filters, identity)
-                where += (
-                    " AND " if where else " WHERE "
-                ) + "(stamped_at < ? OR (stamped_at = ? AND chunk_id > ?))"
-                params.extend([last[0], last[0], last[1]])
+                last = _read_cursor(cursor, filters, identity, order)
+                where += (" AND " if where else " WHERE ") + keyset
+                for index in range(len(last)):
+                    params.extend([*last[:index], last[index]])
             rows = con.execute(
                 "SELECT chunk_id, text, source, position, title, metadata, "
-                "stamped_at FROM chunks"
-                + where
-                + " ORDER BY stamped_at DESC, chunk_id ASC LIMIT ?",
+                "stamped_at FROM chunks" + where + f" ORDER BY {order_by} LIMIT ?",
                 [*params, limit + 1],
             ).fetchall()
         finally:
@@ -794,9 +852,9 @@ def build_server(
             last_row = kept[-1]
             next_cursor = _cursor(
                 {
-                    "v": 1,
-                    "order": "stamp",
-                    "last": [last_row[6].isoformat(), last_row[0]],
+                    "v": 2,
+                    "order": order,
+                    "last": _find_last(last_row, order),
                     "filters": _filter_identity(filters),
                     "index": identity,
                 }

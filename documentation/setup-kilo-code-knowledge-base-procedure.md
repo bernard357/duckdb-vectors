@@ -93,7 +93,7 @@ After saving the config, Kilo Code starts the server and lists its tools. `duckd
 - `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
 - `schema()` — the attributes the agent can filter on, with their type, coverage and operators.
 - `stat(attributes)` — KB-wide values, distributions and a valid example filter for selected attributes.
-- `find(filters, limit, cursor)` — every matching chunk, ordered by most recent change and paged with an opaque cursor.
+- `find(filters, limit, cursor, order)` — every matching chunk, paged with an opaque cursor in `stamp` (most recent change, the default), `source`, `title` or `chunk_id` order.
 - `count(filters, group_by)` — a count of matching chunks, optionally grouped by one attribute.
 - `vocabulary()` — the SKOS subjects of the corpus with counts, hierarchy and validation findings.
 - `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.

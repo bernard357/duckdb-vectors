@@ -6,6 +6,7 @@ no network. Tools are exercised through the server's own ``call_tool`` /
 """
 
 import asyncio
+import base64
 import json
 import threading
 from pathlib import Path
@@ -660,6 +661,99 @@ def test_find_pages_in_stable_order_and_rejects_a_stale_cursor(typed_server):
                 },
             )
         )
+
+
+def _all_find_chunks(server, arguments):
+    chunks = []
+    cursor = None
+    while True:
+        page_args = dict(arguments)
+        if cursor is not None:
+            page_args["cursor"] = cursor
+        page = _json(server, "find", page_args)
+        chunks.extend(page["chunks"])
+        if not page["has_more"]:
+            break
+        cursor = page["next_cursor"]
+    return chunks
+
+
+def test_find_defaults_to_stamp_order(typed_server):
+    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
+    default = _all_find_chunks(typed_server, args)
+    explicit = _all_find_chunks(typed_server, {**args, "order": "stamp"})
+    assert default
+    assert [chunk["chunk_id"] for chunk in default] == [
+        chunk["chunk_id"] for chunk in explicit
+    ]
+
+
+def test_find_orders_by_source_with_stable_tiebreaker(typed_server):
+    filters = {"document.title": {"eq": "Incident runbook"}}
+    chunks = _all_find_chunks(
+        typed_server, {"filters": filters, "limit": 1, "order": "source"}
+    )
+    assert chunks
+    tuples = [
+        (chunk["source"], chunk["position"], chunk["chunk_id"]) for chunk in chunks
+    ]
+    assert tuples == sorted(tuples)
+    assert len({chunk["chunk_id"] for chunk in chunks}) == len(chunks)
+
+
+def test_find_orders_by_title_with_tiebreaker(typed_server):
+    chunks = _all_find_chunks(
+        typed_server,
+        {
+            "filters": {"topics": {"in": ["duckdb"]}},
+            "limit": 1,
+            "order": "title",
+        },
+    )
+    assert chunks
+    tuples = [
+        (chunk["title"], chunk["source"], chunk["position"], chunk["chunk_id"])
+        for chunk in chunks
+    ]
+    assert tuples == sorted(tuples)
+
+
+def test_find_orders_by_chunk_id(typed_server):
+    chunks = _all_find_chunks(
+        typed_server,
+        {
+            "filters": {"audience": {"eq": "staff"}},
+            "limit": 1,
+            "order": "chunk_id",
+        },
+    )
+    ids = [chunk["chunk_id"] for chunk in chunks]
+    assert ids == sorted(ids)
+
+
+def test_find_rejects_cursor_from_another_order(typed_server):
+    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
+    first = _json(typed_server, "find", args)
+    assert first["next_cursor"] is not None
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(
+            typed_server.call_tool(
+                "find", {**args, "order": "source", "cursor": first["next_cursor"]}
+            )
+        )
+
+
+def test_find_rejects_version_1_cursor(typed_server):
+    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
+    first = _json(typed_server, "find", args)
+    payload = json.loads(base64.urlsafe_b64decode(first["next_cursor"].encode()))
+    assert payload["v"] == 2
+    payload["v"] = 1
+    old_cursor = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True).encode()
+    ).decode()
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(typed_server.call_tool("find", {**args, "cursor": old_cursor}))
 
 
 def test_count_agrees_with_find_and_supports_grouping(typed_server):

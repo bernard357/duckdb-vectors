@@ -27,6 +27,26 @@ Feature: The agent queries the knowledge base
     When the agent follows the cursor with audience "staff"
     Then the next chunk has a different id
 
+  @FR-004
+  Scenario: The agent reads a document in source order
+    When the agent calls find with audience "staff" and limit 1 in "source" order
+    Then find returns 1 chunk and more chunks remain
+    When the agent follows the cursor in "source" order
+    Then the next chunk has a higher source position
+
+  @FR-005
+  Scenario: The agent enumerates chunks in title order
+    When the agent calls find with topic "duckdb" and limit 1 in "title" order
+    Then find returns 1 chunk and more chunks remain
+    When the agent follows the cursor in "title" order
+    Then the next chunk follows the previous in title order
+
+  @FR-006
+  Scenario: The agent rejects a cursor from another order
+    When the agent calls find with audience "staff" and limit 1
+    And the agent follows the cursor in "source" order
+    Then find reports a stale cursor
+
   @FR-017
   Scenario: The agent counts matching chunks
     When the agent counts chunks with audience "staff"

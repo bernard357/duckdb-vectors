@@ -82,12 +82,66 @@ def call_find(context, audience, limit):
 @when(parsers.parse('the agent follows the cursor with audience "{audience}"'))
 def follow_cursor(context, audience):
     context["previous_chunk_id"] = context["find"]["chunks"][0]["chunk_id"]
+    context["previous_chunk"] = context["find"]["chunks"][0]
     _call(
         context,
         "find",
         {
             "filters": {"audience": {"eq": audience}},
             "limit": 1,
+            "cursor": context["find"]["next_cursor"],
+        },
+    )
+
+
+@when(
+    parsers.parse(
+        'the agent calls find with audience "{audience}" and limit {limit:d} '
+        'in "{order}" order'
+    )
+)
+def call_find_in_order(context, audience, limit, order):
+    context["find_filters"] = {"audience": {"eq": audience}}
+    _call(
+        context,
+        "find",
+        {
+            "filters": context["find_filters"],
+            "limit": limit,
+            "order": order,
+        },
+    )
+
+
+@when(
+    parsers.parse(
+        'the agent calls find with topic "{topic}" and limit {limit:d} '
+        'in "{order}" order'
+    )
+)
+def call_find_by_topic_in_order(context, topic, limit, order):
+    context["find_filters"] = {"topics": {"in": [topic]}}
+    _call(
+        context,
+        "find",
+        {
+            "filters": context["find_filters"],
+            "limit": limit,
+            "order": order,
+        },
+    )
+
+
+@when(parsers.parse('the agent follows the cursor in "{order}" order'))
+def follow_cursor_in_order(context, order):
+    context["previous_chunk"] = context["find"]["chunks"][0]
+    _call(
+        context,
+        "find",
+        {
+            "filters": context["find_filters"],
+            "limit": 1,
+            "order": order,
             "cursor": context["find"]["next_cursor"],
         },
     )
@@ -149,6 +203,35 @@ def find_pages(context, count):
 @then("the next chunk has a different id")
 def next_chunk_differs(context):
     assert context["find"]["chunks"][0]["chunk_id"] != context["previous_chunk_id"]
+
+
+@then("the next chunk has a higher source position")
+def next_chunk_has_higher_position(context):
+    previous = context["previous_chunk"]
+    chunk = context["find"]["chunks"][0]
+    assert (chunk["source"], chunk["position"]) > (
+        previous["source"],
+        previous["position"],
+    )
+
+
+@then("the next chunk follows the previous in title order")
+def next_chunk_follows_in_title_order(context):
+    def key(chunk):
+        return (
+            chunk["title"],
+            chunk["source"],
+            chunk["position"],
+            chunk["chunk_id"],
+        )
+
+    assert key(context["find"]["chunks"][0]) > key(context["previous_chunk"])
+
+
+@then("find reports a stale cursor")
+def find_reports_stale_cursor(context):
+    assert "stale cursor" in context["error"]
+    assert "source" in context["error"]
 
 
 @then("the count is positive")
