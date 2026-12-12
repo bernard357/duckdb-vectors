@@ -86,7 +86,7 @@ jobs:
         run: |
           # The runner is an admin, who can write anywhere: a protected ACL on
           # the install folder would only break the install of a standard user.
-          $folder = Join-Path $env:LOCALAPPDATA 'Programs\Bernard Paques\duckdb-vectors'
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\duckdb-vectors'
           $acl = Get-Acl $folder
           if ($acl.AreAccessRulesProtected) {
             $acl.Access | Format-Table IdentityReference, FileSystemRights -AutoSize

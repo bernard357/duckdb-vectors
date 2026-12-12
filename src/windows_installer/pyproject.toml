@@ -30,3 +30,5 @@ universal_build = false
 # perUser: the MSI installs under %LOCALAPPDATA% and needs no admin rights, and
 # adds the install folder to the user's PATH.
 system_installer = false
+# Install to Programs\duckdb-vectors, without a folder named after the author.
+use_full_install_path = false

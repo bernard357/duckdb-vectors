@@ -4,6 +4,7 @@ A fake boto3 session records every call, so the tests reach no AWS account.
 """
 
 import json
+import tomllib
 from itertools import count
 from pathlib import Path
 
@@ -388,7 +389,7 @@ def test_a_check_run_needs_the_msi_the_model_and_pi(capsys):
     assert "--msi" in capsys.readouterr().err
 
 
-FOLDER = r"C:\Users\dvuser\AppData\Local\Programs\Bernard Paques\duckdb-vectors"
+FOLDER = r"C:\Users\dvuser\AppData\Local\Programs\duckdb-vectors"
 CLEAN_INSTALL = {
     "ok": True,
     "elevated": False,
@@ -948,3 +949,17 @@ def test_an_instance_that_never_reaches_ssm_shows_its_health(monkeypatch):
     assert "did not reach Systems Manager in 60 s" in message
     assert "instance impaired" in message
     assert message.endswith("SSM agent stopped")
+
+
+def test_every_check_looks_in_the_folder_that_briefcase_installs_to():
+    # Briefcase puts a folder named after the author above the app by default.
+    root = Path(__file__).parents[1]
+    config = tomllib.loads(
+        (root / "src/windows_installer/pyproject.toml").read_text(encoding="utf-8")
+    )
+    app = config["tool"]["briefcase"]["app"]["duckdb-vectors-app"]
+    assert app["windows"]["use_full_install_path"] is False
+    folder = "Programs\\" + app["formal_name"]
+    assert folder == validate_windows_ec2.INSTALL_FOLDER
+    workflow = root / ".github/workflows/release-windows.yml"
+    assert f"'{folder}'" in workflow.read_text(encoding="utf-8")

@@ -709,7 +709,7 @@ def log_on_user(
 
 
 WORK = r"C:\validation"
-INSTALL_FOLDER = r"Programs\Bernard Paques\duckdb-vectors"
+INSTALL_FOLDER = r"Programs\duckdb-vectors"
 
 # Each check runs in its own process as the standard user, and its script
 # fills ``$result``; the wrapper writes it as JSON, after an error too.

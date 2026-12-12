@@ -31,7 +31,9 @@ Copy the file to the offline machine.
 
 ## Step 2: install it {#step-2}
 
-Double-click the MSI. It installs under `%LOCALAPPDATA%\Programs\Bernard Paques\duckdb-vectors\` and adds that folder to your user `PATH`. No elevation prompt appears.
+Double-click the MSI. It installs under `%LOCALAPPDATA%\Programs\duckdb-vectors\` and adds that folder to your user `PATH`. No elevation prompt appears.
+
+Releases up to v261211.210249 install under `%LOCALAPPDATA%\Programs\Bernard Paques\duckdb-vectors\`. After an upgrade from one of them, correct that path wherever you wrote it, such as in the configuration of an MCP client.
 
 The MSI is not signed, so Windows SmartScreen may say __Windows protected your PC__. Choose __More info__, then __Run anyway__. Your organization may block unsigned installers: ask your IT team to allow this one.
 
@@ -80,7 +82,7 @@ An agent reaches the same database through the MCP server. Add an entry like thi
 {
   "mcpServers": {
     "policies": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Bernard Paques\\duckdb-vectors\\duckdb-vectors.exe",
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\duckdb-vectors\\duckdb-vectors.exe",
       "args": [
         "mcp",
         "--index",
@@ -132,7 +134,7 @@ A database does not record its model yet. __Pass the same `--embeddings` to `sea
 
 ## Where are the models? {#models}
 
-In `%LOCALAPPDATA%\Programs\Bernard Paques\duckdb-vectors\app\duckdb_vectors_app\models\`, in the cache layout of Hugging Face. The licence or model card of each model sits next to its weights.
+In `%LOCALAPPDATA%\Programs\duckdb-vectors\app\duckdb_vectors_app\models\`, in the cache layout of Hugging Face. The licence or model card of each model sits next to its weights.
 
 ## How do I add another model? {#another-model}
 
