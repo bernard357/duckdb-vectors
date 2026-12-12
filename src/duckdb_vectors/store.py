@@ -22,10 +22,15 @@ from collections.abc import Callable
 import duckdb
 
 from duckdb_vectors import extensions
+from duckdb_vectors.attribute_stats import (
+    ATTRIBUTES_DDL,
+    VOCABULARY_DDL,
+)
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.filters import attribute_rows, compile_filters
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.tagging import (
@@ -202,8 +207,12 @@ class VectorStore:
     def _con(self) -> duckdb.DuckDBPyConnection:
         """The open connection, connecting and ensuring the schema on first use."""
         if self._connection is None:
-            self._connection = self._connect()
-            self._ensure_schema()
+            # The index job and an MCP tool can open the same file from two
+            # threads of one process; serialize catalog creation, which DuckDB
+            # does not lock across those connections.
+            with _keyword_lock(self.settings.db_path):
+                self._connection = self._connect()
+                self._ensure_schema()
         return self._connection
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
@@ -264,6 +273,26 @@ class VectorStore:
             "CREATE INDEX IF NOT EXISTS idx_chunks_chunk_id ON chunks (chunk_id)"
         )
         self._con.execute("CREATE INDEX IF NOT EXISTS idx_chunks_etag ON chunks (etag)")
+        self._con.execute(
+            """CREATE TABLE IF NOT EXISTS chunk_attributes (
+                chunk_id TEXT NOT NULL,
+                path TEXT NOT NULL,
+                value TEXT NOT NULL,
+                num DOUBLE NOT NULL,
+                flag BOOLEAN NOT NULL,
+                type TEXT NOT NULL
+            )"""
+        )
+        self._con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_attributes_path_value "
+            "ON chunk_attributes (path, value)"
+        )
+        self._con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_attributes_chunk "
+            "ON chunk_attributes (chunk_id)"
+        )
+        self._con.execute(ATTRIBUTES_DDL)
+        self._con.execute(VOCABULARY_DDL)
         self._con.execute(
             "CREATE TABLE IF NOT EXISTS index_state "
             "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -593,6 +622,41 @@ class VectorStore:
                 "tags": prefixes,
             },
         )
+        self.sync_attributes([chunk for chunk, _, _ in rows])
+
+    def sync_attributes(self, chunks: list[Chunk]) -> None:
+        """Replace the derived attribute rows of the given chunks.
+
+        Called inside the write transaction, so rows and their chunks commit
+        together. One row is written per scalar metadata leaf and per array
+        element; paths match the ``kb_annotations`` view.
+        """
+        ids = [chunk.chunk_id for chunk in chunks]
+        if not ids:
+            return
+        self._con.execute(
+            "DELETE FROM chunk_attributes WHERE chunk_id IN (SELECT unnest(?))",
+            [ids],
+        )
+        rows = [
+            (chunk.chunk_id, *row)
+            for chunk in chunks
+            for row in attribute_rows(chunk.metadata)
+        ]
+        if rows:
+            self._con.executemany(
+                "INSERT INTO chunk_attributes "
+                "(chunk_id, path, value, num, flag, type) VALUES (?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+
+    def delete_attributes(self, chunk_ids: list[str]) -> None:
+        """Remove derived rows for deleted chunks, in the caller's transaction."""
+        if chunk_ids:
+            self._con.execute(
+                "DELETE FROM chunk_attributes WHERE chunk_id IN (SELECT unnest(?))",
+                [chunk_ids],
+            )
 
     def add_texts(
         self,
@@ -659,6 +723,7 @@ class VectorStore:
                 """,
                 chunk_ids,
             ).fetchall()
+            self.delete_attributes(chunk_ids)
         return len(removed)
 
     def refresh_graph(
@@ -739,17 +804,8 @@ class VectorStore:
         namespaced (``f0``, ``f1``) to avoid colliding with the reserved
         ``embedding`` / ``q`` / ``top_k`` names.
         """
-        if not filter:
-            return "", {}
-        clauses = []
-        params: dict = {}
-        for index, (key, value) in enumerate(filter.items()):
-            path_name = f"f{index}p"
-            val_name = f"f{index}v"
-            clauses.append(f"json_extract_string(metadata, ${path_name}) = ${val_name}")
-            params[path_name] = f"$.{key}"
-            params[val_name] = str(value)
-        return " WHERE " + " AND ".join(clauses), params
+        predicate = compile_filters(filter)
+        return (" WHERE " + predicate if predicate else ""), {}
 
     def _distance_expr(self) -> str:
         return (

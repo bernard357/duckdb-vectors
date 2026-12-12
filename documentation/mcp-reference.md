@@ -1,5 +1,5 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, report, schema, sql and index results."
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, count, schema, stat, vocabulary, report and index results."
 ---
 # MCP
 
@@ -15,28 +15,32 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes four read-only tools, and a fifth tool to refresh the index
-when a folder is configured. They are backed by a `VectorStore` resolved from
-the usual configuration (`--manifest`, `--database` / `--embeddings` or the
+The server exposes seven read-only tools, plus one to refresh the index when a
+folder is configured. They are backed by a `VectorStore` resolved from the usual
+configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
 | --- | --- |
-| `search` | Hybrid semantic + keyword search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`) |
-| `report` | Meta-information about the knowledge base: database path, backend, dimensions, the counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
-| `schema` | The `kb_*` views with their columns, and the SQL statements the `sql` tool can run by name |
-| `sql` | Run a named statement, or a `SELECT` over the `kb_*` views, read-only and locked down; returns columns and rows, capped |
+| `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
+| `find` | Every chunk matching filters, ordered by most recent change first, paged with an opaque cursor |
+| `count` | Number of chunks matching filters, optionally grouped by one attribute |
+| `schema` | The attributes available as filters, with their type, coverage, origin and operators |
+| `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
+| `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
+| `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
 The server is self-describing at the `initialize` handshake: alongside the
 per-tool descriptions it returns a server-level `description` and an
 `instructions` block that frame the tools together — scope the index with
-`report`, learn the vocabulary of the corpus with `schema` and `sql`, then
-ground answers with `search`, and call `index` after documents were added or
-changed. No tool changes your documents: `search`, `report`, `schema` and `sql`
-only read the index (opening it for `search` or `report` can create an empty
-database file), and `index` writes the index only. All tools return JSON, so a client gets that guidance
-even with no skill or docs wired in.
+`report`, learn attributes with `schema` and `stat` and subjects with
+`vocabulary`, then ground answers with `search`, enumerate with `find` or count
+with `count`, and call `index` after documents were added or changed. No tool
+changes your documents: the read-only tools only read the index (opening it for
+`search` or `report` can create an empty database file), and `index` writes the
+index only. All tools return JSON, so a client gets that guidance even with no
+skill or docs wired in.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
 `mcp` toolset points at the command directly:
@@ -113,7 +117,7 @@ client approves automatically and confirm each call.
 
 ## The shape of a `search` result
 
-`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), and an optional `format` (`json` by default, or `context`). It returns a JSON array of the top-ranked chunks, best first. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
+`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), an optional `filters` object and an optional `format` (`json` by default, or `context`). It returns a JSON array of the top-ranked chunks, best first, with `returned` as the number of hits. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -213,90 +217,74 @@ The `indexing` object has these fields:
 }
 ```
 
+## The shared `filters` object
+
+`search`, `find` and `count` take the same `filters` object: a mapping from
+attribute path to a mapping of operators. The top level is AND, and each
+attribute's operators are AND-combined. Operators are `eq`, `ne`, `in`, `nin`,
+`all`, `exists`, `gt`, `gte`, `lt`, `lte`, `prefix`, `contains` and `type`;
+`in`, `nin` and `all` take lists, `exists: false` means absence, and string
+operators accept `caseInsensitive: true`. Values are typed and never coerced.
+Array attributes match on any element, except `all`, which requires every
+value. Missing attributes never match `ne` or `nin`. Call `schema` and `stat`
+for valid paths and values; an unknown attribute or operator returns a
+corrective error.
+
+```json
+{"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
+```
+
 ## The shape of a `schema` result
 
-`schema` takes no argument. It returns one JSON object that tells the agent
-what the `sql` tool can query:
+`schema` takes an optional `prefix` and `limit` (default 100, maximum 500). It
+returns the attributes produced by the last indexing job, not SQL views or
+statements:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `views` | array of objects | Each `kb_*` view, with its `name` and its `columns`, each a `name` and a DuckDB `type`. |
-| `statements` | array of objects | Each statement the `sql` tool runs by name, with its `name`, its `description`, its `origin` (`local` for the `.sql` folder of the pages, `reference` for the statements shipped with the package) and `check`, true for a quality gate that returns one row per finding. |
+| `path` | string | Dotted, `$.`-prefixed metadata path, with `[*]` for arrays. |
+| `kind` | string | `scalar` or `array`. |
+| `type` | string | `string`, `number`, `boolean`, `date` or `mixed`. |
+| `coverage` | integer | Number of chunks carrying the attribute. |
+| `filterable` | boolean | Whether the filter compiler accepts it. |
+| `origin` | string | `core` (indexer-attached) or `projected`. |
+| `operators` | array of strings | Operators valid for this attribute. |
 
-```json
-{
-  "views": [
-    {
-      "name": "kb_topics",
-      "columns": [
-        {"name": "chunk_id", "type": "VARCHAR"},
-        {"name": "topic", "type": "VARCHAR"}
-      ]
-    }
-  ],
-  "statements": [
-    {
-      "name": "topics",
-      "description": "Chunks and documents of each topic.",
-      "origin": "reference",
-      "check": false
-    }
-  ]
-}
-```
+## The shape of a `stat` result
 
-The views are those of the [SQL reference](sql-reference.md). The statements
-are found as the `sql` command finds them: the `.sql` folder at the root of the
-pages of the manifest, where a file replaces the reference statement of the
-same name.
+`stat` takes one to ten attribute paths, with or without the leading `$.`. It
+returns a mapping from each requested name to KB-wide `kind`, `type`,
+`coverage`, `distinct`, `top_values` with counts, a distribution `shape`,
+`sample` values and one valid `example` filter. It has no filter argument;
+use `count` for conditional questions. Figures that were not generated by the
+current index are reported as unavailable rather than returned as empty.
 
-## The shape of a `sql` result
+## The shape of a `find` result
 
-`sql` takes a `statement` and an optional `max_rows` (default 100). A
-`statement` that names a statement listed by `schema`, such as `topics`, runs
-that statement; anything else runs as SQL, such as
-`SELECT topic, count(*) AS n FROM kb_topics GROUP BY topic ORDER BY n DESC`. It
-returns one JSON object:
+`find` requires a non-empty `filters` object, and accepts `limit` (default 20,
+maximum 100) and an opaque `cursor`. It returns full chunks ordered by
+`stamped_at DESC, chunk_id ASC`, with `returned`, `has_more` and a
+`next_cursor` when more remain. Every chunk satisfies the filters. A cursor
+bound to a different filter or a changed index is rejected as stale. `search`
+does not page: it returns one ranked set and may return fewer than `top_k`
+hits under a selective filter.
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `statement` | string or null | The name of the statement that ran, or null for SQL text. |
-| `columns` | array of strings | The columns of the result, in order. |
-| `rows` | array of objects | The rows, one object per row keyed by column, at most `max_rows`. |
-| `row_count` | integer | The number of rows returned. |
-| `truncated` | boolean | True when the query had more rows than `max_rows`. Narrow the query, or raise `max_rows`. |
+## The shape of a `count` result
 
-```json
-{
-  "statement": null,
-  "columns": ["topic", "n"],
-  "rows": [{"topic": "billing", "n": 42}, {"topic": "limits", "n": 17}],
-  "row_count": 2,
-  "truncated": false
-}
-```
+`count` takes `filters` and an optional `group_by` attribute. Without grouping
+it returns `{"count": 42, "unit": "chunks"}`. With grouping it adds `groups`
+(typed values with counts, at most 20), `other` and `truncated`. Array
+attributes contribute to each of their values, so group counts may exceed the
+total. `count(filters)` agrees with the number of chunks `find(filters)`
+returns.
 
-An unknown name, a syntax error or a refused statement returns a tool error
-whose message says why.
+## The shape of a `vocabulary` result
 
-## What the `sql` tool cannot do
-
-The `sql` tool opens the database read-only, then locks the connection down
-before it runs anything the agent sent:
-
-- `enable_external_access = false`: no file or network access, so `COPY ... TO`,
-  `EXPORT DATABASE`, `read_csv`, `glob`, `ATTACH`, `INSTALL`, `LOAD` and reads of
-  URLs fail.
-- `lock_configuration = true`: no `SET`, `RESET` or `PRAGMA` can change a
-  setting, so a statement cannot undo the lockdown.
-- The read-only connection refuses `INSERT`, `UPDATE`, `DELETE` and DDL on the
-  knowledge base.
-
-The connection lives for one call and its settings die with it, so the lockdown
-never reaches the connections that `search`, `report` and `index` open. DuckDB
-lets one process hold a file either writable or read-only at a time: while the
-indexing job writes, a `sql` call waits for the file, and the job waits for a
-`sql` call in the same way, for up to the `lock_timeout` setting.
+`vocabulary` takes optional `root`, `depth` (1 to 3), `prefix` and `limit`. It
+returns `concepts` with `iri`, `pref_label`, `level`, `broader`, `narrower` and
+a chunk count, plus `roots`, `validation` findings, `source` identity,
+`returned` and `truncated`, all as JSON. With no configured scheme it returns
+`available: false` and leaves the other tools working.
 
 ## The shape of an `index` result
 

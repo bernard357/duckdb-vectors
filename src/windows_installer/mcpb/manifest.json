@@ -48,11 +48,23 @@
     },
     {
       "name": "schema",
-      "description": "List the views and the SQL statements that the sql tool can query."
+      "description": "List the attributes available as filters, with their type, coverage and operators."
     },
     {
-      "name": "sql",
-      "description": "Query the index in read-only SQL, to learn its documents, topics and subjects."
+      "name": "stat",
+      "description": "Describe selected attributes with KB-wide values, distributions and examples."
+    },
+    {
+      "name": "find",
+      "description": "Enumerate chunks matching filters, ordered by most recent change and paged."
+    },
+    {
+      "name": "count",
+      "description": "Count chunks matching filters, optionally grouped by one attribute."
+    },
+    {
+      "name": "vocabulary",
+      "description": "List the SKOS subjects of the corpus with counts, hierarchy and validation."
     },
     {
       "name": "index",

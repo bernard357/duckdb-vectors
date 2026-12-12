@@ -1,34 +1,45 @@
-# Source: issue #122
+# Source: issue #129
 Feature: The agent queries the knowledge base
 
   Background:
-    Given the pages of fixtures/topics are indexed
+    Given the pages of fixtures/typed-metadata are indexed
 
-  Scenario: The agent learns what it can query
+  @FR-013
+  Scenario: The agent learns what it can filter
     When the agent calls schema
-    Then schema lists the view "kb_topics" with the columns "chunk_id" and "topic"
-    And schema lists the statement "topics" from the "reference" statements
+    Then schema lists the attribute "$.audience" of type "string"
+    And schema has no views
 
-  Scenario: The agent runs a statement by name
-    When the agent calls sql with "topics"
-    Then sql returns the statement "topics"
-    And sql returns a row whose "topic" is "Invoicing"
+  @FR-014
+  Scenario: The agent learns the values of an attribute
+    When the agent calls stat for "audience"
+    Then stat returns an example filter for "audience"
 
-  Scenario: The agent runs its own SELECT over the views
-    When the agent calls sql with "SELECT DISTINCT topic FROM kb_topics"
-    Then sql returns the columns "topic"
-    And sql returns a row whose "topic" is "Invoicing"
+  @FR-001
+  Scenario: The agent searches with a filter
+    When the agent searches for "install the package" with audience "public"
+    Then every search hit has audience "public"
 
-  Scenario: A large answer is cut and says so
-    When the agent calls sql with "SELECT chunk_id FROM kb_chunks" and at most 1 row
-    Then sql returns 1 row
-    And sql says the answer is truncated
+  @FR-004
+  Scenario: The agent enumerates matching chunks
+    When the agent calls find with audience "staff" and limit 1
+    Then find returns 1 chunk and more chunks remain
+    When the agent follows the cursor with audience "staff"
+    Then the next chunk has a different id
 
-  Scenario: A statement cannot write a file
-    When the agent calls sql with "COPY (SELECT 1) TO 'leak.csv'"
-    Then the tool call fails with "Permission Error"
-    And no file "leak.csv" was written
+  @FR-017
+  Scenario: The agent counts matching chunks
+    When the agent counts chunks with audience "staff"
+    Then the count is positive
+    When the agent groups the count by "topics[*]"
+    Then grouped results include values and counts
 
-  Scenario: Report counts what the views see
+  @FR-021
+  Scenario: The vocabulary is unavailable without a scheme
+    When the agent calls vocabulary
+    Then vocabulary says it is unavailable
+
+  @FR-023
+  Scenario: Report counts the documents
     When the agent calls report
-    Then report counts 2 documents and 1 topic
+    Then report counts 3 documents and 3 topics

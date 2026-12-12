@@ -103,7 +103,7 @@ A line for an awesome-list:
 | One-line pitch | A frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. |
 | Keywords | duckdb, vectors, embeddings, semantic-search, rag, bm25, agents, mcp, llm, vector-search |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| MCP tool | `duckdb-vectors mcp`, an MCP-over-stdio server with four read-only tools, `search(query, top_k=5)`, `report()`, `schema()` and `sql(statement)`, and an `index()` tool when a folder is configured |
+| MCP tool | `duckdb-vectors mcp`, an MCP-over-stdio server with seven read-only tools, `search(query, top_k=5, filters)`, `report()`, `schema()`, `stat(attributes)`, `find(filters, limit, cursor)`, `count(filters, group_by)` and `vocabulary()`, plus `index()` when a folder is configured |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |
 | Documentation | <https://bernard357.github.io/duckdb-vectors/> |
@@ -117,6 +117,7 @@ This page lists only venues where the entry is live.
 - [PyPI](https://pypi.org/project/duckdb-vectors/): the published package.
 - [LangChain docs](https://docs.langchain.com/oss/python/integrations/vectorstores): DuckDBVectorsStore listed as a vector store integration.
 - [Glama](https://glama.ai/mcp/servers/bernard357/duckdb-vectors): the MCP server directory.
+- [Official MCP registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.bernard357/duckdb-vectors): `io.github.bernard357/duckdb-vectors` version 261212.171028.
 
 ## Tell us
 Did you mention `duckdb-vectors` somewhere, or do you know a venue where it belongs? [Open an issue](https://github.com/bernard357/duckdb-vectors/issues) or a pull request, and we will add it here.

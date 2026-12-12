@@ -8,12 +8,13 @@ no network. Tools are exercised through the server's own ``call_tool`` /
 import asyncio
 import json
 import threading
+from pathlib import Path
 
-import duckdb
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from duckdb_vectors.config import Settings
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.store import VectorStore
 
@@ -71,6 +72,12 @@ def test_server_carries_description_and_instructions(indexed_db):
     instructions = (server.instructions or "").lower()
     assert "report" in instructions
     assert "search" in instructions
+    assert "`schema`" in instructions
+    assert "`stat`" in instructions
+    assert "`find`" in instructions
+    assert "`count`" in instructions
+    assert "`vocabulary`" in instructions
+    assert "`sql`" not in instructions
     assert "`index`" in instructions
     assert "never change your documents" in instructions
     assert "create an empty database file" in instructions
@@ -196,7 +203,6 @@ class _CountingEmbedder:
     constructed = 0
 
     def __init__(self, load_seconds: float = 0.0) -> None:
-        import threading
 
         from duckdb_vectors.embedders.hashing import HashingEmbedder
 
@@ -307,7 +313,6 @@ class _GatedEmbedder:
     """
 
     def __init__(self, free: int = 1, fail: bool = False) -> None:
-        import threading
 
         from duckdb_vectors.embedders.hashing import HashingEmbedder
 
@@ -489,160 +494,12 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         return {tool.name for tool in asyncio.run(server.list_tools())}
 
     settings = Settings(db_path=indexed_db, backend="hashing")
-    assert names(build_server(settings)) == {"search", "report", "schema", "sql"}
+    expected = {"search", "report", "schema", "stat", "find", "count", "vocabulary"}
+    assert names(build_server(settings)) == expected
     docs = _three_docs(tmp_path)
     paged = build_server(settings, pages=str(docs))
-    assert names(paged) == {"search", "report", "schema", "sql", "index"}
+    assert names(paged) == expected | {"index"}
     assert _report(paged)["indexing"]["state"] == "idle"
-
-
-# The schema and sql tools (issue #122), over the pages of fixtures/topics.
-
-
-def _json(server, tool: str, arguments: dict | None = None):
-    result = asyncio.run(server.call_tool(tool, arguments or {}))
-    assert result.is_error is False
-    return json.loads(result.content[0].text)
-
-
-@pytest.fixture
-def topics_server(topics_settings, tmp_path):
-    local = tmp_path / ".sql"
-    local.mkdir()
-    (local / "billing.sql").write_text(
-        "-- Chunks of billing.md.\nSELECT chunk_id FROM kb_chunks "
-        "WHERE source = 'billing.md' ORDER BY chunk_id;\n",
-        encoding="utf-8",
-    )
-    (local / "check-nothing.sql").write_text(
-        "-- Never fails.\nSELECT 1 WHERE false;\n", encoding="utf-8"
-    )
-    return build_server(topics_settings, sql_folder=local)
-
-
-def test_schema_lists_the_views_with_their_columns(topics_server):
-    views = {view["name"]: view for view in _json(topics_server, "schema")["views"]}
-    assert set(views) == {
-        "kb_chunks",
-        "kb_documents",
-        "kb_annotations",
-        "kb_topics",
-        "kb_subjects",
-        "kb_projection",
-    }
-    assert views["kb_topics"]["columns"] == [
-        {"name": "chunk_id", "type": "VARCHAR"},
-        {"name": "topic", "type": "VARCHAR"},
-    ]
-
-
-def test_schema_lists_the_statements_local_and_reference(topics_server):
-    statements = {
-        item["name"]: item for item in _json(topics_server, "schema")["statements"]
-    }
-    assert statements["billing"] == {
-        "name": "billing",
-        "description": "Chunks of billing.md.",
-        "origin": "local",
-        "check": False,
-    }
-    assert statements["check-nothing"]["check"] is True
-    assert statements["topics"]["origin"] == "reference"
-    assert statements["check-empty-chunks"]["check"] is True
-
-
-def test_sql_runs_a_named_statement(topics_server):
-    answer = _json(topics_server, "sql", {"statement": "billing"})
-    assert answer["statement"] == "billing"
-    assert answer["columns"] == ["chunk_id"]
-    assert answer["row_count"] == len(answer["rows"]) > 0
-    assert all(row["chunk_id"].startswith("billing.md") for row in answer["rows"])
-    assert answer["truncated"] is False
-
-
-def test_sql_runs_a_select_over_the_views(topics_server):
-    answer = _json(
-        topics_server,
-        "sql",
-        {"statement": "SELECT DISTINCT topic FROM kb_topics ORDER BY topic"},
-    )
-    assert answer["statement"] is None
-    assert answer["rows"] == [{"topic": "Invoicing"}]
-
-
-def test_sql_caps_the_rows_and_says_so(topics_server):
-    every = _json(topics_server, "sql", {"statement": "SELECT * FROM kb_chunks"})
-    assert every["row_count"] > 1
-    capped = _json(
-        topics_server, "sql", {"statement": "SELECT * FROM kb_chunks", "max_rows": 1}
-    )
-    assert capped["row_count"] == 1
-    assert len(capped["rows"]) == 1
-    assert capped["truncated"] is True
-
-
-def test_sql_refuses_an_unknown_name(topics_server):
-    with pytest.raises(ToolError, match="no statement named 'nothing'"):
-        asyncio.run(topics_server.call_tool("sql", {"statement": "nothing"}))
-
-
-def test_sql_reports_an_sql_error(topics_server):
-    with pytest.raises(ToolError, match="kb_nothing"):
-        asyncio.run(
-            topics_server.call_tool("sql", {"statement": "SELECT * FROM kb_nothing"})
-        )
-
-
-@pytest.mark.parametrize(
-    "statement",
-    [
-        "COPY (SELECT 1) TO '{tmp}/leak.csv'",
-        "SELECT * FROM read_csv('{tmp}/.sql/billing.sql')",
-        "ATTACH '{tmp}/other.duckdb' AS other",
-        "SET enable_external_access = true",
-        "DELETE FROM chunks",
-    ],
-    ids=["copy", "read-csv", "attach", "set", "delete"],
-)
-def test_sql_is_locked_down(topics_server, tmp_path, statement):
-    with pytest.raises(ToolError):
-        asyncio.run(
-            topics_server.call_tool(
-                "sql", {"statement": statement.format(tmp=tmp_path)}
-            )
-        )
-    assert not (tmp_path / "leak.csv").exists()
-    assert not (tmp_path / "other.duckdb").exists()
-
-
-def test_the_lockdown_does_not_reach_the_other_tools(topics_server):
-    _json(topics_server, "sql", {"statement": "topics"})
-    assert _json(topics_server, "search", {"query": "invoice"})
-    assert _report(topics_server)["chunks"] > 0
-
-
-def test_sql_waits_for_a_writer_of_the_same_process(topics_settings, tmp_path):
-    server = build_server(topics_settings, sql_folder=tmp_path / ".sql")
-    writer = duckdb.connect(topics_settings.db_path)
-    timer = threading.Timer(0.3, writer.close)
-    timer.start()
-    try:
-        answer = _json(server, "sql", {"statement": "SELECT count(*) AS n FROM chunks"})
-    finally:
-        timer.join()
-    assert answer["rows"][0]["n"] > 0
-
-
-def test_report_counts_documents_topics_and_subjects(topics_server):
-    report = _report(topics_server)
-    assert report["documents"] == 2
-    assert report["topics"] == 1
-    assert report["subjects"] == 0
-
-
-def test_the_instructions_point_to_schema_and_sql(topics_server):
-    assert "`schema`" in topics_server.instructions
-    assert "`sql`" in topics_server.instructions
 
 
 def test_report_shows_the_persisted_job_after_a_restart(tmp_path):
@@ -706,3 +563,119 @@ def test_report_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
 
     indexing = _wait_for(server, lambda item: item["state"] != "running")
     assert indexing["last_job"]["status"] == "succeeded"
+
+
+# The typed retrieval surface (issue #129), over fixtures/typed-metadata.
+
+TYPED_PAGES = Path(__file__).parent.parent / "fixtures" / "typed-metadata" / "pages"
+
+
+def _json(server, tool: str, arguments: dict | None = None):
+    result = asyncio.run(server.call_tool(tool, arguments or {}))
+    assert result.is_error is False
+    return json.loads(result.content[0].text)
+
+
+@pytest.fixture
+def typed_server(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "typed.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    try:
+        index_folder(store, TYPED_PAGES)
+    finally:
+        store.close()
+    return build_server(settings)
+
+
+def test_new_tools_are_registered(typed_server):
+    names = {tool.name for tool in asyncio.run(typed_server.list_tools())}
+    expected = {"search", "find", "count", "schema", "stat", "vocabulary", "report"}
+    assert expected <= names
+
+
+def test_schema_exposes_attributes_not_views(typed_server):
+    answer = _json(typed_server, "schema")
+    paths = {item["path"] for item in answer["attributes"]}
+    assert {"$.audience", "$.topics[*]", "$.priority"} <= paths
+    assert "views" not in answer
+    assert set(answer["attributes"][0]) == {
+        "path",
+        "kind",
+        "type",
+        "coverage",
+        "filterable",
+        "origin",
+        "operators",
+    }
+
+
+def test_stat_returns_detail_and_an_example(typed_server):
+    answer = _json(typed_server, "stat", {"attributes": ["audience"]})
+    detail = answer["audience"]
+    assert detail["coverage"] > 0
+    assert detail["top_values"]
+    assert detail["example"] == {"audience": {"eq": "staff"}}
+
+
+def test_search_filters_by_attribute(typed_server):
+    result = asyncio.run(
+        typed_server.call_tool(
+            "search",
+            {"query": "install the package", "filters": {"audience": {"eq": "public"}}},
+        )
+    )
+    assert result.is_error is False
+    answer = result.structured_content
+    hits = answer["result"]
+    assert hits
+    assert all(hit["metadata"].get("audience") == "public" for hit in hits)
+    assert answer["returned"] == len(hits)
+
+
+def test_find_pages_in_stable_order_and_rejects_a_stale_cursor(typed_server):
+    first = _json(
+        typed_server,
+        "find",
+        {"filters": {"audience": {"eq": "staff"}}, "limit": 1},
+    )
+    assert first["returned"] == 1
+    assert first["has_more"] is True
+    second = _json(
+        typed_server,
+        "find",
+        {
+            "filters": {"audience": {"eq": "staff"}},
+            "limit": 1,
+            "cursor": first["next_cursor"],
+        },
+    )
+    assert second["chunks"][0]["chunk_id"] != first["chunks"][0]["chunk_id"]
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(
+            typed_server.call_tool(
+                "find",
+                {
+                    "filters": {"audience": {"eq": "public"}},
+                    "cursor": first["next_cursor"],
+                },
+            )
+        )
+
+
+def test_count_agrees_with_find_and_supports_grouping(typed_server):
+    filters = {"audience": {"eq": "staff"}}
+    answer = _json(typed_server, "count", {"filters": filters})
+    found = _json(typed_server, "find", {"filters": filters, "limit": 100})
+    assert answer["count"] == len(found["chunks"])
+    grouped = _json(
+        typed_server, "count", {"filters": filters, "group_by": "topics[*]"}
+    )
+    assert grouped["count"] == answer["count"]
+    assert grouped["groups"]
+    assert grouped["truncated"] is False
+
+
+def test_vocabulary_reports_unavailable_without_a_scheme(typed_server):
+    answer = _json(typed_server, "vocabulary")
+    assert answer["available"] is False
+    assert answer["concepts"] == []

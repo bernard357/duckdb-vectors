@@ -25,6 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
+from duckdb_vectors.attribute_stats import rebuild as rebuild_stats
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
@@ -324,6 +325,7 @@ def index_folder(
             if report.written or report.pruned or store.keyword_fields_changed():
                 store._rebuild_fts()
         store.refresh_graph(graph, namespace)
+        rebuild_stats(store, scheme, stamp)
         if status.files_done != report.files and progress is not None:
             status.files_done = report.files
             progress(status.model_copy())
@@ -470,6 +472,7 @@ def _delete_chunks(store: VectorStore, chunk_ids: list[str]) -> int:
                 "DELETE FROM chunks WHERE chunk_id = ?",
                 [[chunk_id] for chunk_id in chunk_ids],
             )
+            store.delete_attributes(chunk_ids)
     return len(chunk_ids)
 
 
@@ -492,5 +495,6 @@ def _purge_all(store: VectorStore) -> int:
     with store.writing():
         store._mark_stale()
         removed = store._con.execute("DELETE FROM chunks RETURNING chunk_id").fetchall()
+    store.delete_attributes([row[0] for row in removed])
     store._rebuild_fts()
     return len(removed)

@@ -94,7 +94,7 @@ $ opencode mcp list
 
 - `search(query, top_k=5)` — hybrid semantic and exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
 - `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
-- `schema()` — the `kb_*` views with their columns, and the SQL statements that `sql` runs by name.
+- `schema()` — the attributes available as filters, with their type, coverage and operators; use `stat` for values and `vocabulary` for SKOS subjects.
 - `sql(statement, max_rows=100)` — a named statement, such as `topics`, or a `SELECT` over the views, read-only and with no file or network access; the agent learns the vocabulary of your documents before it searches.
 - `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
 

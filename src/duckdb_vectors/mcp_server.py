@@ -13,14 +13,18 @@ Every tool opens a :class:`VectorStore` on the resolved :class:`Settings` for
 each call, sharing one embedder for the server's lifetime so the model loads
 once. The store opens writable (its single mode) and ensures its schema,
 so a call can create the database file and its tables when they are missing.
-``search`` and ``report`` never add, change, or delete indexed chunks. The
-``schema`` and ``sql`` tools open the file read-only instead, locked down so
-that no statement reaches the file system or the network, for one call only.
+``search``, ``report`` and every discovery tool never add, change, or delete
+indexed chunks. ``schema``, ``stat``, ``find``, ``count`` and ``vocabulary``
+open the file read-only instead, locked down so no statement reaches the file
+system or the network, for one call only.
 When a folder is configured, the ``index`` tool re-indexes that folder, and
 only that folder, in a background job. No tool ever changes the documents.
 """
 
+import base64
 import datetime
+import hashlib
+import json
 import os
 import sys
 import threading
@@ -37,21 +41,26 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, ContentBlock, TextContent
 from pydantic import BaseModel, Field
 
+from duckdb_vectors.attribute_stats import (
+    ATTRIBUTES_TABLE,
+    STATS_KEY,
+    VOCABULARY_TABLE,
+)
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
+from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
-from duckdb_vectors.statements import available, connect_locked, is_name
+from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import VectorStore
-from duckdb_vectors.views import VIEWS
 
 _SERVER_DESCRIPTION = (
-    "A local, embedded knowledge base over a DuckDB index, searched with hybrid "
-    "semantic (vector) and exact-token (keyword) retrieval, and queried "
-    "read-only in SQL through its kb_* views."
+    "A local, embedded knowledge base over a DuckDB index: hybrid semantic "
+    "(vector) and exact-token (keyword) retrieval, with typed filters over "
+    "chunk metadata for search, enumeration and counting."
 )
 
 _SERVER_INSTRUCTIONS = (
@@ -59,27 +68,63 @@ _SERVER_INSTRUCTIONS = (
     "request needs grounding beyond your general knowledge, or contains "
     "acronyms, product codes, identifiers, or other keywords to match literally. "
     "Call `report` first to see whether the index covers the topic and what its "
-    "sources are. To learn the vocabulary of the corpus before searching, call "
-    "`schema` for the `kb_*` views and the named SQL statements, then `sql` to "
-    "run one by name, such as `topics` or `documents`, or a `SELECT` over the "
-    "views; it returns at most `max_rows` rows. Then call `search` to retrieve "
-    "the ranked chunks, with the words the corpus uses. When `report` "
-    "shows the indexing job running, the index is still being built: searches "
-    "return what is indexed so far, so results may be incomplete; call `report` "
-    "again later to see the progress. When the server has an `index` tool and "
-    "the user says documents were added or changed, call `index` to refresh the "
-    "index in the background, then `report` until the job is `idle`. The tools "
-    "return JSON and never change your documents: `search`, `report`, `schema` "
-    "and `sql` only read the index, and opening it for `search` or `report` can "
-    "create an empty database file if none exists. `sql` reaches neither files "
-    "nor the network. `search` embeds your query with the configured backend, "
-    "which runs locally by default."
+    "sources are. Call `schema` for the attributes you can filter on, `stat` "
+    "for their values and distributions, and `vocabulary` for canonical SKOS "
+    "subjects and their hierarchy. Use `search` with a text question to find "
+    "the most relevant chunks; add `filters` when you know attributes. Use "
+    "`find` with filters when you need every matching chunk, paged with an "
+    "opaque cursor, and `count` with the same filters to get a number or a "
+    "grouping. `find` orders by most recent change first; `search` returns one "
+    "ranked set and may return fewer chunks than requested under a selective "
+    "filter. When `report` shows the indexing job running, the index is still "
+    "being built: searches return what is indexed so far, so results may be "
+    "incomplete; call `report` again later to see the progress. When the server "
+    "has an `index` tool and the user says documents were added or changed, "
+    "call `index` to refresh the index in the background, then `report` until "
+    "the job is `idle`. The tools return JSON and never change your documents: "
+    "they only read the index, and opening it for `search` or `report` can "
+    "create an empty database file if none exists. No tool reaches files or "
+    "the network. `search` embeds your query with the configured backend, which "
+    "runs locally by default."
 )
 
 
-# The rows the ``sql`` tool returns when the agent does not say: enough to
-# read a vocabulary, not enough to flood a context.
-_MAX_ROWS = 100
+# Bounds for discovery and enumeration results: enough to be useful, not enough
+# to flood an agent's context.
+_MAX_FIND = 100
+_MAX_SCHEMA = 500
+_MAX_STAT = 10
+_MAX_GROUPS = 20
+
+
+def _typed_group(value: str, type_name: str) -> object:
+    """Return a group value with the type recorded at indexing time."""
+    if type_name == "number":
+        number = float(value)
+        return int(number) if number.is_integer() else number
+    if type_name == "boolean":
+        return value.lower() == "true"
+    return value
+
+
+def _in_subtree(item: dict, root: str, concepts: list[dict]) -> bool:
+    """Whether ``item`` is ``root`` or reachable through broader/narrower."""
+    if item["iri"] == root:
+        return True
+    by_iri = {concept["iri"]: concept for concept in concepts}
+    seen: set[str] = set()
+    pending = [item]
+    while pending:
+        current = pending.pop()
+        relations = current["broader"] + current["narrower"]
+        for iri in relations:
+            if iri == root:
+                return True
+            if iri not in seen and iri in by_iri:
+                seen.add(iri)
+                pending.append(by_iri[iri])
+    return False
+
 
 _BUILDING_NOTICE = (
     "The index is being built: these results cover only the documents indexed "
@@ -331,8 +376,9 @@ def build_server(
     background. Every job indexes with ``chunker`` and skips ``exclude``, as
     ``duckdb-vectors index`` does with the same manifest.
 
-    The ``sql`` tool runs the statements of ``sql_folder``, the ``.sql``
-    folder of the pages, and the reference statements; ``schema`` lists them.
+    ``sql_folder`` is accepted for CLI compatibility; SQL has no MCP tool.
+    Discovery tools read the attribute and vocabulary tables produced by the
+    last indexing job.
     """
     resolved = settings or Settings()
     shared = _SharedEmbedder(embedder or _resolve(resolved))
@@ -349,6 +395,7 @@ def build_server(
     def search(
         query: str,
         top_k: int = resolved.top_k,
+        filters: dict | None = None,
         format: Literal["json", "context"] = "json",
     ) -> Annotated[CallToolResult, list[dict] | str]:
         """Search the knowledge base for passages relevant to a query.
@@ -366,7 +413,11 @@ def build_server(
                 (via keyword search) are used, so plain questions and exact
                 identifiers both work.
             top_k: The maximum number of chunks to return, best first
-                (default 20, the server's ``top_k`` setting).
+                (default 20, the server's ``top_k`` setting). A selective
+                filter may return fewer; this is a cap, not a quota.
+            filters: Optional attribute constraints, AND-combined. Call
+                ``schema`` and ``stat`` for valid attribute paths and values.
+                Every returned chunk satisfies every constraint.
             format: ``"json"`` (the default) returns one JSON object per hit.
                 ``"context"`` returns one numbered text block, ready to paste
                 into a prompt, with each passage's id, file, title, text and a
@@ -411,7 +462,9 @@ def build_server(
         building = job.running
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
-            results = store.query(query, top_k=top_k)
+            results = store.query(query, top_k=top_k, filter=filters)
+        except FilterError as error:
+            raise ToolError(str(error)) from error
         finally:
             store.close()
         hits = [
@@ -437,7 +490,7 @@ def build_server(
                 )
                 for hit in hits
             ]
-            structured = {"result": hits}
+            structured = {"result": hits, "returned": len(hits)}
         if building:
             content.append(TextContent(type="text", text=_BUILDING_NOTICE))
         answer = CallToolResult(content=content, structured_content=structured)
@@ -468,9 +521,9 @@ def build_server(
         - ``documents`` (int): the number of documents, one per distinct
           ``source``.
         - ``topics`` (int): the number of distinct topics of the chunks. Call
-          ``sql`` with ``topics`` to list them.
+          ``stat`` with ``topics`` to see them.
         - ``subjects`` (int): the number of distinct SKOS subjects of the
-          chunks. Call ``sql`` with ``subjects`` to list them.
+          chunks. Call ``vocabulary`` to see them with counts and hierarchy.
         - ``sources`` (array of str): the sorted, de-duplicated list of distinct
           ``source`` values across all chunks (the documents or files indexed).
           Scan it to judge whether the corpus covers the topic at hand before
@@ -525,125 +578,363 @@ def build_server(
         except (TimeoutError, duckdb.Error) as error:
             raise ToolError(f"cannot open {resolved.db_path}: {error}") from error
 
-    @server.tool()
-    def schema() -> dict:
-        """List what the ``sql`` tool can query: the views and the statements.
-
-        Call it once before ``sql``, to learn the columns to select and the
-        statements to run by name.
-
-        Returns a JSON object with these fields:
-
-        - ``views`` (array): each ``kb_*`` view, with its ``name`` and its
-          ``columns``, each a ``name`` and a DuckDB ``type``. ``kb_chunks``
-          has a row per chunk, ``kb_documents`` per document,
-          ``kb_annotations`` per metadata leaf (``path`` and ``value``),
-          ``kb_topics`` and ``kb_subjects`` per topic or subject of a chunk,
-          and ``kb_projection`` per field the chunks were embedded with.
-        - ``statements`` (array): each statement ``sql`` runs by name, with its
-          ``name``, its ``description``, its ``origin`` (``local`` for the
-          ``.sql`` folder of the pages, ``reference`` for those shipped with
-          the package) and ``check``, true for a quality gate that returns a
-          row per finding.
-        """
-        con = _locked()
+    def _known_paths(con: duckdb.DuckDBPyConnection) -> list[str]:
         try:
-            views = [
-                {
-                    "name": name,
-                    "columns": [
-                        {"name": column, "type": kind}
-                        for column, kind, *_ in con.execute(
-                            f"DESCRIBE {name}"
-                        ).fetchall()
-                    ],
-                }
-                for name in VIEWS
+            return [
+                row[0]
+                for row in con.execute(
+                    f"SELECT path FROM {ATTRIBUTES_TABLE} ORDER BY path"
+                ).fetchall()
             ]
-        finally:
-            con.close()
-        statements = [
-            {
-                "name": item.name,
-                "description": item.description,
-                "origin": item.origin,
-                "check": item.check,
-            }
-            for item in available(sql_folder).values()
-        ]
-        return {"views": views, "statements": statements}
+        except duckdb.Error:
+            return []
+
+    def _predicate(filters: dict | None, con: duckdb.DuckDBPyConnection) -> str:
+        try:
+            return compile_filters(filters, _known_paths(con))
+        except FilterError as error:
+            raise ToolError(str(error)) from error
+
+    def _index_identity(con: duckdb.DuckDBPyConnection) -> str:
+        row = con.execute(
+            f"SELECT max(generated_at) FROM {ATTRIBUTES_TABLE}"
+        ).fetchone()
+        state = con.execute(
+            "SELECT value FROM index_state WHERE key = ?", [STATS_KEY]
+        ).fetchone()
+        raw = f"{resolved.db_path}|{row[0] if row else ''}|{state[0] if state else ''}"
+        return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+    def _filter_identity(filters: dict | None) -> str:
+        raw = json.dumps(filters or {}, sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+    def _cursor(payload: dict) -> str:
+        raw = json.dumps(payload, sort_keys=True).encode()
+        return base64.urlsafe_b64encode(raw).decode()
+
+    def _read_cursor(cursor: str, filters: dict | None, index: str) -> list:
+        try:
+            payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        except (ValueError, TypeError) as error:
+            raise ToolError("invalid cursor") from error
+        if (
+            payload.get("v") != 1
+            or payload.get("order") != "stamp"
+            or payload.get("filters") != _filter_identity(filters)
+            or payload.get("index") != index
+        ):
+            raise ToolError(
+                "stale cursor: filters or index changed since it was issued"
+            )
+        return payload["last"]
+
+    def _hit(row: tuple) -> dict:
+        chunk_id, text, source, position, title, metadata = row[:6]
+        return {
+            "chunk_id": chunk_id,
+            "text": text,
+            "source": source,
+            "position": position,
+            "title": title,
+            "metadata": json.loads(metadata) if metadata else {},
+        }
 
     @server.tool()
-    def sql(
-        statement: str,
-        max_rows: Annotated[int, Field(ge=1)] = _MAX_ROWS,
-    ) -> dict:
-        """Query the knowledge base in SQL, read-only.
+    def schema(prefix: str = "", limit: Annotated[int, Field(ge=1)] = 100) -> dict:
+        """List the attributes the agent can filter on in this knowledge base.
 
-        Use it to learn the vocabulary of the corpus before a ``search``: its
-        documents, topics, subjects and annotations. Call ``schema`` first for
-        the views, their columns and the statements.
+        Call it before writing ``filters`` for ``search``, ``find`` or
+        ``count``. It returns a bounded list; use ``prefix`` to narrow it.
 
-        Args:
-            statement: The name of a statement listed by ``schema``, such as
-                ``topics`` or ``documents``, or SQL text, such as
-                ``SELECT topic, count(*) AS n FROM kb_topics GROUP BY topic``.
-                A name made of letters, digits, dots, dashes and underscores
-                runs that statement; anything else runs as SQL.
-            max_rows: The most rows to return (default 100). Narrow the query
-                rather than raising it.
-
-        Returns a JSON object with these fields:
-
-        - ``statement`` (str or null): the name of the statement that ran,
-          or null for SQL text.
-        - ``columns`` (array of str): the columns of the result, in order.
-        - ``rows`` (array of objects): one object per row, keyed by column.
-        - ``row_count`` (int): the number of rows returned.
-        - ``truncated`` (bool): true when the query had more than ``max_rows``
-          rows.
-
-        The connection is read-only and reaches neither files nor the
-        network: a write, ``COPY ... TO``, ``read_csv``, ``ATTACH``,
-        ``INSTALL`` or ``SET`` fails, and the error says why.
+        Returns ``attributes`` with one object per attribute: ``path``
+        (dotted, ``$.``-prefixed), ``kind`` (scalar or array), ``type``,
+        ``coverage`` (chunks carrying it), ``filterable``, ``origin`` (core or
+        projected) and the applicable ``operators``. Call ``stat`` for value
+        distributions and a valid example filter. No SQL views or statements
+        are exposed. Statistics come from the last indexing job.
         """
-        name: str | None = None
-        text = statement
-        if is_name(statement):
-            known = available(sql_folder)
-            if statement.strip() not in known:
-                raise ToolError(
-                    f"no statement named {statement.strip()!r}; "
-                    f"call `schema` for the names: {', '.join(known)}"
-                )
-            name = statement.strip()
-            text = known[name].text
         con = _locked()
         try:
-            relation = con.sql(text)
-            if relation is None:
-                columns: list[str] = []
-                fetched: list[tuple] = []
-            else:
-                columns = list(relation.columns)
-                fetched = relation.limit(max_rows + 1).fetchall()
+            rows = con.execute(
+                f"SELECT path, kind, type, coverage, filterable, origin, operators "
+                f"FROM {ATTRIBUTES_TABLE} WHERE starts_with(path, ?) "
+                "ORDER BY coverage DESC, path LIMIT ?",
+                [prefix, min(limit, _MAX_SCHEMA) + 1],
+            ).fetchall()
         except duckdb.Error as error:
-            raise ToolError(str(error)) from error
+            raise ToolError(
+                "attribute statistics are unavailable; re-index the knowledge base"
+            ) from error
         finally:
             con.close()
-        kept = fetched[:max_rows]
-        rows = [
-            pydantic_core.to_jsonable_python(
-                dict(zip(columns, row, strict=True)), fallback=str
-            )
-            for row in kept
+        attributes = [
+            {
+                "path": path,
+                "kind": kind,
+                "type": type_name,
+                "coverage": coverage,
+                "filterable": filterable,
+                "origin": origin,
+                "operators": json.loads(operators),
+            }
+            for path, kind, type_name, coverage, filterable, origin, operators in rows[
+                :_MAX_SCHEMA
+            ]
         ]
         return {
-            "statement": name,
-            "columns": columns,
-            "rows": rows,
-            "row_count": len(rows),
-            "truncated": len(fetched) > max_rows,
+            "attributes": attributes,
+            "returned": len(attributes),
+            "truncated": len(rows) > _MAX_SCHEMA,
+        }
+
+    @server.tool()
+    def stat(attributes: list[str]) -> dict:
+        """Describe selected attributes with KB-wide statistics.
+
+        Args:
+            attributes: one to ten attribute paths, with or without the
+                leading ``$.``. Use the paths returned by ``schema``.
+
+        Returns a mapping from each requested name to ``kind``, ``type``,
+        ``coverage``, ``distinct``, ``top_values`` with counts, a distribution
+        ``shape``, ``sample`` values and one valid ``example`` filter. The
+        figures are KB-wide: they have no filter argument. Use ``count`` to
+        ask conditional questions.
+        """
+        if not attributes or len(attributes) > _MAX_STAT:
+            raise ToolError(f"stat takes between 1 and {_MAX_STAT} attributes")
+        con = _locked()
+        try:
+            paths = _known_paths(con)
+            answer: dict = {}
+            for name in attributes:
+                path = name if name.startswith("$.") else "$." + name
+                if path not in paths and path + "[*]" not in paths:
+                    raise ToolError(
+                        f"unknown attribute {name!r}; valid attributes: "
+                        + ", ".join(sorted(paths))
+                    )
+                stored = path if path in paths else path + "[*]"
+                row = con.execute(
+                    f"SELECT kind, type, coverage, distinct_count, top_values, "
+                    f"shape, sample, example FROM {ATTRIBUTES_TABLE} "
+                    "WHERE path = ?",
+                    [stored],
+                ).fetchone()
+                if row is None:
+                    raise ToolError(
+                        f"statistics unavailable for attribute {name!r}; re-index"
+                    )
+                answer[name] = {
+                    "kind": row[0],
+                    "type": row[1],
+                    "coverage": row[2],
+                    "distinct": row[3],
+                    "top_values": json.loads(row[4]),
+                    "shape": json.loads(row[5]),
+                    "sample": json.loads(row[6]),
+                    "example": json.loads(row[7]),
+                }
+        finally:
+            con.close()
+        return answer
+
+    @server.tool()
+    def find(
+        filters: dict,
+        limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = 20,
+        cursor: str | None = None,
+    ) -> dict:
+        """Enumerate every chunk matching filters, paged and in stable order.
+
+        Unlike ``search`` this tool does not rank by relevance: it returns
+        full chunks ordered by most recent change first, with ``chunk_id`` as
+        a stable tiebreaker. Use it when you need all matching records rather
+        than the best few.
+
+        Args:
+            filters: required, non-empty attribute constraints, AND-combined.
+            limit: chunks per page (default 20, maximum 100).
+            cursor: opaque token from a previous page, to continue where it
+                stopped.
+
+        Returns ``chunks`` with full content, ``returned``, ``has_more`` and a
+        ``next_cursor`` when more chunks remain. A cursor from a different
+        filter or a changed index is rejected as stale.
+        """
+        con = _locked()
+        try:
+            predicate = _predicate(filters, con)
+            identity = _index_identity(con)
+            params: list = []
+            if predicate:
+                params.append(predicate)
+            where = f" WHERE {params.pop(0)}" if params else ""
+            if cursor is not None:
+                last = _read_cursor(cursor, filters, identity)
+                where += (
+                    " AND " if where else " WHERE "
+                ) + "(stamped_at < ? OR (stamped_at = ? AND chunk_id > ?))"
+                params.extend([last[0], last[0], last[1]])
+            rows = con.execute(
+                "SELECT chunk_id, text, source, position, title, metadata, "
+                "stamped_at FROM chunks"
+                + where
+                + " ORDER BY stamped_at DESC, chunk_id ASC LIMIT ?",
+                [*params, limit + 1],
+            ).fetchall()
+        finally:
+            con.close()
+        kept = rows[:limit]
+        chunks = [_hit(row) for row in kept]
+        has_more = len(rows) > limit
+        next_cursor = None
+        if has_more and kept:
+            last_row = kept[-1]
+            next_cursor = _cursor(
+                {
+                    "v": 1,
+                    "order": "stamp",
+                    "last": [last_row[6].isoformat(), last_row[0]],
+                    "filters": _filter_identity(filters),
+                    "index": identity,
+                }
+            )
+        return {
+            "chunks": chunks,
+            "returned": len(chunks),
+            "has_more": has_more,
+            "next_cursor": next_cursor,
+        }
+
+    @server.tool()
+    def count(filters: dict | None = None, group_by: str | None = None) -> dict:
+        """Count chunks matching filters, optionally grouped by one attribute.
+
+        Takes the same ``filters`` as ``find`` and ``search``. With
+        ``group_by``, returns at most 20 groups by count, an ``other`` bucket
+        and a ``truncated`` signal. Array attributes contribute to each of
+        their values, so grouped counts can exceed the total.
+        """
+        con = _locked()
+        try:
+            predicate = _predicate(filters, con)
+            where = f" WHERE {predicate}" if predicate else ""
+            if group_by is None:
+                row = con.execute("SELECT count(*) FROM chunks" + where).fetchone()
+                if row is None:
+                    raise ToolError("could not count the knowledge base")
+                return {"count": row[0], "unit": "chunks"}
+            path = group_by if group_by.startswith("$.") else "$." + group_by
+            paths = _known_paths(con)
+            if path not in paths and path + "[*]" not in paths:
+                raise ToolError(
+                    f"unknown group_by attribute {group_by!r}; "
+                    + ", ".join(sorted(paths))
+                )
+            stored = path if path in paths else path + "[*]"
+            meta = con.execute(
+                f"SELECT type FROM {ATTRIBUTES_TABLE} WHERE path = ?", [stored]
+            ).fetchone()
+            total_row = con.execute("SELECT count(*) FROM chunks" + where).fetchone()
+            if total_row is None:
+                raise ToolError("could not count the knowledge base")
+            rows = con.execute(
+                "WITH matching AS (SELECT chunk_id FROM chunks" + where + ") "
+                "SELECT a.value, count(DISTINCT a.chunk_id) AS n "
+                "FROM chunk_attributes AS a JOIN matching AS m "
+                "ON a.chunk_id = m.chunk_id WHERE a.path = ? "
+                "GROUP BY a.value ORDER BY n DESC, a.value LIMIT ?",
+                [stored, _MAX_GROUPS + 1],
+            ).fetchall()
+        finally:
+            con.close()
+        groups = [
+            {
+                "value": _typed_group(value, meta[0] if meta else "string"),
+                "count": count,
+            }
+            for value, count in rows[:_MAX_GROUPS]
+        ]
+        other = sum(count for _, count in rows[_MAX_GROUPS:])
+        return {
+            "count": total_row[0],
+            "unit": "chunks",
+            "groups": groups,
+            "other": other,
+            "truncated": len(rows) > _MAX_GROUPS,
+        }
+
+    @server.tool()
+    def vocabulary(
+        root: str | None = None,
+        depth: Annotated[int, Field(ge=1, le=3)] = 1,
+        prefix: str = "",
+        limit: Annotated[int, Field(ge=1)] = 100,
+    ) -> dict:
+        """Return the SKOS vocabulary used by the corpus, as JSON.
+
+        Concepts carry preferred labels, hierarchy, chunk counts and validation
+        findings. Use ``root``, ``depth``, ``prefix`` and ``limit`` to bound
+        the answer. When no scheme is configured, the tool reports
+        ``available: false`` without affecting the other tools.
+        """
+        con = _locked()
+        try:
+            total_row = con.execute(
+                f"SELECT count(*) FROM {VOCABULARY_TABLE}"
+            ).fetchone()
+            if total_row is None or total_row[0] == 0:
+                return {
+                    "available": False,
+                    "concepts": [],
+                    "roots": [],
+                    "validation": [],
+                    "source": None,
+                    "returned": 0,
+                    "truncated": False,
+                }
+            rows = con.execute(
+                f"SELECT iri, label, level, broader, narrower, chunks, validation, "
+                f"source, source_hash, generated_at FROM {VOCABULARY_TABLE} "
+                "WHERE level <= ? AND starts_with(lower(label), lower(?)) "
+                "ORDER BY level, label LIMIT ?",
+                [depth, prefix, limit + 1],
+            ).fetchall()
+        finally:
+            con.close()
+        concepts = [
+            {
+                "iri": iri,
+                "pref_label": label,
+                "level": level,
+                "broader": json.loads(broader),
+                "narrower": json.loads(narrower),
+                "chunks": chunks,
+            }
+            for iri, label, level, broader, narrower, chunks, *_ in rows[:limit]
+        ]
+        if root is not None:
+            concepts = [item for item in concepts if _in_subtree(item, root, concepts)]
+        validation = json.loads(rows[0][6]) if rows else []
+        source = (
+            {
+                "path": rows[0][7],
+                "hash": rows[0][8],
+                "generated_at": rows[0][9],
+            }
+            if rows
+            else None
+        )
+        return {
+            "available": True,
+            "concepts": concepts,
+            "roots": [item["iri"] for item in concepts if not item["broader"]],
+            "validation": validation,
+            "source": source,
+            "returned": len(concepts),
+            "truncated": len(rows) > limit,
         }
 
     if folder is not None:
@@ -715,8 +1006,8 @@ def run_stdio(
 
     The ``index`` tool re-indexes ``index_folder``, else ``pages``, with
     ``chunker`` and without ``exclude``; it is absent with neither folder.
-    The ``sql`` tool runs the statements of ``sql_folder`` and the reference
-    statements.
+    ``sql_folder`` is accepted for CLI compatibility; the MCP surface has no
+    SQL tool.
     """
     resolved = settings or Settings(manifest=manifest)
     build_server(

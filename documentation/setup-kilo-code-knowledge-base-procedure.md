@@ -91,8 +91,11 @@ After saving the config, Kilo Code starts the server and lists its tools. `duckd
 
 - `search(query, top_k=5)` — hybrid semantic + exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
 - `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
-- `schema()` — the `kb_*` views with their columns, and the SQL statements that `sql` runs by name.
-- `sql(statement, max_rows=100)` — a named statement, such as `topics`, or a `SELECT` over the views, read-only and with no file or network access; the agent learns the vocabulary of your documents before it searches.
+- `schema()` — the attributes the agent can filter on, with their type, coverage and operators.
+- `stat(attributes)` — KB-wide values, distributions and a valid example filter for selected attributes.
+- `find(filters, limit, cursor)` — every matching chunk, ordered by most recent change and paged with an opaque cursor.
+- `count(filters, group_by)` — a count of matching chunks, optionally grouped by one attribute.
+- `vocabulary()` — the SKOS subjects of the corpus with counts, hierarchy and validation findings.
 - `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
 
 Ask the assistant something your documents answer and confirm it calls `search` and grounds its reply in the returned chunks. You can also verify the server independently of Kilo Code:
