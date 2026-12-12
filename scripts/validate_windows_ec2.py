@@ -823,10 +823,13 @@ foreach ($name in @($models.Keys)) {
   $searchExit = $LASTEXITCODE
   $ErrorActionPreference = 'Stop'
   $top = ''
+  $sources = @()
   $tail = ''
   if ($searchExit -eq 0) {
-    $hits = @($raw | ConvertFrom-Json)
+    # Windows PowerShell passes a JSON array on as one object: unroll it.
+    $hits = @($raw | ConvertFrom-Json | ForEach-Object { $_ })
     if ($hits.Count -gt 0) { $top = $hits[0].chunk.source }
+    $sources = @($hits | ForEach-Object { $_.chunk.source })
   } else {
     $tail = (@($raw -split "`n") + @(Get-Content "__WORK__\\out\\$name.search.log") |
       Select-Object -Last 20) -join "`n"
@@ -839,6 +842,7 @@ foreach ($name in @($models.Keys)) {
     index_seconds = $seconds
     search_exit = $searchExit
     top = $top
+    sources = $sources
     output_tail = $tail
   }
 }
@@ -1119,6 +1123,19 @@ def install_problems(install: dict[str, Any], path: dict[str, Any]) -> list[str]
     return problems
 
 
+def _ranked(seen: dict[str, Any]) -> list[str]:
+    """The file names of the top 3 hits, or of the top hit alone."""
+    sources = seen.get("sources") or [_first(seen.get("top"))]
+    return [_basename(str(source)) for source in sources[:3]]
+
+
+def _first(value: Any) -> str:
+    """The first item of a list, or the value as a string; empty for none."""
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    return "" if value is None else str(value)
+
+
 def _basename(path: str) -> str:
     return re.split(r"[\\/]", path)[-1]
 
@@ -1169,12 +1186,10 @@ def search_problems(result: dict[str, Any]) -> list[str]:
                 f"{name}: search exited with {seen.get('search_exit')}"
                 + _output(seen.get("output_tail"))
             )
-        elif not seen.get("top"):
+        elif not _first(seen.get("top")):
             problems.append(f"{name}: no hit for '{QUERY}'")
-        elif _basename(str(seen["top"])) != EXPECT:
-            problems.append(
-                f"{name}: ranks {_basename(seen['top'])} first, not {EXPECT}"
-            )
+        elif EXPECT not in (ranked := _ranked(seen)):
+            problems.append(f"{name}: {EXPECT} is not in the top 3: {ranked}")
     return problems
 
 
@@ -1195,7 +1210,10 @@ def mcp_problems(result: dict[str, Any]) -> list[str]:
         problems.append("the server offers no search tool")
     if result.get("indexing") != "idle":
         problems.append(f"indexing ended {result.get('indexing')}, not idle")
-    sources = [_basename(str(source)) for source in result.get("sources") or []]
+    flat: list[Any] = []
+    for source in result.get("sources") or []:
+        flat += source if isinstance(source, list) else [source]
+    sources = [_basename(str(source)) for source in flat]
     if EXPECT not in sources:
         problems.append(f"no MCP search hit from {EXPECT}: {sources}")
     return problems

@@ -636,6 +636,43 @@ def test_each_search_failure_is_reported_per_model(change, expected):
     assert expected in problems[0]
 
 
+@pytest.mark.parametrize(
+    ("top", "problems"),
+    [
+        ([SCANNED, OTHER], []),
+        ([OTHER, SCANNED], ["Top11"]),
+        ([], ["no hit"]),
+    ],
+)
+def test_a_list_of_sources_is_judged_by_its_first(top, problems):
+    # Windows PowerShell once turned the top hit into the list of all hits.
+    models = {**CLEAN_SEARCH["models"]}
+    models["potion"] = {**models["potion"], "top": top}
+    found = validate_windows_ec2.search_problems({"ok": True, "models": models})
+    assert len(found) == len(problems)
+    for problem, expected in zip(found, problems, strict=True):
+        assert expected in problem
+
+
+def test_the_search_task_unrolls_the_hits():
+    assert "ConvertFrom-Json | ForEach-Object { $_ }" in validate_windows_ec2.SEARCH
+
+
+def test_the_scanned_pdf_may_rank_second():
+    # potion ranks a summary of Crossing the Chasm first over the four PDFs of
+    # fixtures/pdf, on macOS as on Windows; the scanned PDF comes second.
+    models = {**CLEAN_SEARCH["models"]}
+    models["potion"] = {**models["potion"], "top": OTHER, "sources": [OTHER, SCANNED]}
+    assert validate_windows_ec2.search_problems({"ok": True, "models": models}) == []
+
+
+def test_a_scanned_pdf_out_of_the_top_3_is_reported():
+    models = {**CLEAN_SEARCH["models"]}
+    models["gemma"] = {**models["gemma"], "top": OTHER, "sources": [OTHER] * 3}
+    [problem] = validate_windows_ec2.search_problems({"ok": True, "models": models})
+    assert problem.startswith("gemma: synthetic-scanned.pdf is not in the top 3")
+
+
 def test_a_crash_of_index_shows_what_it_printed():
     # The Briefcase launcher exits with -6 on an uncaught exception, and
     # prints its traceback on stdout.
@@ -654,6 +691,11 @@ def test_the_search_task_keeps_the_output_of_each_command():
     assert "output_tail" in script
     relaxed = script.index("$ErrorActionPreference = 'Continue'")
     assert relaxed < script.index("*> $log") < script.index("= 'Stop'", relaxed)
+
+
+def test_mcp_sources_nested_in_a_list_still_count():
+    result = {**CLEAN_MCP, "sources": [[OTHER, SCANNED]]}
+    assert validate_windows_ec2.mcp_problems(result) == []
 
 
 def test_an_mcp_failure_shows_what_the_server_printed():

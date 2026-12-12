@@ -67,7 +67,7 @@ The script prints one line per check, then a JSON summary, and exits with a non-
 | --- | --- |
 | Install | `msiexec /qn` installs without admin rights, and `duckdb-vectors` is on the user `PATH` |
 | Offline | `config` shows `offline` true from origin `default` and a `models_folder` inside the install folder, and `huggingface.co` cannot be reached |
-| Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` ranks `synthetic-scanned.pdf` first |
+| Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` returns `synthetic-scanned.pdf`; potion ranks it second over the four PDFs of `fixtures/pdf`, on any system |
 | Search, EmbeddingGemma 2 | the same with `--embeddings huggingface:onnx-community/embeddinggemma-2-ONNX` |
 | MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `report` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
 | Agent | not checked yet: Pi, on Bedrock through the VPC endpoint, answers a question about the PDF files with the local MCP server |
