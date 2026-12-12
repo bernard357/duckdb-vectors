@@ -115,6 +115,7 @@ A line for an awesome-list:
 This page lists only venues where the entry is live.
 
 - [PyPI](https://pypi.org/project/duckdb-vectors/): the published package.
+- [LangChain docs](https://docs.langchain.com/oss/python/integrations/vectorstores): DuckDBVectorsStore listed as a vector store integration.
 - [Glama](https://glama.ai/mcp/servers/bernard357/duckdb-vectors): the MCP server directory.
 
 ## Tell us
