@@ -127,8 +127,8 @@ description: "Tasks for the questions file lifecycle"
 - [X] T031 Run `git grep` for `check-questions-and-answers`, `import-reference-set`, `export-reference-set`, `to_validation`, `from_validation` and `--strata`; every remaining hit is intentional (historical specs) or fixed
 - [X] T032 Run `make lint`
 - [X] T033 Run `make test-wip` during the work and remove every `pytestmark = pytest.mark.wip` before committing
-- [ ] T034 Run `make test`
-- [ ] T035 Run the quickstart scenarios of `specs/125-questions-file-lifecycle/quickstart.md` and `make build-documentation`
+- [X] T034 Run `make test`
+- [X] T035 Run the quickstart scenarios of `specs/125-questions-file-lifecycle/quickstart.md` and `make build-documentation`
 
 ---
 

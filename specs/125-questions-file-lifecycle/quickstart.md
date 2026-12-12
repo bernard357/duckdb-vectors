@@ -53,14 +53,13 @@ Expected: both runs score the same questions with the same splits, and each repo
 ## 5. Migration of a live file
 
 ```shell
-$ cp ~/Public/engineering-brain/documentation/.questions-and-answers.yaml tmp/eb-legacy.yaml
-$ UV_NO_SYNC=1 uv run python -m scripts.migrate_questions_and_answers --file tmp/eb-legacy.yaml --channel agent
-$ UV_NO_SYNC=1 uv run duckdb-vectors lint-questions --file tmp/eb-legacy.yaml
-$ grep -c '^id:' tmp/eb-legacy.yaml
+$ UV_NO_SYNC=1 uv run python -m scripts.migrate_questions_and_answers --file ~/Public/engineering-brain/documentation/.questions-and-answers.yaml
+$ UV_NO_SYNC=1 uv run duckdb-vectors lint-questions --file ~/Public/engineering-brain/documentation/.questions-and-answers.yaml
+$ grep -c '^id:' ~/Public/engineering-brain/documentation/.questions-and-answers.yaml
 615
 ```
 
-Expected: no envelope keys (`version`, `corpus`, `licence`, `provenance`, `strata`), a hash on each document, 615 live questions plus 2 commented out, and lint reports no hash or structure problem (stale quotes depend on the pages). Repeat on a copy of the HSVH-3.0.2 file and expect 511 live plus 17 set aside.
+Expected: no envelope keys (`version`, `corpus`, `licence`, `provenance`, `strata`), a hash on each document, 615 live questions plus 2 commented out. Lint checks the quotes against the folder of the file, so it reports the drift of the pages: 305 stale questions at migration time. HSVH-3.0.2 gives 511 live plus 17 set aside and no stale question. Back the files up first; the migration is one-way.
 
 ## 6. One file, two chunkings
 
