@@ -9,6 +9,8 @@ help:
 	@echo "$$ make prune     - Report dead-code candidates with vulture (advisory)"
 	@echo "$$ make format    - Format Python code with Ruff"
 	@echo "$$ make build     - Build the wheel and sdist with uv"
+	@echo "$$ make server-json - Stamp server.json with the version of the latest tag"
+	@echo "$$ make check-server-json - Check that server.json versions agree"
 	@echo "$$ make bench-tagged - Run the tagged retrieval benchmark (downloads data)"
 	@echo "$$ make clean     - Remove build artifacts and caches"
 	@echo "$$ make ping-docker    - End-to-end ping: offline RAG container"
@@ -110,7 +112,7 @@ setup-hadolint:
 		echo "package). Needed only for 'make lint-dockerfile'."; \
 	}
 
-lint: lint-python lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile
+lint: lint-python lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile check-server-json
 
 lint-python:
 	@echo "Running Ruff linter..."
@@ -195,6 +197,16 @@ prune:
 build:
 	@echo "Building wheel and sdist..."
 	uv build
+
+# The MCP manifest carries the release version twice: for the server and for
+# each package entry. The tag is the source of truth, so stamp, never type.
+server-json:
+	@echo "Stamping server.json with the latest tag..."
+	uv run python -m scripts.update_server_json
+
+check-server-json:
+	@echo "Checking server.json versions..."
+	uv run python -m scripts.update_server_json --check
 
 # End-to-end ping tests. Each runs a shell snippet from scripts/ (ping_*.sh) that
 # builds a search agent from documentation/, runs the fixed query, and pipes

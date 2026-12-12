@@ -22,6 +22,11 @@ keywords = [
     "mcp",
     "llm",
     "vector-search",
+    "vector-database",
+    "hybrid-search",
+    "agent-memory",
+    "mcp-server",
+    "embedded-database",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

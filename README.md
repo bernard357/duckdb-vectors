@@ -4,6 +4,8 @@ __A frugal, embeddable semantic-search building block for agentic systems — hy
 
 [![Python](https://img.shields.io/pypi/pyversions/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![PyPI](https://img.shields.io/pypi/v/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
+[![Downloads](https://img.shields.io/pypi/dm/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
+[![Docs](https://img.shields.io/badge/docs-bernard357.github.io-blue)](https://bernard357.github.io/duckdb-vectors/)
 [![Tests](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml/badge.svg)](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-blue)](https://bernard357.github.io/duckdb-vectors/docker-agent-guide)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -53,6 +55,18 @@ for hit in store.query("my question", top_k=3):
 - [Connect it to your harness](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Docker Agent, LangChain, Kiro, OpenCode and more.
 - [Performance](https://bernard357.github.io/duckdb-vectors/performance-workbook): measured latency, index size and model choice.
 
+## Related projects
+
+`duckdb-vectors` is not DuckDB's [`vss` extension](https://duckdb.org/docs/stable/core_extensions/vss): `vss` adds an HNSW index to DuckDB, while `duckdb-vectors` is a complete retrieval pipeline (chunking, embeddings, hybrid BM25 and vector search, MCP server) that uses DuckDB as its store.
+
+- [sqlite-vec](https://github.com/asg017/sqlite-vec) — vector search in SQLite, for agents already built on SQLite.
+- [LanceDB](https://lancedb.com/) — an embedded vector database on the Lance columnar format.
+- [Chroma](https://www.trychroma.com/) — an embedded-first vector store with a Python client.
+- [FAISS](https://github.com/facebookresearch/faiss) — a vector index library rather than a database.
+- [DuckDB VSS](https://duckdb.org/docs/stable/core_extensions/vss) — the HNSW index extension for DuckDB.
+
+[Embedded search alternatives](https://bernard357.github.io/duckdb-vectors/embedded-search-alternatives-workbook) compares them in detail, and [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) names when each one fits.
+
 ## Contributing
 
 Contributions are welcome. Adding an embedding backend or a chunker is a great first pull request. See [CONTRIBUTING.md](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md) for the development setup, project principles, and pull-request guidelines.
@@ -60,3 +74,5 @@ Contributions are welcome. Adding an embedding backend or a chunker is a great f
 ## License
 
 MIT.
+
+<!-- mcp-name: io.github.bernard357/duckdb-vectors -->

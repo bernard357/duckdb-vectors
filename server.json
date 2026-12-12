@@ -8,13 +8,13 @@
     "url": "https://github.com/bernard357/duckdb-vectors",
     "source": "github"
   },
-  "version": "261019",
+  "version": "261212",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "duckdb-vectors",
-      "version": "261019",
+      "version": "261212",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

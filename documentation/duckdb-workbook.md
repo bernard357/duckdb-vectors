@@ -108,6 +108,13 @@ an HNSW index on the same ARRAY column. Note that persisting an HNSW index to a
 file still requires the experimental persistence flag, which is why the default
 path stays brute-force and trivially read-only.
 
+`duckdb-vectors` is not the VSS extension: VSS is an optional HNSW index inside
+DuckDB, while `duckdb-vectors` is a retrieval pipeline (chunking, embeddings,
+hybrid BM25 and vector search, MCP server) that uses DuckDB as its store and
+stays exact by default. See
+[Embedded search alternatives](embedded-search-alternatives-workbook) for the
+engine-by-engine comparison.
+
 ## How to add an exact-token BM25 index?
 
 The [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search)

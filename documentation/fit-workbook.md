@@ -49,7 +49,7 @@ We did our homework, as reflected in the [alternatives](#alternatives). It appea
 
 ## Alternatives
 
-`duckdb-vectors` is not the only way to put vectors in DuckDB. The projects below overlap with it; each is a reasonable choice if its shape fits your need better than ours. Our goal is narrow on purpose: a small, framework-agnostic, read-mostly utility that bakes an index into a container image and answers in tens of milliseconds, with pluggable embedding and chunking and an S3-Vectors-flavored surface. Where a project pulls in a framework, a service, or a broader scope, we point you to it rather than compete with it.
+`duckdb-vectors` is not the only way to put vectors in DuckDB, and DuckDB is not the only embedded store. The projects below overlap with it; each is a reasonable choice if its shape fits your need better than ours. [Embedded search alternatives](embedded-search-alternatives-workbook) compares the engines side by side. Our goal is narrow on purpose: a small, framework-agnostic, read-mostly utility that bakes an index into a container image and answers in tens of milliseconds, with pluggable embedding and chunking and an S3-Vectors-flavored surface. Where a project pulls in a framework, a service, or a broader scope, we point you to it rather than compete with it.
 
 - [llama-index-vector-stores-duckdb](https://pypi.org/project/llama-index-vector-stores-duckdb/)
   — the official LlamaIndex integration that stores embeddings in DuckDB. Great if you are already building on LlamaIndex, because it plugs into that data model, retrievers, and query engines. We stay framework-agnostic: no LlamaIndex `Node`/`Document` types to adopt and no framework runtime to carry into the container.

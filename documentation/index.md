@@ -61,4 +61,4 @@ for hit in store.query("my question", top_k=3):
 - __Deploy your agent.__ Package it with [Your first agent](containerized-agent-guide), then go to [AWS Lambda](aws-lambda-guide), [Bedrock AgentCore](aws-bedrock-agentcore-guide) or [Kubernetes](agent-sandbox-kubernetes-guide).
 - __Share it.__ Copy pitches, facts and badges from the [communication kit](communication-kit).
 
-Not sure it fits your corpus? [Is it for me?](fit-workbook) names the boundary, with the alternatives.
+Not sure it fits your corpus? [Is it for me?](fit-workbook) names the boundary, and [Embedded search alternatives](embedded-search-alternatives-workbook) compares the engines.
