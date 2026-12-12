@@ -69,6 +69,7 @@ class IndexReport(BaseModel):
 
 
 INDEX_JOB_KEY = "index_job"
+INDEX_JOB_VERSION = 1
 
 IndexJobStatus = Literal["running", "succeeded", "failed", "cancelled", "interrupted"]
 
@@ -117,13 +118,21 @@ def read_index_job(store: VectorStore) -> IndexJob | None:
     if not raw:
         return None
     try:
-        return IndexJob.model_validate_json(raw)
+        job = IndexJob.model_validate_json(raw)
     except ValidationError as error:
         return IndexJob(
             status="interrupted",
             updated_at=_now(),
             error=f"unreadable index job record: {error}",
         )
+    if job.version != INDEX_JOB_VERSION:
+        return IndexJob(
+            version=job.version,
+            status="interrupted",
+            updated_at=_now(),
+            error=f"unsupported index job version: {job.version}",
+        )
+    return job
 
 
 def write_index_job(store: VectorStore, job: IndexJob) -> None:

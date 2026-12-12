@@ -9,6 +9,7 @@ from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
+from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
@@ -30,6 +31,7 @@ __all__ = [
     "PdfChunker",
     "SearchResult",
     "Settings",
+    "TextChunker",
     "VectorStore",
     "build_server",
     "compute_etag",

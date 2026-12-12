@@ -693,3 +693,16 @@ def test_index_can_cancel_a_background_job(tmp_path, monkeypatch):
     indexing = _wait_for(server, lambda item: item["state"] != "running")
     assert indexing["state"] == "idle"
     assert indexing["last_job"]["status"] == "cancelled"
+
+
+def test_report_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        _wait_for(server, lambda item: item["files_done"] >= 1)
+        assert _report(server)["indexing"]["last_job"]["status"] == "running"
+    finally:
+        embedder.release.set()
+
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["last_job"]["status"] == "succeeded"

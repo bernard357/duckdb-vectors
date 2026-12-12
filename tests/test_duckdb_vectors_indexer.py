@@ -696,3 +696,85 @@ def test_a_failed_run_is_recorded(tmp_path):
         store.close()
     assert job.status == "failed"
     assert "RuntimeError: boom" in job.error
+
+
+def test_a_corrupt_job_record_is_reported_as_interrupted(tmp_path):
+    store = _store(tmp_path)
+    try:
+        store.write_state("index_job", "{not json")
+        job = read_index_job(store)
+        settled = settle_index_job(store)
+    finally:
+        store.close()
+    assert job.status == "interrupted"
+    assert "unreadable index job record" in job.error
+    assert settled.status == "interrupted"
+
+
+def test_an_active_run_is_not_settled(tmp_path):
+    docs = _three_docs(tmp_path)
+    db = str(tmp_path / "idx.duckdb")
+    store = VectorStore(db_path=db, backend="hashing")
+    seen = []
+
+    def inspect(progress):
+        reader = VectorStore(db_path=db, backend="hashing")
+        try:
+            seen.append(settle_index_job(reader).status)
+        finally:
+            reader.close()
+        return False
+
+    try:
+        index_folder(store, docs, progress=inspect, batch_size=1)
+    finally:
+        store.close()
+    assert seen == ["running"]
+
+
+def test_a_keyboard_interrupt_is_recorded_as_cancelled(tmp_path, monkeypatch):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("duckdb_vectors.indexer._write_batch", interrupt)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            index_folder(store, docs, batch_size=1)
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert job.status == "cancelled"
+    assert job.error == "cancelled"
+
+
+def test_a_rerun_after_cancellation_completes(tmp_path):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    try:
+        index_folder(store, docs)
+        (docs / "d.md").write_text("# Delta\n\nZebra crossing.\n")
+        index_folder(store, docs, progress=lambda progress: False, batch_size=1)
+        report = index_folder(store, docs, batch_size=1)
+        job = read_index_job(store)
+        sources = {chunk.source for chunk in store.list_vectors()}
+    finally:
+        store.close()
+    assert job.status == "succeeded"
+    assert report.embedded >= 1
+    assert report.reused >= 3
+    assert sources == {"a.md", "b.md", "c.md", "d.md"}
+
+
+def test_an_unknown_job_version_is_reported_as_interrupted(tmp_path):
+    store = _store(tmp_path)
+    try:
+        store.write_state("index_job", json.dumps({"version": 99, "status": "running"}))
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert job.status == "interrupted"
+    assert job.version == 99
+    assert "unsupported index job version: 99" in job.error

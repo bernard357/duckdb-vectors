@@ -1,6 +1,12 @@
 """The text chunker splits plain text on structure and windows long segments."""
 
+from pathlib import Path
+
 from duckdb_vectors.chunkers.text import TextChunker
+
+FIXTURE = (
+    Path(__file__).resolve().parent.parent / "fixtures" / "text" / "travel-policy.txt"
+)
 
 
 def _words(count: int) -> str:
@@ -72,3 +78,26 @@ def test_mime_types_claimed(tmp_path):
         assert chunker.handles(tmp_path / name), name
     for name in ("a.md", "a.pdf", "a.html", "a.json"):
         assert not chunker.handles(tmp_path / name), name
+
+
+def test_the_fixture_keeps_structure_and_windows_the_long_paragraph():
+    chunks = list(TextChunker(target_words=20, overlap_words=5).chunk_file(FIXTURE))
+    texts = [chunk.text for chunk in chunks]
+    assert texts[0] == (
+        "# Travel policy\n\nEmployees book standard class and keep every receipt."
+    )
+    assert "- receipts within 30 days\n- attach the original invoice" in texts
+    code = next(text for text in texts if text.startswith("```text"))
+    assert "Fenced code block.\n\nThe blank line above stays inside the block." in code
+    start = next(
+        index for index, text in enumerate(texts) if text.startswith("A long paragraph")
+    )
+    long_windows = texts[start:]
+    assert len(long_windows) >= 2
+    assert long_windows[0].split()[-5:] == long_windows[1].split()[:5]
+
+
+def test_text_chunker_is_exported_from_the_package():
+    from duckdb_vectors import TextChunker as Exported
+
+    assert Exported is TextChunker

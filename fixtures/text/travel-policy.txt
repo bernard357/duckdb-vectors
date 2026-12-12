@@ -1,0 +1,17 @@
+# Travel policy
+
+Employees book standard class and keep every receipt.
+
+- receipts within 30 days
+- attach the original invoice
+
+```text
+Fenced code block.
+
+The blank line above stays inside the block.
+```
+
+A long paragraph follows so a small target window has to split it. It keeps
+enough words to cross the target several times, and every sentence is short so
+the overlap is easy to see. One more sentence makes the third window. The final
+sentence closes the fixture.

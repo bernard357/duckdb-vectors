@@ -772,3 +772,24 @@ def test_a_text_metadata_column_is_converted_to_json(db_path):
     }
     con.close()
     assert {"idx_chunks_chunk_id", "idx_chunks_etag"} <= indexes
+
+
+def test_schema_creation_retries_a_write_write_conflict(db_path, monkeypatch):
+    store = VectorStore(db_path=db_path, backend="hashing")
+    original = store._ensure_schema_once
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise duckdb.TransactionException(
+                "TransactionContext Error: Catalog write-write conflict"
+            )
+        return original()
+
+    monkeypatch.setattr(store, "_ensure_schema_once", flaky)
+    try:
+        assert store.count() == 0
+    finally:
+        store.close()
+    assert len(calls) == 2
