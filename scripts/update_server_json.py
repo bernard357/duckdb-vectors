@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_PATH = Path("server.json")
-CALVER = re.compile(r"^\d{6}$")
+# YYMMDD, or YYMMDD.HHMMSS for a second release on the same day.
+CALVER = re.compile(r"^\d{6}(?:\.\d{6})?$")
 
 
 def latest_version() -> str:

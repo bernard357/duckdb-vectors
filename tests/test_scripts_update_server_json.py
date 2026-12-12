@@ -70,6 +70,13 @@ def test_the_check_fails_on_a_malformed_version(manifest):
     assert check(written)
 
 
+def test_a_second_release_of_the_day_is_a_valid_version(manifest):
+    assert main(["--version", "261212.171028", "--path", str(manifest)]) == 0
+    written = json.loads(manifest.read_text(encoding="utf-8"))
+    assert written["version"] == "261212.171028"
+    assert main(["--check", "--version", "261212.171028", "--path", str(manifest)]) == 0
+
+
 def test_an_explicit_version_must_be_a_release(manifest):
     with pytest.raises(SystemExit):
         main(["--version", "v261212", "--path", str(manifest)])
