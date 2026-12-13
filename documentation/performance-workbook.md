@@ -97,6 +97,23 @@ __No re-ranking stage.__ Retrieval returns the fused top-k directly; there is no
 
 When the corpus outgrows what an exact scan serves well, far beyond the hundred-thousand-chunk range measured here. Below that, a hosted vector database pays a network round-trip on every query, an estimated ~10-50 ms same-region and 50-150 ms or more cross-region or on a cold connection, with a long tail, and none of that time does any searching. In-process retrieval answers in ~26 ms at 1,000 chunks and ~105 ms at 100,000, with no hop at all. The sweet spot for `duckdb-vectors` is integrating thousands to tens of thousands of chunks directly into the agent, trading a managed vector service for a file in the image.
 
+## Do materialized chunk attributes pay for themselves?
+
+Only partly. Issue #131 measures the tables added in #129 against an offline replay of the old `json_extract_string(metadata, ...)` path (commit `1a4d788`, DuckDB 2.0.1, `hashing`, seed `20261213`, three warmups, ten runs; JSON under `tmp/benchmarks/results/`).
+
+| Shape | New, ms | Old, ms |
+| --- | --- | --- |
+| Equality | ~0.65 | ~0.3 |
+| Membership | ~0.7 | n/a |
+| Range | ~0.6 | ~0.3 |
+| Negation | ~0.9 | ~0.3 |
+| Grouped count | ~1.8 | ~1.9 |
+| Discovery | ~0.35 | ~1.75 |
+
+Medians from one run; sub-millisecond figures vary by a few tenths between runs. The 424-chunk corpus figures are shown; the 5- and 88-chunk corpora agree. `EXPLAIN ANALYZE` shows no full scan of `chunks`: equality and range pay semi-join overhead, while DuckDB scans the small `chunk_attributes` table despite `idx_attributes_path_value`. Grouped count and discovery are faster because the old path walked `metadata`; membership had no equivalent. Indexing takes about 1.3 s with the derived tables against 0.7 s without, the file grows 1.5 MB, and the stats rebuild takes under 10 ms. Filtered `search` adds about 0.5 ms over unfiltered at `top_k=5`.
+
+The pass rule in #131 asks for indexed shapes within 10% of the old path plus 0.1 ms of measurement noise. Equality and range miss it by about two times on all three corpora, so #131 stays open: materialization buys typed arrays and discovery, not faster scalar filters. Either relax the rule for sub-millisecond shapes or change the compiler.
+
 ## How did these numbers change?
 
 Most of them improved by fixing one measured cost at a time. The before and after values below were measured on the same MacBook Pro M1 (2021) when each change was made, and are kept here to show which changes paid off:
@@ -134,6 +151,7 @@ $ duckdb-vectors --manifest tmp/kb/legalbench annotate \
 $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --prefix-field 'context: $.context' --bm25  # one scenario, one test run
 $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json  # tables and decision
+$ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three offline corpora
 ```
 
 `annotate`, with or without `--from-pack`, writes the contexts to a sidematter file next to each page by default, and the indexer merges it; `--write-to frontmatter` writes into the pages. The [generation procedure](generate-contextual-tags-procedure) and the [evaluation procedure](evaluate-retrieval-procedure) explain each step. The tagged retrieval benchmark downloads its public data on first use, writes one JSON file per run keyed by git SHA, and is described in [its README](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_tagged.md). `benchmark_queries.py` builds synthetic indexes of ~300-word chunks drawn from a letter-only vocabulary, so the keyword index holds real tokens. `benchmark_indexing.py` generates its Markdown folder from a fixed seed. The MCP and multi-session figures come from the server's own tests and stdio probes against the real corpus.
