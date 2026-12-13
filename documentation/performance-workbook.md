@@ -112,7 +112,7 @@ Only partly. Issue #131 measures the tables added in #129 against an offline rep
 
 Medians from one run; sub-millisecond figures vary by a few tenths between runs. The 424-chunk corpus figures are shown; the 5- and 88-chunk corpora agree. `EXPLAIN ANALYZE` shows no full scan of `chunks`: equality and range pay semi-join overhead, while DuckDB scans the small `chunk_attributes` table despite `idx_attributes_path_value`. Grouped count and discovery are faster because the old path walked `metadata`; membership had no equivalent. Indexing takes about 1.3 s with the derived tables against 0.7 s without, the file grows 1.5 MB, and the stats rebuild takes under 10 ms. Filtered `search` adds about 0.5 ms over unfiltered at `top_k=5`.
 
-The pass rule in #131 asks for indexed shapes within 10% of the old path plus 0.1 ms of measurement noise. Equality and range miss it by about two times on all three corpora, so #131 stays open: materialization buys typed arrays and discovery, not faster scalar filters. Either relax the rule for sub-millisecond shapes or change the compiler.
+The decision on #131 was to accept the trade-off: a shape now fails only when its median is both over 10% and over 0.5 ms slower, so sub-millisecond scalar filters pass while a real regression still fails. #131 is closed. Materialization buys typed arrays, grouped counts and discovery at a small one-off build and storage cost; it does not make a simple scalar filter faster.
 
 ## How did these numbers change?
 

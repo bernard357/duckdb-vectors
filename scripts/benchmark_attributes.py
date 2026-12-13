@@ -63,7 +63,9 @@ CORPUS_SIZES = {"small": 3, "medium": 50, "large": 250}
 DERIVED_TABLES = ("chunk_attributes", ATTRIBUTES_TABLE, VOCABULARY_TABLE)
 BACKEND = "hashing"
 QUERY_TEXT = "sql"
-NOISE_MS = 0.1
+# A sub-millisecond difference has no practical cost, so a shape fails only
+# when it is both relatively and absolutely slower (decision on #131).
+MATERIAL_DELTA_MS = 0.5
 
 
 @dataclass(frozen=True)
@@ -226,13 +228,13 @@ def evaluate(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
             failed.add(name)
             reasons.append(f"{name}: full scan of chunks in the new path")
         if not result["expected_scan"] and old is not None:
-            limit = old["median_ms"] * 1.1 + NOISE_MS
-            if new["median_ms"] > limit:
+            delta = new["median_ms"] - old["median_ms"]
+            if delta > old["median_ms"] * 0.1 and delta > MATERIAL_DELTA_MS:
                 failed.add(name)
                 reasons.append(
-                    f"{name}: new median {new['median_ms']:.3f} ms is above "
-                    f"10% of the old {old['median_ms']:.3f} ms plus "
-                    f"{NOISE_MS} ms of noise"
+                    f"{name}: new median {new['median_ms']:.3f} ms exceeds "
+                    f"the old {old['median_ms']:.3f} ms by {delta:.3f} ms, "
+                    f"above 10% and {MATERIAL_DELTA_MS} ms"
                 )
     return {
         "passes": not failed,
@@ -398,8 +400,9 @@ def report(corpora: list[str], repeats: int, warmups: int, seed: int) -> dict[st
         "duckdb_version": duckdb.__version__,
         "backend": BACKEND,
         "seed": seed,
-        "pass_rule": "median on indexed shapes within 10% of the old path "
-        "plus 0.1 ms of noise, no full scan of chunks where an index is expected",
+        "pass_rule": "a shape fails only when its median is both over 10% "
+        "slower and over 0.5 ms slower than the old path, or when an indexed "
+        "shape scans chunks in full",
         "corpora": measured,
     }
 

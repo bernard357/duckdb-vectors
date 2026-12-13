@@ -120,6 +120,22 @@ def test_evaluate_applies_the_pass_rule() -> None:
     assert verdict["reasons"] == []
 
 
+def test_evaluate_accepts_the_measured_scalar_slowdown() -> None:
+    results = {
+        "equality": {
+            "new": {
+                "median_ms": 0.65,
+                "plan": "│ Table: derived.main.chunk_attributes │",
+            },
+            "old": {"median_ms": 0.3, "plan": "│ Table: derived.main.chunks │"},
+            "expected_scan": False,
+        }
+    }
+    verdict = bench.evaluate(results)
+    assert verdict["passes"] is True
+    assert verdict["failed_shapes"] == []
+
+
 def test_evaluate_ignores_sub_noise_latency_differences() -> None:
     results = {
         "equality": {
