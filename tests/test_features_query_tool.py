@@ -20,6 +20,7 @@ from duckdb_vectors.store import VectorStore
 
 FEATURES = Path(__file__).resolve().parent.parent / "features"
 PAGES = Path(__file__).parent.parent / "fixtures" / "typed-metadata" / "pages"
+PAGED_PAGES = Path(__file__).parent.parent / "fixtures" / "paged-groups" / "pages"
 
 scenarios(str(FEATURES / "the-agent-queries-the-knowledge-base.feature"))
 
@@ -47,6 +48,19 @@ def indexed(context):
     store = VectorStore(settings=settings)
     try:
         index_folder(store, PAGES)
+    finally:
+        store.close()
+    context["server"] = build_server(settings)
+
+
+@given("the pages of fixtures/paged-groups are indexed")
+def indexed_paged(context):
+    settings = Settings(
+        db_path=str(context["tmp_path"] / "paged.duckdb"), backend="hashing"
+    )
+    store = VectorStore(settings=settings)
+    try:
+        index_folder(store, PAGED_PAGES)
     finally:
         store.close()
     context["server"] = build_server(settings)
@@ -159,6 +173,55 @@ def group_count(context, path):
         "count",
         {"filters": {"audience": {"eq": "staff"}}, "group_by": path},
     )
+
+
+def _collect_groups(context) -> None:
+    context.setdefault("grouped_values", []).extend(context["count"]["groups"])
+
+
+@when(parsers.parse('the agent pages grouped counts by "{path}" with limit {limit:d}'))
+def page_grouped_count(context, path, limit):
+    context["group_args"] = {"group_by": path, "limit": limit}
+    _call(context, "count", context["group_args"])
+    _collect_groups(context)
+
+
+@when("the agent follows the grouped count cursor")
+def follow_grouped_cursor(context):
+    args = {**context["group_args"], "cursor": context["count"]["next_cursor"]}
+    _call(context, "count", args)
+    _collect_groups(context)
+
+
+@when("the agent pages all remaining group counts")
+def page_all_grouped_counts(context):
+    while context["count"]["has_more"]:
+        follow_grouped_cursor(context)
+
+
+@then(parsers.parse("grouped count returns {count:d} values and more groups remain"))
+def grouped_page_has_more(context, count):
+    assert context["count"]["returned"] == count
+    assert context["count"]["has_more"] is True
+    assert context["count"]["next_cursor"] is not None
+    assert "other" not in context["count"]
+    assert "truncated" not in context["count"]
+
+
+@then(parsers.parse("grouped count returns {count:d} more values"))
+def grouped_page_count(context, count):
+    assert context["count"]["returned"] == count
+
+
+@then(
+    parsers.parse("all {total:d} topic values appeared once in count then value order")
+)
+def grouped_values_complete(context, total):
+    values = [item["value"] for item in context["grouped_values"]]
+    assert len(values) == total
+    assert len(set(values)) == total
+    tuples = [(-item["count"], item["value"]) for item in context["grouped_values"]]
+    assert tuples == sorted(tuples)
 
 
 @when("the agent calls vocabulary")

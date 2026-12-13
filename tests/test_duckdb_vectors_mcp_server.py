@@ -569,6 +569,7 @@ def test_report_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
 # The typed retrieval surface (issue #129), over fixtures/typed-metadata.
 
 TYPED_PAGES = Path(__file__).parent.parent / "fixtures" / "typed-metadata" / "pages"
+PAGED_PAGES = Path(__file__).parent.parent / "fixtures" / "paged-groups" / "pages"
 
 
 def _json(server, tool: str, arguments: dict | None = None):
@@ -583,6 +584,17 @@ def typed_server(tmp_path):
     store = VectorStore(settings=settings)
     try:
         index_folder(store, TYPED_PAGES)
+    finally:
+        store.close()
+    return build_server(settings)
+
+
+@pytest.fixture
+def paged_server(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "paged.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    try:
+        index_folder(store, PAGED_PAGES)
     finally:
         store.close()
     return build_server(settings)
@@ -767,6 +779,96 @@ def test_count_agrees_with_find_and_supports_grouping(typed_server):
     assert grouped["count"] == answer["count"]
     assert grouped["groups"]
     assert grouped["truncated"] is False
+
+
+def test_grouped_count_is_stable_and_typed(typed_server):
+    first = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 2})
+    second = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 2})
+    assert first["groups"] == second["groups"]
+    counts = [group["count"] for group in first["groups"]]
+    assert counts == sorted(counts, reverse=True)
+    numeric = _json(typed_server, "count", {"group_by": "priority", "limit": 10})
+    assert {group["value"] for group in numeric["groups"]} == {1, 3}
+    reviewed = _json(typed_server, "count", {"group_by": "reviewed", "limit": 10})
+    assert {group["value"] for group in reviewed["groups"]} == {True, False}
+
+
+def test_grouped_count_pages_every_value_once(paged_server):
+    values = []
+    pages = 0
+    cursor = None
+    while True:
+        arguments = {"group_by": "topics[*]", "limit": 10}
+        if cursor is not None:
+            arguments["cursor"] = cursor
+        page = _json(paged_server, "count", arguments)
+        pages += 1
+        assert set(page) == {
+            "count",
+            "unit",
+            "groups",
+            "returned",
+            "has_more",
+            "next_cursor",
+        }
+        assert "other" not in page and "truncated" not in page
+        assert page["returned"] == len(page["groups"])
+        values.extend(group["value"] for group in page["groups"])
+        if not page["has_more"]:
+            assert page["next_cursor"] is None
+            break
+        cursor = page["next_cursor"]
+    assert pages == 5
+    assert values == [f"topic-{index:02d}" for index in range(1, 51)]
+
+
+def test_grouped_count_rejects_stale_and_malformed_cursors(typed_server):
+    arguments = {"group_by": "topics[*]", "limit": 1}
+    first = _json(typed_server, "count", arguments)
+    cursor = first["next_cursor"]
+    assert cursor is not None
+    changed_filter = {
+        **arguments,
+        "filters": {"audience": {"eq": "staff"}},
+        "cursor": cursor,
+    }
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(typed_server.call_tool("count", changed_filter))
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(
+            typed_server.call_tool(
+                "count", {"group_by": "priority", "limit": 1, "cursor": cursor}
+            )
+        )
+    payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+    payload["index"] = "changed"
+    changed_index = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True).encode()
+    ).decode()
+    with pytest.raises(ToolError, match="stale cursor"):
+        asyncio.run(
+            typed_server.call_tool("count", {**arguments, "cursor": changed_index})
+        )
+    with pytest.raises(ToolError, match="invalid cursor"):
+        asyncio.run(typed_server.call_tool("count", {**arguments, "cursor": "!!!"}))
+
+
+def test_grouped_count_without_cursor_keeps_bounded_shape(typed_server):
+    default = _json(typed_server, "count", {"group_by": "topics[*]"})
+    paged = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 1})
+    assert set(default) == {"count", "unit", "groups", "other", "truncated"}
+    assert len(default["groups"]) <= 20
+    assert default["count"] == paged["count"]
+    assert default["unit"] == "chunks"
+    assert "other" not in paged and "truncated" not in paged
+    assert paged["returned"] == 1
+
+
+def test_grouped_count_rejects_limit_above_maximum(typed_server):
+    with pytest.raises(ToolError, match="100"):
+        asyncio.run(
+            typed_server.call_tool("count", {"group_by": "topics[*]", "limit": 101})
+        )
 
 
 def test_vocabulary_reports_unavailable_without_a_scheme(typed_server):

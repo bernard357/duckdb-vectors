@@ -54,6 +54,16 @@ Feature: The agent queries the knowledge base
     When the agent groups the count by "topics[*]"
     Then grouped results include values and counts
 
+  @FR-017
+  Scenario: The agent pages every group of an array attribute
+    Given the pages of fixtures/paged-groups are indexed
+    When the agent pages grouped counts by "topics[*]" with limit 10
+    Then grouped count returns 10 values and more groups remain
+    When the agent follows the grouped count cursor
+    Then grouped count returns 10 more values
+    When the agent pages all remaining group counts
+    Then all 50 topic values appeared once in count then value order
+
   @FR-021
   Scenario: The vocabulary is unavailable without a scheme
     When the agent calls vocabulary

@@ -294,12 +294,7 @@ selective filter.
 
 ## The shape of a `count` result
 
-`count` takes `filters` and an optional `group_by` attribute. Without grouping
-it returns `{"count": 42, "unit": "chunks"}`. With grouping it adds `groups`
-(typed values with counts, at most 20), `other` and `truncated`. Array
-attributes contribute to each of their values, so group counts may exceed the
-total. `count(filters)` agrees with the number of chunks `find(filters)`
-returns.
+`count` takes `filters`, optional `group_by`, and for grouped calls optional `limit` (default 20, maximum 100) and an opaque `cursor`. Without grouping it returns `{"count": 42, "unit": "chunks"}`. Grouped with neither `limit` nor `cursor`, it adds `groups` (typed values with counts, at most 20), `other` and `truncated`, unchanged. With `limit` or `cursor` it pages groups in `count DESC, value ASC, type ASC` order and returns `groups`, `returned`, `has_more` and `next_cursor`; `other` and `truncated` are omitted on every paged response, including the last. A cursor bound to a different filter, `group_by` or index is stale. Array attributes contribute to each value, so group counts may exceed the total. `count(filters)` agrees with the chunks `find(filters)` returns.
 
 ## The shape of a `vocabulary` result
 

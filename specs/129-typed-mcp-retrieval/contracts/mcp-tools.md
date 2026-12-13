@@ -39,11 +39,11 @@ The cursor is opaque and version 2. It carries `v`, `order`, the full last sort 
 
 ## `count`
 
-**Arguments**: `filters` (object, optional), `group_by` (attribute path, optional).
+**Arguments**: `filters` (object, optional), `group_by` (attribute path, optional), `limit` (integer, default 20, maximum 100, optional), `cursor` (string, optional).
 
-**Returns**: `{count: n, unit: "chunks"}` or, with grouping, `{count: n, unit: "chunks", groups: [{value, count}], other: n, truncated: bool}`. Groups are typed values sorted by count, capped at 20, with the rest folded into `other`. For array attributes one chunk contributes to each of its values, so group counts may exceed the total.
+**Returns**: `{count: n, unit: "chunks"}` without grouping. With grouping and neither `limit` nor `cursor`, `{count: n, unit: "chunks", groups: [{value, count}], other: n, truncated: bool}`: at most 20 groups sorted by count descending and stored value ascending, with the rest folded into `other`. With grouping and an explicit `limit` or a `cursor`, `{count: n, unit: "chunks", groups: [...], returned: n, has_more: bool, next_cursor: string | null}`: `other` and `truncated` are omitted on every paged response, including the last page. Paged groups are typed values ordered by `count DESC, value ASC, type ASC`, and the opaque cursor carries the filter hash, grouping attribute and index identity. For array attributes one chunk contributes to each of its values, so group counts may exceed the total.
 
-**Errors**: invalid filter; unknown grouping attribute; grouping by an attribute that is not filterable.
+**Errors**: invalid filter; unknown grouping attribute; grouping by an attribute that is not filterable; limit above the maximum; malformed cursor (`invalid cursor`); stale cursor when the filter, `group_by` or index identity differs, with an instruction to restart paging.
 
 ## `schema`
 

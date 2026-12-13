@@ -31,7 +31,7 @@ This guide proves the new surface end to end. Use `make` targets and `UV_NO_SYNC
 
 6. Reissue the last cursor with a changed filter: the call is rejected with a stale-cursor error.
 
-7. Count with the same filter and compare with the number of chunks from step 5. Then group by an array attribute and check `groups`, `other`, `truncated` and the note that groups can overlap.
+7. Count with the same filter and compare with the number of chunks from step 5. Then group by an array attribute and check `groups`, `other`, `truncated` and the note that groups can overlap. Pass `limit` (or a returned `cursor`) to page the groups: paged responses carry `returned`, `has_more` and `next_cursor` instead of `other` and `truncated`.
 
 8. Call `vocabulary` with `root`, `depth` and `limit`: check labels, hierarchy, chunk counts, `validation` and `source`. With no scheme configured, check that it reports unavailable while the other tools still work.
 

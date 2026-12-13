@@ -98,6 +98,14 @@ _MAX_SCHEMA = 500
 _MAX_STAT = 10
 _MAX_GROUPS = 20
 
+# Sort tuple of a paged grouped count: count first, then the stored text and
+# its type, so two values with the same text but different types stay distinct.
+_GROUP_ORDER: tuple[tuple[str, str], ...] = (
+    ("n", "DESC"),
+    ("value", "ASC"),
+    ("type", "ASC"),
+)
+
 # Sort tuples for `find`: column and direction, in keyset order. `stamp` keeps
 # its original mixed direction; every other order reads forward, so the whole
 # tuple is the cursor's tiebreaker chain.
@@ -659,23 +667,39 @@ def build_server(
         raw = json.dumps(payload, sort_keys=True).encode()
         return base64.urlsafe_b64encode(raw).decode()
 
-    def _read_cursor(cursor: str, filters: dict | None, index: str, order: str) -> list:
+    def _read_cursor(
+        cursor: str,
+        filters: dict | None,
+        index: str,
+        order: str,
+        group: str | None = None,
+    ) -> list:
         try:
             payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
         except (ValueError, TypeError) as error:
             raise ToolError("invalid cursor") from error
+        if not isinstance(payload, dict):
+            raise ToolError("invalid cursor")
+        changed = (
+            f"stale cursor: restart paging from the first page with order "
+            f"{order!r}; the filter, index or order changed"
+        )
+        if group is not None:
+            changed = (
+                f"stale cursor: restart paging from the first page with order "
+                f"{order!r}; the filter, group_by, index or order changed"
+            )
         if (
             payload.get("v") != 2
             or payload.get("order") != order
             or payload.get("filters") != _filter_identity(filters)
             or payload.get("index") != index
+            or (group is not None and payload.get("group") != group)
         ):
-            raise ToolError(
-                f"stale cursor: restart paging from the first page with order "
-                f"{order!r}; the filter, index or order changed"
-            )
+            raise ToolError(changed)
+        expected = _GROUP_ORDER if order == "groups" else _FIND_ORDERS[order]
         last = payload.get("last")
-        if not isinstance(last, list) or len(last) != len(_FIND_ORDERS[order]):
+        if not isinstance(last, list) or len(last) != len(expected):
             raise ToolError("invalid cursor")
         return last
 
@@ -867,13 +891,23 @@ def build_server(
         }
 
     @server.tool()
-    def count(filters: dict | None = None, group_by: str | None = None) -> dict:
+    def count(
+        filters: dict | None = None,
+        group_by: str | None = None,
+        limit: Annotated[int | None, Field(ge=1, le=_MAX_FIND)] = None,
+        cursor: str | None = None,
+    ) -> dict:
         """Count chunks matching filters, optionally grouped by one attribute.
 
         Takes the same ``filters`` as ``find`` and ``search``. With
-        ``group_by``, returns at most 20 groups by count, an ``other`` bucket
-        and a ``truncated`` signal. Array attributes contribute to each of
-        their values, so grouped counts can exceed the total.
+        ``group_by`` and no ``limit`` or ``cursor``, returns at most 20 groups
+        by count, an ``other`` bucket and a ``truncated`` signal. Pass
+        ``limit`` (or a ``cursor`` from a previous page) to page every group:
+        paged responses carry ``returned``, ``has_more`` and ``next_cursor``
+        and omit ``other`` and ``truncated``. A cursor bound to a different
+        filter, grouping attribute or index is rejected as stale. Array
+        attributes contribute to each of their values, so grouped counts can
+        exceed the total.
         """
         con = _locked()
         try:
@@ -898,30 +932,84 @@ def build_server(
             total_row = con.execute("SELECT count(*) FROM chunks" + where).fetchone()
             if total_row is None:
                 raise ToolError("could not count the knowledge base")
-            rows = con.execute(
-                "WITH matching AS (SELECT chunk_id FROM chunks" + where + ") "
-                "SELECT a.value, count(DISTINCT a.chunk_id) AS n "
+            page_size = limit or _MAX_GROUPS
+            if cursor is None and limit is None:
+                rows = con.execute(
+                    "WITH matching AS (SELECT chunk_id FROM chunks" + where + ") "
+                    "SELECT a.value, count(DISTINCT a.chunk_id) AS n "
+                    "FROM chunk_attributes AS a JOIN matching AS m "
+                    "ON a.chunk_id = m.chunk_id WHERE a.path = ? "
+                    "GROUP BY a.value ORDER BY n DESC, a.value LIMIT ?",
+                    [stored, page_size + 1],
+                ).fetchall()
+                groups = [
+                    {
+                        "value": _typed_group(value, meta[0] if meta else "string"),
+                        "count": count,
+                    }
+                    for value, count in rows[:page_size]
+                ]
+                other = sum(count for _, count in rows[page_size:])
+                return {
+                    "count": total_row[0],
+                    "unit": "chunks",
+                    "groups": groups,
+                    "other": other,
+                    "truncated": len(rows) > page_size,
+                }
+            identity = _index_identity(con)
+            last = None
+            if cursor is not None:
+                last = _read_cursor(cursor, filters, identity, "groups", stored)
+            query = (
+                "WITH matching AS (SELECT chunk_id FROM chunks" + where + "), "
+                "grouped AS ("
+                "SELECT a.value AS value, a.type AS type, "
+                "count(DISTINCT a.chunk_id) AS n "
                 "FROM chunk_attributes AS a JOIN matching AS m "
                 "ON a.chunk_id = m.chunk_id WHERE a.path = ? "
-                "GROUP BY a.value ORDER BY n DESC, a.value LIMIT ?",
-                [stored, _MAX_GROUPS + 1],
+                "GROUP BY a.value, a.type"
+                ") SELECT value, type, n FROM grouped"
+            )
+            params: list = [stored]
+            if last is not None:
+                query += (
+                    " WHERE (n < ? OR (n = ? AND "
+                    "(value > ? OR (value = ? AND type > ?))))"
+                )
+                params.extend([last[0], last[0], last[1], last[1], last[2]])
+            rows = con.execute(
+                query + " ORDER BY n DESC, value ASC, type ASC LIMIT ?",
+                [*params, page_size + 1],
             ).fetchall()
         finally:
             con.close()
+        kept = rows[:page_size]
         groups = [
-            {
-                "value": _typed_group(value, meta[0] if meta else "string"),
-                "count": count,
-            }
-            for value, count in rows[:_MAX_GROUPS]
+            {"value": _typed_group(value, type_name), "count": count}
+            for value, type_name, count in kept
         ]
-        other = sum(count for _, count in rows[_MAX_GROUPS:])
+        has_more = len(rows) > page_size
+        next_cursor = None
+        if has_more and kept:
+            value, type_name, count = kept[-1]
+            next_cursor = _cursor(
+                {
+                    "v": 2,
+                    "order": "groups",
+                    "group": stored,
+                    "last": [count, value, type_name],
+                    "filters": _filter_identity(filters),
+                    "index": identity,
+                }
+            )
         return {
             "count": total_row[0],
             "unit": "chunks",
             "groups": groups,
-            "other": other,
-            "truncated": len(rows) > _MAX_GROUPS,
+            "returned": len(groups),
+            "has_more": has_more,
+            "next_cursor": next_cursor,
         }
 
     @server.tool()
