@@ -33,6 +33,7 @@ def indexed_db(tmp_path):
         ],
         metadatas=[{}, {}, {"kind": "reference", "topic": "database"}],
         titles=["Fox", "Dog", "DuckDB"],
+        source="notes.md",
     )
     writer.close()
     return db
@@ -108,7 +109,16 @@ def test_search_tool_returns_ranked_hits(indexed_db):
     assert result.is_error is False
     hits = result.structured_content["result"]
     assert hits[0]["chunk_id"] == "db"
-    assert {"chunk_id", "text", "source", "title", "metadata", "score"} == set(hits[0])
+    assert {
+        "chunk_id",
+        "fragment",
+        "text",
+        "source",
+        "title",
+        "metadata",
+        "score",
+    } == set(hits[0])
+    assert hits[0]["fragment"] == "notes#1"
     # metadata round-trips, and internal scoring is not exposed.
     assert hits[0]["metadata"] == {"kind": "reference", "topic": "database"}
     assert "vector_rank" not in hits[0]

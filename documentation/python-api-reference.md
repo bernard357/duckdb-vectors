@@ -19,11 +19,12 @@ store.add_texts(
     ids=["doc:0", "doc:1"],
     texts=["an in-process analytical database", "vectors capture similarity"],
     metadatas=[{"kind": "intro"}, {"kind": "intro"}],
+    source="doc.md",
 )
 
 # Hybrid search (vector + exact-token BM25, fused with RRF).
 for hit in store.query("embedded database", top_k=3):
-    print(hit.score, hit.chunk.chunk_id, hit.chunk.text)
+    print(hit.score, hit.fragment, hit.chunk.chunk_id, hit.chunk.text)
 
 # Pure vector search with a precomputed embedding.
 vector = store.embedder.embed(["embedded database"])[0]
@@ -38,6 +39,8 @@ store.count()
 store.delete_vectors(["doc:1"])
 store.close()
 ```
+
+`hit.fragment` is the readable `document-slug#N` alias of a hit: `source_slugs()` maps each source to its slug, and `chunks_of_source(source)` reads one document back in fragment order.
 
 For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and its worked examples of injectable ranking SQL.
 
@@ -60,8 +63,8 @@ To add content from code instead of a folder, for example skills registered as t
 
 ```python
 store = VectorStore(db_path="vectors.duckdb")
-store.add_texts(ids=["skill-a"], texts=["Rotate the access keys"], metadatas=[{"kind": "skill"}])
-store.add_texts(ids=["skill-b"], texts=["Tag a release with CalVer"], metadatas=[{"kind": "skill"}])
+store.add_texts(ids=["skill-a"], texts=["Rotate the access keys"], metadatas=[{"kind": "skill"}], source="skills.md")
+store.add_texts(ids=["skill-b"], texts=["Tag a release with CalVer"], metadatas=[{"kind": "skill"}], source="skills.md")
 store.close()
 ```
 

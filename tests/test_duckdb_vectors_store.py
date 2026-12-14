@@ -35,6 +35,7 @@ def test_put_get_list_delete_roundtrip(db_path):
         ids=["a", "b", "c"],
         texts=["alpha text", "beta text", "gamma text"],
         metadatas=[{"k": "1"}, {"k": "2"}, {"k": "3"}],
+        source="doc.md",
     )
     assert store.count() == 3
 
@@ -57,15 +58,15 @@ def test_a_missing_folder_of_the_database_is_created(tmp_path):
     # that does not exist on first start.
     db_path = tmp_path / "not" / "yet" / "there.duckdb"
     store = _store(str(db_path))
-    store.add_texts(ids=["a"], texts=["alpha text"])
+    store.add_texts(ids=["a"], texts=["alpha text"], source="doc.md")
     store.close()
     assert db_path.is_file()
 
 
 def test_upsert_replaces_by_id(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["first version"])
-    store.add_texts(ids=["a"], texts=["second version"])
+    store.add_texts(ids=["a"], texts=["first version"], source="doc.md")
+    store.add_texts(ids=["a"], texts=["second version"], source="doc.md")
     assert store.count() == 1
     assert store.get_vectors(["a"])[0].text == "second version"
     store.close()
@@ -73,14 +74,14 @@ def test_upsert_replaces_by_id(db_path):
 
 def test_reopened_store_reads_and_accepts_writes(db_path):
     writer = _store(db_path)
-    writer.add_texts(ids=["a"], texts=["seed"])
+    writer.add_texts(ids=["a"], texts=["seed"], source="doc.md")
     writer.close()
 
     # Reopening the same file reads the seeded data and, in the single
     # writable mode, accepts further writes.
     reopened = _store(db_path)
     assert reopened.count() == 1
-    reopened.add_texts(ids=["b"], texts=["added later"])
+    reopened.add_texts(ids=["b"], texts=["added later"], source="doc.md")
     assert reopened.count() == 2
     assert reopened.delete_vectors(["a"]) == 1
     assert reopened.count() == 1
@@ -91,9 +92,13 @@ def test_vector_search_orders_by_similarity(db_path):
     store = _store(db_path)
     store.put_vectors(
         [
-            Chunk(chunk_id="fox", text="the quick brown fox jumps"),
-            Chunk(chunk_id="dog", text="a lazy dog sleeps all day"),
-            Chunk(chunk_id="db", text="duckdb analytical database engine"),
+            Chunk(chunk_id="fox", text="the quick brown fox jumps", source="notes.md"),
+            Chunk(chunk_id="dog", text="a lazy dog sleeps all day", source="notes.md"),
+            Chunk(
+                chunk_id="db",
+                text="duckdb analytical database engine",
+                source="notes.md",
+            ),
         ]
     )
     results = store.query("quick brown fox", top_k=3, hybrid=False)
@@ -107,9 +112,38 @@ def test_metadata_filter(db_path):
         ids=["a", "b"],
         texts=["shared words here", "shared words here too"],
         metadatas=[{"kind": "keep"}, {"kind": "skip"}],
+        source="doc.md",
     )
     results = store.query("shared words", top_k=5, filter={"kind": "keep"})
     assert {r.chunk.chunk_id for r in results} == {"a"}
+    store.close()
+
+
+def test_a_chunk_without_a_source_is_rejected(db_path):
+    store = _store(db_path)
+    with pytest.raises(ValueError, match="'a' has no source"):
+        store.add_texts(ids=["a"], texts=["alpha"])
+    assert store.count() == 0
+    store.close()
+
+
+def test_add_texts_reads_the_source_from_the_metadata(db_path):
+    store = _store(db_path)
+    store.add_texts(ids=["a"], texts=["alpha"], metadatas=[{"source": "doc.md"}])
+    assert store.get_vectors(["a"])[0].source == "doc.md"
+    store.close()
+
+
+def test_a_legacy_row_without_a_source_still_reads(db_path):
+    store = _store(db_path)
+    vector = store.embedder.embed(["legacy"])[0]
+    store._con.execute(
+        "INSERT INTO chunks (chunk_id, text, stamped_at, embedding) "
+        f"VALUES (?, ?, ?, ?::FLOAT[{store.dimensions}])",
+        ["legacy", "legacy text", datetime.datetime.now(datetime.UTC), vector],
+    )
+    assert store.get_vectors(["legacy"])[0].source == ""
+    assert store.source_slugs() == {"": "chunk"}
     store.close()
 
 
@@ -120,14 +154,17 @@ def test_hybrid_fusion_beats_single_signal(db_path):
             Chunk(
                 chunk_id="both",
                 text="postgresql database replication tuning guide",
+                source="notes.md",
             ),
             Chunk(
                 chunk_id="lexical",
                 text="database database database trivia list",
+                source="notes.md",
             ),
             Chunk(
                 chunk_id="other",
                 text="unrelated cooking recipe for pancakes",
+                source="notes.md",
             ),
         ]
     )
@@ -191,7 +228,9 @@ def _hold_lock(db_path, seconds):
 
 def _seed(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["db"], texts=["duckdb analytical database engine"])
+    store.add_texts(
+        ids=["db"], texts=["duckdb analytical database engine"], source="doc.md"
+    )
     store.close()
 
 
@@ -381,7 +420,7 @@ def _count_rebuilds(monkeypatch, delay: float = 0.0) -> list[int]:
 def _leave_stale(db_path, ids, texts):
     """Write rows and release the file without rebuilding, like a crash."""
     store = _store(db_path)
-    store.add_texts(ids=ids, texts=texts)
+    store.add_texts(ids=ids, texts=texts, source="doc.md")
     store._keyword_dirty = False  # skip close()'s rebuild
     store.close()
 
@@ -399,7 +438,7 @@ def test_many_small_writes_cost_one_rebuild(db_path, monkeypatch):
     # Letter-only tokens: the full-text tokenizer drops digits.
     tokens = ["kappa", "lambda", "sigma", "theta", "upsilon"]
     for batch, token in enumerate(tokens):
-        store.add_texts(ids=[f"c{batch}"], texts=[f"{token} words"])
+        store.add_texts(ids=[f"c{batch}"], texts=[f"{token} words"], source="doc.md")
     assert rebuilds[0] == 0
     assert _text_rank(store, "upsilon", "c4") == 1
     assert rebuilds[0] == 1
@@ -410,7 +449,7 @@ def test_many_small_writes_cost_one_rebuild(db_path, monkeypatch):
 def test_close_rebuilds_after_writes(db_path, monkeypatch):
     rebuilds = _count_rebuilds(monkeypatch)
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["alpha"])
+    store.add_texts(ids=["a"], texts=["alpha"], source="doc.md")
     store.close()
     assert rebuilds[0] == 1
     reader = _store(db_path)
@@ -421,18 +460,20 @@ def test_close_rebuilds_after_writes(db_path, monkeypatch):
 
 def test_token_written_after_last_rebuild_is_found(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["alpha words"])
+    store.add_texts(ids=["a"], texts=["alpha words"], source="doc.md")
     store.query("alpha", top_k=1)  # builds the index
-    store.add_texts(ids=["b"], texts=["zyxqk words"])
+    store.add_texts(ids=["b"], texts=["zyxqk words"], source="doc.md")
     assert _text_rank(store, "zyxqk", "b") == 1
     store.close()
 
 
 def test_in_place_update_is_detected_with_unchanged_count(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a", "b"], texts=["alpha words", "beta words"])
+    store.add_texts(
+        ids=["a", "b"], texts=["alpha words", "beta words"], source="doc.md"
+    )
     store.query("alpha", top_k=1)
-    store.add_texts(ids=["a"], texts=["omega words"])
+    store.add_texts(ids=["a"], texts=["omega words"], source="doc.md")
     assert store.count() == 2
     assert _text_rank(store, "omega", "a") == 1
     assert _text_rank(store, "alpha", "a") is None
@@ -448,7 +489,7 @@ def test_crashed_writer_leaves_a_file_the_next_search_repairs(db_path):
             "import os, sys\n"
             "from duckdb_vectors.store import VectorStore\n"
             "s = VectorStore(db_path=sys.argv[1], backend='hashing')\n"
-            "s.add_texts(ids=['late'], texts=['qwzrt crashtoken'])\n"
+            "s.add_texts(ids=['late'], texts=['qwzrt crashtoken'], source='doc.md')\n"
             "os._exit(0)\n",
             db_path,
         ],
@@ -464,7 +505,9 @@ def test_crashed_writer_leaves_a_file_the_next_search_repairs(db_path):
 
 def test_deleted_chunks_stop_matching(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a", "b"], texts=["alpha words", "gamma words"])
+    store.add_texts(
+        ids=["a", "b"], texts=["alpha words", "gamma words"], source="doc.md"
+    )
     store.query("gamma", top_k=1)
     store.delete_vectors(["b"])
     assert _text_rank(store, "gamma", "b") is None
@@ -473,7 +516,7 @@ def test_deleted_chunks_stop_matching(db_path):
 
 def test_database_without_marker_counts_as_current(db_path, monkeypatch):
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["alpha words"])
+    store.add_texts(ids=["a"], texts=["alpha words"], source="doc.md")
     store.close()  # rebuilt and current
     legacy = duckdb.connect(db_path)
     legacy.execute("DROP TABLE index_state")
@@ -487,7 +530,7 @@ def test_database_without_marker_counts_as_current(db_path, monkeypatch):
 
 def test_rows_without_full_text_index_get_one(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["alpha words"])
+    store.add_texts(ids=["a"], texts=["alpha words"], source="doc.md")
     store.close()
     bare = duckdb.connect(db_path)
     bare.execute("INSTALL fts")
@@ -544,8 +587,8 @@ def _rows(store):
 
 def test_batch_upsert_replaces_and_adds(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a", "b"], texts=["alpha", "beta"])
-    store.add_texts(ids=["b", "c"], texts=["beta two", "gamma"])
+    store.add_texts(ids=["a", "b"], texts=["alpha", "beta"], source="doc.md")
+    store.add_texts(ids=["b", "c"], texts=["beta two", "gamma"], source="doc.md")
     assert [(r[0], r[1]) for r in _rows(store)] == [
         ("a", "alpha"),
         ("b", "beta two"),
@@ -556,7 +599,9 @@ def test_batch_upsert_replaces_and_adds(db_path):
 
 def test_repeated_id_in_one_batch_keeps_last(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a", "a", "b"], texts=["first", "last", "beta"])
+    store.add_texts(
+        ids=["a", "a", "b"], texts=["first", "last", "beta"], source="doc.md"
+    )
     assert store.count() == 2
     assert store.get_vectors(["a"])[0].text == "last"
     store.close()
@@ -568,19 +613,23 @@ def test_batch_larger_than_sub_batch_is_written(db_path, monkeypatch):
     monkeypatch.setattr(store_module, "_WRITE_BATCH", 3)
     store = _store(db_path)
     ids = [f"c{i}" for i in range(8)]
-    store.add_texts(ids=ids, texts=[f"text {i}" for i in range(8)])
+    store.add_texts(ids=ids, texts=[f"text {i}" for i in range(8)], source="doc.md")
     assert store.count() == 8
     store.close()
 
 
 def test_failed_batch_leaves_no_partial_rows(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["keep"], texts=["kept"])
+    store.add_texts(ids=["keep"], texts=["kept"], source="doc.md")
     good = store.embedder.embed(["x"])[0]
     rows = [
-        (Chunk(chunk_id="new1", text="one"), "e1", good),
-        (Chunk(chunk_id="keep", text="replaced"), "e2", good),
-        (Chunk(chunk_id="bad", text="bad"), "e3", good[:-1]),  # wrong width
+        (Chunk(chunk_id="new1", text="one", source="doc.md"), "e1", good),
+        (Chunk(chunk_id="keep", text="replaced", source="doc.md"), "e2", good),
+        (
+            Chunk(chunk_id="bad", text="bad", source="doc.md"),
+            "e3",
+            good[:-1],
+        ),  # wrong width
     ]
     with pytest.raises(duckdb.Error):
         import datetime
@@ -617,7 +666,9 @@ def test_bulk_stamp_matches_previous_per_row_statement(db_path):
     store = _store(db_path)
     stamp = datetime.datetime.now(datetime.UTC)
     vector = store.embedder.embed(["x"])[0]
-    store._write_rows([(Chunk(chunk_id="bulk", text="x"), "e", vector)], stamp)
+    store._write_rows(
+        [(Chunk(chunk_id="bulk", text="x", source="doc.md"), "e", vector)], stamp
+    )
     store._con.execute(
         "INSERT INTO chunks (chunk_id, text, stamped_at, embedding) "
         f"VALUES (?, ?, ?, ?::FLOAT[{store.dimensions}])",
@@ -636,6 +687,7 @@ def test_add_texts_normalizes_date_metadata(db_path):
         ids=["a", "b"],
         texts=["decommissioning run", "unrelated page"],
         metadatas=[{"started": datetime.date(2026, 5, 30)}, {}],
+        source="doc.md",
     )
     hits = store.query("decommissioning", top_k=5, filter={"started": "2026-05-30"})
     assert [hit.chunk.chunk_id for hit in hits] == ["a"]
@@ -646,7 +698,7 @@ def test_add_texts_normalizes_date_metadata(db_path):
 def test_query_returns_settings_top_k_by_default_and_honours_an_override(tmp_path):
     store = VectorStore(db_path=str(tmp_path / "k.duckdb"), backend="hashing")
     texts = [f"shared words number{i}" for i in range(25)]
-    store.add_texts(ids=[f"c{i}" for i in range(25)], texts=texts)
+    store.add_texts(ids=[f"c{i}" for i in range(25)], texts=texts, source="doc.md")
     assert len(store.query("shared words")) == 20
     assert len(store.query("shared words", top_k=3)) == 3
     store.close()
@@ -655,7 +707,7 @@ def test_query_returns_settings_top_k_by_default_and_honours_an_override(tmp_pat
 def test_top_k_setting_changes_the_default(tmp_path):
     settings = Settings(db_path=str(tmp_path / "k.duckdb"), backend="hashing", top_k=2)
     store = VectorStore(settings=settings)
-    store.add_texts(ids=["a", "b", "c"], texts=["x y", "x z", "x w"])
+    store.add_texts(ids=["a", "b", "c"], texts=["x y", "x z", "x w"], source="doc.md")
     assert len(store.query("x")) == 2
     embedding = store.embedder.embed(["x"])[0]
     assert len(store.query_vectors(embedding)) == 2
@@ -671,7 +723,7 @@ def test_searches_run_while_another_thread_writes_and_rebuilds(db_path):
     import threading
 
     seed = _store(db_path)
-    seed.add_texts(ids=["seed"], texts=["duckdb analytical database"])
+    seed.add_texts(ids=["seed"], texts=["duckdb analytical database"], source="doc.md")
     seed.close()
     errors: list[BaseException] = []
     done = threading.Event()
@@ -683,6 +735,7 @@ def test_searches_run_while_another_thread_writes_and_rebuilds(db_path):
                 writer.add_texts(
                     ids=[f"w{batch}-{n}" for n in range(20)],
                     texts=[f"batch {batch} passage {n} database" for n in range(20)],
+                    source="doc.md",
                 )
                 writer.close()  # rebuilds the keyword index
         except BaseException as error:  # noqa: BLE001 - reported below
@@ -730,7 +783,12 @@ def _metadata_type(db_path):
 
 def test_metadata_is_stored_as_json(db_path):
     store = _store(db_path)
-    store.add_texts(ids=["a"], texts=["alpha text"], metadatas=[{"topics": ["x"]}])
+    store.add_texts(
+        ids=["a"],
+        texts=["alpha text"],
+        metadatas=[{"topics": ["x"]}],
+        source="doc.md",
+    )
     assert store.get_vectors(["a"])[0].metadata == {"topics": ["x"]}
     store.close()
     assert _metadata_type(db_path) == "JSON"

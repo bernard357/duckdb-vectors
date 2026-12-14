@@ -126,7 +126,7 @@ The store keeps its content in one table, `chunks`, with a fixed-size embedding 
 
 Keyword search runs on a DuckDB full-text (BM25) index over `text` and `title`. That index is a snapshot: a row written after it was built is invisible to keyword search, without any error. A second table, `index_state`, therefore records in the file whether the full-text index is current. Every write or delete marks it stale before the first row changes, and only a completed rebuild marks it current again. The rebuild runs once, when the writing store closes or on the first keyword search that finds the index stale, whichever comes first, in any process sharing the file. A writer that crashes mid-batch leaves the marker stale, so the next search repairs the index rather than silently missing matches. A database written before this table existed was rebuilt after every write and counts as current. A rebuild over 50,000 chunks takes about 0.09 s on a MacBook Pro M1 (2021).
 
-The `Chunk` and `SearchResult` models are Pydantic classes; a `SearchResult` carries the chunk, the fused score, and the per-signal ranks (`vector_rank`, `text_rank`).
+The `Chunk` and `SearchResult` models are Pydantic classes; a `SearchResult` carries the chunk, the fused score, the per-signal ranks (`vector_rank`, `text_rank`) and the fragment, a readable `document-slug#N` alias of the chunk that the store fills from the index.
 
 ## What are the three surfaces?
 

@@ -55,6 +55,7 @@ store.add_texts(
     ids=[sid for sid, _ in SKILLS],
     texts=[desc for _, desc in SKILLS],
     metadatas=[{"kind": "skill"} for _ in SKILLS],
+    source="skills.md",
 )
 store.close()
 ```

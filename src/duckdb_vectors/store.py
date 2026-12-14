@@ -21,7 +21,7 @@ from collections.abc import Callable
 
 import duckdb
 
-from duckdb_vectors import extensions
+from duckdb_vectors import extensions, fragments
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_DDL,
     VOCABULARY_DDL,
@@ -199,6 +199,8 @@ class VectorStore:
         self._vector_sql = self.settings.vector_sql
         self._text_sql = self.settings.text_sql
         self._connection: duckdb.DuckDBPyConnection | None = None
+        # The source → fragment slug registry, cached until the next write.
+        self._slugs: dict[str, str] | None = None
         # True once this store marked keyword indexing stale and has not yet
         # rebuilt it; close() then rebuilds before releasing the file.
         self._keyword_dirty = False
@@ -469,17 +471,36 @@ class VectorStore:
             etag=row[6],
         )
 
+    @staticmethod
+    def _require_sources(chunks: list[Chunk]) -> None:
+        """Reject chunks without a source, naming the first offender.
+
+        The source is the document identity behind the fragment alias, so every
+        written chunk must carry one. ``Chunk`` keeps its default so rows
+        written before this rule stay readable.
+
+        Raises:
+            ValueError: a chunk has an empty source.
+        """
+        missing = next((chunk.chunk_id for chunk in chunks if not chunk.source), None)
+        if missing is not None:
+            raise ValueError(
+                f"chunk {missing!r} has no source; set the document path of every chunk"
+            )
+
     def put_vectors(self, chunks: list[Chunk]) -> None:
         """Upsert chunks, embedding their text.
 
         Each chunk's etag is computed from its text and the embedder identity.
-        Existing rows with the same ``chunk_id`` are replaced. The full-text
-        index is not rebuilt here: it is marked stale and rebuilt once, at
-        ``close()`` or before the next keyword search, so many small batches
-        cost one rebuild instead of one each.
+        Existing rows with the same ``chunk_id`` are replaced. Every chunk must
+        carry a ``source``, the document identity. The full-text index is not
+        rebuilt here: it is marked stale and rebuilt once, at ``close()`` or
+        before the next keyword search, so many small batches cost one rebuild
+        instead of one each.
         """
         if not chunks:
             return
+        self._require_sources(chunks)
         texts = self.embedded_texts(chunks)
         vectors = self.embedder.embed(texts)
         rows = [
@@ -557,6 +578,7 @@ class VectorStore:
         unique = list(latest.values())
         if not unique:
             return
+        self._require_sources([row[0] for row in unique])
         prefixes = self.tag_blocks([row[0] for row in unique])
         with self.writing():
             self._mark_stale()  # committed before the transaction, see _mark_stale
@@ -570,6 +592,7 @@ class VectorStore:
             except BaseException:
                 self._con.execute("ROLLBACK")
                 raise
+            self._slugs = None
 
     def _record_projection(self) -> None:
         """Record the fields the stored rows were embedded with, for SQL.
@@ -664,14 +687,21 @@ class VectorStore:
         texts: list[str],
         metadatas: list[dict] | None = None,
         titles: list[str] | None = None,
+        source: str | None = None,
     ) -> None:
-        """Chunk-first convenience: upsert raw texts with ids and metadata."""
+        """Chunk-first convenience: upsert raw texts with ids and metadata.
+
+        ``source`` names the document of the batch. When it is omitted, each
+        item falls back to the ``source`` key of its metadata, and a chunk
+        with neither is rejected by :meth:`put_vectors`.
+        """
         metadatas = metadatas or [{} for _ in texts]
         titles = titles or ["" for _ in texts]
         chunks = [
             Chunk(
                 chunk_id=chunk_id,
                 text=text,
+                source=source or metadata.get("source", ""),
                 title=title,
                 metadata=metadata,
             )
@@ -709,6 +739,39 @@ class VectorStore:
         rows = self._con.execute(sql, params).fetchall()
         return [self._row_to_chunk(row) for row in rows]
 
+    def source_slugs(self) -> dict[str, str]:
+        """The fragment slug of every document source, cached until a write.
+
+        Two sources that normalize to the same slug are disambiguated by a
+        short hash of the source.
+        """
+        if self._slugs is None:
+            self._slugs = fragments.source_slugs(self._con)
+        return self._slugs
+
+    def chunks_of_source(self, source: str) -> list[Chunk]:
+        """The chunks of one document, in fragment order (position, then id)."""
+        rows = self._con.execute(
+            "SELECT chunk_id, text, source, position, title, metadata, etag "
+            "FROM chunks WHERE source = ? ORDER BY position, chunk_id",
+            [source],
+        ).fetchall()
+        return [self._row_to_chunk(row) for row in rows]
+
+    def _assign_fragments(self, results: list[SearchResult]) -> None:
+        """Fill ``fragment`` on each hit from the index's slugs and ordinals."""
+        if not results:
+            return
+        slugs = self.source_slugs()
+        numbers = fragments.chunk_ordinals(
+            self._con, {result.chunk.source for result in results}
+        )
+        for result in results:
+            slug = slugs[result.chunk.source]
+            result.fragment = fragments.fragment_of(
+                slug, numbers[result.chunk.chunk_id]
+            )
+
     def delete_vectors(self, chunk_ids: list[str]) -> int:
         """Delete chunks by id; returns the number of rows removed."""
         if not chunk_ids:
@@ -724,6 +787,7 @@ class VectorStore:
                 chunk_ids,
             ).fetchall()
             self.delete_attributes(chunk_ids)
+            self._slugs = None
         return len(removed)
 
     def refresh_graph(
@@ -902,6 +966,7 @@ class VectorStore:
                     vector_rank=rank,
                 )
             )
+        self._assign_fragments(results)
         return results
 
     def query(
@@ -957,6 +1022,7 @@ class VectorStore:
                     text_rank=text_rank.get(cid),
                 )
             )
+        self._assign_fragments(results)
         return results
 
     def _rebuild_fts(self) -> None:

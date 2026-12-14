@@ -57,10 +57,13 @@ class SearchResult(BaseModel):
 
     ``score`` is the fused rank score (higher is better). ``vector_rank`` and
     ``text_rank`` expose the component ranks (1-based) each signal assigned, or
-    ``None`` when a signal did not surface the chunk.
+    ``None`` when a signal did not surface the chunk. ``fragment`` is the
+    readable ``document-slug#N`` alias of the chunk, filled by the store; it is
+    empty when a result is built by hand.
     """
 
     chunk: Chunk
     score: float
     vector_rank: int | None = None
     text_rank: int | None = None
+    fragment: str = ""

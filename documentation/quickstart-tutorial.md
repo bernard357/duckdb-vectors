@@ -102,7 +102,16 @@ The first question shares no word with the policy page. It says "old invoices" a
 $ duckdb-vectors search "how long do we keep old invoices?" --top-k 2
 ```
 
-You should see the policy page first. Each result carries its text, its source and its metadata, trimmed here:
+You should see the policy page first. On a terminal, each hit is a block with its fragment, title, source, score and a snippet around the matching words:
+
+```text
+retention-policy#1  Retention policy  retention-policy.md  score 0.033
+We keep invoices and contracts for seven years. After that, the finance team deletes them. Support tickets are kept for two years.
+
+...
+```
+
+When the output is piped, the command keeps JSON: each result carries its text, its source, its metadata and its fragment, a readable `document-slug#N` alias of the chunk, trimmed here:
 
 ```text
 [
@@ -115,11 +124,14 @@ You should see the policy page first. Each result carries its text, its source a
       "metadata": { "kind": "policy", ... }
     },
     "score": 0.0328,
+    "fragment": "retention-policy#1",
     ...
   },
   ...
 ]
 ```
+
+`duckdb-vectors get retention-policy#1` reads that chunk back by its fragment.
 
 The second question is an acronym. Meaning alone can miss a short code, so the search also matches exact words.
 

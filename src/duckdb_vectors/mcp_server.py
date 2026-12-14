@@ -52,6 +52,7 @@ from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
+from duckdb_vectors.fragments import chunk_ordinals, fragment_of, source_slugs
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.statements import connect_locked
@@ -484,6 +485,11 @@ def build_server(
           source and position at index time. Re-indexing the same position
           reuses the same id, so it is safe to use for de-duplication or to
           refer back to a passage.
+        - ``fragment`` (str): readable alias of the chunk,
+          ``document-slug#N``, where N is the 1-based rank of the chunk in
+          its document. It is easy to quote in a chat or an issue comment,
+          but a re-chunked document or a renamed source changes it: keep
+          ``chunk_id`` for a durable key.
         - ``text`` (str): the chunk's text — the passage itself, to read or
           quote as grounding. This is the only field carrying the retrieved
           content.
@@ -524,6 +530,7 @@ def build_server(
         hits = [
             {
                 "chunk_id": result.chunk.chunk_id,
+                "fragment": result.fragment,
                 "text": result.chunk.text,
                 "source": result.chunk.source,
                 "title": result.chunk.title,
@@ -703,10 +710,11 @@ def build_server(
             raise ToolError("invalid cursor")
         return last
 
-    def _hit(row: tuple) -> dict:
+    def _hit(row: tuple, slugs: dict[str, str], numbers: dict[str, int]) -> dict:
         chunk_id, text, source, position, title, metadata = row[:6]
         return {
             "chunk_id": chunk_id,
+            "fragment": fragment_of(slugs[source], numbers[chunk_id]),
             "text": text,
             "source": source,
             "position": position,
@@ -838,7 +846,8 @@ def build_server(
                 stopped. It must carry the same ``order`` as the request.
             order: ``stamp`` (default), ``source``, ``title`` or ``chunk_id``.
 
-        Returns ``chunks`` with full content, ``returned``, ``has_more`` and a
+        Returns ``chunks`` with full content, each carrying its ``fragment``
+        alias next to ``chunk_id``, then ``returned``, ``has_more`` and a
         ``next_cursor`` when more chunks remain. A cursor from a different
         order, filter or index is rejected as stale, and a version-1 cursor
         must be replaced by a fresh first page.
@@ -866,10 +875,12 @@ def build_server(
                 "stamped_at FROM chunks" + where + f" ORDER BY {order_by} LIMIT ?",
                 [*params, limit + 1],
             ).fetchall()
+            kept = rows[:limit]
+            slugs = source_slugs(con)
+            numbers = chunk_ordinals(con, {row[2] for row in kept})
         finally:
             con.close()
-        kept = rows[:limit]
-        chunks = [_hit(row) for row in kept]
+        chunks = [_hit(row, slugs, numbers) for row in kept]
         has_more = len(rows) > limit
         next_cursor = None
         if has_more and kept:

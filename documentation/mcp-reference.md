@@ -123,6 +123,7 @@ client approves automatically and confirm each call.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `chunk_id` | string | Stable identifier of the chunk, derived from its source and position at index time. |
+| `fragment` | string | Readable alias, `document-slug#N`: N is the 1-based rank of the chunk in its document. A re-chunk or a rename changes it; `chunk_id` stays the durable key. |
 | `text` | string | The passage itself, to read or quote as grounding. |
 | `source` | string | The folder-relative path of the file the chunk came from. |
 | `title` | string | The section heading for Markdown, or `Page N` for a PDF page. |
@@ -133,6 +134,7 @@ client approves automatically and confirm each call.
 [
   {
     "chunk_id": "faq/billing.md:0",
+    "fragment": "faq-billing#1",
     "text": "Refunds are processed within 14 days of the request.",
     "source": "faq/billing.md",
     "title": "Refund window",
@@ -146,7 +148,7 @@ With `format="context"`, the same hit becomes:
 
 ```text
 # Context
-1. id: faq/billing.md:0 | file: faq/billing.md | title: Refund window
+1. id: faq/billing.md:0 | fragment: faq-billing#1 | file: faq/billing.md | title: Refund window
 Refunds are processed within 14 days of the request.
 
 # Objective
@@ -283,6 +285,8 @@ Use `source` to read a document in section order, `title` to group chunks under
 their heading, and `chunk_id` for stable identity order. Chunks that share the
 named value are separated by the remaining tuple, so paging produces every
 matching chunk exactly once on an unchanged index.
+
+Each returned chunk also carries its `fragment`.
 
 The cursor is opaque version 2. It carries `order`, the full last sort tuple, a
 hash of the filter object and an index identity. A cursor is rejected as stale

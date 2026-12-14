@@ -239,7 +239,12 @@ def test_changing_one_frontmatter_value_re_embeds_only_its_chunks(
 
 def test_put_vectors_embeds_the_tagged_text_too(tmp_path):
     store = _store(tmp_path, prefix_fields=["kind: $.kind"])
-    store.add_texts(ids=["a"], texts=["alpha beta"], metadatas=[{"kind": "faq"}])
+    store.add_texts(
+        ids=["a"],
+        texts=["alpha beta"],
+        metadatas=[{"kind": "faq"}],
+        source="doc.md",
+    )
     row = store._con.execute("SELECT text, etag FROM chunks").fetchone()
     assert row[0] == "alpha beta"
     assert row[1] == compute_etag(
@@ -259,6 +264,7 @@ def _tagged_pair(tmp_path, name="idx.duckdb", **settings):
         ids=["a", "b"],
         texts=["alpha words here", "gamma words there"],
         metadatas=[{"product": "Zyxwv"}, {"product": "Other"}],
+        source="doc.md",
     )
     return store
 
@@ -332,6 +338,6 @@ def test_database_without_tags_column_is_migrated_in_place(tmp_path):
     assert store.query("old words")[0].chunk.chunk_id == "old"
     row = store._con.execute("SELECT tags FROM chunks").fetchone()
     assert row == ("",)
-    store.add_texts(ids=["new"], texts=["new words"])
+    store.add_texts(ids=["new"], texts=["new words"], source="doc.md")
     assert store.count() == 2
     store.close()

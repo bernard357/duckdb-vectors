@@ -145,7 +145,7 @@ from duckdb_vectors.integrations.langchain import DuckDBVectorsStore
 store = VectorStore(db_path="vectors.duckdb")
 vectorstore = DuckDBVectorsStore(store=store)
 
-vectorstore.add_texts(["the agent searches its own documents"], ids=["a"])
+vectorstore.add_texts(["the agent searches its own documents"], ids=["a"], source="notes.md")
 documents = vectorstore.similarity_search("documents", k=3)
 ```
 

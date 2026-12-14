@@ -303,6 +303,8 @@ markers = [
     "FR-116: requirement 116 of specs/124-prompts-section/spec.md",
     "FR-117: requirement 117 of specs/124-prompts-section/spec.md",
     "FR-118: requirement 118 of specs/124-prompts-section/spec.md",
+    # Issue-driven work has no spec file; the issue number is the requirement.
+    "FR-135: fragment addressing of chunks, issue #135",
 ]
 
 [tool.coverage.run]

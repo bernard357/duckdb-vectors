@@ -26,6 +26,7 @@ def build_registry(db_path: str = "skills.duckdb") -> VectorStore:
         ids=[skill_id for skill_id, _ in SKILLS],
         texts=[description for _, description in SKILLS],
         metadatas=[{"kind": "skill"} for _ in SKILLS],
+        source="skills.md",
     )
     return store
 

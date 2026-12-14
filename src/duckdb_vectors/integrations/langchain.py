@@ -63,12 +63,17 @@ class DuckDBVectorsStore(LangChainVectorStore):
         metadatas: list[dict[str, Any]] | None = None,
         *,
         ids: list[str] | None = None,
+        source: str | None = None,
         **kwargs: Any,
     ) -> list[str]:
-        """Upsert texts and return their ids, generated when omitted."""
+        """Upsert texts and return their ids, generated when omitted.
+
+        ``source`` names the document of the batch, or each metadata's
+        ``source`` key is used.
+        """
         texts = list(texts)
         ids = ids or [uuid4().hex for _ in texts]
-        self._store.add_texts(ids=ids, texts=texts, metadatas=metadatas)
+        self._store.add_texts(ids=ids, texts=texts, metadatas=metadatas, source=source)
         return ids
 
     def similarity_search(
@@ -121,6 +126,7 @@ class DuckDBVectorsStore(LangChainVectorStore):
         metadatas: list[dict[str, Any]] | None = None,
         *,
         ids: list[str] | None = None,
+        source: str | None = None,
         store: VectorStore | None = None,
         **kwargs: Any,
     ) -> "DuckDBVectorsStore":
@@ -132,5 +138,5 @@ class DuckDBVectorsStore(LangChainVectorStore):
         and ignored: the store embeds with its own backend.
         """
         adapter = cls(store=store or VectorStore(**kwargs), embedding=embedding)
-        adapter.add_texts(texts, metadatas=metadatas, ids=ids)
+        adapter.add_texts(texts, metadatas=metadatas, ids=ids, source=source)
         return adapter
