@@ -149,6 +149,7 @@ class SkipReason(StrEnum):
     SECRET = "secret"
     TOO_LARGE = "too_large"
     BINARY = "binary"
+    UNREADABLE = "unreadable"
 
 
 def _chain(rel: str, is_dir: bool) -> Iterator[tuple[str, bool]]:

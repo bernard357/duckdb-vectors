@@ -204,15 +204,23 @@ class FilesystemChunker:
                 self._files_seen += 1
                 self.begin_file(path)
                 source = path.relative_to(folder).as_posix()
-                for chunk in self.chunk_file(path):
-                    chunk.source = source
-                    reserve(
-                        chunk.metadata,
-                        DOCUMENT_KEY,
-                        {"path": Path(source).with_suffix("").as_posix()},
+                try:
+                    for chunk in self.chunk_file(path):
+                        chunk.source = source
+                        reserve(
+                            chunk.metadata,
+                            DOCUMENT_KEY,
+                            {"path": Path(source).with_suffix("").as_posix()},
+                        )
+                        chunk.chunk_id = self._chunk_id(source, chunk)
+                        yield chunk
+                except Exception:
+                    # One unreadable file (a corrupt PDF, a vanished file) must
+                    # not abort the whole repository walk.
+                    logger.warning("%s: could not be read and is skipped", path)
+                    self._skipped[SkipReason.UNREADABLE] = (
+                        self._skipped.get(SkipReason.UNREADABLE, 0) + 1
                     )
-                    chunk.chunk_id = self._chunk_id(source, chunk)
-                    yield chunk
                 self.end_file(path)
             self.end_folder(parent)
         for orphan in orphans(folder, recursive):

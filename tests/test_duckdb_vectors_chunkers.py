@@ -8,6 +8,7 @@ import pytest
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -716,3 +717,57 @@ def test_repository_walk_keeps_sources_and_counts_skips():
         "secret": 1,
         "too_large": 1,
     }
+
+
+def test_repository_walk_skips_vendored_generated_and_lock_paths(tmp_path):
+    (tmp_path / "node_modules" / "pkg").mkdir(parents=True)
+    (tmp_path / "node_modules" / "pkg" / "index.js").write_text("x = 1\n")
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "app.js").write_text("x = 1\n")
+    (tmp_path / "package-lock.json").write_text("{}")
+    (tmp_path / "uv.lock").write_text("")
+    (tmp_path / "src.py").write_text("x = 1\n")
+    chunker = resolve_chunker("composite")
+    chunker.configure(
+        WalkRules(text_extensions=frozenset({".py", ".js", ".json", ".lock"}))
+    )
+    kept = chunker.files(tmp_path)
+    assert [path.name for path in kept] == ["src.py"]
+    assert chunker.skipped == {"ignored": 4}
+
+
+class _BrokenChunker(FilesystemChunker):
+    """A text chunker that fails on one file, to test the walk's resilience."""
+
+    mimetypes = frozenset({"text/plain"})
+
+    def chunk_file(self, path):
+        if path.name == "bad.txt":
+            raise ValueError("corrupt file")
+        yield Chunk(chunk_id=f"{path.name}:0", text="ok", source=path.name)
+
+
+def test_one_unreadable_file_does_not_abort_the_walk(tmp_path):
+    (tmp_path / "bad.txt").write_text("x")
+    (tmp_path / "good.txt").write_text("ok")
+    chunker = _BrokenChunker()
+    chunks = list(chunker.chunk_folder(tmp_path))
+    assert [chunk.source for chunk in chunks] == ["good.txt"]
+    assert chunker.skipped == {"unreadable": 1}
+
+
+def test_a_secret_is_never_indexed_even_when_included(tmp_path, caplog):
+    (tmp_path / ".env").write_text("API_KEY=fake\n")
+    (tmp_path / "keys").mkdir()
+    (tmp_path / "keys" / "server.pem").write_text("fake\n")
+    chunker = resolve_chunker("composite")
+    chunker.configure(
+        WalkRules(
+            text_extensions=frozenset({".pem"}),
+            text_filenames=frozenset({".env"}),
+            include=(".env", "keys/server.pem"),
+        )
+    )
+    assert chunker.files(tmp_path) == []
+    assert chunker.skipped == {"secret": 2}
+    assert ".env" in caplog.text and "secret" in caplog.text
