@@ -1,6 +1,6 @@
 ---
 description: "Prerequisites, conventions and workflow for contributors to duckdb-vectors."
-budget: 2800
+budget: 3200
 ---
 # Developer workbook
 
@@ -205,6 +205,7 @@ The `Makefile` consolidates the most frequent commands used throughout this proj
 - `make test-wip` — only the tests marked `wip`
 - `make coverage` — the pytest suite under coverage, writing the HTML report
 - `make serve-coverage` — serve the HTML coverage report in a browser
+- `make converge` — assess the active feature's spec, code and documentation, and write `specs/NNN-<slug>/convergence.md`
 - `make format` — apply Ruff formatting
 - `make push` — rebase onto `main`, then push
 - `make build` — build the wheel and sdist with uv
@@ -318,6 +319,44 @@ its URL; stop it with Ctrl-C.
 The report is advisory: there is no `--cov-fail-under` gate, so `make coverage`
 never fails on a low number. Both `htmlcov/` and the `.coverage` data file are
 gitignored and removed by `make clean`.
+
+## How does the converge loop keep the spec, the code and the documentation consistent?
+
+`make converge` compares three artifacts: the spec is the intent, the feature
+files and the CLI are the executable truth, and `documentation/` is the durable
+prose. It assesses one feature at a time, the folder in `.specify/feature.json`
+or the one passed as an argument, and writes its snapshot to
+`specs/NNN-<slug>/convergence.md`.
+
+```shell
+$ make converge
+$ uv run python -m scripts.converge specs/141-repository-as-corpus --check
+$ uv run python -m scripts.converge --only coverage --only generated
+```
+
+`--check` prints the report without writing it, `--only` restricts the run to
+one detector (repeatable), `--json` prints the assessment, and `--docs-db` /
+`--embeddings` tune the documentation index that the semantic passes search.
+The exit code is 0 when everything converged, 1 when a finding is open and 2 on
+a missing input. `make` returns 2 for any failing recipe, so a commit gate runs
+the script, not the target.
+
+Four detectors fill the ledger: coverage compares the FR ids of the spec with
+the `@FR-xxx` tags of the feature files, scoped by each file's `# Source:`
+line (a tag without one is `COV-SHARED`, never counted as covered); generated
+surfaces compare the manifest schema, `llms.txt` and the CLI reference with what
+the code produces; vocabulary searches `documentation/` for each FR and reports
+the ones no top page mentions; contradiction checks the commands, flags,
+`DUCKDB_VECTORS_*` variables and paths that candidate pages claim against the
+CLI, the settings and the filesystem.
+
+Each finding carries a stable id, a gap type, a severity, one authority and one
+target, so the loop never emits two opposing tasks for the same drift: a
+documented command that no longer exists is a documentation task, a stale spec
+is amended rather than obeyed. Accept a finding by adding
+`- <ID> -- <reason>` under `## Accepted`; it stays accepted on the next run.
+The loop reports only: it never edits code, spec or documentation, and it never
+deletes anything.
 
 ## Next steps
 

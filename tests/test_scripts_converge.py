@@ -2,12 +2,17 @@
 
 import pytest
 
+from duckdb_vectors import Chunk, SearchResult
 from scripts.converge import (
     CommandResult,
     Finding,
+    candidate_pages,
+    claim_findings,
     cli_findings,
+    cli_surface,
     coverage_findings,
     is_scoped,
+    key_terms,
     llms_findings,
     main,
     merge_accepted,
@@ -16,6 +21,8 @@ from scripts.converge import (
     render,
     schema_findings,
     spec_ids,
+    spec_requirements,
+    vocabulary_findings,
 )
 
 SPEC = """\
@@ -247,3 +254,136 @@ def test_main_check_writes_nothing(feature, features):
 
 def test_main_without_a_spec_is_a_usage_error(tmp_path):
     assert main([str(tmp_path / "nowhere")]) == 2
+
+
+def test_main_returns_zero_on_a_clean_run(feature, tmp_path):
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    (clean / "a-demo.feature").write_text(
+        "# Source: specs/141-demo/spec.md\n"
+        "Feature: Clean\n"
+        "\n"
+        "  @FR-001\n"
+        "  Scenario: One\n"
+        "    Given x\n"
+        "\n"
+        "  @FR-002\n"
+        "  Scenario: Two\n"
+        "    Given y\n"
+        "\n"
+        "  @FR-003\n"
+        "  Scenario: Three\n"
+        "    Given z\n",
+        encoding="utf-8",
+    )
+    code = main([str(feature), "--features", str(clean), "--only", "coverage"])
+    assert code == 0
+    assert "**Verdict**: converged" in (feature / "convergence.md").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_cli_surface_reads_the_typer_app():
+    surface = cli_surface()
+    assert "search" in surface
+    assert "--database" in surface["search"]
+
+
+def test_spec_requirements_keeps_the_first_text_of_an_id(feature):
+    requirements = spec_requirements(feature / "spec.md")
+    assert requirements == {"FR-001": "one", "FR-002": "two", "FR-003": "three"}
+
+
+def test_key_terms_prefers_identifiers_over_plain_words():
+    terms = key_terms("The store MUST expose `VectorStore` and bm25.")
+    assert "vectorstore" in terms
+    assert "must" not in terms
+
+
+def test_key_terms_falls_back_to_long_words():
+    assert key_terms("the quick brown fox jumps") == ["quick", "brown", "jumps"]
+
+
+def _result(text: str, source: str = "page.md") -> SearchResult:
+    return SearchResult(
+        chunk=Chunk(chunk_id=source, text=text, source=source), score=1.0
+    )
+
+
+def test_vocabulary_findings_report_only_unmentioned_requirements():
+    requirements = {
+        "FR-001": "The `VectorStore` keeps chunks",
+        "FR-002": "Unrelated",
+    }
+    candidates = {
+        "FR-001": [_result("nothing about it")],
+        "FR-002": [_result("an unrelated page")],
+    }
+    findings = vocabulary_findings(requirements, candidates)
+    assert [finding.id for finding in findings] == ["VOC-FR-001"]
+    assert "closest: documentation/page.md" in findings[0].evidence
+
+
+def test_candidate_pages_indexes_the_documentation(tmp_path):
+    documentation = tmp_path / "documentation"
+    documentation.mkdir()
+    (documentation / "store.md").write_text(
+        "# Store\n\nThe VectorStore keeps chunks.\n", encoding="utf-8"
+    )
+    (documentation / "other.md").write_text(
+        "# Other\n\nNothing to see.\n", encoding="utf-8"
+    )
+    requirements = {"FR-001": "The VectorStore keeps chunks"}
+    candidates = candidate_pages(
+        requirements,
+        documentation,
+        tmp_path / "docs.duckdb",
+        embeddings="hashing",
+    )
+    assert candidates["FR-001"]
+    assert vocabulary_findings(requirements, candidates) == []
+
+
+def test_claim_findings_check_the_cli_the_variables_and_the_paths(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "known.py").write_text("", encoding="utf-8")
+    text = (
+        "Run `duckdb-vectors search --database x --legacy` first.\n"
+        "\n"
+        "`DUCKDB_VECTORS_TOP_K` is fine, `DUCKDB_VECTORS_NOPE` is not.\n"
+        "\n"
+        "See `src/known.py` and `src/gone.py`.\n"
+    )
+    findings = claim_findings(
+        "page.md",
+        text,
+        commands={"search"},
+        options={"--database", "--help"},
+        variables={"DUCKDB_VECTORS_TOP_K"},
+        root=tmp_path,
+    )
+    assert {finding.id for finding in findings} == {
+        "DOC-OPTION-page-legacy",
+        "DOC-ENV-page-DUCKDB_VECTORS_NOPE",
+        "DOC-PATH-page-src-gone-py",
+    }
+
+
+def test_claim_findings_report_an_unknown_command():
+    findings = claim_findings(
+        "page.md",
+        "`duckdb-vectors gone --help`",
+        commands={"search"},
+        options={"--help"},
+        variables=set(),
+    )
+    assert [finding.id for finding in findings] == ["DOC-CLI-page-gone"]
+
+
+def test_environment_variables_cover_the_settings_and_the_direct_reads():
+    from scripts.converge import environment_variables
+
+    variables = environment_variables()
+    assert "DUCKDB_VECTORS_TOP_K" in variables
+    assert "DUCKDB_VECTORS_LOCK_TIMEOUT" in variables
+    assert "DUCKDB_VECTORS_VECTOR_SQL" in variables

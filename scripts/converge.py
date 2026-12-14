@@ -2,12 +2,16 @@
 
 The converge loop compares three artifacts: the spec is the intent, the
 feature files and the CLI are the executable truth, and ``documentation/``
-is the durable prose. This prototype runs the two mechanical detectors:
+is the durable prose. It runs four detectors:
 
 - coverage: ``FR-xxx`` requirements of the spec against the ``@FR-xxx`` tags
   of the feature files, scoped by the ``# Source:`` line of each file;
 - generated surfaces: the manifest schema, ``llms.txt`` and the CLI reference
-  against what the code produces.
+  against what the code produces;
+- vocabulary: each requirement against the documentation pages that search
+  returns for it;
+- contradiction: the commands, options, environment variables and paths that
+  candidate pages claim, against the CLI, the settings and the filesystem.
 
 It writes ``convergence.md`` beside the spec. Findings are stable ids, and a
 line ``- <ID> -- <reason>`` under ``## Accepted`` keeps a finding accepted on
@@ -26,8 +30,12 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from duckdb_vectors.models import SearchResult
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FEATURES = ROOT / "features"
@@ -40,11 +48,46 @@ SCENARIO = re.compile(r"^\s*Scenario(?: Outline)?:\s*(.+?)\s*$")
 FEATURE = re.compile(r"^\s*Feature:")
 SOURCE = re.compile(r"^#\s*Source:\s*(.+?)\s*$")
 REQUIREMENT = re.compile(r"\b(FR-\d{3})\b")
+REQUIREMENT_LINE = re.compile(r"^\s*-\s+\*\*(FR-\d{3})\*\*:\s*(.+?)\s*$")
 SUCCESS = re.compile(r"\b(SC-\d{3})\b")
 HEADING = re.compile(r"^###\s+(\S+)\s*$", re.MULTILINE)
 COUNT_CLAIM = re.compile(r"(\d+) commands")
 ACCEPTED_HEADING = re.compile(r"^##\s+Accepted\s*$", re.MULTILINE)
 ACCEPTED_LINE = re.compile(r"^-\s+([A-Z][\w-]+)\s*(?:--\s*)?(.*)$")
+BACKTICK = re.compile(r"`([^`\n]+)`")
+CLI_INVOCATION = re.compile(
+    r"^\s*(?:\$\s*)?(?:uv run\s+)?(?:duckdb-vectors|dv)\s+(.+)$"
+)
+ENV_CLAIM = re.compile(r"\bDUCKDB_VECTORS_[A-Z][A-Z0-9_]*\b")
+PATH_CLAIM = re.compile(
+    r"`([\w.-]+(?:/[\w.-]+)+\.(?:py|md|feature|json|ya?ml|toml|sql|txt|duckdb))`"
+)
+PATH_ROOTS = (
+    "src/",
+    "scripts/",
+    "tests/",
+    "documentation/",
+    "specs/",
+    "features/",
+    "fixtures/",
+)
+RUNTIME_ROOTS = ("tmp/", "htmlcov/", ".venv/")
+STOPWORDS = {
+    "each",
+    "every",
+    "from",
+    "into",
+    "must",
+    "only",
+    "should",
+    "system",
+    "that",
+    "then",
+    "this",
+    "user",
+    "when",
+    "with",
+}
 
 
 class Scenario(BaseModel):
@@ -226,6 +269,122 @@ def coverage_findings(
     return findings
 
 
+def spec_requirements(spec: Path) -> dict[str, str]:
+    """Return each FR id the spec defines with its requirement text."""
+    requirements: dict[str, str] = {}
+    for line in spec.read_text(encoding="utf-8").splitlines():
+        if match := REQUIREMENT_LINE.match(line):
+            requirements.setdefault(match.group(1), match.group(2))
+    return requirements
+
+
+def key_terms(text: str) -> list[str]:
+    """Return the distinctive terms of a requirement, lowercase.
+
+    Backticked identifiers come first, then acronyms, CamelCase names and
+    words with a digit. A requirement with none falls back to its longest
+    words.
+    """
+    terms: list[str] = []
+    for span in BACKTICK.findall(text):
+        terms.extend(re.findall(r"[A-Za-z_][\w.-]*", span))
+    for word in re.findall(r"\b[A-Za-z][\w.-]*\b", text):
+        if any(char.isupper() for char in word[1:]) or any(
+            char.isdigit() for char in word
+        ):
+            terms.append(word)
+    if not terms:
+        words = [
+            word
+            for word in re.findall(r"\b[a-z]{5,}\b", text.lower())
+            if word not in STOPWORDS
+        ]
+        terms = sorted(words, key=len, reverse=True)[:3]
+    return unique(
+        [
+            term.lower()
+            for term in terms
+            if len(term) > 2 and term.lower() not in STOPWORDS
+        ]
+    )
+
+
+def documentation_database(embeddings: str | None = None) -> Path:
+    """Return the documentation index file of an embeddings model."""
+    from duckdb_vectors.config import Settings
+
+    model = embeddings or Settings().backend
+    return ROOT / "tmp" / f"converge-documentation-{slug(model)}.duckdb"
+
+
+def candidate_pages(
+    requirements: dict[str, str],
+    documentation: Path,
+    database: Path,
+    embeddings: str | None = None,
+    top_k: int = 3,
+) -> dict[str, list[SearchResult]]:
+    """Index ``documentation`` and return the top pages of each requirement."""
+    from duckdb_vectors import VectorStore, index_folder, resolve_chunker
+    from duckdb_vectors.config import Settings
+
+    settings = Settings(
+        db_path=str(database),
+        embeddings=embeddings,
+    )
+    store = VectorStore(settings=settings)
+    try:
+        index_folder(
+            store,
+            documentation,
+            chunker=resolve_chunker("markdown"),
+            recursive=True,
+            exclude=[documentation / "public"],
+        )
+        return {
+            fr: store.query(text, top_k=top_k)
+            for fr, text in requirements.items()
+            if text
+        }
+    finally:
+        store.close()
+
+
+def vocabulary_findings(
+    requirements: dict[str, str],
+    candidates: dict[str, list[SearchResult]],
+) -> list[Finding]:
+    """Report each requirement that no top candidate page mentions."""
+    findings: list[Finding] = []
+    for fr, text in requirements.items():
+        terms = key_terms(text)
+        if not terms:
+            continue
+        results = candidates.get(fr, [])
+        corpus = " ".join(result.chunk.text.lower() for result in results)
+        if any(term in corpus for term in terms):
+            continue
+        evidence = (
+            f"none of the top {len(results)} pages mentions {', '.join(terms[:3])}"
+            if results
+            else "the documentation index returned no page"
+        )
+        if results:
+            evidence += f"; closest: documentation/{results[0].chunk.source}"
+        findings.append(
+            Finding(
+                id=f"VOC-{fr}",
+                gap_type="partial",
+                severity="LOW",
+                authority="spec",
+                source_ref=fr,
+                evidence=evidence,
+                target="documentation/ (add a page or amend the requirement)",
+            )
+        )
+    return findings
+
+
 def cli_surface() -> dict[str, list[str]]:
     """Return each CLI command with its options, read from the Typer app."""
     from typer.main import get_command
@@ -367,6 +526,170 @@ def generated_findings(
     return findings + llms_findings(run)
 
 
+def cli_options() -> set[str]:
+    """Return every option the CLI accepts, global or per command."""
+    from typer.main import get_command
+
+    from duckdb_vectors.cli import app
+
+    group = get_command(app)
+    options = {"--help", "--version"}
+    for params in [group.params, *(item.params for item in group.commands.values())]:
+        for param in params:
+            options.update(param.opts)
+    return options
+
+
+def invocations(text: str) -> list[str]:
+    """Return the CLI invocations a page shows, inline code or whole line."""
+    shown = BACKTICK.findall(text) + text.splitlines()
+    found = [match.group(1) for item in shown if (match := CLI_INVOCATION.match(item))]
+    return [re.split(r"\s(?:&&|\|\||\||;)\s", item)[0] for item in found]
+
+
+def slug(text: str) -> str:
+    """Return a finding-id fragment built from ``text``."""
+    return re.sub(r"[^\w]+", "-", text).strip("-")
+
+
+def environment_variables() -> set[str]:
+    """Return the ``DUCKDB_VECTORS_*`` names the package reads.
+
+    The settings table holds the documented keys; the source scan adds the
+    names read directly, such as ``LOCK_TIMEOUT`` or ``VECTOR_SQL``.
+    """
+    from duckdb_vectors.config import ENV_PREFIX, SETTING_KEYS
+
+    names = {
+        f"{ENV_PREFIX}{name}"
+        for env_names, _, _ in SETTING_KEYS.values()
+        for name in env_names
+    }
+    literal = re.compile(rf"\b{ENV_PREFIX}[A-Z][A-Z0-9_]*\b")
+    read = re.compile(r'_env\("([A-Z][A-Z0-9_]*)"\)')
+    for path in (ROOT / "src" / "duckdb_vectors").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        names.update(literal.findall(text))
+        names.update(f"{ENV_PREFIX}{name}" for name in read.findall(text))
+    return names
+
+
+def claim_findings(
+    source: str,
+    text: str,
+    commands: set[str],
+    options: set[str],
+    variables: set[str],
+    root: Path = ROOT,
+) -> list[Finding]:
+    """Check the claims of one page against the code.
+
+    ``commands`` and ``options`` are the CLI surface, ``variables`` the
+    environment variables the code reads, and ``root`` the folder the claimed
+    paths are resolved from. Only the options of an invocation are checked, so
+    a flag of another tool on the same line is left alone.
+    """
+    page = Path(source).stem
+    findings: list[Finding] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(kind: str, claim: str, severity: str, evidence: str) -> None:
+        if (kind, claim) in seen:
+            return
+        seen.add((kind, claim))
+        findings.append(
+            Finding(
+                id=f"DOC-{kind}-{slug(page)}-{slug(claim.lstrip('-'))}",
+                gap_type="contradicts",
+                severity=severity,
+                authority="code",
+                source_ref=f"docs:{source}",
+                evidence=evidence,
+                target=source,
+            )
+        )
+
+    for invocation in invocations(text):
+        words = invocation.split()
+        command = words[0] if words else ""
+        if command and not command.startswith("-") and command not in commands:
+            add(
+                "CLI",
+                command,
+                "MEDIUM",
+                f"`{command}` is not a CLI command",
+            )
+        for option in re.findall(r"--[a-z][\w-]+", invocation):
+            if option not in options:
+                add(
+                    "OPTION",
+                    option,
+                    "MEDIUM",
+                    f"`{option}` is not an option of the CLI",
+                )
+    for variable in unique(ENV_CLAIM.findall(text)):
+        if variable not in variables:
+            add(
+                "ENV",
+                variable,
+                "LOW",
+                f"`{variable}` is not read by the code",
+            )
+    for path in unique(PATH_CLAIM.findall(text)):
+        if not path.startswith(PATH_ROOTS) or path.startswith(RUNTIME_ROOTS):
+            continue
+        if any(char in path for char in "<>{}$*"):
+            continue
+        if not (root / path).exists():
+            add("PATH", path, "LOW", f"`{path}` does not exist")
+    return findings
+
+
+def contradiction_findings(
+    candidates: dict[str, list[SearchResult]],
+    documentation: Path = DEFAULT_DOCUMENTATION,
+) -> list[Finding]:
+    """Check the claims of the candidate pages against the code."""
+    pages: dict[str, str] = {}
+    for results in candidates.values():
+        for result in results:
+            source = result.chunk.source
+            pages[source] = pages.get(source, "") + "\n" + result.chunk.text
+    commands = set(cli_surface())
+    options = cli_options()
+    variables = environment_variables()
+    findings: list[Finding] = []
+    for source, text in sorted(pages.items()):
+        findings += claim_findings(
+            display(documentation / source),
+            text,
+            commands,
+            options,
+            variables,
+        )
+    return findings
+
+
+def semantic_findings(
+    requirements: dict[str, str],
+    documentation: Path,
+    database: Path,
+    embeddings: str | None = None,
+    detectors: set[str] | None = None,
+) -> list[Finding]:
+    """Run the vocabulary and contradiction passes on one documentation index."""
+    chosen = detectors or {"vocabulary", "contradiction"}
+    candidates = candidate_pages(
+        requirements, documentation, database, embeddings=embeddings
+    )
+    findings: list[Finding] = []
+    if "vocabulary" in chosen:
+        findings += vocabulary_findings(requirements, candidates)
+    if "contradiction" in chosen:
+        findings += contradiction_findings(candidates, documentation=documentation)
+    return findings
+
+
 def display(path: Path) -> str:
     """Return a path relative to the repository when possible."""
     try:
@@ -474,17 +797,27 @@ def assess(
     documentation: Path = DEFAULT_DOCUMENTATION,
     detectors: set[str] | None = None,
     run: Callable[[list[str]], CommandResult] = run_command,
+    embeddings: str | None = None,
+    database: Path | None = None,
 ) -> Assessment:
     """Assess one feature folder and merge what a previous run accepted."""
     spec = feature_dir / "spec.md"
     requirements, criteria = spec_ids(spec)
     scenarios = parse_features(features)
-    chosen = detectors or {"coverage", "generated"}
+    chosen = detectors or {"coverage", "generated", "vocabulary", "contradiction"}
     findings: list[Finding] = []
     if "coverage" in chosen:
         findings += coverage_findings(requirements, scenarios, spec)
     if "generated" in chosen:
         findings += generated_findings(documentation, run)
+    if chosen & {"vocabulary", "contradiction"}:
+        findings += semantic_findings(
+            spec_requirements(spec),
+            documentation,
+            database or documentation_database(embeddings),
+            embeddings=embeddings,
+            detectors=chosen,
+        )
     report = feature_dir / REPORT_NAME
     accepted = (
         read_accepted(report.read_text(encoding="utf-8")) if report.exists() else {}
@@ -509,7 +842,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES)
     parser.add_argument("--documentation", type=Path, default=DEFAULT_DOCUMENTATION)
-    parser.add_argument("--only", action="append", choices=["coverage", "generated"])
+    parser.add_argument(
+        "--docs-db",
+        type=Path,
+        help=(
+            "database of the documentation index; "
+            "default: tmp/converge-documentation-<model>.duckdb"
+        ),
+    )
+    parser.add_argument(
+        "--embeddings",
+        help="embeddings model of the documentation index; default: the configured one",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        choices=["coverage", "generated", "vocabulary", "contradiction"],
+    )
     parser.add_argument("--check", action="store_true", help="report, do not write")
     parser.add_argument("--json", action="store_true", help="print the assessment")
     args = parser.parse_args(argv)
@@ -522,6 +871,8 @@ def main(argv: list[str] | None = None) -> int:
         features=args.features,
         documentation=args.documentation,
         detectors=set(args.only) if args.only else None,
+        embeddings=args.embeddings,
+        database=args.docs_db or documentation_database(args.embeddings),
     )
     if args.json:
         print(assessment.model_dump_json(indent=2))
