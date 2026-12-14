@@ -460,10 +460,34 @@ def mcp(
         "--foreground",
         help="Index the --index folder completely before serving.",
     ),
+    http: bool = typer.Option(
+        False,
+        "--http",
+        help="Serve over Streamable HTTP instead of stdio.",
+    ),
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        help="HTTP bind address; loopback only (127.0.0.1, localhost or ::1).",
+    ),
+    port: int = typer.Option(
+        8000,
+        "--port",
+        min=0,
+        max=65535,
+        help="HTTP port; 0 picks a free port.",
+    ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
 ) -> None:
-    """Serve retrieval as an MCP server over stdio.
+    """Serve retrieval as an MCP server, over stdio by default.
+
+    With --http, it serves Streamable HTTP instead, at /mcp on --host and
+    --port, with /health answering a liveness probe. --host accepts only a
+    loopback address: there is no TLS and no authentication beyond the
+    Origin/Host allowlist, which DUCKDB_VECTORS_ALLOWED_HOSTS and
+    DUCKDB_VECTORS_ALLOWED_ORIGINS tune. Several clients then share one server,
+    one warm index and one loaded model.
 
     With --manifest, the server takes its database, embeddings model and tags
     from the manifest. With --index FOLDER it indexes that folder into the
@@ -479,9 +503,13 @@ def mcp(
     with the chunking and exclusions of the manifest. It takes no path.
     """
     from duckdb_vectors.chunkers.registry import resolve_chunker
-    from duckdb_vectors.mcp_server import run_stdio
+    from duckdb_vectors.mcp_server import run_http, run_stdio
     from duckdb_vectors.statements import local_folder
 
+    if http and host not in ("127.0.0.1", "localhost", "::1"):
+        raise typer.BadParameter(
+            "--host must be a loopback address (127.0.0.1, localhost or ::1)"
+        )
     settings = settings_for(ctx, first(database, db), first(embeddings, backend))
     manifest = state_of(ctx).manifest()
     pages = index
@@ -490,16 +518,30 @@ def mcp(
     if recursive is None:
         recursive = manifest.recursive if manifest else False
     chunker = resolve_chunker(chunking_of(ctx, None).spec()) if pages else None
-    run_stdio(
-        settings,
-        index_folder=index,
-        recursive=recursive,
-        foreground=foreground,
-        pages=pages,
-        chunker=chunker,
-        exclude=excluded(ctx, settings) if pages else (),
-        sql_folder=local_folder(manifest),
-    )
+    if http:
+        run_http(
+            settings,
+            host=host,
+            port=port,
+            index_folder=index,
+            recursive=recursive,
+            foreground=foreground,
+            pages=pages,
+            chunker=chunker,
+            exclude=excluded(ctx, settings) if pages else (),
+            sql_folder=local_folder(manifest),
+        )
+    else:
+        run_stdio(
+            settings,
+            index_folder=index,
+            recursive=recursive,
+            foreground=foreground,
+            pages=pages,
+            chunker=chunker,
+            exclude=excluded(ctx, settings) if pages else (),
+            sql_folder=local_folder(manifest),
+        )
 
 
 @app.command(hidden=True)

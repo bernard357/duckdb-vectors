@@ -885,3 +885,92 @@ def test_vocabulary_reports_unavailable_without_a_scheme(typed_server):
     answer = _json(typed_server, "vocabulary")
     assert answer["available"] is False
     assert answer["concepts"] == []
+
+
+# The HTTP transport (issue #140): the same tools over Streamable HTTP.
+
+
+def test_health_answers_over_http(indexed_db):
+    from starlette.testclient import TestClient
+
+    server = _server(indexed_db)
+    with TestClient(
+        server.streamable_http_app(), base_url="http://127.0.0.1:8000"
+    ) as client:
+        response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_http_rejects_a_foreign_origin_and_host(indexed_db):
+    from starlette.testclient import TestClient
+
+    server = _server(indexed_db)
+    initialize = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    with TestClient(
+        server.streamable_http_app(), base_url="http://127.0.0.1:8000"
+    ) as client:
+        foreign_origin = client.post(
+            "/mcp", headers={"Origin": "http://evil.example"}, json=initialize
+        )
+        foreign_host = client.post(
+            "/mcp", headers={"Host": "evil.example"}, json=initialize
+        )
+    assert foreign_origin.status_code == 403
+    assert foreign_host.status_code == 421
+
+
+def test_http_allowlists_come_from_the_environment(monkeypatch):
+    import duckdb_vectors.mcp_server as mcp_server
+
+    monkeypatch.delenv("DUCKDB_VECTORS_ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("DUCKDB_VECTORS_ALLOWED_ORIGINS", raising=False)
+    default = mcp_server.transport_security()
+    assert default.enable_dns_rebinding_protection is True
+    assert "127.0.0.1:*" in default.allowed_hosts
+    assert "http://127.0.0.1:*" in default.allowed_origins
+
+    monkeypatch.setenv("DUCKDB_VECTORS_ALLOWED_HOSTS", "kb.internal:9000, other:9001")
+    monkeypatch.setenv("DUCKDB_VECTORS_ALLOWED_ORIGINS", "http://kb.internal:9000")
+    tuned = mcp_server.transport_security()
+    assert tuned.allowed_hosts == ["kb.internal:9000", "other:9001"]
+    assert tuned.allowed_origins == ["http://kb.internal:9000"]
+
+
+def test_http_serves_the_transport_and_stdio_stays_default(monkeypatch):
+    import duckdb_vectors.mcp_server as mcp_server
+
+    calls = []
+    monkeypatch.setattr(
+        mcp_server.MCPServer,
+        "run",
+        lambda self, transport="stdio", **kwargs: calls.append((transport, kwargs)),
+    )
+    settings = Settings(backend="hashing")
+    mcp_server.run_stdio(settings)
+    mcp_server.run_http(settings, host="127.0.0.1", port=8765)
+    assert calls[0] == ("stdio", {})
+    transport, kwargs = calls[1]
+    assert transport == "streamable-http"
+    assert kwargs["host"] == "127.0.0.1"
+    assert kwargs["port"] == 8765
+    assert kwargs["transport_security"].allowed_hosts
+
+
+def test_two_searches_run_while_the_index_writes(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        _wait_for(server, lambda item: item["files_done"] >= 1)
+
+        def search(query):
+            return asyncio.run(server.call_tool("search", {"query": query}))
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(search, ["quick brown fox", "lazy dog"]))
+    finally:
+        embedder.release.set()
+    assert all(result.is_error is False for result in results)
+    _wait_for(server, lambda item: item["state"] != "running")

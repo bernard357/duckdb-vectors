@@ -1,5 +1,6 @@
 ---
 description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, count, schema, stat, vocabulary, report and index results."
+budget: 2800
 ---
 # MCP
 
@@ -56,9 +57,32 @@ toolsets:
 ```
 
 See the [Docker Agent guide](docker-agent-guide.md) for a complete, runnable
-integration. Transport is stdio today, which fits the co-located
-subprocess model; a networked (HTTP) transport is a possible future addition
-for cross-container use.
+integration. Stdio is the default transport, which fits the co-located
+subprocess model; `--http` serves the same tools over Streamable HTTP for
+clients that expect a URL instead.
+
+## Serve over HTTP
+
+`--http` serves the same tools over Streamable HTTP, so several clients share
+one process, one warm index and one loaded model; it binds loopback only:
+
+```shell
+$ duckdb-vectors mcp --http                    # http://127.0.0.1:8000/mcp
+$ curl -s http://127.0.0.1:8000/health
+{"status": "ok"}
+```
+
+`--host` defaults to `127.0.0.1` and accepts only a loopback address;
+`--port` defaults to 8000, and 0 picks a free port. `/health` answers without
+touching the index. There is no TLS and no authentication, so any local
+process can reach the port: the Origin/Host checks only stop a browser page
+from rebinding DNS to it. Their allowlists default to the loopback names on
+any port, and `DUCKDB_VECTORS_ALLOWED_ORIGINS` / `DUCKDB_VECTORS_ALLOWED_HOSTS`
+override them with comma-separated values (`:*` matches any port). A foreign
+`Origin` gets 403, a foreign `Host` 421.
+
+Each tool call still opens its own store, over the one shared embedder, and
+`index` remains the single writer, followed through `report` as over stdio.
 
 ## Index a folder when the server starts
 

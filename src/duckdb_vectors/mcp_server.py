@@ -1,8 +1,9 @@
-"""MCP-over-stdio server exposing duckdb-vectors retrieval as tools.
+"""MCP server exposing duckdb-vectors retrieval as tools, over stdio or HTTP.
 
 Any MCP client (Docker Agent, Claude Desktop, Claude Code, Cursor) can spawn
-``duckdb-vectors mcp`` as a subprocess and call the ``search`` tool. The server
-is built on the official ``mcp`` SDK.
+``duckdb-vectors mcp`` as a subprocess and call the ``search`` tool, or reach
+the same tools over Streamable HTTP with ``duckdb-vectors mcp --http``. The
+server is built on the official ``mcp`` SDK.
 
 Note on the import path: in the ``mcp`` 2.x SDK the server class formerly named
 ``FastMCP`` is ``MCPServer`` (``from mcp.server.mcpserver import MCPServer``);
@@ -38,8 +39,11 @@ import duckdb
 import pydantic_core
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import CallToolResult, ContentBlock, TextContent
 from pydantic import BaseModel, Field
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_TABLE,
@@ -445,6 +449,11 @@ def build_server(
         instructions=_SERVER_INSTRUCTIONS,
         version=_resolve_version(),
     )
+
+    @server.custom_route("/health", methods=["GET"])
+    async def health(_request: Request) -> JSONResponse:
+        """Answer a liveness probe without touching the knowledge base."""
+        return JSONResponse({"status": "ok"})
 
     @server.tool()
     def search(
@@ -1178,3 +1187,70 @@ def run_stdio(
         exclude=exclude,
         sql_folder=sql_folder,
     ).run(transport="stdio")
+
+
+def _allowlist(name: str) -> list[str]:
+    """Read a comma-separated allowlist from the environment, ignoring blanks."""
+    raw = os.environ.get(name, "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def transport_security() -> TransportSecuritySettings:
+    """The Origin/Host allowlist that protects the HTTP transport.
+
+    Defaults to the loopback names on any port, the same default the SDK
+    applies to a loopback bind, so a browser page cannot reach the server by
+    rebinding DNS. ``DUCKDB_VECTORS_ALLOWED_HOSTS`` and
+    ``DUCKDB_VECTORS_ALLOWED_ORIGINS`` override each list with comma-separated
+    values; a value ending in ``:*`` matches any port.
+    """
+    hosts = _allowlist("DUCKDB_VECTORS_ALLOWED_HOSTS") or [
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+    ]
+    origins = _allowlist("DUCKDB_VECTORS_ALLOWED_ORIGINS") or [
+        f"http://{host}" for host in hosts
+    ]
+    return TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins)
+
+
+def run_http(
+    settings: Settings | None = None,
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    index_folder: str | None = None,
+    recursive: bool = False,
+    manifest: Manifest | str | os.PathLike[str] | None = None,
+    foreground: bool = False,
+    pages: str | None = None,
+    chunker: Chunker | None = None,
+    exclude: Iterable[str | Path] = (),
+    sql_folder: Path | None = None,
+) -> None:
+    """Build the server and serve it over Streamable HTTP until stopped.
+
+    It serves the same tools as :func:`run_stdio`, at ``/mcp`` on ``host`` and
+    ``port``, with ``/health`` answering a liveness probe. ``host`` is a
+    loopback address (the CLI refuses anything else), and Origin/Host checks
+    from :func:`transport_security` stop a browser page from reaching the
+    index. Every calling client shares one server, one warm index and one
+    loaded model. The indexing options behave as in :func:`run_stdio`.
+    """
+    resolved = settings or Settings(manifest=manifest)
+    build_server(
+        resolved,
+        embedder=_resolve(resolved),
+        index_folder=index_folder,
+        recursive=recursive,
+        foreground=foreground,
+        pages=pages,
+        chunker=chunker,
+        exclude=exclude,
+        sql_folder=sql_folder,
+    ).run(
+        transport="streamable-http",
+        host=host,
+        port=port,
+        transport_security=transport_security(),
+    )

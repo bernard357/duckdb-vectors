@@ -508,3 +508,9 @@ def test_fetch_models_names_an_unknown_backend(tmp_path):
     result = runner.invoke(app, ["fetch-models", "nowhere:x", "--to", str(tmp_path)])
     assert result.exit_code == 1
     assert "nowhere" in result.output
+
+
+def test_mcp_refuses_a_non_loopback_host():
+    result = runner.invoke(app, ["mcp", "--http", "--host", "0.0.0.0"])
+    assert result.exit_code == 2
+    assert "loopback" in result.output
