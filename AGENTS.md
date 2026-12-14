@@ -77,7 +77,8 @@ restate them here. The binding principles are in the
 - `src/duckdb_vectors/` is the only shipped code. `src/development/` holds
   helpers for tests and scripts. `src/<example>/` holds example agents.
 - `scripts/` holds every runnable command; run with `python -m scripts.<name>`.
-- `fixtures/` holds passive data only, never `.py` or `.sh`.
+- `fixtures/` holds passive data only, never executable helpers; a sample
+  corpus that is never executed is data (see `fixtures/code/README.md`).
 - `tmp/` holds local outputs (datasets, benchmark results); git ignores it.
 - `notes/` holds session retrospectives.
 - Documentation pages are flat `documentation/{topic}-{genre}.md` files; follow
