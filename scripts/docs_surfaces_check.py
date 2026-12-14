@@ -18,8 +18,9 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import Literal
 
-from docs_site import DEFAULT_ROOT, read_pages
+from pydantic import BaseModel
 
 PAGES = {
     "cli": "cli-reference",
@@ -31,6 +32,19 @@ COMMANDS_SECTION = "Commands"
 HEADING = re.compile(r"^### (\S+)\s*$", re.MULTILINE)
 ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|", re.MULTILINE)
 SHAPE = re.compile(r"^## The shape of an? `([^`]+)` result\s*$", re.MULTILINE)
+MESSAGES = {
+    "missing": "missing capability",
+    "stale": "stale name",
+    "duplicate": "duplicated section",
+}
+
+
+class SurfaceProblem(BaseModel):
+    """One gap between a reference page and the capabilities of its surface."""
+
+    kind: Literal["missing", "stale", "duplicate"]
+    name: str
+    count: int = 1
 
 
 def section(body: str, title: str) -> str:
@@ -93,30 +107,47 @@ def declared(surface: str, body: str) -> list[tuple[str, str]]:
     ]
 
 
-def check_page(surface: str, body: str, capabilities: list[str]) -> list[str]:
-    """Return one message per problem of one reference page."""
-    page = f"{PAGES[surface]}.md"
+def page_problems(
+    surface: str, body: str, capabilities: list[str]
+) -> list[SurfaceProblem]:
+    """Return the problems of one reference page against its capabilities."""
     known = set(capabilities)
     names = declared(surface, body)
     flat = [name for _, name in names]
     problems = [
-        f"{page}: missing capability {name}"
+        SurfaceProblem(kind="missing", name=name)
         for name in capabilities
         if name not in flat
     ]
-    seen = set()
+    counts: dict[tuple[str, str], int] = {}
     for spot, name in names:
         if name not in known:
-            problems.append(f"{page}: stale name {name}")
-        elif (spot, name) in seen:
-            problems.append(f"{page}: duplicated section {name}")
-        seen.add((spot, name))
+            problems.append(SurfaceProblem(kind="stale", name=name))
+        else:
+            counts[spot, name] = counts.get((spot, name), 0) + 1
+    problems.extend(
+        SurfaceProblem(kind="duplicate", name=name, count=count)
+        for (_, name), count in counts.items()
+        if count > 1
+    )
     return problems
 
 
-def check_all(root: Path = DEFAULT_ROOT) -> list[str]:
+def check_page(surface: str, body: str, capabilities: list[str]) -> list[str]:
+    """Return one message per problem of one reference page."""
+    page = f"{PAGES[surface]}.md"
+    return [
+        f"{page}: {MESSAGES[problem.kind]} {problem.name}"
+        for problem in page_problems(surface, body, capabilities)
+    ]
+
+
+def check_all(root: Path | None = None) -> list[str]:
     """Return one message per problem found under ``root``."""
-    pages = read_pages(root)
+    # Imported here so that converge can import this module as scripts.*.
+    from docs_site import DEFAULT_ROOT, read_pages
+
+    pages = read_pages(root or DEFAULT_ROOT)
     problems = []
     for surface, capabilities in CAPABILITIES.items():
         body = pages[PAGES[surface]].body
@@ -126,6 +157,8 @@ def check_all(root: Path = DEFAULT_ROOT) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """Print the problems; return 1 when there is any."""
+    from docs_site import DEFAULT_ROOT
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     args = parser.parse_args(argv)

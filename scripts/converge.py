@@ -34,6 +34,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from scripts.docs_surfaces_check import cli_commands, page_problems
+
 if TYPE_CHECKING:
     from duckdb_vectors.models import SearchResult
 
@@ -50,7 +52,6 @@ SOURCE = re.compile(r"^#\s*Source:\s*(.+?)\s*$")
 REQUIREMENT = re.compile(r"\b(FR-\d{3})\b")
 REQUIREMENT_LINE = re.compile(r"^\s*-\s+\*\*(FR-\d{3})\*\*:\s*(.+?)\s*$")
 SUCCESS = re.compile(r"\b(SC-\d{3})\b")
-HEADING = re.compile(r"^###\s+(\S+)\s*$", re.MULTILINE)
 COUNT_CLAIM = re.compile(r"(\d+) commands")
 ACCEPTED_HEADING = re.compile(r"^##\s+Accepted\s*$", re.MULTILINE)
 ACCEPTED_LINE = re.compile(r"^-\s+([A-Z][\w-]+)\s*(?:--\s*)?(.*)$")
@@ -400,63 +401,37 @@ def page_texts(results: list[SearchResult], documentation: Path | None) -> list[
     return texts
 
 
-def cli_surface() -> dict[str, list[str]]:
-    """Return each CLI command with its options, read from the Typer app."""
-    from typer.main import get_command
-
-    from duckdb_vectors.cli import app
-
-    group = get_command(app)
-    return {
-        name: sorted({option for param in command.params for option in param.opts})
-        for name, command in group.commands.items()
-    }
-
-
-def cli_findings(reference: str, commands: dict[str, list[str]]) -> list[Finding]:
+def cli_findings(reference: str, capabilities: list[str]) -> list[Finding]:
     """Compare the CLI reference page with the registered commands."""
-    headings = HEADING.findall(reference)
-    documented = set(headings)
+    targets = {
+        "missing": ("GEN-CLI-MISSING", "missing", "MEDIUM", "code", "cli:{name}"),
+        "stale": ("GEN-CLI-STALE", "contradicts", "HIGH", "code", "docs:{name}"),
+        "duplicate": ("GEN-CLI-DUPLICATE", "partial", "LOW", "code", "docs:{name}"),
+    }
+    evidences = {
+        "missing": "the command exists but has no `### {name}` section",
+        "stale": "`### {name}` documents a command the CLI does not register",
+        "duplicate": "`### {name}` appears {count} times",
+    }
     findings: list[Finding] = []
-    for name in sorted(set(commands) - documented):
+    for problem in page_problems("cli", reference, capabilities):
+        prefix, gap_type, severity, authority, source = targets[problem.kind]
         findings.append(
             Finding(
-                id=f"GEN-CLI-MISSING-{name}",
-                gap_type="missing",
-                severity="MEDIUM",
-                authority="code",
-                source_ref=f"cli:{name}",
-                evidence=f"the command exists but has no `### {name}` section",
-                target="documentation/cli-reference.md",
-            )
-        )
-    for name in sorted(documented - set(commands)):
-        findings.append(
-            Finding(
-                id=f"GEN-CLI-STALE-{name}",
-                gap_type="contradicts",
-                severity="HIGH",
-                authority="code",
-                source_ref=f"docs:{name}",
-                evidence=f"`### {name}` documents a command the CLI does not register",
-                target="documentation/cli-reference.md",
-            )
-        )
-    for name in sorted({h for h in headings if headings.count(h) > 1}):
-        findings.append(
-            Finding(
-                id=f"GEN-CLI-DUPLICATE-{name}",
-                gap_type="partial",
-                severity="LOW",
-                authority="code",
-                source_ref=f"docs:{name}",
-                evidence=f"`### {name}` appears {headings.count(name)} times",
+                id=f"{prefix}-{problem.name}",
+                gap_type=gap_type,
+                severity=severity,
+                authority=authority,
+                source_ref=source.format(name=problem.name),
+                evidence=evidences[problem.kind].format(
+                    name=problem.name, count=problem.count
+                ),
                 target="documentation/cli-reference.md",
             )
         )
     if match := COUNT_CLAIM.search(reference):
         claimed = int(match.group(1))
-        if claimed != len(commands):
+        if claimed != len(capabilities):
             findings.append(
                 Finding(
                     id="GEN-CLI-COUNT",
@@ -466,7 +441,7 @@ def cli_findings(reference: str, commands: dict[str, list[str]]) -> list[Finding
                     source_ref="documentation/cli-reference.md",
                     evidence=(
                         f"the description claims {claimed} commands, the CLI "
-                        f"registers {len(commands)}"
+                        f"registers {len(capabilities)}"
                     ),
                     target="documentation/cli-reference.md",
                 )
@@ -537,7 +512,7 @@ def generated_findings(
     )
     reference = documentation / "cli-reference.md"
     if reference.exists():
-        findings += cli_findings(reference.read_text(encoding="utf-8"), cli_surface())
+        findings += cli_findings(reference.read_text(encoding="utf-8"), cli_commands())
     return findings + llms_findings(run)
 
 
@@ -680,7 +655,7 @@ def contradiction_findings(
         for result in results:
             source = result.chunk.source
             pages[source] = pages.get(source, "") + "\n" + result.chunk.text
-    commands = set(cli_surface())
+    commands = set(cli_commands())
     options = cli_options()
     variables = environment_variables()
     findings: list[Finding] = []

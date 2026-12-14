@@ -9,7 +9,6 @@ from scripts.converge import (
     candidate_pages,
     claim_findings,
     cli_findings,
-    cli_surface,
     coverage_findings,
     invocations,
     is_scoped,
@@ -137,11 +136,12 @@ def test_cli_findings_reports_every_kind_of_drift():
         'description: "The command: its 3 commands."\n'
         "---\n"
         "# CLI\n"
+        "## Commands\n"
         "### search\n"
         "### search\n"
         "### gone\n"
     )
-    findings = cli_findings(reference, {"search": [], "report": []})
+    findings = cli_findings(reference, ["search", "report"])
     ids = {finding.id for finding in findings}
     assert ids == {
         "GEN-CLI-MISSING-report",
@@ -152,8 +152,8 @@ def test_cli_findings_reports_every_kind_of_drift():
 
 
 def test_cli_findings_are_clean_when_the_page_matches():
-    reference = "---\ndescription: 2 commands\n---\n### one\n### two\n"
-    assert cli_findings(reference, {"one": [], "two": []}) == []
+    reference = "---\ndescription: 2 commands\n---\n## Commands\n### one\n### two\n"
+    assert cli_findings(reference, ["one", "two"]) == []
 
 
 def test_schema_findings_compare_the_generated_text(tmp_path):
@@ -282,12 +282,6 @@ def test_main_returns_zero_on_a_clean_run(feature, tmp_path):
     assert "**Verdict**: converged" in (feature / "convergence.md").read_text(
         encoding="utf-8"
     )
-
-
-def test_cli_surface_reads_the_typer_app():
-    surface = cli_surface()
-    assert "search" in surface
-    assert "--database" in surface["search"]
 
 
 def test_spec_requirements_keeps_the_first_text_of_an_id(feature):
