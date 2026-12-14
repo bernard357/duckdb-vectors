@@ -17,7 +17,7 @@ help:
 	@echo "$$ make ping-lambda    - End-to-end ping: deploy and invoke on AWS Lambda"
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
 	@echo "$$ make ping-windows-ec2 - Check the Windows MSI on an offline EC2 instance"
-	@echo "$$ make lint-documentation - Check the documentation structure, budgets and llms.txt"
+	@echo "$$ make lint-documentation - Check the documentation structure, budgets, surfaces and llms.txt"
 	@echo "$$ make converge   - Assess a feature's spec, code and docs, and write convergence.md"
 	@echo "$$ make assess-skos   - Propose the SKOS scheme of documentation/ (never overwrites)"
 	@echo "$$ make assess-topics - Propose the topics of documentation/ (never overwrites)"
@@ -131,9 +131,10 @@ lint-markdown:
 	markdownlint ${MARKDOWN_FILES}
 
 lint-documentation:
-	@echo "Checking the documentation structure and llms.txt..."
+	@echo "Checking the documentation structure, surfaces and llms.txt..."
 	uv run python scripts/docs_llms_txt.py --check
 	uv run python scripts/docs_structure_check.py
+	uv run python scripts/docs_surfaces_check.py
 
 converge:
 	@echo "Assessing the spec, the code and the documentation of the active feature..."

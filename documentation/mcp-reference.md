@@ -1,6 +1,6 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, count, schema, stat, vocabulary, report and index results."
-budget: 2800
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, files, report and index results."
+budget: 2900
 ---
 # MCP
 
@@ -16,9 +16,9 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes eight read-only tools, plus one to refresh the index when a
-folder is configured. They are backed by a `VectorStore` resolved from the usual
-configuration (`--manifest`, `--database` / `--embeddings` or the
+The server exposes nine read-only tools, plus `index` to refresh the index when
+a folder is configured. They are backed by a `VectorStore` resolved from the
+usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
@@ -30,6 +30,7 @@ configuration (`--manifest`, `--database` / `--embeddings` or the
 | `schema` | The attributes available as filters, with their type, coverage, origin and operators |
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
+| `files` | The indexed files with their chunk counts, filtered by a path prefix and capped |
 | `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
@@ -356,4 +357,5 @@ returns indexed files by path as `files` (each with `path` and
 
 - [Connect to your agent or editor](connect-guide): when to pick MCP, and when to call the library.
 - [CLI reference](cli-reference): the `mcp` verb and its options.
+- [Python API reference](python-api-reference): the same store and indexer from code.
 - [SQL reference](sql-reference): the `kb_*` views and the reference statements.

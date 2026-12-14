@@ -1,9 +1,9 @@
 ---
-description: "The VectorStore methods and index_folder, which fill and query a store in process."
+description: "The VectorStore methods and index_folder, with every other package export named and delegated or marked internal."
 ---
 # Python API
 
-The Python library exposes `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder. Both run in-process, with no server.
+The package exports 20 names. `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder, are described here; the chunker and embedder registries are described in the [chunkers](chunkers-reference) and [embedders](embedders-reference) references. Both run in-process, with no server.
 
 ## The VectorStore methods
 
@@ -89,7 +89,35 @@ Metadata is stored as JSON, so frontmatter values are normalized on the way in. 
 hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 ```
 
+## The package exports
+
+`__all__` names every public export. This page describes `VectorStore` and `index_folder`; the table says where each other name is documented, or that it is internal.
+
+| Export | Documented in |
+| --- | --- |
+| `Chunk` | [Chunkers reference](chunkers-reference) |
+| `Chunker` | [Chunkers reference](chunkers-reference) |
+| `CompositeChunker` | [Chunkers reference](chunkers-reference) |
+| `DatabaseLockedError` | [Configuration reference](configuration-reference), under the lock timeout |
+| `Embedder` | [Embedders reference](embedders-reference) |
+| `IndexReport` | this page, returned by `index_folder` |
+| `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
+| `PdfChunker` | [Chunkers reference](chunkers-reference) |
+| `SearchResult` | this page, a hit of `query` |
+| `Settings` | [Configuration reference](configuration-reference) |
+| `TextChunker` | [Chunkers reference](chunkers-reference) |
+| `VectorStore` | this page |
+| `build_server` | [MCP reference](mcp-reference) |
+| `compute_etag` | internal |
+| `format_context` | [MCP reference](mcp-reference), the `context` format of `search` |
+| `index_folder` | this page |
+| `register_chunker` | [Chunkers reference](chunkers-reference) |
+| `register_embedder` | [Embedders reference](embedders-reference) |
+| `resolve_chunker` | [Chunkers reference](chunkers-reference) |
+| `resolve_embedder` | [Embedders reference](embedders-reference) |
+
 ## See also
 
 - [CLI reference](cli-reference): the same operations from the shell.
+- [MCP reference](mcp-reference): the same store and indexer behind agent tools.
 - [Ranking SQL reference](ranking-sql-reference): scope and decay with your own `SELECT`.

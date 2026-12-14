@@ -1,9 +1,9 @@
 ---
-description: "The duckdb-vectors command: its global options, its 20 commands in workflow order, their options and exit codes."
+description: "The duckdb-vectors command: its global options, its 32 commands in workflow order, their options and exit codes."
 budget: 3100
 ---
 # CLI
-The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of commands, each doing one thing. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
+The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 32 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
 
 The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, on Debian and Fedora (no `dv` binary or package) and in the Windows package indexes (no `dv` package) with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only by the program name in the usage line. Keep `duckdb-vectors` in scripts, MCP configurations and the Dockerfile.
 ## Overview
@@ -57,7 +57,9 @@ Deprecated: `duckdb-vectors init-skos [FOLDER]` runs `assess-skos --template` an
 - the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
-`--sources` also lists the indexed sources. `report` stays one release as a hidden, deprecated alias.
+`--sources` also lists the indexed sources.
+### report
+Deprecated: `duckdb-vectors report` prints the database path, backend, dimensions, chunk count, prefix and suffix fields and indexed sources. Use `status`, which adds the pages, the questions and the next command; `report` is hidden from `--help` and is removed in a later release.
 ### doctor
 `duckdb-vectors doctor` checks the installation and the knowledge base, and prints a `check`, `status` (`ok`, `warn` or `fail`), `detail` and `fix` table. It probes the Python (3.12+) and DuckDB versions, the `fts` and `markdown` extensions, the embedder and its offline model files, the database file, schema, dimensions and lock, the manifest and its paths, the work folder, the last index job, the missing or stale annotations, and the `duckdb-vectors` command on `PATH` used by `duckdb-vectors mcp`. `check` is a stable identifier for agents; `--output json` or `yaml` returns `{check, status, detail, fix}` objects, with the exact next command or `null` as `fix`. It exits 1 on a failing check, and it is read-only: it never creates the database, loads a model or changes the knowledge base.
 ### index
@@ -109,7 +111,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### move-tags-to-frontmatter
 `duckdb-vectors move-tags-to-frontmatter` moves the same keys back from the sidematter file of each page into its front matter, with the same options and exit codes.
 ### generate-questions
-`duckdb-vectors generate-questions` writes test questions with reference answers, from single passages (`--local N`) from near-identical passages of different pages (`--contextual N`), and from a passage and the footnote that it calls (`--footnote N`). Other options: `--min-words` (shortest passage, default 60), `--per-chunk`, `--seed`, `--embeddings` (the model that mines near-identical passages). It needs `annotation.model`.
+`duckdb-vectors generate-questions` writes test questions with reference answers, from single passages (`--local N`) from near-identical passages of different pages (`--contextual N`), and from a passage and the footnote that it calls (`--footnote N`). Other options: `--min-words` (shortest passage, default 60), `--per-chunk`, `--seed`, `--embeddings` (the model that mines near-identical passages), `--file FILE` (append them to the questions file, skipping a question already there). It needs `annotation.model`.
 ### import-questions
 `duckdb-vectors import-questions FILE` adds real questions, one per line. With `--from WORK` instead of a file, it copies into an empty work folder the questions, the frozen split and the cached judge answers of another work folder, to judge them again for another chunking.
 ### split-questions
@@ -140,8 +142,6 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors compare-results BASE OTHER` compares two result files of `evaluate-retrieval`, such as two scenarios or two chunkings, on the questions they share, per mode, k and stratum, with a paired bootstrap interval. Option: `--k`.
 ### evaluate-campaign
 `duckdb-vectors evaluate-campaign --scenarios DIR` scores every scenario manifest of `DIR` against one baseline, on `--reference-set FILE` (also `--file`) or `.questions-and-answers.yaml` of the pages. The baseline, `--baseline FILE` or the manifest in use, sets `pages`, `work`, `embeddings`, `chunking` and `annotation`; a scenario that changes one of them is refused before anything runs. The baseline is indexed once, each scenario is judged on hybrid search when it sets `bm25` and on vector search otherwise, at `--k` (10 by default), with one Holm correction across the scenarios. It writes one result file per scenario and `campaign.json`, with digests, git state, p-values and gains. Options: `--split`, `--grades`, `--index-dir`, `--results DIR`, `--time-embedding`.
-### generate-questions
-`duckdb-vectors generate-questions --local N|--contextual N|--footnote N` mines questions from the pages into the work folder. With `--file FILE`, the new questions are also appended to the questions file with their quotes, skipping a question already there.
 ### review-questions
 `duckdb-vectors review-questions --file FILE` fills what is missing in the questions file: a stale hash (matched on the question and quotes) recreates the evidence, a missing hash is computed without touching it, and missing quotes, agent grades, ids and splits are added. Existing values are never changed. Options: `--dev-share`, `--seed`, `--stale`, `--model`.
 ### hash-questions
@@ -167,9 +167,10 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `make kb-validation STEP=audit` | `audit-judge` |
 | `make kb-validation STEP=kappa` | `score-audit` |
 | `make kb-evaluate` | `evaluate-retrieval` |
-| `duckdb-vectors init-skos` | `assess-skos` |
+| `duckdb-vectors init-skos` | `assess-skos --template` |
 
 ## See also
 - [Manifest reference](manifest-reference): the keys that the commands read.
 - [Configuration reference](configuration-reference): the `DUCKDB_VECTORS_*` variables and the precedence.
+- [MCP reference](mcp-reference): the same operations as agent tools.
 - [Python API reference](python-api-reference): the same operations from code.
