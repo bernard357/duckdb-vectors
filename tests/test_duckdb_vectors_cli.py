@@ -2,6 +2,7 @@
 
 import importlib.metadata
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,24 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     hits = json.loads(searched.output)
     # search emits full SearchResult dumps: the chunk is nested under "chunk".
     assert hits and hits[0]["chunk"]["source"] == "intro.md"
+    assert hits[0]["fragment"] == "intro#1"
+
+    fetched = runner.invoke(
+        app, ["get", "intro#1", "--db", db, "--backend", "hashing"]
+    )
+    assert fetched.exit_code == 0, fetched.output
+    payload = json.loads(fetched.output)
+    assert payload["fragment"] == "intro#1"
+    assert payload["chunk_id"] == hits[0]["chunk"]["chunk_id"]
+
+    missing = runner.invoke(
+        app, ["get", "intro#99", "--db", db, "--backend", "hashing"]
+    )
+    assert missing.exit_code == 2
+    unknown = runner.invoke(
+        app, ["get", "introo#1", "--db", db, "--backend", "hashing"]
+    )
+    assert unknown.exit_code == 2
 
 
 def test_output_yaml(tmp_path):
@@ -81,6 +100,18 @@ def test_version_flag_fallback_when_metadata_missing(monkeypatch):
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0, result.output
     assert "0.0.0+unknown" in result.output
+
+
+def test_the_dv_alias_prints_the_same_version_as_the_long_name():
+    short = subprocess.run(
+        ["dv", "--version"], capture_output=True, text=True, check=False
+    )
+    long = subprocess.run(
+        ["duckdb-vectors", "--version"], capture_output=True, text=True, check=False
+    )
+    assert long.returncode == 0, long.stderr
+    assert short.returncode == 0, short.stderr
+    assert short.stdout == long.stdout
 
 
 def test_search_defaults_to_twenty_results_and_top_k_overrides(tmp_path):

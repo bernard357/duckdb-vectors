@@ -80,10 +80,12 @@ dev = [
     "pytest-bdd>=9.0.1",
     "pytest-agent-bdd>=261205",
     "rdflib>=7",
+    "hypothesis>=6.173.3",
 ]
 
 [project.scripts]
 duckdb-vectors = "duckdb_vectors.cli:main"
+dv = "duckdb_vectors.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/bernard357/duckdb-vectors"

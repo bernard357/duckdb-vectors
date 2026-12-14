@@ -37,6 +37,8 @@ $ duckdb-vectors search "my question"    # hybrid search
 $ duckdb-vectors mcp                     # serve retrieval as an MCP stdio server
 ```
 
+`dv` is a short alias for the same command: `dv search "my question"` does what `duckdb-vectors search "my question"` does.
+
 ```python
 from duckdb_vectors import VectorStore
 

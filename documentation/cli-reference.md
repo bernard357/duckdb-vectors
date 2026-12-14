@@ -1,9 +1,11 @@
 ---
 description: "The duckdb-vectors command: its global options, its 19 commands in workflow order, their options and exit codes."
-budget: 2600
+budget: 2700
 ---
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of commands, each doing one thing. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
+
+The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, on Debian and Fedora (no `dv` binary or package) and in the Windows package indexes (no `dv` package) with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only by the program name in the usage line. Keep `duckdb-vectors` in scripts, MCP configurations and the Dockerfile.
 ## Overview
 The commands read the optional [manifest](manifest-reference) `.duckdb-vectors.yaml` of the knowledge base, and honor the precedence flag > `DUCKDB_VECTORS_*` variable > manifest > default. Without a manifest, they behave as if every key had its default:
 
