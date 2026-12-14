@@ -353,6 +353,7 @@ def candidate_pages(
 def vocabulary_findings(
     requirements: dict[str, str],
     candidates: dict[str, list[SearchResult]],
+    documentation: Path | None = None,
 ) -> list[Finding]:
     """Report each requirement that no top candidate page mentions."""
     findings: list[Finding] = []
@@ -361,7 +362,7 @@ def vocabulary_findings(
         if not terms:
             continue
         results = candidates.get(fr, [])
-        corpus = " ".join(result.chunk.text.lower() for result in results)
+        corpus = " ".join(page_texts(results, documentation)).lower()
         if any(term in corpus for term in terms):
             continue
         evidence = (
@@ -383,6 +384,20 @@ def vocabulary_findings(
             )
         )
     return findings
+
+
+def page_texts(results: list[SearchResult], documentation: Path | None) -> list[str]:
+    """Return each page a result names, falling back to the chunk text."""
+    texts: list[str] = []
+    for source in unique([result.chunk.source for result in results]):
+        path = documentation / source if documentation is not None else None
+        if path is not None and path.is_file():
+            texts.append(path.read_text(encoding="utf-8"))
+        else:
+            texts.extend(
+                result.chunk.text for result in results if result.chunk.source == source
+            )
+    return texts
 
 
 def cli_surface() -> dict[str, list[str]]:
@@ -541,8 +556,18 @@ def cli_options() -> set[str]:
 
 
 def invocations(text: str) -> list[str]:
-    """Return the CLI invocations a page shows, inline code or whole line."""
-    shown = BACKTICK.findall(text) + text.splitlines()
+    """Return the CLI invocations a page shows as inline code or shell lines.
+
+    Prose is not a command: the text after a bare ``duckdb-vectors`` mention,
+    such as "on demand", is only read inside a fence or on a ``$`` line.
+    """
+    shown = BACKTICK.findall(text)
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        elif in_fence or line.lstrip().startswith("$ "):
+            shown.append(line)
     found = [match.group(1) for item in shown if (match := CLI_INVOCATION.match(item))]
     return [re.split(r"\s(?:&&|\|\||\||;)\s", item)[0] for item in found]
 
@@ -684,7 +709,7 @@ def semantic_findings(
     )
     findings: list[Finding] = []
     if "vocabulary" in chosen:
-        findings += vocabulary_findings(requirements, candidates)
+        findings += vocabulary_findings(requirements, candidates, documentation)
     if "contradiction" in chosen:
         findings += contradiction_findings(candidates, documentation=documentation)
     return findings

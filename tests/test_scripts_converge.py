@@ -11,6 +11,7 @@ from scripts.converge import (
     cli_findings,
     cli_surface,
     coverage_findings,
+    invocations,
     is_scoped,
     key_terms,
     llms_findings,
@@ -322,6 +323,30 @@ def test_vocabulary_findings_report_only_unmentioned_requirements():
     findings = vocabulary_findings(requirements, candidates)
     assert [finding.id for finding in findings] == ["VOC-FR-001"]
     assert "closest: documentation/page.md" in findings[0].evidence
+
+
+def test_vocabulary_findings_reads_the_whole_page(tmp_path):
+    documentation = tmp_path / "documentation"
+    documentation.mkdir()
+    (documentation / "page.md").write_text(
+        "# Page\n\nThe VectorStore is documented here.\n", encoding="utf-8"
+    )
+    requirements = {"FR-001": "The `VectorStore` keeps chunks"}
+    candidates = {"FR-001": [_result("a chunk without the term")]}
+    assert vocabulary_findings(requirements, candidates)
+    assert vocabulary_findings(requirements, candidates, documentation) == []
+
+
+def test_invocations_skip_prose_but_read_fenced_commands():
+    text = (
+        "duckdb-vectors on demand\n"
+        "Run `duckdb-vectors search --database x`.\n"
+        "\n"
+        "```shell\n"
+        "$ duckdb-vectors gone --help\n"
+        "```\n"
+    )
+    assert invocations(text) == ["search --database x", "gone --help"]
 
 
 def test_candidate_pages_indexes_the_documentation(tmp_path):
