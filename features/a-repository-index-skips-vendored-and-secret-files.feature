@@ -16,7 +16,7 @@ Feature: A repository index skips vendored and secret files
     Then the indexed sources do not include "credentials.txt"
     And the skip counts report 1 "secret" file
 
-  @FR-009
+  @FR-009 @FR-010
   Scenario: An oversized file and a binary file are skipped
     Given a repository folder with an oversized file and a binary file
     When the repository is indexed
