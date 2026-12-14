@@ -32,6 +32,11 @@ class HashingEmbedder:
         """Vector dimensionality."""
         return self._dimensions
 
+    @property
+    def known_dimensions(self) -> int | None:
+        """Vector dimensionality, always known without a model."""
+        return self._dimensions
+
     def _embed_one(self, text: str) -> list[float]:
         vector = [0.0] * self._dimensions
         for token in text.lower().split():

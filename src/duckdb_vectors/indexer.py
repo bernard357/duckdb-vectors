@@ -21,7 +21,7 @@ import threading
 import uuid
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
@@ -80,6 +80,17 @@ _ACTIVE_RUNS: set[str] = set()
 _ACTIVE_LOCK = threading.Lock()
 
 
+class StateReader(Protocol):
+    """What reading the index job needs of a store: one state lookup.
+
+    :class:`~duckdb_vectors.store.VectorStore` satisfies it, and so does a
+    read-only connection wrapper, such as the one ``duckdb-vectors doctor``
+    uses.
+    """
+
+    def read_state(self, key: str) -> str | None: ...
+
+
 class IndexJob(BaseModel):
     """The persisted state of the last indexing job of a database.
 
@@ -111,7 +122,7 @@ def _now() -> str:
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
 
-def read_index_job(store: VectorStore) -> IndexJob | None:
+def read_index_job(store: "StateReader") -> IndexJob | None:
     """The persisted job record, or ``None`` when the database has none.
 
     A record that does not parse comes back as an ``interrupted`` job carrying

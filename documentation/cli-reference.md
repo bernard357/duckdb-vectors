@@ -32,7 +32,7 @@ Most commands also take `--database` (the DuckDB file), `--embeddings` (the mode
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. |
-| 1 | `annotate --check` found stale pages, `sql --check` found a finding, `move-tags-to-*` found a collision, or an offline model is missing. |
+| 1 | `annotate --check` found stale pages, `sql --check` found a finding, `move-tags-to-*` found a collision, `doctor` found a failing check, or an offline model is missing. |
 | 2 | Invalid usage, manifest or settings, or a missing SDK; the message names the key, the file or the extra to install. |
 | 3 | Batch jobs are pending: run the same command again later. |
 
@@ -58,6 +58,8 @@ Deprecated: `duckdb-vectors init-skos [FOLDER]` runs `assess-skos --template` an
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
 `--sources` also lists the indexed sources. `report` stays one release as a hidden, deprecated alias.
+### doctor
+`duckdb-vectors doctor` checks the installation and the knowledge base, and prints a `check`, `status` (`ok`, `warn` or `fail`), `detail` and `fix` table. It probes the Python (3.12+) and DuckDB versions, the `fts` and `markdown` extensions, the embedder and its offline model files, the database file, schema, dimensions and lock, the manifest and its paths, the work folder, the last index job, the missing or stale annotations, and the `duckdb-vectors` command on `PATH` used by `duckdb-vectors mcp`. `check` is a stable identifier for agents; `--output json` or `yaml` returns `{check, status, detail, fix}` objects, with the exact next command or `null` as `fix`. It exits 1 on a failing check, and it is read-only: it never creates the database, loads a model or changes the knowledge base.
 ### index
 `duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them.
 

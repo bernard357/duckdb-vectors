@@ -86,6 +86,11 @@ class BedrockEmbedder:
             self._dimensions = len(probe[0])
         return self._dimensions
 
+    @property
+    def known_dimensions(self) -> int | None:
+        """Vector dimensionality when the model is in the known table."""
+        return self._dimensions
+
     def _embed_one(self, text: str, client) -> list[float]:
         response = client.invoke_model(
             modelId=self._model_id,

@@ -83,6 +83,16 @@ class Embedder(Protocol):
         """Dimensionality of the vectors this backend produces."""
         ...
 
+    @property
+    def known_dimensions(self) -> int | None:
+        """The dimensions when they are known without loading the model.
+
+        A diagnostic, such as ``duckdb-vectors doctor``, reads this instead of
+        ``dimensions`` so that it never probes, downloads or loads a model;
+        ``None`` means it cannot tell without doing so.
+        """
+        ...
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Embed a batch of texts, preserving input order."""
         ...

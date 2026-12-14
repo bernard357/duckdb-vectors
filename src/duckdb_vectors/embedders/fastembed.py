@@ -121,6 +121,11 @@ class FastembedEmbedder:
             self._dimensions = len(probe[0])
         return self._dimensions
 
+    @property
+    def known_dimensions(self) -> int | None:
+        """Vector dimensionality when the model is in the known table."""
+        return self._dimensions
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Embed a batch of passages, preserving order."""
         return self._embed([self._document.format(text) for text in texts])

@@ -436,6 +436,11 @@ class HuggingFaceEmbedder:
             self._dimensions = len(probe[0])
         return self._dimensions
 
+    @property
+    def known_dimensions(self) -> int | None:
+        """Vector dimensionality when the export declares it."""
+        return self._dimensions
+
     @staticmethod
     def _numpy_dtype(onnx_type: str):
         """Map an ONNX tensor type string to a numpy dtype (default float32)."""
