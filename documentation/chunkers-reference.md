@@ -103,7 +103,13 @@ chunker = resolve_chunker("text:target_words=200,overlap_words=20")
 | `target_words` | 300 | Soft upper bound of a chunk, in words. |
 | `overlap_words` | 0 | Words shared by two consecutive windows of a long block. |
 
-The chunker claims two MIME types only. HTML waits for a parser, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them), so a `.html` or `.json` file is still not indexed by the composite default.
+The chunker claims `text/plain` and `text/csv`, plus the suffixes and filenames of the `indexing` section of the manifest: by default the code and configuration list of the [manifest reference](manifest-reference), MATLAB `.m` included, and the classic extensionless names `Dockerfile`, `Makefile`, `LICENSE` and `.gitignore`. HTML waits for a parser, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them); add `.json` to `indexing.text_extensions` to index it.
+
+## Code ingestion
+
+Code files have no dedicated chunker: they are read as text. The `text` chunker claims the suffixes of `indexing.text_extensions`, so a `.py`, `.ts`, `.rs` or `.m` file is cut on blank lines and into word windows, without language awareness, and a function can span two chunks. `index_folder` also skips what the walk rules exclude: the paths of the repository's `.gitignore`, the shipped ignore list (vendored trees, lockfiles, minified bundles), secrets, files over `indexing.max_file_bytes` and binaries. The [manifest reference](manifest-reference) lists the keys.
+
+A tree-sitter AST chunker was spiked in #139 and deferred. On a nine-language corpus (Python, Go, Java, TypeScript, Ruby, Rust, Kotlin, Swift, MATLAB) it kept 79% of symbols whole in one chunk against 67% for text windows, and cut 55 chunks instead of 62, but it showed no retrieval gain (`pass@10` 0.89 for both with the fixture embedder), so the pre-declared bar of a five-point gain was not met. The spike is `scripts/spike_code_chunking.py` over the corpus in `fixtures/code/`; rerun it with a real embedding model and a larger corpus before reconsidering the dependency.
 
 ## PDF ingestion
 

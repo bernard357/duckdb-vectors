@@ -351,12 +351,14 @@ class _IndexingJob:
                 settings=self._settings, embedder=self._shared.for_query()
             )
             try:
+                manifest = self._settings.manifest
                 report = index_folder(
                     store,
                     folder,
                     chunker=self._chunker,
                     recursive=recursive,
                     exclude=self._exclude,
+                    rules=manifest.indexing.rules() if manifest is not None else None,
                     progress=self._progress,
                 )
             finally:
@@ -403,7 +405,7 @@ def build_server(
     settings: Settings | None = None,
     embedder: Embedder | None = None,
     index_folder: str | None = None,
-    recursive: bool = False,
+    recursive: bool | None = None,
     foreground: bool = False,
     pages: str | None = None,
     chunker: Chunker | None = None,
@@ -443,6 +445,9 @@ def build_server(
     last indexing job.
     """
     resolved = settings or Settings()
+    if recursive is None:
+        manifest = resolved.manifest
+        recursive = manifest.recursive if manifest is not None else False
     shared = _SharedEmbedder(embedder or _resolve(resolved))
     job = _IndexingJob(resolved, shared, chunker=chunker, exclude=exclude)
     folder = index_folder if index_folder is not None else pages
@@ -484,7 +489,10 @@ def build_server(
                 filter may return fewer; this is a cap, not a quota.
             filters: Optional attribute constraints, AND-combined. Call
                 ``schema`` and ``stat`` for valid attribute paths and values.
-                Every returned chunk satisfies every constraint.
+                Every returned chunk satisfies every constraint. The reserved
+                ``document.path`` and ``document.title`` keys are always
+                present, so ``{"document.path": {"prefix": "src/"}}`` scopes a
+                search to one part of a repository.
             format: ``"json"`` (the default) returns one JSON object per hit.
                 ``"context"`` returns one numbered text block, ready to paste
                 into a prompt, with each passage's id, file, title, text and a
@@ -1098,6 +1106,46 @@ def build_server(
         }
 
     @server.tool()
+    def files(
+        prefix: str = "",
+        limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = _MAX_FIND,
+    ) -> dict:
+        """List the files of the index with their chunk counts.
+
+        Use it to see what was indexed, and where, before narrowing a search:
+        one entry per indexed file, sorted by path.
+
+        Args:
+            prefix: Keep only the paths that start with this text, such as
+                ``src/`` or ``documentation/chunkers``. Empty keeps every path.
+            limit: The maximum number of files to return, 100 at most.
+
+        Returns an object with ``files`` (each entry has ``path`` and
+        ``chunks``), ``returned`` and ``has_more``.
+        """
+        con = _locked()
+        try:
+            where = " WHERE source <> ''"
+            params: list = []
+            if prefix:
+                where += " AND source LIKE ?"
+                params.append(f"{prefix}%")
+            rows = con.execute(
+                "SELECT source, count(*) FROM chunks"
+                + where
+                + " GROUP BY source ORDER BY source LIMIT ?",
+                [*params, limit + 1],
+            ).fetchall()
+        finally:
+            con.close()
+        kept = rows[:limit]
+        return {
+            "files": [{"path": source, "chunks": count} for source, count in kept],
+            "returned": len(kept),
+            "has_more": len(rows) > limit,
+        }
+
+    @server.tool()
     def vocabulary(
         root: str | None = None,
         depth: Annotated[int, Field(ge=1, le=3)] = 1,
@@ -1212,7 +1260,7 @@ def build_server(
 def run_stdio(
     settings: Settings | None = None,
     index_folder: str | None = None,
-    recursive: bool = False,
+    recursive: bool | None = None,
     manifest: Manifest | str | os.PathLike[str] | None = None,
     foreground: bool = False,
     pages: str | None = None,
@@ -1285,7 +1333,7 @@ def run_http(
     host: str = "127.0.0.1",
     port: int = 8000,
     index_folder: str | None = None,
-    recursive: bool = False,
+    recursive: bool | None = None,
     manifest: Manifest | str | os.PathLike[str] | None = None,
     foreground: bool = False,
     pages: str | None = None,

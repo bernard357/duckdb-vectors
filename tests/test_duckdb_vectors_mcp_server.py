@@ -513,6 +513,7 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         "find",
         "get",
         "count",
+        "files",
         "vocabulary",
     }
     assert names(build_server(settings)) == expected
@@ -520,6 +521,62 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
     paged = build_server(settings, pages=str(docs))
     assert names(paged) == expected | {"index"}
     assert _report(paged)["indexing"]["state"] == "idle"
+
+
+def test_files_lists_indexed_paths_with_chunk_counts(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# A\n\nFirst passage.\n", encoding="utf-8")
+    (docs / "b.md").write_text("# B\n\nSecond passage.\n", encoding="utf-8")
+    settings = Settings(db_path=str(tmp_path / "files.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), foreground=True)
+    result = asyncio.run(server.call_tool("files", {}))
+    payload = json.loads(result.content[0].text)
+    assert payload["files"] == [
+        {"path": "a.md", "chunks": 1},
+        {"path": "b.md", "chunks": 1},
+    ]
+    assert payload["returned"] == 2
+    assert payload["has_more"] is False
+
+
+def test_search_filters_on_document_path(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "alpha.md").write_text(
+        "# Alpha\n\nThe quick brown fox.\n", encoding="utf-8"
+    )
+    (docs / "beta.md").write_text("# Beta\n\nThe quick brown fox.\n", encoding="utf-8")
+    settings = Settings(db_path=str(tmp_path / "paths.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), foreground=True)
+    result = asyncio.run(
+        server.call_tool(
+            "search",
+            {
+                "query": "quick brown fox",
+                "filters": {"document.path": {"prefix": "alpha"}},
+            },
+        )
+    )
+    hits = result.structured_content["result"]
+    assert hits
+    assert {hit["source"] for hit in hits} == {"alpha.md"}
+
+
+def test_the_index_tool_honors_the_manifest_recursive_default(tmp_path):
+    from duckdb_vectors.manifest import Manifest
+
+    docs = _three_docs(tmp_path)
+    chunker = _SpyChunker()
+    settings = Settings(
+        db_path=str(tmp_path / "manifest.duckdb"),
+        backend="hashing",
+        manifest=Manifest(recursive=True),
+    )
+    server = build_server(settings, pages=str(docs), chunker=chunker)
+    asyncio.run(server.call_tool("index", {}))
+    _wait_for(server, lambda item: item["state"] != "running")
+    assert chunker.walked[-1] == (str(docs), True)
 
 
 def test_report_shows_the_persisted_job_after_a_restart(tmp_path):

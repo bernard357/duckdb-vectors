@@ -67,6 +67,10 @@
       "description": "Count chunks matching filters, optionally grouped by one attribute."
     },
     {
+      "name": "files",
+      "description": "List the indexed files with their chunk counts, optionally filtered by path prefix."
+    },
+    {
       "name": "vocabulary",
       "description": "List the SKOS subjects of the corpus with counts, hierarchy and validation."
     },

@@ -125,7 +125,7 @@ batches already written stay in the index, and a later call resumes cheaply
 through etag reuse.
 
 The tool is registered only when a folder is configured: `--index FOLDER`, or
-a manifest that names its `pages`. A search-only server keeps its five read-only tools.
+a manifest that names its `pages`. A search-only server keeps its read-only tools.
 With a manifest alone, the server does not index at start-up; it waits for a
 call of `index`. Sub-folders are indexed with `--recursive`, else when the
 manifest says `recursive`.
@@ -262,6 +262,10 @@ corrective error.
 {"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
 ```
 
+The reserved `document.path` and `document.title` attributes are present:
+`{"document.path": {"prefix": "src/"}}` scopes a search to a repository
+subtree.
+
 ## The shape of a `schema` result
 
 `schema` takes an optional `prefix` and `limit` (default 100, maximum 500). It
@@ -336,6 +340,13 @@ returns `concepts` with `iri`, `pref_label`, `level`, `broader`, `narrower` and
 a chunk count, plus `roots`, `validation` findings, `source` identity,
 `returned` and `truncated`, all as JSON. With no configured scheme it returns
 `available: false` and leaves the other tools working.
+
+## The shape of a `files` result
+
+`files` takes an optional `prefix` and `limit` (default and maximum 100). It
+returns indexed files by path as `files` (each with `path` and
+`chunks`), `returned` and `has_more`. Use it to scope a search by
+`document.path`.
 
 ## The shape of an `index` result
 

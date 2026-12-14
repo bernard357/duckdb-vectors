@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from duckdb_vectors.chunkers.text import TextChunker
+from duckdb_vectors.indexing import WalkRules
 
 FIXTURE = (
     Path(__file__).resolve().parent.parent / "fixtures" / "text" / "travel-policy.txt"
@@ -101,3 +102,19 @@ def test_text_chunker_is_exported_from_the_package():
     from duckdb_vectors import TextChunker as Exported
 
     assert Exported is TextChunker
+
+
+def test_handles_the_configured_extensions_and_filenames(tmp_path):
+    chunker = TextChunker()
+    assert chunker.handles(tmp_path / "analysis.m")
+    assert chunker.handles(tmp_path / "main.py")
+    assert chunker.handles(tmp_path / "Dockerfile")
+    assert chunker.handles(tmp_path / "notes.txt")
+    assert not chunker.handles(tmp_path / "records.json")
+
+
+def test_configure_replaces_the_text_extensions(tmp_path):
+    chunker = TextChunker()
+    chunker.configure(WalkRules(text_extensions=frozenset({".json"})))
+    assert chunker.handles(tmp_path / "records.json")
+    assert not chunker.handles(tmp_path / "analysis.m")

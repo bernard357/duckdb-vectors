@@ -32,6 +32,10 @@ chunking:
   max_depth: 3                  # deepest heading that opens a section
   drop_repeated_lines: true     # drop running headers and footers of PDF pages
   overlap_words: 0              # words shared by consecutive windows; 0 is disjoint
+indexing:                       # which repository files a walk reads
+  text_extensions: [.py, .m]    # replaces the shipped list; MATLAB .m is in it
+  # ignore, include and secrets default to the shipped patterns
+  max_file_bytes: 524288        # 512 KiB, checked before the file is read
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
   bedrock_region: ${AWS_REGION:-eu-central-1}
@@ -83,6 +87,11 @@ batch:
 | `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
 | `chunking.drop_repeated_lines` | boolean | `true` | `DUCKDB_VECTORS_DROP_REPEATED_LINES` | `--drop-repeated-lines/--keep-repeated-lines` |
 | `chunking.overlap_words` | integer from 0 to 299 | `0` | none | none |
+| `indexing.text_extensions` | list of suffixes | the shipped list, MATLAB `.m` included | none | none |
+| `indexing.ignore` | list of gitignore-style patterns | the shipped list | none | none |
+| `indexing.include` | list of gitignore-style patterns | none | none | none |
+| `indexing.secrets` | list of gitignore-style patterns | the shipped list | none | none |
+| `indexing.max_file_bytes` | integer, at least 1 | `524288` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |
@@ -98,6 +107,7 @@ batch:
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
 `chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped. `chunking.overlap_words` applies to the Markdown, PDF and text pages: it is the words shared by two consecutive windows of a long body, and `0`, the default, makes them disjoint, which the [chunkers reference](chunkers-reference#reassembling-chunks) explains with the reassembly matrix.
+`indexing` decides which files a repository walk reads. `text_extensions` are the suffixes the text chunker claims, on top of `text/plain` and `text/csv`: the shipped list covers code and configuration, MATLAB `.m` included, and leaves `.json` out. `ignore`, `include` and `secrets` are gitignore-style patterns: the repository's `.gitignore` files always apply first and silently, then secrets (which no include overrides), then `include` (which re-includes a path skipped by `ignore`), then `ignore`. `max_file_bytes` caps one file, checked before it is read, and a file whose first bytes hold a NUL byte is skipped as binary. `index` reports the skipped files per reason under `skipped`.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.
 `prompts` holds one key per prompt that a knowledge base tunes; a prompt left out runs its packaged version, and gets its next version with the package. `generate-section-context` writes the context of each Markdown section and each PDF page for `annotate`. `generate-local-questions`, `generate-contextual-questions` and `generate-footnote-questions` write the questions of `generate-questions --local`, `--contextual` and `--footnote`, and `judge-passage-relevance` grades the passages of `judge-passages`. A value is the text of the prompt when it holds a `{placeholder}`, otherwise the path of a file, relative to the manifest. The text is the user message, and must hold the placeholders of the packaged prompt, which the table of the [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) lists. `{document}` comes before the others: the page is sent once as a cached prefix, up to the end of the paragraph that holds it. A file that starts with a front matter and has `## System` and `## User` sections, like the packaged prompts, also sets the system message. A missing file, a missing or unknown placeholder, or an unknown key under `prompts` fails with the key path. `init` lists every key, commented out, set to the path of its reference file and followed by its label, such as `contextual-header.v1`: open the file to read the prompt, and copy it beside the manifest to tune it. The reference files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts), and ship with the package. The [model contexts workbook](model-context-workbook#how-do-i-tune-the-prompt) explains when and how.

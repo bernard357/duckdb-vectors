@@ -255,6 +255,7 @@ def index(
     if recursive is None:
         recursive = manifest.recursive if manifest else False
     skip = excluded(ctx, settings)
+    rules = manifest.indexing.rules() if manifest is not None else None
     scheme_of(ctx, settings.skos_scheme)
     with usage_errors():
         store = VectorStore(settings=settings)
@@ -262,12 +263,22 @@ def index(
         batched = _batched_embedder(ctx, store, settings, no_batch)
         if batched is None:
             report = index_folder(
-                store, pages, chunker=chunker, recursive=recursive, exclude=skip
+                store,
+                pages,
+                chunker=chunker,
+                recursive=recursive,
+                exclude=skip,
+                rules=rules,
             )
         else:
             report, code = batched(
                 lambda: index_folder(
-                    store, pages, chunker=chunker, recursive=recursive, exclude=skip
+                    store,
+                    pages,
+                    chunker=chunker,
+                    recursive=recursive,
+                    exclude=skip,
+                    rules=rules,
                 )
             )
             if report is None:

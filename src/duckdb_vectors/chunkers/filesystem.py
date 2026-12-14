@@ -29,7 +29,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from duckdb_vectors.chunkers.sidematter import orphans
+from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, orphans
+from duckdb_vectors.indexing import RepositoryWalk, SkipReason, WalkRules
 from duckdb_vectors.models import Chunk
 
 logger = logging.getLogger(__name__)
@@ -70,7 +71,18 @@ class FilesystemChunker:
     """
 
     _files_seen: int = 0
+    _skipped: dict[SkipReason, int] = {}
+    rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
+
+    def configure(self, rules: WalkRules) -> None:
+        """Adopt the walk rules of the run: text kinds, patterns and size cap."""
+        self.rules = rules
+
+    @property
+    def skipped(self) -> dict[str, int]:
+        """Files the last walk skipped, counted per reason."""
+        return {reason.value: count for reason, count in self._skipped.items() if count}
 
     def handles(self, path: Path) -> bool:
         """Return whether this chunker claims ``path`` by MIME type.
@@ -79,6 +91,9 @@ class FilesystemChunker:
         returns whether it is in the declared ``mimetypes`` set. A subclass may
         override this to refine matching when MIME detection is ambiguous.
         """
+        if path.name.endswith(SIDEMATTER_SUFFIX):
+            # Sidematter is metadata of its document, never a document.
+            return False
         if not self.mimetypes:
             return False
         guessed = mimetypes.guess_type(str(path))[0]
@@ -119,14 +134,43 @@ class FilesystemChunker:
         """
         return f"{source}:{chunk.position}"
 
+    def _textual(self, path: Path) -> bool:
+        """Whether ``path`` is read as text, and so subject to the content guards.
+
+        A format with a native chunker, such as PDF, is trusted with its size
+        and its bytes: the size cap and the NUL sniff exist for text files that
+        a repository walk picks up by suffix.
+        """
+        if self.rules.text(path):
+            return True
+        guessed = mimetypes.guess_type(str(path))[0] or ""
+        return guessed.startswith("text/")
+
     def files(self, folder: Path, recursive: bool = True) -> list[Path]:
-        """The files of ``folder`` that this chunker handles, in walk order."""
+        """The files of ``folder`` that this chunker handles, in walk order.
+
+        A handled file is kept only when the walk rules keep it: the
+        ``.gitignore`` files of the tree exclude first, silently, then the
+        secret, include and ignore patterns, then the size cap and the binary
+        sniff. The skips are counted per reason for :attr:`skipped`.
+        """
+        folder = Path(folder)
         pattern = "**/*" if recursive else "*"
-        return [
-            path
-            for path in sorted(Path(folder).glob(pattern))
-            if path.is_file() and self.handles(path)
-        ]
+        walk = RepositoryWalk(folder, self.rules)
+        skipped: dict[SkipReason, int] = {}
+        kept: list[Path] = []
+        for path in sorted(folder.glob(pattern)):
+            if not path.is_file() or not self.handles(path):
+                continue
+            reason = walk.reason(path)
+            if reason is None and self._textual(path):
+                reason = walk.content_reason(path)
+            if reason is None:
+                kept.append(path)
+            else:
+                skipped[reason] = skipped.get(reason, 0) + 1
+        self._skipped = skipped
+        return kept
 
     def chunk_folder(self, folder: Path, recursive: bool = True) -> Iterator[Chunk]:
         """Walk ``folder`` and yield chunks for every handled file.

@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
 
@@ -54,6 +55,14 @@ class TextChunker(FilesystemChunker):
             if separator and key in cls.options:
                 values[key] = int(value)
         return cls(**values)
+
+    def handles(self, path: Path) -> bool:
+        """Claim a configured text suffix or filename, else fall back to MIME."""
+        if path.name.endswith(SIDEMATTER_SUFFIX):
+            return False
+        if self.rules.text(path):
+            return True
+        return super().handles(path)
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Read a text file, replacing undecodable bytes instead of failing."""

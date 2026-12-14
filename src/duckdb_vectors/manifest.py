@@ -30,6 +30,13 @@ from pydantic import (
     model_validator,
 )
 
+from duckdb_vectors.indexing import (
+    DEFAULT_IGNORES,
+    DEFAULT_MAX_FILE_BYTES,
+    DEFAULT_SECRETS,
+    DEFAULT_TEXT_EXTENSIONS,
+    WalkRules,
+)
 from duckdb_vectors.tagging import parse_tag_fields
 
 MANIFEST_NAME = ".duckdb-vectors.yaml"
@@ -158,6 +165,50 @@ class ChunkingConfig(_Strict):
         ``drop_repeated_lines`` is left out: it is an option of PDF pages.
         """
         return {"max_depth": self.max_depth, "overlap_words": self.overlap_words}
+
+
+class IndexingConfig(_Strict):
+    """The ``indexing`` section: which repository files a walk indexes.
+
+    ``text_extensions`` adds to the MIME types the text chunker claims;
+    ``ignore``, ``include`` and ``secrets`` are gitignore-style patterns,
+    applied after the repository's own ``.gitignore`` in that precedence;
+    ``max_file_bytes`` caps the size of one file, which is never read beyond it.
+    """
+
+    text_extensions: list[str] = list(DEFAULT_TEXT_EXTENSIONS)
+    ignore: list[str] = list(DEFAULT_IGNORES)
+    include: list[str] = []
+    secrets: list[str] = list(DEFAULT_SECRETS)
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
+
+    @field_validator("text_extensions")
+    @classmethod
+    def _extensions(cls, value: list[str]) -> list[str]:
+        normalized = []
+        for item in value:
+            suffix = item.strip().lower()
+            if not suffix:
+                raise ValueError("an extension cannot be blank")
+            normalized.append(suffix if suffix.startswith(".") else f".{suffix}")
+        return normalized
+
+    @field_validator("max_file_bytes")
+    @classmethod
+    def _max_file_bytes(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("must be at least 1")
+        return value
+
+    def rules(self) -> WalkRules:
+        """The walk rules of this section."""
+        return WalkRules(
+            text_extensions=frozenset(self.text_extensions),
+            ignore=tuple(self.ignore),
+            include=tuple(self.include),
+            secrets=tuple(self.secrets),
+            max_file_bytes=self.max_file_bytes,
+        )
 
 
 class AnnotationConfig(_Strict):
@@ -303,6 +354,7 @@ class Manifest(_Strict):
     suffix: FieldsConfig = FieldsConfig()
     bm25: bool = False
     chunking: ChunkingConfig = ChunkingConfig()
+    indexing: IndexingConfig = IndexingConfig()
     annotation: AnnotationConfig = AnnotationConfig()
     skos: SkosConfig = SkosConfig()
     topics: TopicsConfig = TopicsConfig()

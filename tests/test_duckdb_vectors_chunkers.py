@@ -12,6 +12,7 @@ from duckdb_vectors.models import Chunk
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TREE = FIXTURES / "chunker_tree"
+REPOSITORY = Path(__file__).resolve().parent.parent / "fixtures" / "repository"
 
 SAMPLE = """# Title
 
@@ -691,3 +692,27 @@ def test_a_topics_collision_keeps_the_native_value(caplog):
 def test_a_page_without_topics_has_no_topics_key():
     chunk = MarkdownChunker().chunk("# Guide\n\nBody.\n", "doc.md")[0]
     assert "topics" not in chunk.metadata
+
+
+def test_repository_walk_keeps_sources_and_counts_skips():
+    chunker = resolve_chunker("composite")
+    kept = chunker.files(REPOSITORY)
+    names = sorted(path.relative_to(REPOSITORY).as_posix() for path in kept)
+    assert names == [
+        ".gitignore",
+        "Dockerfile",
+        "README.md",
+        "config/app.yaml",
+        "matlab/analysis.m",
+        "src/.gitignore",
+        "src/keep.py",
+        "src/main.py",
+        "src/util.rb",
+    ]
+    assert chunker.skipped == {
+        "binary": 1,
+        "gitignored": 3,
+        "ignored": 1,
+        "secret": 1,
+        "too_large": 1,
+    }

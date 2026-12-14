@@ -417,3 +417,37 @@ def test_the_prompts_section_has_one_field_per_key_of_the_registry():
     fields = PromptsConfig.model_fields.values()
     assert sorted(str(field.alias) for field in fields) == sorted(PROMPTS)
     assert all(field.description for field in fields)
+
+
+def test_indexing_has_its_documented_defaults():
+    from duckdb_vectors.manifest import Manifest
+
+    indexing = Manifest().indexing
+    assert indexing.max_file_bytes == 524288
+    assert ".m" in indexing.text_extensions
+    assert ".json" not in indexing.text_extensions
+    assert "vendor" in indexing.ignore
+    assert ".env" in indexing.secrets
+    assert indexing.include == []
+
+
+def test_indexing_overrides_normalize_extensions(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text(
+        "indexing:\n"
+        "  text_extensions: [JSON, .R]\n"
+        "  include: [docs/]\n"
+        "  max_file_bytes: 1024\n"
+    )
+    manifest = load_manifest(tmp_path, env={})
+    assert manifest.indexing.text_extensions == [".json", ".r"]
+    assert manifest.indexing.include == ["docs/"]
+    assert manifest.indexing.max_file_bytes == 1024
+    assert manifest.origin("indexing.max_file_bytes") == "manifest"
+    rules = manifest.indexing.rules()
+    assert rules.text_extensions == frozenset({".json", ".r"})
+
+
+def test_indexing_rejects_a_zero_size_cap(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text("indexing:\n  max_file_bytes: 0\n")
+    with pytest.raises(ManifestError, match="indexing.max_file_bytes"):
+        load_manifest(tmp_path, env={})

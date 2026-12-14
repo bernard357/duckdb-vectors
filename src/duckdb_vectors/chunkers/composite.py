@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
 
@@ -59,6 +60,12 @@ class CompositeChunker(FilesystemChunker):
         if self._active is None:  # pragma: no cover - never on the walk's path
             raise RuntimeError("_chunk_id called with no active sub-chunker")
         return self._active._chunk_id(source, chunk)
+
+    def configure(self, rules: WalkRules) -> None:
+        """Adopt ``rules`` here and fan them out to every sub-chunker."""
+        super().configure(rules)
+        for chunker in self._chunkers:
+            chunker.configure(rules)
 
     def begin_indexing(self) -> None:
         """Fan ``begin_indexing`` out to every sub-chunker, in order."""

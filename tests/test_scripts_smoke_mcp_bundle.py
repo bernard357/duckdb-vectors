@@ -74,6 +74,7 @@ def test_the_server_indexes_searches_and_reindexes(
     seen = json.loads(out.out)
     assert seen["tools"] == [
         "count",
+        "files",
         "find",
         "get",
         "index",

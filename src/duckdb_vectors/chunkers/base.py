@@ -34,6 +34,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
 
@@ -70,6 +71,10 @@ class Chunker(Protocol):
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Read ``path`` and yield its chunks, in document order."""
+        ...
+
+    def configure(self, rules: WalkRules) -> None:
+        """Adopt the walk rules of the run. No-op by default."""
         ...
 
     def begin_indexing(self) -> None:

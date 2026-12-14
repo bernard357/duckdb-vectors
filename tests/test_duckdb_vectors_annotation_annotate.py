@@ -287,7 +287,7 @@ def test_annotate_writes_one_context_per_pdf_page_in_the_sidematter(kb_pdf, tmp_
 
 def test_annotate_pdf_contexts_are_indexed_as_page_tags(kb_pdf, tmp_path):
     _run(kb_pdf, tmp_path, "one")
-    chunks = chunk_folder(kb_pdf)
+    chunks = [chunk for chunk in chunk_folder(kb_pdf) if chunk.source == PDF]
     tags = project_many(
         [c.metadata for c in chunks], parse_tag_fields(["context: $.context"])
     )

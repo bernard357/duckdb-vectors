@@ -1,0 +1,395 @@
+"""The file-selection rules of a repository walk.
+
+A repository holds code, configuration, vendored dependencies, build output
+and secrets, next to the documents a knowledge base was built for. This module
+decides which files a walk keeps:
+
+- the text suffixes and filenames a text chunker claims;
+- the ``.gitignore`` files of the tree, which always exclude, silently;
+- the manifest's ``ignore``, ``include`` and ``secrets`` patterns;
+- the size cap and the binary sniff.
+
+Precedence, strongest first: ``.gitignore``, secrets, ``include``, ``ignore``.
+An include re-includes a path that the ignore list skipped, but never one that
+``.gitignore`` or the secret list skipped. The module depends on neither the
+chunkers nor the manifest, so both can use it.
+
+Patterns follow the common gitignore syntax: ``#`` comments, blank lines, ``!``
+negation, a trailing ``/`` for directories, anchoring when the pattern holds a
+``/``, and ``*``, ``**``, ``?`` and character classes. Global git excludes and
+``.git/info/exclude`` are out of scope.
+"""
+
+import logging
+import re
+from collections.abc import Iterable, Iterator
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_TEXT_EXTENSIONS: tuple[str, ...] = (
+    ".py",
+    ".rb",
+    ".go",
+    ".rs",
+    ".java",
+    ".kt",
+    ".swift",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".c",
+    ".h",
+    ".cpp",
+    ".cs",
+    ".php",
+    ".sh",
+    ".sql",
+    ".m",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".xml",
+)
+"""Code and configuration suffixes the text chunker claims by default.
+
+``.m`` is MATLAB, and also Objective-C; the text chunker is language-agnostic,
+so both index as text. ``.json`` is left out on purpose: knowledge-base
+folders often carry JSON state files, so a collection that wants it adds it.
+"""
+
+DEFAULT_TEXT_FILENAMES: tuple[str, ...] = (
+    "Dockerfile",
+    "Makefile",
+    "LICENSE",
+    ".gitignore",
+)
+"""Extensionless classics that index as text."""
+
+DEFAULT_IGNORES: tuple[str, ...] = (
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".hypothesis",
+    ".tox",
+    "dist",
+    "build",
+    "target",
+    ".next",
+    ".cache",
+    "vendor",
+    "*.lock",
+    "package-lock.json",
+    "*.min.*",
+    "*.map",
+    ".DS_Store",
+    ".duckdb-vectors",
+    ".duckdb-vectors.yaml",
+    "*.duckdb",
+    "*.duckdb.wal",
+    ".skos.yaml",
+    ".skos.ttl",
+    ".topics.yaml",
+    ".questions-and-answers.yaml",
+)
+"""Vendored, generated, cached and knowledge-base metadata paths skipped.
+
+The last group keeps the manifest, the work folder, the database and the
+vocabulary dot files out of the index even when the caller passes no
+``exclude`` list, as the dot files are documented to stay out of the page list.
+"""
+
+DEFAULT_SECRETS: tuple[str, ...] = (
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "*.jks",
+    "id_rsa*",
+    "id_ed25519*",
+    "id_ecdsa*",
+    ".npmrc",
+    ".netrc",
+    ".pypirc",
+    "credentials",
+    "credentials.*",
+    "secrets.yaml",
+    "secrets.yml",
+)
+"""Files that are never indexed, even when the include list asks for them."""
+
+DEFAULT_MAX_FILE_BYTES = 512 * 1024
+"""The default size cap of one file: 512 KiB."""
+
+BINARY_SNIFF_BYTES = 8192
+"""How many leading bytes the binary sniff reads."""
+
+
+class SkipReason(StrEnum):
+    """Why the walk left a file out, as counted in the index report."""
+
+    GITIGNORED = "gitignored"
+    IGNORED = "ignored"
+    SECRET = "secret"
+    TOO_LARGE = "too_large"
+    BINARY = "binary"
+
+
+def _chain(rel: str, is_dir: bool) -> Iterator[tuple[str, bool]]:
+    """Yield every prefix of ``rel``, ancestors first, with its directory flag."""
+    parts = rel.split("/")
+    for index in range(1, len(parts)):
+        yield "/".join(parts[:index]), True
+    yield rel, is_dir
+
+
+def _translate(pattern: str) -> str:
+    """Translate a gitignore glob into a regular expression fragment."""
+    out: list[str] = []
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "*":
+            if pattern.startswith("**", index):
+                if pattern.startswith("/", index + 2):
+                    out.append("(?:.*/)?")
+                    index += 3
+                else:
+                    out.append(".*")
+                    index += 2
+            else:
+                out.append("[^/]*")
+                index += 1
+        elif char == "?":
+            out.append("[^/]")
+            index += 1
+        elif char == "[":
+            end = pattern.find("]", index + 1)
+            if end == -1:
+                out.append(re.escape(char))
+                index += 1
+            else:
+                body = pattern[index + 1 : end]
+                if body.startswith("!"):
+                    body = "^" + body[1:]
+                out.append(f"[{body}]")
+                index = end + 1
+        else:
+            out.append(re.escape(char))
+            index += 1
+    return "".join(out)
+
+
+class _Pattern:
+    """One gitignore-style line, compiled to a path regular expression."""
+
+    __slots__ = ("negated", "dir_only", "regex")
+
+    def __init__(self, line: str) -> None:
+        self.negated = line.startswith("!")
+        if self.negated:
+            line = line[1:]
+        elif line.startswith(("\\#", "\\!")):
+            line = line[1:]
+        line = line.rstrip()
+        self.dir_only = line.endswith("/")
+        line = line.rstrip("/")
+        anchored = "/" in line
+        line = line.removeprefix("/")
+        body = _translate(line)
+        if anchored:
+            expression = f"^{body}$"
+        else:
+            expression = f"^(?:.*/)?{body}$"
+        try:
+            self.regex = re.compile(expression)
+        except re.error:  # a malformed class in the pattern: match it literally
+            self.regex = re.compile(re.escape(line))
+
+    @classmethod
+    def parse(cls, line: str) -> "_Pattern | None":
+        """The pattern of ``line``, or ``None`` for a blank or a comment."""
+        stripped = line.rstrip()
+        if not stripped or stripped.startswith("#"):
+            return None
+        return cls(stripped)
+
+    def matches(self, rel: str, is_dir: bool) -> bool:
+        """Whether this pattern matches ``rel``, a posix path under its base."""
+        if self.dir_only and not is_dir:
+            return False
+        return self.regex.match(rel) is not None
+
+
+class _Patterns:
+    """An ordered list of gitignore-style patterns, for one base folder."""
+
+    def __init__(self, lines: Iterable[str]) -> None:
+        self._patterns = [
+            pattern for pattern in map(_Pattern.parse, lines) if pattern is not None
+        ]
+
+    def decide(self, rel: str, is_dir: bool) -> bool | None:
+        """The polarity of the last pattern that matches ``rel``, or ``None``."""
+        state: bool | None = None
+        for pattern in self._patterns:
+            if pattern.matches(rel, is_dir):
+                state = not pattern.negated
+        return state
+
+    def matches(self, rel: str, is_dir: bool) -> bool:
+        """Whether ``rel`` or an ancestor is matched, the last rule winning.
+
+        A negation below an excluded directory does not re-include it, as in
+        git: the directory itself must be re-included first.
+        """
+        state = False
+        for prefix, prefix_is_dir in _chain(rel, is_dir):
+            decision = self.decide(prefix, prefix_is_dir)
+            if decision is None or (state and not decision):
+                continue
+            state = decision
+        return state
+
+
+class GitIgnore:
+    """The patterns of one ``.gitignore``, anchored at the folder holding it."""
+
+    def __init__(self, base: str, lines: Iterable[str]) -> None:
+        self.base = base
+        self.patterns = _Patterns(lines)
+
+    def decide(self, rel: str, is_dir: bool) -> bool | None:
+        """The polarity of the last matching pattern for ``rel``, or ``None``."""
+        if not self.base:
+            local = rel
+        else:
+            prefix = self.base + "/"
+            if not rel.startswith(prefix):
+                return None
+            local = rel[len(prefix) :]
+        return self.patterns.decide(local, is_dir)
+
+
+class WalkRules(BaseModel):
+    """What a repository walk keeps: text kinds, patterns and the size cap."""
+
+    text_extensions: frozenset[str] = frozenset(DEFAULT_TEXT_EXTENSIONS)
+    text_filenames: frozenset[str] = frozenset(DEFAULT_TEXT_FILENAMES)
+    ignore: tuple[str, ...] = DEFAULT_IGNORES
+    include: tuple[str, ...] = ()
+    secrets: tuple[str, ...] = DEFAULT_SECRETS
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
+
+    def text(self, path: Path) -> bool:
+        """Whether ``path`` has a text suffix or a classic text filename."""
+        return (
+            path.suffix.lower() in self.text_extensions
+            or path.name in self.text_filenames
+        )
+
+
+class RepositoryWalk:
+    """The walk rules applied to the files of one repository folder."""
+
+    def __init__(self, root: Path, rules: WalkRules) -> None:
+        self.root = Path(root)
+        self.rules = rules
+        self._ignore = _Patterns(rules.ignore)
+        self._include = _Patterns(rules.include)
+        self._secrets = _Patterns(rules.secrets)
+        self._gitignores = self._load_gitignores()
+
+    def _load_gitignores(self) -> list[GitIgnore]:
+        """Every ``.gitignore`` of the tree, root first, then by depth."""
+        found: list[GitIgnore] = []
+        for path in sorted(self.root.glob("**/.gitignore")):
+            if not path.is_file():
+                continue
+            base = path.parent.relative_to(self.root).as_posix()
+            base = "" if base == "." else base
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:  # pragma: no cover - a race on a removed file
+                continue
+            found.append(GitIgnore(base, lines.splitlines()))
+        found.sort(
+            key=lambda item: (item.base.count("/") if item.base else -1, item.base)
+        )
+        return found
+
+    def _gitignored(self, rel: str, is_dir: bool) -> bool:
+        """Whether ``rel`` or an ancestor is excluded by a ``.gitignore``."""
+        state = False
+        for prefix, prefix_is_dir in _chain(rel, is_dir):
+            decision: bool | None = None
+            for gitignore in self._gitignores:
+                found = gitignore.decide(prefix, prefix_is_dir)
+                if found is not None:
+                    decision = found
+            if decision is None or (state and not decision):
+                continue
+            state = decision
+        return state
+
+    def _included(self, rel: str, is_dir: bool) -> bool:
+        """Whether the include list re-includes ``rel`` and its excluded parents."""
+        if not self._include.matches(rel, is_dir):
+            return False
+        for prefix, prefix_is_dir in _chain(rel, is_dir):
+            ignored = self._ignore.matches(prefix, prefix_is_dir)
+            if ignored and not self._include.matches(prefix, prefix_is_dir):
+                return False
+        return True
+
+    def reason(self, path: Path, is_dir: bool = False) -> SkipReason | None:
+        """Why the walk skips ``path`` by pattern, or ``None`` when it keeps it."""
+        rel = Path(path).relative_to(self.root).as_posix()
+        if self._gitignored(rel, is_dir):
+            return SkipReason.GITIGNORED
+        secret = self._secrets.matches(rel, is_dir)
+        included = self._included(rel, is_dir)
+        if secret:
+            if included:
+                logger.warning(
+                    "%s: asked for by indexing.include but excluded as a secret", rel
+                )
+            return SkipReason.SECRET
+        if included:
+            return None
+        if self._ignore.matches(rel, is_dir):
+            return SkipReason.IGNORED
+        return None
+
+    def content_reason(self, path: Path) -> SkipReason | None:
+        """Why the walk skips ``path`` by content, or ``None`` when it keeps it.
+
+        The size cap is checked first, from the file metadata, so an oversized
+        file is never read. Then the first bytes are sniffed for a NUL byte,
+        which marks a binary file whatever its suffix says. A UTF-16 text file
+        holds NUL bytes too, and is skipped in this first step.
+        """
+        try:
+            if path.stat().st_size > self.rules.max_file_bytes:
+                return SkipReason.TOO_LARGE
+            with path.open("rb") as stream:
+                head = stream.read(BINARY_SNIFF_BYTES)
+        except OSError:  # pragma: no cover - a race on a removed file
+            return None
+        return SkipReason.BINARY if b"\x00" in head else None

@@ -30,6 +30,7 @@ from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.skos import SKOS_KEY, Scheme, graph_rows, load_scheme, subjects_of
 from duckdb_vectors.store import VectorStore
@@ -67,6 +68,7 @@ class IndexReport(BaseModel):
     reused: int = 0
     written: int = 0
     pruned: int = 0
+    skipped: dict[str, int] = {}
 
 
 INDEX_JOB_KEY = "index_job"
@@ -180,6 +182,7 @@ def index_folder(
     chunker: Chunker | None = None,
     recursive: bool = False,
     exclude: Iterable[str | Path] = (),
+    rules: WalkRules | None = None,
     batch_size: int | None = None,
     progress: Callable[[IndexProgress], bool | None] | None = None,
 ) -> IndexReport:
@@ -191,9 +194,12 @@ def index_folder(
 
     An explicit ``chunker`` instance wins. With no explicit ``chunker``,
     indexing uses the composite chunker, which dispatches each file to the
-    registered chunker that claims its MIME type. Files at or under a path of
-    ``exclude`` are never indexed, such as the manifest, the work folder and the
-    database file of a knowledge base. The chunker owns the folder
+    registered chunker that claims its MIME type. ``rules`` is the walk policy
+    of the manifest's ``indexing`` section, applied to the chunker before the
+    walk; the report counts the skipped files per reason under ``skipped``.
+    Files at or under a path of ``exclude`` are never indexed, such as the
+    manifest, the work folder and the database file of a knowledge base.
+    The chunker owns the folder
     walk; this function wraps it in the run-level ``begin_indexing`` /
     ``end_indexing`` hook pair and guarantees ``end_indexing`` runs even if
     indexing raises.
@@ -214,6 +220,10 @@ def index_folder(
     the chunks and the keyword index stay untouched.
     """
     chunker = chunker or resolve_chunker("composite")
+    if rules is not None:
+        configure = getattr(chunker, "configure", None)
+        if configure is not None:
+            configure(rules)
     folder = Path(folder)
     size = BATCH_CHUNKS if batch_size is None else batch_size
     skipped = [Path(item).resolve() for item in exclude]
@@ -304,6 +314,7 @@ def index_folder(
                 flush()
         finally:
             chunker.end_indexing()
+        report.skipped = _walk_skips(chunker)
 
         if cancelled:
             report.files = len(done)
@@ -346,6 +357,12 @@ def index_folder(
     finally:
         with _ACTIVE_LOCK:
             _ACTIVE_RUNS.discard(job.run_id)
+
+
+def _walk_skips(chunker: Chunker) -> dict[str, int]:
+    """The files the last walk skipped, per reason, or an empty mapping."""
+    skipped = getattr(chunker, "skipped", None)
+    return dict(skipped) if skipped else {}
 
 
 def _count_files(chunker: Chunker, folder: Path, recursive: bool) -> int:
