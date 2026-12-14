@@ -20,3 +20,8 @@ Feature: A fragment addresses a chunk
     When the fragment is parsed
     Then the parsed slug is "faq-billing" and the number is 4
 
+  @FR-135
+  Scenario: The CLI resolves a fragment
+    Given an indexed folder with one document
+    When the user runs get on the first fragment
+    Then the output is numbered text from the first line

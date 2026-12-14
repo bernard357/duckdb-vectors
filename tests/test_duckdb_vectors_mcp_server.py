@@ -505,7 +505,16 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         return {tool.name for tool in asyncio.run(server.list_tools())}
 
     settings = Settings(db_path=indexed_db, backend="hashing")
-    expected = {"search", "report", "schema", "stat", "find", "count", "vocabulary"}
+    expected = {
+        "search",
+        "report",
+        "schema",
+        "stat",
+        "find",
+        "get",
+        "count",
+        "vocabulary",
+    }
     assert names(build_server(settings)) == expected
     docs = _three_docs(tmp_path)
     paged = build_server(settings, pages=str(docs))
@@ -612,7 +621,16 @@ def paged_server(tmp_path):
 
 def test_new_tools_are_registered(typed_server):
     names = {tool.name for tool in asyncio.run(typed_server.list_tools())}
-    expected = {"search", "find", "count", "schema", "stat", "vocabulary", "report"}
+    expected = {
+        "search",
+        "find",
+        "get",
+        "count",
+        "schema",
+        "stat",
+        "vocabulary",
+        "report",
+    }
     assert expected <= names
 
 

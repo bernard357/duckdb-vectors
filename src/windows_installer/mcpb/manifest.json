@@ -59,6 +59,10 @@
       "description": "Enumerate chunks matching filters, ordered by most recent change and paged."
     },
     {
+      "name": "get",
+      "description": "Read a whole document by reference, with line numbers and byte and line caps."
+    },
+    {
       "name": "count",
       "description": "Count chunks matching filters, optionally grouped by one attribute."
     },

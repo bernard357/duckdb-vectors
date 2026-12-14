@@ -52,10 +52,10 @@ from duckdb_vectors.attribute_stats import (
 )
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
-from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
+from duckdb_vectors.formatting import format_context
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, source_slugs
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
@@ -81,7 +81,9 @@ _SERVER_INSTRUCTIONS = (
     "opaque cursor, and `count` with the same filters to get a number or a "
     "grouping. `find` orders by `stamp` (most recent change first) by default, "
     "or by `source`, `title` or `chunk_id` when you ask; a cursor must be "
-    "reused with the same order. `search` returns one "
+    "reused with the same order. Use `get` with a source path, a slug, a "
+    "fragment or a chunk id to read a whole document, numbered by line and "
+    "capped by bytes and lines. `search` returns one "
     "ranked set and may return fewer chunks than requested under a selective "
     "filter. When `report` shows the indexing job running, the index is still "
     "being built: searches return what is indexed so far, so results may be "
@@ -90,9 +92,10 @@ _SERVER_INSTRUCTIONS = (
     "call `index` to refresh the index in the background, then `report` until "
     "the job is `idle`. The tools return JSON and never change your documents: "
     "they only read the index, and opening it for `search` or `report` can "
-    "create an empty database file if none exists. No tool reaches files or "
-    "the network. `search` embeds your query with the configured backend, which "
-    "runs locally by default."
+    "create an empty database file if none exists. `get` also reads the "
+    "indexed source files under the pages folder; no tool writes them, and no "
+    "tool reaches the network. `search` embeds your query with the configured "
+    "backend, which runs locally by default."
 )
 
 
@@ -909,6 +912,68 @@ def build_server(
             "has_more": has_more,
             "next_cursor": next_cursor,
         }
+
+    @server.tool()
+    def get(
+        document: str,
+        from_line: int | None = None,
+        max_lines: int | None = None,
+        max_bytes: int | None = None,
+        line_numbers: bool = True,
+    ) -> Annotated[CallToolResult, dict]:
+        """Read a whole document by reference, with line numbers and a cap.
+
+        Use it when `search` or `find` surfaced a passage and you need the
+        document around it, or when you must quote a document faithfully
+        instead of reconstructing it from chunks. A reference is a source path
+        (`faq/billing.md`), a slug (`faq-billing`), a fragment
+        (`faq-billing#3`) or a chunk id (`faq/billing.md:2`); a fragment or a
+        chunk id starts the text at that chunk, and `from_line` overrides it.
+        The text comes from the source file while it exists, and from the
+        stored chunks otherwise.
+
+        Args:
+            document: The reference: source path, slug, fragment or chunk id.
+            from_line: First line to return, 1-based. Defaults to the start of
+                the referenced chunk, or line 1.
+            max_lines: Maximum lines to return.
+            max_bytes: Maximum bytes of text. Defaults to the server's
+                `get_max_bytes`, clamped to `get_hard_max_bytes`.
+            line_numbers: Prefix each line with its number (default true).
+
+        Returns `source`, `slug`, `fragment` (of the first chunk at or before
+        the start), `text`, `lines_returned`, `total_lines`, `truncated`,
+        `truncation_reason` (`max_bytes`, `max_lines` or empty),
+        `next_from_line` (continue paging from it after a truncation),
+        `reassembled` (true when the source file was gone and the chunks were
+        joined) and `stale` (true when the source file is newer than the index,
+        null when that cannot be decided).
+        """
+        store = VectorStore(settings=resolved, embedder=shared.for_query())
+        try:
+            text = store.get_document(
+                document,
+                from_line=from_line,
+                max_lines=max_lines,
+                max_bytes=max_bytes,
+                line_numbers=line_numbers,
+            )
+        except ValueError as error:
+            raise ToolError(str(error)) from error
+        finally:
+            store.close()
+        payload = text.model_dump()
+        return CallToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=pydantic_core.to_json(
+                        payload, fallback=str, indent=2
+                    ).decode(),
+                )
+            ],
+            structured_content=payload,
+        )
 
     @server.tool()
     def count(

@@ -44,13 +44,17 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     assert hits and hits[0]["chunk"]["source"] == "intro.md"
     assert hits[0]["fragment"] == "intro#1"
 
-    fetched = runner.invoke(
-        app, ["get", "intro#1", "--db", db, "--backend", "hashing"]
-    )
+    fetched = runner.invoke(app, ["get", "intro#1", "--db", db, "--backend", "hashing"])
     assert fetched.exit_code == 0, fetched.output
-    payload = json.loads(fetched.output)
+    # get prints numbered text by default; the structured form is opt-in.
+    assert fetched.output.startswith("     1  DuckDB is an in-process")
+    structured = runner.invoke(
+        app,
+        ["get", "intro#1", "--db", db, "--backend", "hashing", "--format", "json"],
+    )
+    payload = json.loads(structured.output)
     assert payload["fragment"] == "intro#1"
-    assert payload["chunk_id"] == hits[0]["chunk"]["chunk_id"]
+    assert payload["source"] == "intro.md"
 
     missing = runner.invoke(
         app, ["get", "intro#99", "--db", db, "--backend", "hashing"]

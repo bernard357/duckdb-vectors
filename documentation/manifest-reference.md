@@ -16,6 +16,8 @@ recursive: true
 database: vectors.duckdb
 work: .duckdb-vectors           # caches, questions, results, batch queue
 top_k: 20
+get_max_bytes: 65536            # default text cap of get
+get_hard_max_bytes: 1048576     # ceiling a get request is clamped to
 embeddings:
   model: local:minishlab/potion-multilingual-128M
 prefix:                         # embedded before the chunk text
@@ -70,6 +72,8 @@ batch:
 | `database` | file | `vectors.duckdb` | `DUCKDB_VECTORS_DATABASE` | `--database` |
 | `work` | folder | `.duckdb-vectors` | `DUCKDB_VECTORS_WORK` | `--work` |
 | `top_k` | integer | `20` | `DUCKDB_VECTORS_TOP_K` | `--top-k` |
+| `get_max_bytes` | integer | `65536` | `DUCKDB_VECTORS_GET_MAX_BYTES` | `--max-bytes` of `get` |
+| `get_hard_max_bytes` | integer | `1048576` | `DUCKDB_VECTORS_GET_HARD_MAX_BYTES` | none |
 | `embeddings.model` | model | `local:minishlab/potion-multilingual-128M` | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
 | `embeddings.models_folder` | folder | none | `DUCKDB_VECTORS_MODELS_FOLDER` | none |
 | `embeddings.offline` | boolean | `false` | `DUCKDB_VECTORS_OFFLINE` | none |

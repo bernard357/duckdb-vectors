@@ -305,6 +305,7 @@ markers = [
     "FR-118: requirement 118 of specs/124-prompts-section/spec.md",
     # Issue-driven work has no spec file; the issue number is the requirement.
     "FR-135: fragment addressing of chunks, issue #135",
+    "FR-136: document retrieval by reference, issue #136",
 ]
 
 [tool.coverage.run]

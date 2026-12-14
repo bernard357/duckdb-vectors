@@ -18,6 +18,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import duckdb
 
@@ -32,7 +33,7 @@ from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.filters import attribute_rows, compile_filters
 from duckdb_vectors.manifest import Manifest
-from duckdb_vectors.models import Chunk, SearchResult
+from duckdb_vectors.models import Chunk, DocumentText, SearchResult
 from duckdb_vectors.tagging import (
     TagField,
     parse_tag_fields,
@@ -127,6 +128,14 @@ def _is_lock_conflict(message: str, path: str, windows: bool = _WINDOWS) -> bool
     if _LOCK_CONFLICT in message or _CONFIGURATION_CONFLICT in message:
         return True
     return windows and _CANNOT_OPEN in message and os.path.exists(path)
+
+
+def _clip(text: str, cap: int) -> str:
+    """At most ``cap`` bytes of ``text``, never splitting a UTF-8 character."""
+    data = text.encode("utf-8")
+    if len(data) <= cap:
+        return text
+    return data[:cap].decode("utf-8", errors="ignore")
 
 
 class DatabaseLockedError(TimeoutError):
@@ -771,6 +780,201 @@ class VectorStore:
             result.fragment = fragments.fragment_of(
                 slug, numbers[result.chunk.chunk_id]
             )
+
+    def get_document(
+        self,
+        reference: str,
+        from_line: int | None = None,
+        max_lines: int | None = None,
+        max_bytes: int | None = None,
+        line_numbers: bool = True,
+    ) -> DocumentText:
+        """Read one document by reference, with line numbers and a cap.
+
+        ``reference`` is a source path, a slug, a fragment (``slug#N``) or an
+        exact chunk id (``source:position``, or the PDF ``source#pN:M``), as
+        :func:`duckdb_vectors.fragments.resolve_reference` parses them. A
+        fragment or chunk id sets the first line to that chunk's first line;
+        ``from_line`` overrides it. The text is read from the file under the
+        pages folder when it still exists, and reassembled from the stored
+        chunks otherwise.
+
+        ``max_bytes`` defaults to ``settings.get_max_bytes`` and is clamped to
+        ``settings.get_hard_max_bytes``. Truncation always cuts at a line
+        boundary and is reported in ``truncated``, ``truncation_reason`` and
+        ``next_from_line``; one line longer than the cap is clipped at a
+        UTF-8 character boundary rather than dropped, so the document stays
+        reachable.
+
+        Raises:
+            ValueError: a line bound is below 1.
+            duckdb_vectors.fragments.ReferenceError: the reference does not
+                resolve to one document, or the source is binary or outside
+                the pages folder.
+        """
+        for name, value in (
+            ("from_line", from_line),
+            ("max_lines", max_lines),
+            ("max_bytes", max_bytes),
+        ):
+            if value is not None and value < 1:
+                raise ValueError(f"{name} must be at least 1, got {value}")
+        slugs = self.source_slugs()
+        resolved = fragments.resolve_reference(reference, slugs, slugs)
+        chunks = self.chunks_of_source(resolved.source)
+        if not chunks:
+            raise fragments.ReferenceError(f"no chunks for {resolved.source!r}")
+        start_chunk = self._start_chunk(chunks, resolved, slugs)
+        text, reassembled, stale = self._document_text(resolved.source, chunks)
+        lines = text.splitlines()
+        start = (
+            from_line
+            if from_line is not None
+            else self._start_line(text, chunks, start_chunk)
+        )
+        available = lines[start - 1 :]
+        chosen, reason = self._read_bounded(available, start, max_lines, max_bytes)
+        truncated = len(chosen) < len(available)
+        rendered = "\n".join(
+            f"{number:>6}  {line}" if line_numbers else line for number, line in chosen
+        )
+        number = (
+            self._chunk_at_line(text, chunks, start)
+            if from_line is not None
+            else start_chunk + 1
+        )
+        return DocumentText(
+            source=resolved.source,
+            slug=slugs[resolved.source],
+            fragment=fragments.fragment_of(slugs[resolved.source], number),
+            text=rendered,
+            total_lines=len(lines),
+            lines_returned=len(chosen),
+            next_from_line=chosen[-1][0] + 1 if truncated and chosen else len(lines),
+            truncated=truncated,
+            truncation_reason=reason if truncated else "",
+            reassembled=reassembled,
+            stale=stale,
+        )
+
+    def _start_chunk(
+        self, chunks: list[Chunk], resolved: fragments.Reference, slugs: dict[str, str]
+    ) -> int:
+        """The 0-based index of the chunk a reference starts at."""
+        if resolved.chunk_id is not None:
+            ids = [chunk.chunk_id for chunk in chunks]
+            if resolved.chunk_id not in ids:
+                raise fragments.ReferenceError(
+                    f"no chunk {resolved.chunk_id!r} in {resolved.source!r}"
+                )
+            return ids.index(resolved.chunk_id)
+        if resolved.number is not None:
+            if resolved.number > len(chunks):
+                raise fragments.ReferenceError(
+                    f"no chunk {slugs[resolved.source]}#{resolved.number}; "
+                    f"the document has {len(chunks)} chunks "
+                    f"(1-{len(chunks)})"
+                )
+            return resolved.number - 1
+        return 0
+
+    def _document_text(
+        self, source: str, chunks: list[Chunk]
+    ) -> tuple[str, bool, bool | None]:
+        """The full text of a document, its reassembled flag and its staleness.
+
+        Reads the file under the pages folder when it is still there, so the
+        returned text is the true one; otherwise joins the stored chunks in
+        order. That join is lossless for text and Markdown at the default zero
+        overlap, and loses what the PDF chunker drops (running lines) and any
+        stripped frontmatter, as the chunkers reference documents.
+        """
+        root = self.settings.pages
+        path = root / source
+        try:
+            path.resolve().relative_to(root.resolve())
+        except ValueError:
+            raise fragments.ReferenceError(
+                f"{source!r} is outside the pages folder {str(root)!r}"
+            ) from None
+        if path.is_file():
+            data = path.read_bytes()
+            if b"\x00" in data:
+                raise fragments.ReferenceError(f"{source!r} is not a text document")
+            database = Path(self.settings.db_path)
+            stale: bool | None = None
+            if database.exists() and path.stat().st_mtime > database.stat().st_mtime:
+                stale = True
+            return data.decode("utf-8", errors="replace"), False, stale
+        return "\n".join(chunk.text for chunk in chunks), True, None
+
+    def _start_line(self, text: str, chunks: list[Chunk], index: int) -> int:
+        """The 1-based line where chunk ``index`` starts in ``text``.
+
+        Walks the chunks in order with a cursor, so an overlapping chunk is
+        found after the previous one instead of at its first occurrence. A
+        chunk the text no longer holds (a dropped PDF line, stripped
+        frontmatter) falls back to the line count of the chunks before it.
+        """
+        if index <= 0:
+            return 1
+        cursor = 0
+        start: int | None = None
+        for i, chunk in enumerate(chunks[: index + 1]):
+            found = text.find(chunk.text, cursor) if chunk.text else cursor
+            if found < 0:
+                break
+            if i == index:
+                start = found
+            cursor = found + len(chunk.text)
+        if start is None:
+            before = "\n".join(chunk.text for chunk in chunks[:index])
+            return len(before.splitlines()) + 1
+        return text.count("\n", 0, start) + 1
+
+    def _chunk_at_line(self, text: str, chunks: list[Chunk], line: int) -> int:
+        """The 1-based number of the first chunk at or before ``line``."""
+        cursor = 0
+        number = 1
+        for i, chunk in enumerate(chunks):
+            found = text.find(chunk.text, cursor) if chunk.text else cursor
+            if found < 0:
+                break
+            if text.count("\n", 0, found) + 1 > line:
+                break
+            number = i + 1
+            cursor = found + len(chunk.text)
+        return number
+
+    def _read_bounded(
+        self,
+        lines: list[str],
+        start: int,
+        max_lines: int | None,
+        max_bytes: int | None,
+    ) -> tuple[list[tuple[int, str]], str]:
+        """Take whole lines under both caps; return them and the stopping reason.
+
+        ``lines`` are the available lines from ``start``. A first line longer
+        than the byte cap is clipped to fit, so a caller always gets text.
+        """
+        cap = min(
+            max_bytes if max_bytes is not None else self.settings.get_max_bytes,
+            self.settings.get_hard_max_bytes,
+        )
+        chosen: list[tuple[int, str]] = []
+        used = 0
+        for offset, line in enumerate(lines):
+            size = len(line.encode("utf-8")) + 1
+            if max_lines is not None and len(chosen) >= max_lines:
+                return chosen, "max_lines"
+            if used + size > cap:
+                if not chosen:
+                    chosen.append((start + offset, _clip(line, cap)))
+                return chosen, "max_bytes"
+            chosen.append((start + offset, line))
+            used += size
+        return chosen, ""
 
     def delete_vectors(self, chunk_ids: list[str]) -> int:
         """Delete chunks by id; returns the number of rows removed."""

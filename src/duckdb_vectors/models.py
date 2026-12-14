@@ -52,6 +52,32 @@ class Chunk(BaseModel):
         return json.loads(json.dumps(_string_keys(value), default=_jsonable))
 
 
+class DocumentText(BaseModel):
+    """A document's text, resolved from a reference and possibly truncated.
+
+    ``text`` is already formatted for the caller: with a line-number prefix
+    per line unless ``line_numbers`` was off. ``fragment`` is the fragment of
+    the first chunk at or before the start, so a caller can page on from it.
+    ``total_lines`` counts the whole document, ``next_from_line`` is the
+    ``from_line`` that continues after a truncation, and ``reassembled`` is
+    true when the text was rebuilt from stored chunks because the source file
+    is gone. ``stale`` is true when the source file is newer than the index,
+    and ``None`` when that cannot be decided.
+    """
+
+    source: str
+    slug: str
+    fragment: str
+    text: str
+    total_lines: int
+    lines_returned: int
+    next_from_line: int
+    truncated: bool = False
+    truncation_reason: str = ""
+    reassembled: bool = False
+    stale: bool | None = None
+
+
 class SearchResult(BaseModel):
     """A ranked search hit.
 

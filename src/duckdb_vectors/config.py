@@ -24,6 +24,11 @@ DEFAULT_DB_PATH = "vectors.duckdb"
 DEFAULT_BACKEND = DEFAULT_EMBEDDINGS
 DEFAULT_LOCK_TIMEOUT = 10.0
 DEFAULT_TOP_K = 20
+# Reading a document: 64 KiB is about 16k tokens of English text, enough to read
+# a long page without flooding an agent context; 1 MiB is the ceiling a caller
+# may raise the cap to, and what a hard request is clamped to.
+DEFAULT_GET_MAX_BYTES = 64 * 1024
+DEFAULT_GET_HARD_MAX_BYTES = 1024 * 1024
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
 FIELD_KEYS = ("prefix_fields", "suffix_fields")
@@ -49,6 +54,12 @@ SETTING_KEYS: dict[str, tuple[tuple[str, ...], str, Any]] = {
     "annotation_model": (("ANNOTATION_MODEL",), "annotation.model", None),
     "skos_scheme": (("SKOS_SCHEME",), "skos.scheme", None),
     "topics_scheme": (("TOPICS_SCHEME",), "topics.scheme", None),
+    "get_max_bytes": (("GET_MAX_BYTES",), "get_max_bytes", DEFAULT_GET_MAX_BYTES),
+    "get_hard_max_bytes": (
+        ("GET_HARD_MAX_BYTES",),
+        "get_hard_max_bytes",
+        DEFAULT_GET_HARD_MAX_BYTES,
+    ),
 }
 
 
@@ -100,7 +111,7 @@ def _manifest_value(manifest: Manifest | None, key_path: str) -> Any:
 
 
 def _coerce(key: str, raw: str) -> Any:
-    if key == "top_k":
+    if key in ("top_k", "get_max_bytes", "get_hard_max_bytes"):
         return int(raw)
     if key == "bm25":
         return raw.strip().lower() in _TRUE
@@ -198,6 +209,9 @@ class Settings(BaseModel):
     scheme whose concepts are resolved into each chunk, and ``topics_scheme``
     the path of the topic vocabulary whose labels are written into each chunk;
     both fall back to the dot file of the pages folder, or ``None``.
+    ``get_max_bytes`` caps how much text ``get`` returns by default and
+    ``get_hard_max_bytes`` is the ceiling any request is clamped to; the
+    ``pages`` property is the folder ``get`` re-reads.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -214,6 +228,8 @@ class Settings(BaseModel):
     embedder_attributes: dict[str, str] = {}
     skos_scheme: str | None = None
     topics_scheme: str | None = None
+    get_max_bytes: int = DEFAULT_GET_MAX_BYTES
+    get_hard_max_bytes: int = DEFAULT_GET_HARD_MAX_BYTES
     manifest: Manifest | None = Field(default=None, exclude=True)
 
     def __init__(
@@ -230,6 +246,8 @@ class Settings(BaseModel):
         embeddings: str | None = None,
         skos_scheme: str | None = None,
         topics_scheme: str | None = None,
+        get_max_bytes: int | None = None,
+        get_hard_max_bytes: int | None = None,
         manifest: Manifest | str | os.PathLike[str] | None = None,
     ) -> None:
         if manifest is not None and not isinstance(manifest, Manifest):
@@ -266,6 +284,12 @@ class Settings(BaseModel):
                 manifest,
                 "topics",
             ),
+            get_max_bytes=resolve_setting(
+                "get_max_bytes", get_max_bytes, manifest
+            ).value,
+            get_hard_max_bytes=resolve_setting(
+                "get_hard_max_bytes", get_hard_max_bytes, manifest
+            ).value,
             manifest=manifest,
         )
 
@@ -278,3 +302,8 @@ class Settings(BaseModel):
     def work(self) -> Path:
         """The work folder of the knowledge base."""
         return Path(resolve_setting("work", None, self.manifest).value)
+
+    @property
+    def pages(self) -> Path:
+        """The pages folder: what the indexer reads and ``get`` re-reads."""
+        return Path(resolve_setting("pages", None, self.manifest).value)

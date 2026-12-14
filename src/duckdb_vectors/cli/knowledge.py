@@ -1,6 +1,7 @@
 """The commands of the database: status, index, search, tags, graph and mcp."""
 
 import json
+import sys
 from enum import StrEnum
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from duckdb_vectors.cli._common import (
     work_of,
 )
 from duckdb_vectors.config import Settings
+from duckdb_vectors.formatting import color_enabled, render_results
 
 DOCUMENT_SUFFIXES = (".md", ".pdf")
 
@@ -308,6 +310,19 @@ def _batched_embedder(ctx, store, settings, no_batch):
     return run
 
 
+class SearchFormat(StrEnum):
+    """Output formats of ``search``: a snippet block on a terminal, else json."""
+
+    snippet = "snippet"
+    json = "json"
+    yaml = "yaml"
+
+
+def _is_tty() -> bool:
+    """Whether stdout is a terminal."""
+    return sys.stdout.isatty()
+
+
 @app.command()
 def search(
     ctx: typer.Context,
@@ -319,7 +334,15 @@ def search(
     ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
-    output: OutputFormat = OUTPUT_OPTION,
+    output: SearchFormat | None = typer.Option(
+        None,
+        "--output",
+        help="Output format: snippet, json or yaml "
+        "(default: snippet on a terminal, json otherwise).",
+    ),
+    full: bool = typer.Option(
+        False, "--full", help="Print the whole chunk text instead of a snippet."
+    ),
 ) -> None:
     """Hybrid search the index."""
     from duckdb_vectors.store import VectorStore
@@ -332,7 +355,88 @@ def search(
         results = store.query(query, top_k=settings.top_k)
     finally:
         store.close()
-    emit([result.model_dump() for result in results], output)
+    is_tty = _is_tty()
+    chosen = output or (SearchFormat.snippet if is_tty else SearchFormat.json)
+    if chosen is SearchFormat.snippet:
+        block = render_results(results, query, full=full, color=color_enabled(is_tty))
+        if block:
+            typer.echo(block)
+    else:
+        emit(
+            [result.model_dump() for result in results],
+            OutputFormat(chosen.value),
+        )
+
+
+class GetFormat(StrEnum):
+    """How ``get`` renders a document: numbered text, or a structured envelope."""
+
+    text = "text"
+    json = "json"
+    yaml = "yaml"
+
+
+@app.command()
+def get(
+    ctx: typer.Context,
+    reference: str = typer.Argument(
+        ...,
+        help=(
+            "Document reference: a source path, a slug, a fragment "
+            "(getting-started#23) or a chunk id (getting-started.md:22)."
+        ),
+    ),
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    max_bytes: int | None = typer.Option(
+        None,
+        "--max-bytes",
+        help="Byte cap of the returned text (default: the get_max_bytes setting).",
+    ),
+    max_lines: int | None = typer.Option(
+        None, "--max-lines", help="Line cap of the returned text."
+    ),
+    from_line: int | None = typer.Option(
+        None, "--from", help="First line to return, 1-based."
+    ),
+    line_numbers: bool = typer.Option(
+        True,
+        "--line-numbers/--no-line-numbers",
+        help="Prefix each line with its number.",
+    ),
+    format: GetFormat = typer.Option(
+        GetFormat.text, "--format", help="Output: text (default), json or yaml."
+    ),
+) -> None:
+    """Read a document by reference, with line numbers and a cap.
+
+    A reference is a source path (faq/billing.md), a slug (faq-billing), a
+    fragment (faq-billing#3) or a chunk id (faq/billing.md:2). The text comes
+    from the source file when it is still there, and from the stored chunks
+    otherwise. It is cut at a line boundary under the byte and line caps, and
+    the JSON form reports whether it was truncated.
+    """
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    store = VectorStore(settings=settings)
+    try:
+        with usage_errors():
+            document = store.get_document(
+                reference,
+                from_line=from_line,
+                max_lines=max_lines,
+                max_bytes=max_bytes,
+                line_numbers=line_numbers,
+            )
+    finally:
+        store.close()
+    if format is GetFormat.text:
+        typer.echo(document.text)
+    else:
+        emit(document.model_dump(), OutputFormat(format.value))
 
 
 @app.command()

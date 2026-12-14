@@ -75,6 +75,7 @@ def test_the_server_indexes_searches_and_reindexes(
     assert seen["tools"] == [
         "count",
         "find",
+        "get",
         "index",
         "report",
         "schema",

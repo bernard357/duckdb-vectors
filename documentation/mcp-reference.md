@@ -16,7 +16,7 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes seven read-only tools, plus one to refresh the index when a
+The server exposes eight read-only tools, plus one to refresh the index when a
 folder is configured. They are backed by a `VectorStore` resolved from the usual
 configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
@@ -25,6 +25,7 @@ configuration (`--manifest`, `--database` / `--embeddings` or the
 | --- | --- |
 | `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
 | `find` | Every chunk matching filters, in one of four stable orders (default most recent change), paged with an opaque cursor |
+| `get` | A whole document by reference, with line numbers and caps |
 | `count` | Number of chunks matching filters, optionally grouped by one attribute |
 | `schema` | The attributes available as filters, with their type, coverage, origin and operators |
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
@@ -124,7 +125,7 @@ batches already written stay in the index, and a later call resumes cheaply
 through etag reuse.
 
 The tool is registered only when a folder is configured: `--index FOLDER`, or
-a manifest that names its `pages`. A search-only server keeps its four read-only tools.
+a manifest that names its `pages`. A search-only server keeps its five read-only tools.
 With a manifest alone, the server does not index at start-up; it waits for a
 call of `index`. Sub-folders are indexed with `--recursive`, else when the
 manifest says `recursive`.
@@ -319,6 +320,10 @@ request; the error names the order and asks the agent to restart paging from
 the first page. A version 1 cursor is rejected the same way. `search` does not
 page: it returns one ranked set and may return fewer than `top_k` hits under a
 selective filter.
+
+## The shape of a `get` result
+
+`get` takes a `document` reference (source path, slug, fragment or chunk id) plus optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `source`, `slug`, `fragment`, `text` (line-numbered unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. The byte cap defaults to `get_max_bytes`, clamped to `get_hard_max_bytes`; truncation cuts at a line boundary.
 
 ## The shape of a `count` result
 

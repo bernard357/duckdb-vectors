@@ -295,6 +295,9 @@ class Manifest(_Strict):
     database: str = "vectors.duckdb"
     work: str = ".duckdb-vectors"
     top_k: int = 20
+    # How much text `get` returns by default, and the ceiling it clamps to.
+    get_max_bytes: int = 65536
+    get_hard_max_bytes: int = 1048576
     embeddings: EmbeddingsConfig = EmbeddingsConfig()
     prefix: FieldsConfig = FieldsConfig()
     suffix: FieldsConfig = FieldsConfig()
