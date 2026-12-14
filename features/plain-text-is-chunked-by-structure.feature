@@ -26,7 +26,7 @@ Feature: Plain text is chunked by structure
   Scenario: The variant carries the options
     When the chunker spec "text:target_words=7,overlap_words=3" is resolved
     Then the text chunker reads 7 words with 3 of overlap
-    And the default text chunker reads 300 words with 40 of overlap
+    And the default text chunker reads 300 words with 0 of overlap
 
   @FR-011
   Scenario: Line endings and bad bytes are tolerated

@@ -57,7 +57,7 @@ from duckdb_vectors.models import Chunk
 logger = logging.getLogger(__name__)
 
 DEFAULT_TARGET_WORDS = 300
-DEFAULT_OVERLAP_WORDS = 40
+DEFAULT_OVERLAP_WORDS = 0
 DEFAULT_MIN_CHARS = 16
 DEFAULT_OCR_SCALE = 2.0
 

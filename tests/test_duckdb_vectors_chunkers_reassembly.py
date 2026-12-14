@@ -141,9 +141,10 @@ def test_repeated_pdf_lines_are_the_documented_loss():
 
 
 def test_the_overlap_knob_reaches_every_chunker():
-    config = ChunkingConfig(overlap_words=0)
-    assert config.spec() == "composite:overlap_words=0"
-    assert config.options() == {"max_depth": 3, "overlap_words": 0}
+    assert ChunkingConfig().overlap_words == 0
+    config = ChunkingConfig(overlap_words=10)
+    assert config.spec() == "composite:overlap_words=10"
+    assert config.options() == {"max_depth": 3, "overlap_words": 10}
     assert resolve_chunker("markdown:overlap_words=0")._overlap_words == 0
     assert resolve_chunker("pdf:overlap_words=0")._overlap_words == 0
     assert resolve_chunker("text:overlap_words=0").overlap_words == 0

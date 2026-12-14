@@ -12,9 +12,9 @@ Feature: Chunks reassemble into the source document
     Then the chunks de-overlap into the source
 
   Scenario: The manifest carries the overlap to every chunker
-    Given a manifest that sets overlap_words to 0
-    Then the chunker spec is "composite:overlap_words=0"
-    And the Markdown, PDF and text chunkers read an overlap of 0
+    Given a manifest that sets overlap_words to 10
+    Then the chunker spec is "composite:overlap_words=10"
+    And the Markdown, PDF and text chunkers read an overlap of 10
 
   Scenario: Markdown frontmatter stays in the metadata
     Given a Markdown page with frontmatter

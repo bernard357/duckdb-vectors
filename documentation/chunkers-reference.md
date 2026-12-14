@@ -49,14 +49,14 @@ The known inverse is exact where the grouping is known. With an overlap of `N` w
 
 The source text of the matrix is the raw Markdown file for `markdown`, the decoded file text for `text`, and the extracted page text before windowing for `pdf` (never the PDF bytes). Frontmatter and headings are not discarded, they move to the metadata; a consumer that needs them reads the chunk metadata rather than the text.
 
-Lossless reassembly is supported as an opt-in for text and Markdown, and documented as lossy for PDF. Set the overlap to 0 in the `chunking` section of the [manifest](manifest-reference) to make the windows disjoint:
+Lossless reassembly is the default for text and Markdown, and documented as lossy for PDF. The `chunking.overlap_words` key of the [manifest](manifest-reference) defaults to 0, which makes the windows disjoint; a positive value trades exact reassembly for shared context between windows:
 
 ```yaml
 chunking:
-  overlap_words: 0
+  overlap_words: 40
 ```
 
-The default is 40 words, so existing indexes keep their retrieval behavior. `target_words` stays at 300 and is not a manifest key, so `overlap_words` takes 0 to 299.
+`target_words` stays at 300 and is not a manifest key, so `overlap_words` takes 0 to 299.
 
 ## Heading depth
 
@@ -101,7 +101,7 @@ chunker = resolve_chunker("text:target_words=200,overlap_words=20")
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `target_words` | 300 | Soft upper bound of a chunk, in words. |
-| `overlap_words` | 40 | Words shared by two consecutive windows of a long block. |
+| `overlap_words` | 0 | Words shared by two consecutive windows of a long block. |
 
 The chunker claims two MIME types only. HTML waits for a parser, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them), so a `.html` or `.json` file is still not indexed by the composite default.
 

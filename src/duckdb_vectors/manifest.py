@@ -115,12 +115,12 @@ class ChunkingConfig(_Strict):
     ``max_depth`` applies to Markdown pages, ``drop_repeated_lines`` to PDF
     pages, whose running headers and footers are dropped by default.
     ``overlap_words`` is the words shared by two consecutive windows of a
-    long body; set it to 0 to make the windows disjoint and reassemblable.
+    long body; 0, the default, keeps the windows disjoint and reassemblable.
     """
 
     max_depth: int = 3
     drop_repeated_lines: bool = True
-    overlap_words: int = 40
+    overlap_words: int = 0
 
     @field_validator("max_depth")
     @classmethod
@@ -148,7 +148,7 @@ class ChunkingConfig(_Strict):
             options.append(f"max_depth={self.max_depth}")
         if not self.drop_repeated_lines:
             options.append("drop_repeated_lines=false")
-        if self.overlap_words != 40:
+        if self.overlap_words != 0:
             options.append(f"overlap_words={self.overlap_words}")
         return f"composite:{','.join(options)}" if options else "composite"
 

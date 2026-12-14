@@ -53,9 +53,9 @@ def deoverlapped(world):
     assert _deoverlap(texts, world["overlap"]).split() == world["text"].split()
 
 
-@given("a manifest that sets overlap_words to 0")
-def overlap_manifest(world):
-    world["config"] = ChunkingConfig(overlap_words=0)
+@given(parsers.parse("a manifest that sets overlap_words to {overlap:d}"))
+def overlap_manifest(world, overlap):
+    world["config"] = ChunkingConfig(overlap_words=overlap)
 
 
 @then(parsers.parse('the chunker spec is "{spec}"'))
@@ -63,11 +63,16 @@ def chunker_spec(world, spec):
     assert world["config"].spec() == spec
 
 
-@then("the Markdown, PDF and text chunkers read an overlap of 0")
-def chunkers_read_zero():
-    assert resolve_chunker("markdown:overlap_words=0")._overlap_words == 0
-    assert resolve_chunker("pdf:overlap_words=0")._overlap_words == 0
-    assert resolve_chunker("text:overlap_words=0").overlap_words == 0
+@then(
+    parsers.parse("the Markdown, PDF and text chunkers read an overlap of {overlap:d}")
+)
+def chunkers_read(overlap):
+    markdown = resolve_chunker(f"markdown:overlap_words={overlap}")
+    pdf = resolve_chunker(f"pdf:overlap_words={overlap}")
+    text = resolve_chunker(f"text:overlap_words={overlap}")
+    assert markdown._overlap_words == overlap
+    assert pdf._overlap_words == overlap
+    assert text.overlap_words == overlap
 
 
 @given("a Markdown page with frontmatter")

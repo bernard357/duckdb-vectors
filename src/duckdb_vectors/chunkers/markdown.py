@@ -53,7 +53,7 @@ from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
 
 DEFAULT_TARGET_WORDS = 300
-DEFAULT_OVERLAP_WORDS = 40
+DEFAULT_OVERLAP_WORDS = 0
 MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
 SECTIONS_KEY = "sections"
