@@ -89,7 +89,7 @@ def markdown_chunker(chunking: dict | None = None) -> MarkdownChunker:
         **{
             key: value
             for key, value in options.items()
-            if key not in PdfChunker.options
+            if key in MarkdownChunker.options
         }
     )
 

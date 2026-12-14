@@ -214,6 +214,7 @@ class MarkdownChunker(FilesystemChunker):
     """
 
     mimetypes = frozenset({"text/markdown"})
+    options = frozenset({"max_depth", "overlap_words"})
 
     def __init__(
         self,
@@ -223,6 +224,8 @@ class MarkdownChunker(FilesystemChunker):
     ) -> None:
         if not 1 <= max_depth <= 6:
             raise ValueError(f"max_depth is between 1 and 6, not {max_depth}")
+        if not 0 <= overlap_words < target_words:
+            raise ValueError("overlap_words must be between 0 and target_words")
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._max_depth = max_depth
@@ -241,7 +244,7 @@ class MarkdownChunker(FilesystemChunker):
             key = key.strip()
             if key in REMOVED_OPTIONS:
                 raise ValueError(REMOVED_OPTIONS[key])
-            if key == "max_depth":
+            if key in ("max_depth", "overlap_words"):
                 options[key] = int(value)
             else:
                 raise ValueError(f"unknown markdown chunker option {key!r}")

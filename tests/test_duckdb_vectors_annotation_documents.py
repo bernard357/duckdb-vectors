@@ -104,5 +104,8 @@ def test_pdf_page_texts_follow_the_chunking_options():
 
 
 def test_the_markdown_chunker_ignores_the_pdf_options():
-    chunker = curation.markdown_chunker({"max_depth": 5, "drop_repeated_lines": False})
+    chunker = curation.markdown_chunker(
+        {"max_depth": 5, "drop_repeated_lines": False, "overlap_words": 0}
+    )
     assert chunker._max_depth == 5
+    assert chunker._overlap_words == 0

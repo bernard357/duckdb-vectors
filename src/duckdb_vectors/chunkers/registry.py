@@ -96,8 +96,14 @@ def _composite_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.composite import CompositeChunker
     from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 
-    members: list[FilesystemChunker] = []
     claimed = frozenset().union(*_OPTIONS.values())
+    keys = [
+        item.partition("=")[0].strip()
+        for item in (variant or "").split(",")
+        if item.strip()
+    ]
+    members: list[FilesystemChunker] = []
+    flexible = False
     for name in sorted(_REGISTRY):
         if name == "composite":
             continue
@@ -105,10 +111,18 @@ def _composite_factory(variant: str | None) -> Chunker:
         chunker = resolve_chunker(f"{name}:{own}" if own else name)
         if isinstance(chunker, FilesystemChunker):
             members.append(chunker)
+            flexible = flexible or name not in _OPTIONS
+    unclaimed = [key for key in keys if key not in claimed]
+    if unclaimed and not flexible:
+        raise ValueError(f"unknown composite chunker option {unclaimed[0]!r}")
     return CompositeChunker(members)
 
 
-register_chunker("markdown", _markdown_factory)
+register_chunker(
+    "markdown",
+    _markdown_factory,
+    options=frozenset({"max_depth", "overlap_words"}),
+)
 register_chunker("pdf", _pdf_factory, options=PdfChunker.options)
 register_chunker(
     "text",

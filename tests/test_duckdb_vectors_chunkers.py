@@ -610,9 +610,13 @@ def test_the_footnote_options_are_gone_and_name_their_replacement():
     with pytest.raises(ValueError, match="suffix.fields"):
         resolve_chunker("markdown:footnotes=attach")
     with pytest.raises(ValueError, match="notes attribute"):
+        resolve_chunker("markdown:note_words=40")
+    with pytest.raises(ValueError, match="unknown composite chunker option"):
         resolve_chunker("composite:note_words=40")
     with pytest.raises(ValueError, match="unknown markdown chunker option"):
         resolve_chunker("markdown:colour=blue")
+    with pytest.raises(ValueError, match="unknown composite chunker option"):
+        resolve_chunker("composite:colour=blue")
 
 
 def test_the_chunker_keeps_definitions_and_adds_no_trailer_nor_headings():

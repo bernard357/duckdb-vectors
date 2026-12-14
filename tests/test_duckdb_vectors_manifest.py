@@ -203,7 +203,7 @@ def test_json_schema_validates_full_manifest():
 def test_the_chunking_section_defaults_to_the_plain_composite(tmp_path):
     manifest = load_manifest(MANIFESTS / "minimal.yaml", env={})
     assert manifest.chunking.spec() == "composite"
-    assert manifest.chunking.options() == {"max_depth": 3}
+    assert manifest.chunking.options() == {"max_depth": 3, "overlap_words": 40}
 
 
 def test_the_projection_defaults_to_nothing():
@@ -261,6 +261,8 @@ def test_a_home_path_in_the_manifest_is_not_joined_to_its_folder(tmp_path):
         ("max_depth: 5", "composite:max_depth=5"),
         ("drop_repeated_lines: true", "composite"),
         ("drop_repeated_lines: false", "composite:drop_repeated_lines=false"),
+        ("overlap_words: 40", "composite"),
+        ("overlap_words: 0", "composite:overlap_words=0"),
     ],
 )
 def test_the_chunking_section_sets_the_heading_depth(tmp_path, body, spec):
@@ -277,6 +279,16 @@ def test_the_heading_depth_is_between_one_and_six(tmp_path, depth):
         load_manifest(path, env={})
 
 
+@pytest.mark.parametrize("overlap", [-1, 300])
+def test_the_overlap_is_below_the_target_words(tmp_path, overlap):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(
+        f"version: 1\nchunking:\n  overlap_words: {overlap}\n", encoding="utf-8"
+    )
+    with pytest.raises(ManifestError, match="chunking.overlap_words"):
+        load_manifest(path, env={})
+
+
 def test_the_markdown_options_leave_out_the_pdf_key(tmp_path):
     path = tmp_path / MANIFEST_NAME
     path.write_text(
@@ -285,7 +297,7 @@ def test_the_markdown_options_leave_out_the_pdf_key(tmp_path):
     )
     chunking = load_manifest(path, env={}).chunking
     assert chunking.spec() == "composite:max_depth=5,drop_repeated_lines=false"
-    assert chunking.options() == {"max_depth": 5}
+    assert chunking.options() == {"max_depth": 5, "overlap_words": 40}
 
 
 def test_a_wrong_drop_repeated_lines_fails_with_its_path(tmp_path):

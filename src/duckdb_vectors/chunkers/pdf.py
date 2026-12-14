@@ -99,7 +99,7 @@ class PdfChunker(FilesystemChunker):
     """
 
     mimetypes = frozenset({"application/pdf"})
-    options = frozenset({"drop_repeated_lines"})
+    options = frozenset({"drop_repeated_lines", "overlap_words"})
 
     def __init__(
         self,
@@ -109,6 +109,8 @@ class PdfChunker(FilesystemChunker):
         ocr_scale: float = DEFAULT_OCR_SCALE,
         drop_repeated_lines: bool = True,
     ) -> None:
+        if not 0 <= overlap_words < target_words:
+            raise ValueError("overlap_words must be between 0 and target_words")
         self._target_words = target_words
         self._overlap_words = overlap_words
         self._min_chars = min_chars
@@ -129,9 +131,17 @@ class PdfChunker(FilesystemChunker):
             key, value = key.strip(), value.strip().lower()
             if key not in cls.options:
                 raise ValueError(f"unknown pdf chunker option {key!r}")
-            if value not in ("true", "false"):
-                raise ValueError(f"pdf chunker option {key!r} takes true or false")
-            options[key] = value == "true"
+            if key == "drop_repeated_lines":
+                if value not in ("true", "false"):
+                    raise ValueError(f"pdf chunker option {key!r} takes true or false")
+                options[key] = value == "true"
+            else:
+                try:
+                    options[key] = int(value)
+                except ValueError:
+                    raise ValueError(
+                        f"pdf chunker option {key!r} takes an integer"
+                    ) from None
         return cls(**options)
 
     def begin_indexing(self) -> None:

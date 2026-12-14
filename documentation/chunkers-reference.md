@@ -34,6 +34,30 @@ The markdown chunker copies a page's front matter into each chunk's metadata, ex
 
 The chunkers also add the reserved keys `document.title` and `document.path` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
 
+## Reassembling chunks
+
+A chunk is made for retrieval, not for reconstruction, so joining the chunk texts does not give the source file back in general. A short, plain file can come back exactly; the matrix describes the general case:
+
+| Chunker | Join of the chunk texts | Known inverse | What is lost |
+| --- | --- | --- | --- |
+| `markdown` | not equal in general | de-overlap each section | heading lines (kept in `title` and `section_path`), frontmatter (kept in the chunk metadata), Markdown rendered to plain text, whitespace inside a windowed body, section boundaries (kept in `section_path`) |
+| `text` | not equal in general | de-overlap a single block; join short blocks with a blank line | blank-line separators, leading and trailing whitespace, CRLF, whitespace inside a windowed block |
+| `pdf` | not equal in general | de-overlap each page | page boundaries (kept in the `page` metadata), running headers and footers when dropped, OCR variance, text-extraction artefacts |
+| `composite` | as the file's chunker | as the file's chunker | dispatch adds nothing |
+
+The known inverse is exact where the grouping is known. With an overlap of `N` words, take the first window whole and drop the first `N` words of every following window: the result is the source with its whitespace normalized to single spaces. It needs `N` to be smaller than `target_words`, which is why the chunkers reject a larger overlap. Group the PDF chunks by `metadata["page"]` and the Markdown chunks by `metadata["section_path"]` before de-overlapping. The text chunker carries no block key, so its inverse is exact for a single block; across blocks, join the chunks of each unwindowed block with a blank line.
+
+The source text of the matrix is the raw Markdown file for `markdown`, the decoded file text for `text`, and the extracted page text before windowing for `pdf` (never the PDF bytes). Frontmatter and headings are not discarded, they move to the metadata; a consumer that needs them reads the chunk metadata rather than the text.
+
+Lossless reassembly is supported as an opt-in for text and Markdown, and documented as lossy for PDF. Set the overlap to 0 in the `chunking` section of the [manifest](manifest-reference) to make the windows disjoint:
+
+```yaml
+chunking:
+  overlap_words: 0
+```
+
+The default is 40 words, so existing indexes keep their retrieval behavior. `target_words` stays at 300 and is not a manifest key, so `overlap_words` takes 0 to 299.
+
 ## Heading depth
 
 The markdown chunker opens a section at each heading of level 1 to `max_depth`, 3 by default. The text under a deeper heading goes into its nearest enclosing section. A book with long chapters and many `####` and `#####` headings gets few, very long sections at the default depth, and a contextual tag written for each section has to situate a whole chapter. Set a deeper level in the `chunking` section of the [manifest](manifest-reference):
