@@ -21,6 +21,7 @@ Run it with the grammars on the command line:
 
 The hashing embedder is a fixture, not a semantic model, so the retrieval
 numbers show the effect of chunk boundaries, not of a real embedding model.
+Pass ``--embeddings local:minishlab/potion-multilingual-128M`` for a real one.
 """
 
 import argparse
@@ -180,7 +181,9 @@ def fresh_db(path: Path) -> Path:
     return path
 
 
-def evaluate(chunks: list[Chunk], queries: list[Query], db: Path) -> list[Score]:
+def evaluate(
+    chunks: list[Chunk], queries: list[Query], db: Path, backend: str
+) -> list[Score]:
     """Per-query pass@1, pass@3, pass@10 and reciprocal rank."""
     by_source: dict[str, list[Chunk]] = {}
     for chunk in chunks:
@@ -194,7 +197,7 @@ def evaluate(chunks: list[Chunk], queries: list[Query], db: Path) -> list[Score]
                 if any(line in chunk.text for line in query.lines)
             }
         )
-    store = build_index(chunks, fresh_db(db), "hashing", bm25=True)
+    store = build_index(chunks, fresh_db(db), backend, bm25=True)
     scores: list[Score] = []
     try:
         for query, ids in zip(queries, golden, strict=True):
@@ -269,6 +272,11 @@ def main() -> None:
     parser.add_argument("--benchmark", default="tmp/benchmark")
     parser.add_argument("--db", default="tmp/benchmark-db")
     parser.add_argument("--report", default="tmp/benchmark-report.md")
+    parser.add_argument(
+        "--embeddings",
+        default="hashing",
+        help="Embedding backend, such as local:minishlab/potion-multilingual-128M.",
+    )
     args = parser.parse_args()
 
     root = Path(args.benchmark)
@@ -292,8 +300,10 @@ def main() -> None:
         else:
             queries = mined_queries(symbols)
         text = text_chunks(docs)
-        text_scores = evaluate(text, queries, db / f"{name}-text.duckdb")
-        ast_scores = evaluate(ast, queries, db / f"{name}-ast.duckdb")
+        text_scores = evaluate(
+            text, queries, db / f"{name}-text.duckdb", args.embeddings
+        )
+        ast_scores = evaluate(ast, queries, db / f"{name}-ast.duckdb", args.embeddings)
         report.append(f"## {name}\n")
         report.append(
             f"{len(docs)} files, {len(queries)} queries, "

@@ -65,6 +65,7 @@ openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
 benchmarks = ["tiktoken>=0.7"]
 skos = ["rdflib>=7"]
+code = ["tree-sitter>=0.25", "tree-sitter-python>=0.23"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5",
@@ -306,6 +307,7 @@ markers = [
     # Issue-driven work has no spec file; the issue number is the requirement.
     "FR-135: fragment addressing of chunks, issue #135",
     "FR-136: document retrieval by reference, issue #136",
+    "FR-139: AST-aware code chunking, issue #139",
 ]
 
 [tool.coverage.run]
@@ -346,6 +348,8 @@ module = [
     "rapidocr_onnxruntime.*",
     "tiktoken",
     "tokenizers",
+    "tree_sitter",
+    "tree_sitter.*",
     "yaml",
 ]
 ignore_missing_imports = true

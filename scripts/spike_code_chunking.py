@@ -262,7 +262,7 @@ class AstBuilder:
         pending = ""
         for child in root.named_children:
             if child.type in self.types:
-                self._cut(child, [], child.type, chunks, pending)
+                self._cut(child, [symbol_name(child)], child.type, chunks, pending)
                 pending = ""
             elif _is_trivia(child.type):
                 pending += child.text.decode() + "\n"
