@@ -11,10 +11,10 @@ from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.config import Settings
-from duckdb_vectors.context import format_context
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import register_embedder, resolve_embedder
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.formatting import format_context
 from duckdb_vectors.indexer import IndexReport, index_folder
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk, SearchResult

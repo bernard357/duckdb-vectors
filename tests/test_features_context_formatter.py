@@ -12,7 +12,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from duckdb_vectors.config import Settings
-from duckdb_vectors.context import format_context
+from duckdb_vectors.formatting import format_context
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk, SearchResult
 

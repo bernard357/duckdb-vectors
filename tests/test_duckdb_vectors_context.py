@@ -1,6 +1,6 @@
 """format_context renders search hits as a numbered, citable context block."""
 
-from duckdb_vectors.context import format_context
+from duckdb_vectors.formatting import format_context
 from duckdb_vectors.models import Chunk, SearchResult
 
 
