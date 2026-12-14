@@ -1,5 +1,7 @@
 """The fragment references of chunks: slugs, ordinals, parsing and lookup."""
 
+from pathlib import Path
+
 import pytest
 
 from duckdb_vectors.fragments import (
@@ -10,8 +12,11 @@ from duckdb_vectors.fragments import (
     slug_registry,
     slugify,
 )
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
+
+FRAGMENTS = Path(__file__).parent / "fixtures" / "fragments"
 
 
 @pytest.fixture
@@ -113,6 +118,28 @@ def test_chunks_of_source_reads_a_document_in_fragment_order(store):
         "manual.pdf#p1:0",
         "manual.pdf#p3:7",
     ]
+
+
+def test_an_indexed_folder_gives_each_document_a_distinct_slug(tmp_path):
+    store = VectorStore(db_path=str(tmp_path / "folder.duckdb"), backend="hashing")
+    try:
+        index_folder(store, FRAGMENTS, recursive=True)
+        embedding = store.embedder.embed(["document"])[0]
+        results = store.query_vectors(embedding, top_k=20)
+    finally:
+        store.close()
+    by_source: dict[str, set[str]] = {}
+    for result in results:
+        by_source.setdefault(result.chunk.source, set()).add(result.fragment)
+    # Same stem, different folders: the path keeps them apart.
+    assert {f.split("#")[0] for f in by_source["a/guide.md"]} == {"a-guide"}
+    assert {f.split("#")[0] for f in by_source["b/guide.md"]} == {"b-guide"}
+    # Same slug after normalization: a source hash keeps them apart.
+    spaced = {f.split("#")[0] for f in by_source["a b.md"]}
+    dashed = {f.split("#")[0] for f in by_source["a-b.md"]}
+    assert len(spaced) == len(dashed) == 1
+    assert spaced != dashed
+    assert spaced.pop().startswith("a-b-")
 
 
 def test_source_slugs_is_recomputed_after_a_write(store):
