@@ -61,8 +61,9 @@ def format_context(results: list[SearchResult], *, instruction: bool = True) -> 
     lines = ["# Context"]
     for number, result in enumerate(results, start=1):
         chunk = result.chunk
+        fragment = f" | fragment: {_label(result.fragment)}" if result.fragment else ""
         lines.append(
-            f"{number}. id: {_label(chunk.chunk_id)} | "
+            f"{number}. id: {_label(chunk.chunk_id)}{fragment} | "
             f"file: {_label(chunk.source)} | title: {_label(chunk.title)}"
         )
         lines.append(chunk.text)

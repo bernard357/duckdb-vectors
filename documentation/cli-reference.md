@@ -1,6 +1,6 @@
 ---
-description: "The duckdb-vectors command: its global options, its 19 commands in workflow order, their options and exit codes."
-budget: 2700
+description: "The duckdb-vectors command: its global options, its 20 commands in workflow order, their options and exit codes."
+budget: 3100
 ---
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of commands, each doing one thing. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
