@@ -67,7 +67,7 @@ for hit in store.query("my question", top_k=3):
 - [FAISS](https://github.com/facebookresearch/faiss) — a vector index library rather than a database.
 - [DuckDB VSS](https://duckdb.org/docs/stable/core_extensions/vss) — the HNSW index extension for DuckDB.
 
-[Embedded search alternatives](https://bernard357.github.io/duckdb-vectors/embedded-search-alternatives-workbook) compares them in detail, and [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) names when each one fits.
+[Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) compares them and names when each one fits.
 
 ## Contributing
 

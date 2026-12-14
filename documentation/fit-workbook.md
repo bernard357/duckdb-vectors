@@ -1,5 +1,5 @@
 ---
-description: "Decide in a few minutes whether in-process semantic search fits your use case."
+description: "Decide in a few minutes whether in-process semantic search fits your use case, and how it compares with the alternatives."
 ---
 # Is it for me?
 
@@ -49,27 +49,43 @@ We did our homework, as reflected in the [alternatives](#alternatives). It appea
 
 ## Alternatives
 
-`duckdb-vectors` is not the only way to put vectors in DuckDB, and DuckDB is not the only embedded store. The projects below overlap with it; each is a reasonable choice if its shape fits your need better than ours. [Embedded search alternatives](embedded-search-alternatives-workbook) compares the engines side by side. Our goal is narrow on purpose: a small, framework-agnostic, read-mostly utility that bakes an index into a container image and answers in tens of milliseconds, with pluggable embedding and chunking and an S3-Vectors-flavored surface. Where a project pulls in a framework, a service, or a broader scope, we point you to it rather than compete with it.
+`duckdb-vectors` is not the only way to put vectors in DuckDB, and DuckDB is not the only embedded store. The projects below overlap with it; each is a reasonable choice if its shape fits your need better than ours. Our goal is narrow on purpose: a small, framework-agnostic, read-mostly utility that bakes an index into a container image and answers in tens of milliseconds, with pluggable embedding and chunking and an S3-Vectors-flavored surface. Where a project pulls in a framework, a service, or a broader scope, we point you to it rather than compete with it.
+
+### DuckDB VSS
+
+DuckDB VSS is an option at very large scale, not a rival. The [VSS extension](https://duckdb.org/docs/stable/core_extensions/vss) adds an HNSW index over `ARRAY` columns inside DuckDB, and full-text search comes from the separate [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search). `duckdb-vectors` stores embeddings in the same fixed-size `FLOAT[dim]` array column, so its schema is HNSW-ready, and the data model is compatible with VSS and has been tested with it. Loading VSS for a corpus that outgrows exact scans is therefore a possible future option that needs no data-model change. It is not the default because it does not perform better at small scale: at 1,000 chunks with the earlier 384-dim default, HNSW answered in ~29.6 ms against ~30.1 ms for the exact scan, with 0.96 mean and 0.80 worst-case recall, so ~2% faster within noise for 4% lower mean recall ([why brute force](duckdb-vectors-primitive#why-brute-force-not-an-ann-index)). Persisting an HNSW index to a file still needs DuckDB's experimental persistence flag.
+
+### Other embedded engines
+
+#### sqlite-vec
+
+[sqlite-vec](https://github.com/asg017/sqlite-vec) is a pre-v1 SQLite extension for vector search that runs wherever SQLite runs; keyword search is left to [SQLite FTS5](https://sqlite.org/fts5.html). Both projects are embedded, serverless and single-file: the index is a file the agent carries, not a service it calls. Pick sqlite-vec when your application already uses SQLite, you want the smallest possible extension, and you accept assembling chunking, embeddings and hybrid ranking yourself. Pick `duckdb-vectors` when you want that pipeline included (chunking, pluggable embedders, exact-token BM25 fused with the vector ranking through Reciprocal Rank Fusion, and an MCP server), with DuckDB's analytical engine keeping the scan fast as the corpus grows: ~26 ms p50 at 1,000 chunks and ~105 ms at 100,000 ([query time](performance-workbook#how-fast-is-a-query)).
+
+#### Chroma
+
+[Chroma](https://www.trychroma.com/) is an embedded-first vector store with a Python client, collections and metadata filtering; it can also run as a server. Pick it for a collection-oriented API, rich metadata filters, an optional server mode and a broad ecosystem of examples. Pick `duckdb-vectors` when you want one DuckDB file you can copy or bake into the container image without running a server, with lexical and vector ranking fused by default; the index stays small at about 2.4 KB per chunk, so 100,000 chunks take ~235 MB ([index size](performance-workbook#how-big-is-the-index-file)).
+
+#### LanceDB
+
+[LanceDB](https://lancedb.com/) is an embedded vector database built on the Lance columnar format, designed for disk-based and large multimodal datasets, with Python, TypeScript and Rust clients. Pick it when your corpus is large, lives on object storage, or holds multimodal data, and you want columnar scans and dataset versioning. Pick `duckdb-vectors` when your corpus is thousands to tens of thousands of chunks that travel with a single agent, you want SQL-accessible metadata, and you want hybrid ranking plus an MCP server in a file small enough to bake into the image: ~4.8 MB for 1,000 chunks and ~235 MB for 100,000 ([index size](performance-workbook#how-big-is-the-index-file)).
+
+#### FAISS
+
+[FAISS](https://github.com/facebookresearch/faiss) is a library of approximate nearest-neighbour indexes (flat, IVF, HNSW, product quantization) over dense vectors; it stores no text, metadata or lexical index. Pick it when you need the fastest ANN search over millions of vectors and you own the storage, metadata and text layers around it. Pick `duckdb-vectors` when you want the whole retrieval unit in one file: text, metadata, embeddings, a BM25 index and fused ranking. Exact search is already fast at the scale it targets, from ~26 ms at 1,000 chunks to ~105 ms at 100,000 ([query time](performance-workbook#how-does-query-time-grow-with-the-corpus)), so the index machinery buys little until you are far beyond that.
+
+### DuckDB-native packages
 
 - [llama-index-vector-stores-duckdb](https://pypi.org/project/llama-index-vector-stores-duckdb/)
-  — the official LlamaIndex integration that stores embeddings in DuckDB. Great if you are already building on LlamaIndex, because it plugs into that data model, retrievers, and query engines. We stay framework-agnostic: no LlamaIndex `Node`/`Document` types to adopt and no framework runtime to carry into the container.
-- [vectorwrap](https://pypi.org/project/vectorwrap/)
-  — a universal wrapper that switches one vector API across Postgres, MySQL, SQLite, DuckDB, and ClickHouse. Pick it when backend portability is the point. We go the opposite way: one backend (DuckDB), chosen deliberately, so we can lean on DuckDB-specific features (ARRAY columns, injectable ranking SQL) instead of a lowest-common-denominator API. It also expects you to bring your own embedding function; we ship pluggable embedders and markdown chunking.
+  — the official LlamaIndex integration that stores embeddings in DuckDB. Pick it if you already build on LlamaIndex and want its data model, retrievers and query engines; we stay framework-agnostic, with no `Node`/`Document` types to adopt and no framework runtime to carry into the container.
 - [microrag](https://pypi.org/project/microrag/)
-  — the closest neighbour: a universal RAG library with ONNX-backed embeddings and DuckDB storage. If you want an end-to-end RAG library, it is a strong fit. We are not a RAG library. We deliberately stop at retrieval (store, index, search) and leave generation, prompting, and LLM orchestration to the harness, so the component composes into any framework rather than owning the pipeline.
-- [Docker Agent RAG toolset](https://docs.docker.com/ai/docker-agent/tools/rag/)
-  — the built-in `rag` toolset of Docker Agent (cagent): declare a knowledge base under `rag:` in the agent config and any agent searches your documents before answering, no separate retrieval package. Reach for it when Docker Agent is already your harness and you want retrieval wired in-runtime. We stay harness-agnostic: `duckdb-vectors` is a standalone library you call from any framework (or from Docker Agent itself via `duckdb-vectors mcp`, see the [Docker Agent guide](docker-agent-guide)), so the index and the retrieval surface are not tied to one agent runtime.
-- [duckdb `ai` community extension](https://duckdb.org/community_extensions/extensions/ai.html)
-  — an extension that calls embedding and chat providers from inside SQL. Reach for it when you want embeddings generated in the database and don't mind the provider wiring living in SQL. We keep embedding in Python so the same code runs offline in CI and against a cloud provider in production without SQL-level credentials.
-- [sqlrooms-rag](https://pypi.org/project/sqlrooms-rag/)
-  — prepares and queries DuckDB-stored embeddings for RAG, primarily for the SQLRooms framework (usable standalone too). A good fit inside that ecosystem; outside it, our standalone, dependency-light surface and container lifecycle are a closer match.
+  — the closest neighbour: a universal RAG library with ONNX-backed embeddings and DuckDB storage. Pick it for an end-to-end RAG library; we deliberately stop at retrieval (store, index, search) and leave generation, prompting and LLM orchestration to the harness, so the component composes into any framework.
 - [raghilda](https://posit-dev.github.io/raghilda/)
-  — a DuckDB-backed RAG store (from Posit) that can run fully in memory and search with BM25 when no embedding model is configured. Pleasant for quick local experiments. Our focus is the frozen, read-only, image-baked serving path and an S3-Vectors-flavored API rather than an in-memory exploration store.
-- [dvs](https://github.com/allen2c/dvs)
-  — a DuckDB + OpenAI vector similarity search service. Choose it if an OpenAI-tied service is what you want. We default to local, offline embeddings and treat cloud providers as an opt-in, keeping the base install slim and CI-friendly.
+  — a DuckDB-backed RAG store from Posit that can run fully in memory and search with BM25 when no embedding model is configured. Pleasant for quick local experiments; our focus is the frozen, read-only, image-baked serving path and an S3-Vectors-flavored API rather than an in-memory exploration store.
 
 ## Next steps
 
 - [Try it in 5 minutes](quickstart-tutorial): see it work on three pages.
 - [Core concepts](concepts-workbook): the vocabulary used across the site.
 - [User guide](duckdb-vectors-guide): the full path from content to agent.
+- [Frequent questions](duckdb-workbook): how hybrid search and the schema work.
+- [MCP reference](mcp-reference): serve the index to an agent.

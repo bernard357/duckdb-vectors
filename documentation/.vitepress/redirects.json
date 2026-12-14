@@ -1,4 +1,10 @@
 {
+  "embedded-search-alternatives-workbook": "fit-workbook",
+  "embedded-search-alternatives-workbook#chroma": "fit-workbook#chroma",
+  "embedded-search-alternatives-workbook#duckdb-vss": "fit-workbook#duckdb-vss",
+  "embedded-search-alternatives-workbook#faiss": "fit-workbook#faiss",
+  "embedded-search-alternatives-workbook#lancedb": "fit-workbook#lancedb",
+  "embedded-search-alternatives-workbook#sqlite-vec": "fit-workbook#sqlite-vec",
   "generate-contextual-tags-procedure#what-does-it-cost": "tagged-retrieval-background-workbook#what-does-it-cost",
   "generate-contextual-tags-procedure#what-gain-can-you-expect": "tagged-retrieval-background-workbook#what-gain-can-you-expect",
   "metainformation-evaluation-procedure#results": "metainformation-results-workbook#results",
