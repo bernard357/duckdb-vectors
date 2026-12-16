@@ -166,6 +166,16 @@ $ setx DUCKDB_VECTORS_OFFLINE false
 
 Downloads then go to the model folder. The [configuration reference](configuration-reference) has both settings.
 
+## Why does it warn about msvcp140.dll? {#foreign-runtime}
+
+Some security software, such as McAfee Endpoint Security, loads its own `msvcp140.dll` into every program that starts. Windows then gives that copy to every part of the program that asks for this name, and an old copy makes modules built for a newer runtime crash with an `AccessViolationException`. The command prints a warning when this happens:
+
+```text
+warning: msvcp140.dll is loaded from C:\Program Files\McAfee\Endpoint Security\Threat Prevention, not from the program folder; a module built for a newer runtime may crash.
+```
+
+Version 26.12.12 crashes this way. Later versions give their own renamed copy to each module that needs the C++ runtime, and indexing Markdown or text files no longer loads the OCR engine. If the command still crashes, it prints the Python stack before it stops: report it in an [issue](https://github.com/bernard357/duckdb-vectors/issues), with the warning line. In the meantime, ask your IT team whether the security software can stop injecting into `duckdb-vectors.exe`.
+
 ## How do I uninstall it? {#uninstall}
 
 Open __Settings__, __Apps__, select __duckdb-vectors__, then __Uninstall__. This removes the program, the bundled models and the `PATH` entry. Your databases and your documents stay where you put them.

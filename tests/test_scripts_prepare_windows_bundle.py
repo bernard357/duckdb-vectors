@@ -1,21 +1,29 @@
 """The Windows bundle gets its command name and the Visual C++ runtime (#114)."""
 
+import hashlib
+import io
 import json
 import shutil
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from development.pe_imports import build_pe
 from scripts.prepare_windows_bundle import (
+    ALLOWED_PLAIN_RUNTIME,
     APP,
     COMMAND,
     VC_RUNTIME,
     assemble_mcpb,
     drop_folder_permissions,
     fetch_extensions,
+    fetch_old_runtime,
     main,
     prepare,
 )
+
+RUNTIME_VERSION = "14.52.37029.0"
 
 # The parts of the WiX file of Briefcase 0.4.8 that set the permissions of the
 # install folder, as `briefcase create windows` renders them (#118).
@@ -46,7 +54,7 @@ def bundle(tmp_path):
     folder = tmp_path / "src"
     folder.mkdir()
     (folder / APP).write_bytes(b"stub")
-    (folder / "vcruntime140.dll").write_bytes(b"python's own")
+    (folder / "vcruntime140.dll").write_bytes(build_pe({}, version="14.42.34438.0"))
     (tmp_path / "duckdb-vectors-app.wxs").write_text(WXS, encoding="utf-8")
     return folder
 
@@ -56,7 +64,7 @@ def system(tmp_path):
     folder = tmp_path / "System32"
     folder.mkdir()
     for name in VC_RUNTIME[:-1]:
-        (folder / name).write_bytes(b"system")
+        (folder / name).write_bytes(build_pe({}, version=RUNTIME_VERSION))
     return folder
 
 
@@ -75,13 +83,48 @@ def test_the_wheel_launchers_are_removed(bundle, system):
     assert (bundle / "app_packages").is_dir()
 
 
-def test_missing_runtime_libraries_come_from_the_system(bundle, system):
+def test_the_whole_runtime_comes_from_the_system(bundle, system):
+    # The Python runtime brings an older vcruntime140.dll: the set must come
+    # from one release of the redistributable (#148).
     result = prepare(bundle, system)
-    assert "msvcp140.dll" in result.runtime
-    assert (bundle / "msvcp140.dll").read_bytes() == b"system"
-    assert result.already_there == ["vcruntime140.dll"]
-    assert (bundle / "vcruntime140.dll").read_bytes() == b"python's own"
+    assert result.runtime == list(VC_RUNTIME[:-1])
+    assert result.replaced == ["vcruntime140.dll"]
+    for name in result.runtime:
+        assert (bundle / name).read_bytes() == (system / name).read_bytes()
+    assert result.runtime_version == RUNTIME_VERSION
     assert result.not_found == [VC_RUNTIME[-1]]
+
+
+def test_a_runtime_of_mixed_versions_fails(bundle, system):
+    (system / "msvcp140_1.dll").write_bytes(build_pe({}, version="14.44.35211.0"))
+    with pytest.raises(ValueError, match="msvcp140_1.dll 14.44.35211.0"):
+        prepare(bundle, system)
+
+
+def test_a_module_that_asks_for_the_plain_runtime_fails(bundle, system):
+    capi = bundle / "app_packages" / "onnxruntime" / "capi"
+    capi.mkdir(parents=True)
+    (capi / "onnxruntime.dll").write_bytes(build_pe({"MSVCP140.dll": ["_Mtx_lock"]}))
+    with pytest.raises(ValueError, match="onnxruntime/capi/onnxruntime.dll"):
+        prepare(bundle, system)
+
+
+def test_a_renamed_runtime_and_the_allowed_modules_pass(bundle, system):
+    libs = bundle / "app_packages" / "onnxruntime.libs"
+    libs.mkdir(parents=True)
+    (libs / "onnxruntime.dll").write_bytes(build_pe({"msvcp140-0a1b2c.dll": []}))
+    for module in ALLOWED_PLAIN_RUNTIME:
+        path = bundle / module
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(build_pe({"MSVCP140.dll": []}))
+    assert prepare(bundle, system).plain_runtime == []
+
+
+def test_the_runtime_itself_may_name_its_parts(bundle, system):
+    (system / "msvcp140_1.dll").write_bytes(
+        build_pe({"MSVCP140.dll": []}, version=RUNTIME_VERSION)
+    )
+    assert prepare(bundle, system).plain_runtime == []
 
 
 def test_a_bundle_without_the_app_fails(tmp_path, system, capsys):
@@ -247,3 +290,40 @@ def test_the_extensions_of_the_package_are_installed_in_the_folder(tmp_path):
 def test_an_extension_left_out_fails(tmp_path):
     with pytest.raises(FileNotFoundError, match="markdown"):
         fetch_extensions(tmp_path, _Installer(skip=("markdown",)))
+
+
+def _wheel(version: str) -> bytes:
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as wheel:
+        wheel.writestr("shapely/__init__.py", "")
+        wheel.writestr(
+            "shapely.libs/msvcp140-a69f03e9.dll", build_pe({}, version=version)
+        )
+    return data.getvalue()
+
+
+def test_an_old_runtime_comes_from_a_pinned_wheel(tmp_path):
+    wheel = _wheel("14.29.30154.0")
+    asked: list[str] = []
+
+    def opener(url: str) -> bytes:
+        asked.append(url)
+        return wheel
+
+    digest = hashlib.sha256(wheel).hexdigest()
+    path = fetch_old_runtime(tmp_path / "old", opener=opener, digest=digest)
+    assert path == tmp_path / "old" / "msvcp140.dll"
+    assert asked and asked[0].endswith("win_amd64.whl")
+    assert path.read_bytes().startswith(b"MZ")
+
+
+def test_a_wheel_with_another_hash_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="sha256"):
+        fetch_old_runtime(tmp_path, opener=lambda url: _wheel("14.29.30154.0"))
+
+
+def test_a_runtime_that_is_not_old_is_refused(tmp_path):
+    wheel = _wheel("14.44.35211.0")
+    digest = hashlib.sha256(wheel).hexdigest()
+    with pytest.raises(ValueError, match="14.44"):
+        fetch_old_runtime(tmp_path, opener=lambda url: wheel, digest=digest)

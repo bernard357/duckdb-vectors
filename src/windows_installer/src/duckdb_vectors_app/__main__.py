@@ -5,13 +5,104 @@ mode on, as defaults only: a flag, a ``DUCKDB_VECTORS_*`` variable or a
 manifest key still wins. DuckDB loads its extensions from ``extensions/``, so
 that ``INSTALL`` needs no network (#118). ``--selfcheck PDF`` is for the release
 workflow: it loads onnxruntime and reads one page of ``PDF`` with OCR.
+
+An endpoint agent can inject an old ``msvcp140.dll`` into the process, and
+Windows then gives it to every module that asks for that name (#148). The
+command warns on stderr when this copy does not come from the program folder,
+and prints the Python stack if it crashes: the ``._pth`` file of the app makes
+Python ignore ``PYTHONFAULTHANDLER``. ``--selfcheck PDF --preload DLL`` loads
+``DLL`` first, to reproduce such an injection.
 """
 
+import faulthandler
+import ntpath
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 MODELS = Path(__file__).resolve().parent / "models"
 EXTENSIONS = Path(__file__).resolve().parent / "extensions"
+# The folder of the executable: app/duckdb_vectors_app/__main__.py is two levels
+# below it.
+BUNDLE = Path(__file__).resolve().parents[2]
+RUNTIME = "msvcp140.dll"
+HELP = (
+    "https://bernard357.github.io/duckdb-vectors/"
+    "setup-windows-offline-procedure#foreign-runtime"
+)
+
+
+def loaded_runtime() -> str | None:
+    """The path of the msvcp140.dll in the process, or None if there is none."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+    kernel.GetModuleHandleW.restype = wintypes.HMODULE
+    kernel.GetModuleFileNameW.argtypes = [
+        wintypes.HMODULE,
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+    ]
+    handle = kernel.GetModuleHandleW(RUNTIME)
+    if not handle:
+        return None
+    buffer = ctypes.create_unicode_buffer(32768)
+    kernel.GetModuleFileNameW(handle, buffer, len(buffer))
+    return buffer.value
+
+
+def _folder(path: str) -> str:
+    # ntpath reads both separators, on any system.
+    return ntpath.normpath(ntpath.dirname(path)).casefold()
+
+
+def warn_foreign_runtime(
+    runtime: Callable[[], str | None] = loaded_runtime,
+) -> str | None:
+    """Warn on stderr when msvcp140.dll comes from outside the program folder."""
+    path = runtime()
+    if path is None or _folder(path) == _folder(str(BUNDLE / RUNTIME)):
+        return None
+    print(
+        f"warning: {RUNTIME} is loaded from {ntpath.dirname(path)}, not from the "
+        f"program folder; a module built for a newer runtime may crash. {HELP}",
+        file=sys.stderr,
+    )
+    return path
+
+
+def selfcheck_arguments(argv: list[str]) -> tuple[str, str | None] | None:
+    """``(PDF, DLL)`` for ``--selfcheck PDF [--preload DLL]``, else None."""
+    if len(argv) == 3 and argv[1] == "--selfcheck":
+        return argv[2], None
+    if len(argv) == 5 and argv[1] == "--selfcheck" and argv[3] == "--preload":
+        return argv[2], argv[4]
+    return None
+
+
+def _load(path: str) -> None:
+    import ctypes
+
+    ctypes.WinDLL(path)  # type: ignore[attr-defined]
+
+
+def preload(
+    dll: str,
+    load: Callable[[str], object] = _load,
+    loaded_runtime: Callable[[], str | None] = loaded_runtime,
+) -> int:
+    """Load ``dll`` as an injected runtime would be, and check that it took."""
+    load(dll)
+    path = loaded_runtime()
+    print("msvcp140", path)
+    if (path or "").casefold() != dll.casefold():
+        print(f"the preload of {dll} did not take: {path} came first")
+        return 3
+    return 0
 
 
 def selfcheck(pdf: str) -> int:
@@ -31,8 +122,16 @@ def selfcheck(pdf: str) -> int:
 
 
 def main() -> None:
-    if len(sys.argv) == 3 and sys.argv[1] == "--selfcheck":
-        sys.exit(selfcheck(sys.argv[2]))
+    faulthandler.enable()
+    check = selfcheck_arguments(sys.argv)
+    if check:
+        pdf, dll = check
+        if dll:
+            code = preload(dll)
+            if code:
+                sys.exit(code)
+        sys.exit(selfcheck(pdf))
+    warn_foreign_runtime()
     from duckdb_vectors.cli import main as cli
     from duckdb_vectors.config import use_bundled_models
     from duckdb_vectors.extensions import use_bundled_extensions

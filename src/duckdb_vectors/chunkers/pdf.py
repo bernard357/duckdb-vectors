@@ -17,8 +17,9 @@ document-information fields the file declares (``title``, ``author``,
 ``$.title`` paths it uses on Markdown frontmatter. It also gets a page-scoped
 ``chunk_id`` of the form ``{source}#p{page}:{position}`` so re-indexing upserts
 in place even as pages shift. The OCR engine is expensive to build, so it is
-constructed once per indexing run in :meth:`PdfChunker.begin_indexing` and
-released in :meth:`PdfChunker.end_indexing`.
+constructed once per indexing run, on the first page that needs it, and
+released in :meth:`PdfChunker.end_indexing`. A run with no scanned page never
+loads it, nor onnxruntime under it (#148).
 
 A sidematter file next to the PDF (``report.pdf.sidematter.yaml``) adds metadata
 to the whole document through its top-level keys, and to one page through the
@@ -95,7 +96,8 @@ class PdfChunker(FilesystemChunker):
 
     As a :class:`~duckdb_vectors.chunkers.filesystem.FilesystemChunker` it
     claims ``application/pdf`` files during a folder walk and reads each one in
-    ``chunk_file``; the OCR engine is built once per run in ``begin_indexing``.
+    ``chunk_file``; the OCR engine is built once per run, on the first scanned
+    page.
     """
 
     mimetypes = frozenset({"application/pdf"})
@@ -145,7 +147,10 @@ class PdfChunker(FilesystemChunker):
         return cls(**options)
 
     def begin_indexing(self) -> None:
-        """Build the local OCR engine once for the whole run.
+        """Start a run: the OCR engine waits for the first scanned page."""
+
+    def _build_engine(self) -> None:
+        """Build the local OCR engine, once for the whole run.
 
         Imports pypdf, pypdfium2, and RapidOCR lazily so a core import never
         pulls in the OCR stack. A missing dependency raises a clear
@@ -180,8 +185,7 @@ class PdfChunker(FilesystemChunker):
         ``index`` is 0-based. Returns the recognised text joined by newlines,
         or an empty string when OCR surfaces nothing.
         """
-        if self._engine is None:  # pragma: no cover - guarded by begin_indexing
-            self.begin_indexing()
+        self._build_engine()
         import pypdfium2 as pdfium
 
         document = pdfium.PdfDocument(str(path))

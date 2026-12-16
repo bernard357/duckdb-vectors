@@ -57,13 +57,29 @@ jobs:
             --no-emit-project --no-header -o constraints.txt
           echo "PIP_CONSTRAINT=$(cygpath -m "$PWD/constraints.txt")" >> "$GITHUB_ENV"
           grep -E "^(fastembed|huggingface-hub|onnxruntime)==" constraints.txt
+      - name: Give onnxruntime and pyclipper their own C++ runtime (#148)
+        # Both ask for msvcp140.dll by name. An endpoint agent that injects an
+        # old copy of that name wins over ours, and their mutex code crashes on
+        # it. delvewheel puts a renamed copy in each wheel, as numpy ships it.
+        run: |
+          mkdir -p wheels/raw wheels/repaired
+          uvx --python 3.12 --from pip pip download --no-deps --only-binary=:all: \
+            -c constraints.txt -d wheels/raw onnxruntime pyclipper
+          uvx --python 3.12 --from delvewheel==1.13.4 delvewheel repair \
+            --analyze-existing -w wheels/repaired wheels/raw/*.whl
+          ls -la wheels/repaired
+          REPAIRED=""
+          for w in wheels/repaired/*.whl; do
+            REPAIRED="$REPAIRED,'$(cygpath -m "$PWD/$w")'"
+          done
+          echo "REPAIRED=$REPAIRED" >> "$GITHUB_ENV"
       - name: Build the app with Briefcase
         working-directory: ${{ env.APP }}
         run: |
           WHEEL=$(cygpath -m "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)")
           uvx --python 3.12 briefcase build windows --no-input \
-            -C "requires=['$WHEEL']" -C "version='$VERSION'"
-      - name: Add the command name and the Visual C++ runtime
+            -C "requires=['$WHEEL'$REPAIRED]" -C "version='$VERSION'"
+      - name: Add the command name and the Visual C++ runtime, check the imports
         run: |
           uv run python -m scripts.prepare_windows_bundle \
             "$APP/build/duckdb-vectors-app/windows/app/src"
@@ -72,7 +88,7 @@ jobs:
         run: |
           WHEEL=$(cygpath -m "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)")
           uvx --python 3.12 briefcase package windows --adhoc-sign --no-input \
-            -C "requires=['$WHEEL']" -C "version='$VERSION'"
+            -C "requires=['$WHEEL'$REPAIRED]" -C "version='$VERSION'"
           ls -la dist
       - name: Install the MSI per user
         working-directory: ${{ env.APP }}
@@ -98,6 +114,11 @@ jobs:
           test "$(echo "$EXE" | wc -l)" -eq 1 && test -n "$EXE"
           echo "$EXE"
           "$EXE" --selfcheck "$(cygpath -m fixtures/pdf/synthetic-scanned.pdf)"
+          # As an endpoint agent would, load an msvcp140.dll older than 14.40
+          # first: onnxruntime must still run OCR (#148).
+          uv run python -m scripts.prepare_windows_bundle --fetch-old-runtime old
+          "$EXE" --selfcheck "$(cygpath -m fixtures/pdf/synthetic-scanned.pdf)" \
+            --preload "$(cygpath -w "$PWD/old/msvcp140.dll")"
           mkdir kb && cp fixtures/pdf/synthetic-scanned.pdf fixtures/pdf/20121128-*.pdf kb/
           "$EXE" config | grep -A2 '"offline"'
           # The runner is online: INSTALL would download a missing extension

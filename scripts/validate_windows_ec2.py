@@ -16,6 +16,10 @@ everything it created, after a failure too.
 ``--pi-only`` checks the Pi folder alone, without an MSI: Pi unpacks, starts
 and gets an answer from Bedrock.
 
+``--old-runtime FOLDER`` injects the ``msvcp140.dll`` of ``FOLDER`` into every
+program that starts after the install, as an endpoint agent does, through
+``AppInit_DLLs``; the other checks then run with it (#148).
+
 ``--cleanup RUN_ID`` removes what an interrupted run left, and ``--cleanup
 all`` removes every run of the region.
 """
@@ -243,16 +247,22 @@ def _bucket(s3: Any, region: str, run_id: str, resources: Resources) -> None:
 
 
 def _upload(
-    s3: Any, bucket: str, msi: Path | None, documents: Path, pi_bundle: Path
+    s3: Any,
+    bucket: str,
+    msi: Path | None,
+    documents: Path,
+    pi_bundle: Path,
+    old_runtime: Path | None = None,
 ) -> None:
     if msi is not None:
         s3.upload_file(Filename=str(msi), Bucket=bucket, Key=f"msi/{msi.name}")
     for pdf in sorted(documents.glob("*.pdf")):
         s3.upload_file(Filename=str(pdf), Bucket=bucket, Key=f"documents/{pdf.name}")
-    for path in sorted(pi_bundle.rglob("*")):
-        if path.is_file():
-            key = f"pi/{path.relative_to(pi_bundle).as_posix()}"
-            s3.upload_file(Filename=str(path), Bucket=bucket, Key=key)
+    for prefix, folder in (("pi", pi_bundle), ("old", old_runtime)):
+        for path in sorted(folder.rglob("*")) if folder else []:
+            if path.is_file():
+                key = f"{prefix}/{path.relative_to(folder).as_posix()}"
+                s3.upload_file(Filename=str(path), Bucket=bucket, Key=key)
 
 
 def _instance(ec2: Any, ssm: Any, run_id: str, resources: Resources) -> None:
@@ -295,6 +305,7 @@ def provision(
     msi: Path | None,
     documents: Path,
     pi_bundle: Path,
+    old_runtime: Path | None = None,
 ) -> Resources:
     """Create everything for one run; on a failure, remove it and raise."""
     ec2 = session.client("ec2", region_name=region)
@@ -308,7 +319,7 @@ def provision(
         _say("creating the bucket and uploading files")
         _bucket(s3, region, run_id, resources)
         assert resources.bucket
-        _upload(s3, resources.bucket, msi, documents, pi_bundle)
+        _upload(s3, resources.bucket, msi, documents, pi_bundle, old_runtime)
         _say("creating the role")
         _role(iam, run_id, resources.bucket, resources)
         _say("launching the instance")
@@ -1076,7 +1087,11 @@ def run_as_user(
 
 
 def stage_files(
-    run: Callable[[str], str], region: str, bucket: str, user: StandardUser
+    run: Callable[[str], str],
+    region: str,
+    bucket: str,
+    user: StandardUser,
+    prefixes: tuple[str, ...] = ("msi", "documents", "pi"),
 ) -> None:
     """Copy the uploads to the instance; the user reads them, writes ``out``."""
     lines = [
@@ -1084,7 +1099,7 @@ def stage_files(
         rf"New-Item -ItemType Directory -Force -Path {WORK}\tasks, {WORK}\out "
         "| Out-Null",
     ]
-    for prefix in ("msi", "documents", "pi"):
+    for prefix in prefixes:
         lines.append(
             f"Read-S3Object -BucketName '{bucket}' -KeyPrefix '{prefix}/' "
             rf"-Folder '{WORK}\{prefix}' -Region '{region}' | Out-Null"
@@ -1107,6 +1122,42 @@ def stage_files(
         rf"(Get-ChildItem -Recurse -File {WORK}).Count",
     ]
     run("\n".join(lines))
+
+
+# Windows loads the DLLs of AppInit_DLLs into each program that starts and uses
+# user32.dll, before the program runs: the old msvcp140.dll then comes first,
+# as when an endpoint agent injects its own (#148).
+OLD_RUNTIME = rf"{WORK}\old\msvcp140.dll"
+_APPINIT = r"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows"
+INJECT = (
+    "$ErrorActionPreference = 'Stop'\n"
+    f"$key = '{_APPINIT}'\n"
+    f"Set-ItemProperty -Path $key -Name AppInit_DLLs -Value '{OLD_RUNTIME}'\n"
+    "Set-ItemProperty -Path $key -Name LoadAppInit_DLLs -Value 1 -Type DWord\n"
+    "Set-ItemProperty -Path $key -Name RequireSignedAppInit_DLLs -Value 0 "
+    "-Type DWord\n"
+    # Secure Boot turns AppInit_DLLs off: say it, to explain a miss.
+    'try { "secure boot: $(Confirm-SecureBootUEFI)" } catch {\n'
+    '  "secure boot: unknown, $($_.Exception.Message)"\n'
+    "}\n"
+)
+EJECT = (
+    "$ErrorActionPreference = 'Stop'\n"
+    f"$key = '{_APPINIT}'\n"
+    "Set-ItemProperty -Path $key -Name LoadAppInit_DLLs -Value 0 -Type DWord\n"
+    "Set-ItemProperty -Path $key -Name AppInit_DLLs -Value ''\n"
+)
+
+# The installed command says on stderr where its msvcp140.dll comes from.
+INJECT_PROBE = _ps(
+    _EXE
+    + """
+$ErrorActionPreference = 'Continue'
+$printed = & $exe config 2>&1 | ForEach-Object { "$_" }
+$result.warning = (@($printed) | Where-Object { $_ -match 'msvcp140.dll is loaded' }) `
+  -join ' '
+"""
+)
 
 
 def _same_folder(left: str, right: str) -> bool:
@@ -1380,6 +1431,20 @@ def agent_problems(result: dict[str, Any]) -> list[str]:
     return []
 
 
+def inject_problems(result: dict[str, Any]) -> list[str]:
+    """Why the old runtime did not reach the installed command."""
+    if not result.get("ok"):
+        return [f"injection failed: {result.get('error')}"]
+    warning = str(result.get("warning") or "")
+    if rf"{WORK}\old".lower() not in warning.lower():
+        seen = warning or "no warning"
+        return [
+            f"the old msvcp140.dll was not injected: {seen}; "
+            f"secure boot: {result.get('secure_boot')}"
+        ]
+    return []
+
+
 def uninstall_problems(result: dict[str, Any]) -> list[str]:
     """What the silent uninstall left behind."""
     if not result.get("ok"):
@@ -1420,11 +1485,15 @@ def run_checks(
     _say(f"restarting to log {user.name} on at the console")
     log_on_user(ssm, instance, user)
     _say(f"{user.name} is logged on")
+    old_runtime = getattr(args, "old_runtime", None)
     stage_files(
         lambda script: run_powershell(ssm, instance, script),
         region,
         resources.bucket,
         user,
+        ("msi", "documents", "pi", "old")
+        if old_runtime
+        else ("msi", "documents", "pi"),
     )
 
     def check(name: str, body: str, timeout: int = 1800) -> dict[str, Any]:
@@ -1455,6 +1524,14 @@ def run_checks(
         },
     }
     try:
+        if old_runtime:
+            _say(f"injecting {OLD_RUNTIME} into every program that starts")
+            boot = run_powershell(ssm, instance, INJECT).strip()
+            inject = {**check("inject", INJECT_PROBE), "secure_boot": boot}
+            problems += inject_problems(inject)
+            results["inject"] = {
+                key: inject.get(key) for key in ("warning", "secure_boot")
+            }
         offline = check("offline", OFFLINE)
         problems += offline_problems(offline)
         results["offline"] = {
@@ -1473,12 +1550,14 @@ def run_checks(
             problems += agent_problems(agent)
             results["agent"] = agent
     finally:
+        if old_runtime:
+            run_powershell(ssm, instance, EJECT)
         uninstall = check("uninstall", UNINSTALL)
         problems += uninstall_problems(uninstall)
         results["uninstall"] = {
             key: uninstall.get(key) for key in ("exit_code", "folder_exists")
         }
-    for name in ("offline", "search", "mcp", "pi", "agent", "uninstall"):
+    for name in ("inject", "offline", "search", "mcp", "pi", "agent", "uninstall"):
         if name in results:
             _say(f"{name}: seen")
     if problems:
@@ -1493,7 +1572,13 @@ def validate(session: Any, args: argparse.Namespace) -> int:
     resources = Resources()
     try:
         resources = provision(
-            session, args.region, run_id, args.msi, args.documents, args.pi_bundle
+            session,
+            args.region,
+            run_id,
+            args.msi,
+            args.documents,
+            args.pi_bundle,
+            args.old_runtime,
         )
         results = run_checks(session, args.region, resources, args)
         print(json.dumps({"run": run_id, "checks": results}, indent=2))
@@ -1520,6 +1605,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--pi-only", action="store_true", help="check Pi alone, without an MSI"
+    )
+    parser.add_argument(
+        "--old-runtime",
+        type=Path,
+        help="a folder with an old msvcp140.dll, to inject into every program",
     )
     parser.add_argument(
         "--documents",
@@ -1555,6 +1645,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error(f"--pi-bundle {args.pi_bundle} is not a folder")
         if not (args.pi_bundle / PI_ZIP).is_file():
             parser.error(f"--pi-bundle {args.pi_bundle} holds no {PI_ZIP}")
+        if args.old_runtime and not (args.old_runtime / "msvcp140.dll").is_file():
+            parser.error(f"--old-runtime {args.old_runtime} holds no msvcp140.dll")
         if not any(args.documents.glob("*.pdf")):
             parser.error(f"--documents {args.documents} holds no PDF file")
     return args

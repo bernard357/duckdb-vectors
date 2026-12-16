@@ -232,17 +232,20 @@ ping-agentcore:
 
 # Check the Windows MSI on a disposable EC2 instance with no internet access
 # (#118). It creates billable resources for about 20 minutes and removes them,
-# after a failure too. Pass MODEL, the Bedrock model that Pi uses, and PI_ONLY=1
-# to check Pi alone, without an MSI.
+# after a failure too. Pass MODEL, the Bedrock model that Pi uses, PI_ONLY=1
+# to check Pi alone, without an MSI, and OLD_RUNTIME, a folder with an old
+# msvcp140.dll from --fetch-old-runtime, to inject it as an endpoint agent does.
 MSI ?= $(firstword $(wildcard tmp/duckdb-vectors-*.msi))
 REGION ?= eu-west-1
 MODEL ?=
 PI ?= tmp/pi-bundle
 PI_ONLY ?=
+OLD_RUNTIME ?=
 ping-windows-ec2:
 	uv run python -m scripts.validate_windows_ec2 \
 		$(if $(PI_ONLY),--pi-only,--msi "$(MSI)") \
-		--region "$(REGION)" --bedrock-model "$(MODEL)" --pi-bundle "$(PI)"
+		--region "$(REGION)" --bedrock-model "$(MODEL)" --pi-bundle "$(PI)" \
+		$(if $(OLD_RUNTIME),--old-runtime "$(OLD_RUNTIME)")
 
 # Documentation site (VitePress). Node-only targets, namespaced to avoid any
 # collision with the Python toolbox above. The site sources live in

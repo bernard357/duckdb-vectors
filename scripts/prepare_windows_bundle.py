@@ -13,6 +13,11 @@ with the version of DuckDB that the app freezes (#118):
 
     python -m scripts.prepare_windows_bundle --fetch-extensions EXTENSIONS
 
+and, to reproduce an endpoint agent that injects an old C++ runtime, to fetch
+``msvcp140.dll`` 14.29 from a pinned wheel on PyPI into ``OLD`` (#148):
+
+    python -m scripts.prepare_windows_bundle --fetch-old-runtime OLD
+
 and, once the bundle is prepared, to lay out the Claude Desktop extension (#115):
 
     python -m scripts.prepare_windows_bundle BUNDLE --mcpb OUT --version 26.12.9
@@ -31,9 +36,13 @@ locks, a layout that both libraries still read offline.
 - copies the executable to ``duckdb-vectors.exe``, the command users type: the
   Briefcase stub reads the module to run from its version resources, so the copy
   runs the same app under the name of the package;
-- copies the Visual C++ runtime libraries that the folder lacks from the system
-  folder of the build machine, so onnxruntime and OpenCV load them from beside
-  the program rather than from whatever copy a machine has, or has not;
+- copies the Visual C++ runtime libraries from the system folder of the build
+  machine, all of them from one release, the older ``vcruntime140.dll`` of the
+  Python runtime included, and fails if their versions differ (#148);
+- fails if a module asks for the C++ runtime by its plain name, such as
+  ``msvcp140.dll``: an endpoint agent that injects an old copy of that name
+  wins over the copy beside the program, and the module crashes. Each module
+  must carry its own renamed copy, as ``delvewheel`` lays it out (#148);
 - removes the ``InstallFolderPermissions`` component from the WiX file of the
   app, ``BUNDLE/../<app>.wxs``, before ``briefcase package`` compiles it: its
   ACL gives write access to administrators only, so a standard user cannot
@@ -52,14 +61,21 @@ the offline mode, so the manifest sets no environment.
 """
 
 import argparse
+import hashlib
+import io
 import json
 import re
 import shutil
 import sys
+import urllib.request
+import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
+
+from development.pe_imports import file_version, plain_runtime_imports
 
 COMMAND = "duckdb-vectors.exe"
 APP = "duckdb-vectors-app.exe"
@@ -80,6 +96,22 @@ VC_RUNTIME = (
     "vcomp140.dll",
 )
 
+# An msvcp140.dll older than 14.40, which modules built with a newer toolset
+# crash on: the copy that delvewheel put in shapely 2.0.4, version 14.29.
+OLD_RUNTIME_WHEEL = (
+    "https://files.pythonhosted.org/packages/81/35/"
+    "6d8b5cf9a747b94e8940619d914280fc4ce8e86e411ad19d39e7e8be036c/"
+    "shapely-2.0.4-cp312-cp312-win_amd64.whl"
+)
+OLD_RUNTIME_SHA256 = "03152442d311a5e85ac73b39680dd64a9892fa42bb08fd83b3bab4fe6999bfa0"
+
+# Modules that ask for the C++ runtime by its plain name, and are never loaded:
+# pywin32 ships its MAPI bindings, which the package does not use.
+ALLOWED_PLAIN_RUNTIME = (
+    "app_packages/win32comext/mapi/exchange.pyd",
+    "app_packages/win32comext/mapi/mapi.pyd",
+)
+
 
 # The Briefcase template sets a protected ACL on the install folder, meant for
 # a per-machine install, and applies it on the quiet install of a standard user.
@@ -96,8 +128,10 @@ class Prepared(BaseModel):
     bundle: str
     command: str
     runtime: list[str]
-    already_there: list[str]
+    replaced: list[str]
     not_found: list[str]
+    runtime_version: str | None = None
+    plain_runtime: list[str] = []
     folder_permissions: str = ""
 
 
@@ -137,21 +171,39 @@ def prepare(bundle: Path, system: Path = SYSTEM, app: str = APP) -> Prepared:
     # Python that the frozen app does not have, and one of them is also called
     # duckdb-vectors.exe.
     shutil.rmtree(bundle / "app_packages" / "bin", ignore_errors=True)
-    copied, present, missing = [], [], []
+    copied, replaced, missing = [], [], []
+    versions: dict[str, str | None] = {}
     for name in VC_RUNTIME:
-        if (bundle / name).exists():
-            present.append(name)
-        elif (system / name).is_file():
-            shutil.copy2(system / name, bundle / name)
-            copied.append(name)
-        else:
+        if not (system / name).is_file():
             missing.append(name)
+            continue
+        if (bundle / name).exists():
+            replaced.append(name)
+        shutil.copy2(system / name, bundle / name)
+        copied.append(name)
+        versions[name] = file_version((bundle / name).read_bytes())
+    if len(set(versions.values())) > 1:
+        found = ", ".join(f"{name} {version}" for name, version in versions.items())
+        raise ValueError(f"the Visual C++ runtime mixes versions: {found}")
+    runtime = set(VC_RUNTIME)
+    plain = [
+        module
+        for module in plain_runtime_imports(bundle)
+        if module not in ALLOWED_PLAIN_RUNTIME and module not in runtime
+    ]
+    if plain:
+        raise ValueError(
+            "these modules ask for the C++ runtime by its plain name, and crash "
+            f"when an older copy is injected: {', '.join(plain)}"
+        )
     return Prepared(
         bundle=str(bundle),
         command=COMMAND,
         runtime=copied,
-        already_there=present,
+        replaced=replaced,
         not_found=missing,
+        runtime_version=next(iter(versions.values()), None),
+        plain_runtime=plain,
         folder_permissions=permissions,
     )
 
@@ -173,6 +225,34 @@ def assemble_mcpb(bundle: Path, out: Path, version: str) -> Path:
     shutil.copy2(ICON, out / "icon.png")
     shutil.copy2(LICENCE, out / "LICENSE")
     return out
+
+
+def _download(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=120) as response:
+        return response.read()
+
+
+def fetch_old_runtime(
+    folder: Path,
+    opener: Callable[[str], bytes] = _download,
+    digest: str = OLD_RUNTIME_SHA256,
+) -> Path:
+    """Write an msvcp140.dll older than 14.40 to ``folder``, from a pinned wheel."""
+    wheel = opener(OLD_RUNTIME_WHEEL)
+    found = hashlib.sha256(wheel).hexdigest()
+    if found != digest:
+        raise ValueError(f"{OLD_RUNTIME_WHEEL} has sha256 {found}, not {digest}")
+    with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+        name = next(n for n in archive.namelist() if "/msvcp140-" in n.lower())
+        data = archive.read(name)
+    version = file_version(data) or "?"
+    major, _, rest = version.partition(".")
+    if (int(major or 0), int(rest.partition(".")[0] or 0)) >= (14, 40):
+        raise ValueError(f"{name} is version {version}, not older than 14.40")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "msvcp140.dll"
+    path.write_bytes(data)
+    return path
 
 
 def flatten_models(models: Path) -> int:
@@ -236,6 +316,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Install the DuckDB extensions of the package here instead.",
     )
     parser.add_argument(
+        "--fetch-old-runtime",
+        type=Path,
+        help="Write an old msvcp140.dll here instead, to reproduce an injection.",
+    )
+    parser.add_argument(
         "--mcpb", type=Path, help="Lay out the Claude Desktop extension here instead."
     )
     parser.add_argument("--version", help="The version of the extension.")
@@ -251,6 +336,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {error}", file=sys.stderr)
             return 1
         print(json.dumps({"extensions": str(args.fetch_extensions), "files": files}))
+        return 0
+    if args.fetch_old_runtime:
+        path = fetch_old_runtime(args.fetch_old_runtime)
+        version = file_version(path.read_bytes())
+        print(json.dumps({"old_runtime": str(path), "version": version}))
         return 0
     if args.bundle is None:
         parser.error("give the BUNDLE folder, or --flatten-models MODELS")
@@ -270,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result.model_dump(), indent=2))
-    if "msvcp140.dll" not in result.runtime + result.already_there:
+    if "msvcp140.dll" not in result.runtime:
         print("error: msvcp140.dll is missing from the bundle", file=sys.stderr)
         return 1
     return 0

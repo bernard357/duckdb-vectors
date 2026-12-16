@@ -62,6 +62,15 @@ $ AWS_PROFILE=sandbox uv run python -m scripts.validate_windows_ec2 \
 
 To try another version of Pi or another model without an MSI, run `make ping-windows-ec2 PI_ONLY=1 MODEL=MODEL_ID`: Pi unpacks, starts and gets one answer from Bedrock, and the other checks are left out.
 
+To check the MSI as an endpoint agent such as McAfee would run it, fetch an `msvcp140.dll` older than 14.40, then pass its folder. The script takes it from a wheel pinned on PyPI and checks its hash and its version:
+
+```shell
+$ uv run python -m scripts.prepare_windows_bundle --fetch-old-runtime tmp/old-runtime
+$ make ping-windows-ec2 MODEL=MODEL_ID OLD_RUNTIME=tmp/old-runtime
+```
+
+After the install, the script registers that DLL in `AppInit_DLLs`, so that Windows loads it into every program that starts, before the program's own copy, as these agents do. The other checks then run with it, and the setting is removed before the uninstall.
+
 The script prints the run ID and the instance ID first, so that you can find the resources in the console while it runs. It then:
 
 1. Creates a VPC with one private subnet, a security group with no egress to the internet, the VPC endpoints, the IAM role, the bucket and the instance.
@@ -80,6 +89,7 @@ The script prints one line per check, then a JSON summary, and exits with a non-
 | Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` returns `synthetic-scanned.pdf`; potion ranks it second over the four PDFs of `fixtures/pdf`, on any system |
 | Search, EmbeddingGemma 2 | the same with `--embeddings huggingface:onnx-community/embeddinggemma-2-ONNX` |
 | MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `report` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
+| Injection | with `OLD_RUNTIME` only: `duckdb-vectors config` warns that `msvcp140.dll` is loaded from `C:\validation\old`; Secure Boot turns `AppInit_DLLs` off, and the result then says so |
 | Pi | Pi unpacks in the user's profile, prints its version, and gets an answer from Bedrock through the VPC endpoint |
 | Agent | Pi starts the installed MCP server from its `mcp.json`, calls the `search` tool, and answers with the words `charlie delta echo` and the source `synthetic-scanned.pdf`, which the question does not give |
 | Uninstall | `msiexec /x /qn` removes the install folder and the `PATH` entry |

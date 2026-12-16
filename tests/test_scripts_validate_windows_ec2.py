@@ -1111,3 +1111,137 @@ def test_the_restart_happens_once_per_ask():
         assert done < command.index("DisableMSI") < written
         assert written < command.index("exit 3010")
     assert len(set(markers)) == 2
+
+
+# An endpoint agent injects an old msvcp140.dll into duckdb-vectors.exe: the
+# check does the same through AppInit_DLLs, then runs the other checks (#148).
+OLD_RUNTIME = r"C:\validation\old\msvcp140.dll"
+CLEAN_INJECT = {
+    "ok": True,
+    "warning": (
+        r"warning: msvcp140.dll is loaded from C:\validation\old, not from the "
+        "program folder; a module built for a newer runtime may crash."
+    ),
+    "secure_boot": "False",
+}
+
+
+@pytest.fixture
+def old_runtime(tmp_path):
+    folder = tmp_path / "old"
+    folder.mkdir()
+    (folder / "msvcp140.dll").write_bytes(b"MZ old")
+    return folder
+
+
+def _injected_args(files, old_runtime):
+    args = _args(files)
+    args.old_runtime = old_runtime
+    return args
+
+
+def test_the_old_runtime_is_injected_after_install_and_removed_last(
+    files, old_runtime, monkeypatch
+):
+    ran = _patched_checks(monkeypatch, inject=CLEAN_INJECT)
+    system: list[str] = []
+
+    def as_system(ssm, instance, script, timeout=1800):
+        ran.append("system")
+        system.append(script)
+        return "secure boot: False\n"
+
+    monkeypatch.setattr(validate_windows_ec2, "run_powershell", as_system)
+    resources = Resources(instance="i-1", bucket="bucket-1")
+    results = validate_windows_ec2.run_checks(
+        _FakeSession(), REGION, resources, _injected_args(files, old_runtime)
+    )
+    assert ran == ["install", "path", "system", "inject", *ORDER[2:-1], "system"] + [
+        "uninstall"
+    ]
+    inject, remove = system
+    assert f"AppInit_DLLs -Value '{OLD_RUNTIME}'" in inject
+    assert "LoadAppInit_DLLs -Value 1" in inject
+    assert "RequireSignedAppInit_DLLs -Value 0" in inject
+    assert "LoadAppInit_DLLs -Value 0" in remove
+    assert results["inject"]["warning"] == CLEAN_INJECT["warning"]
+    assert results["inject"]["secure_boot"] == "secure boot: False"
+
+
+def test_the_injection_is_removed_after_a_failed_check(files, old_runtime, monkeypatch):
+    ran = _patched_checks(
+        monkeypatch, inject=CLEAN_INJECT, search=RuntimeError("task search did not end")
+    )
+    monkeypatch.setattr(
+        validate_windows_ec2,
+        "run_powershell",
+        lambda ssm, instance, script, timeout=1800: ran.append("system") or "",
+    )
+    resources = Resources(instance="i-1", bucket="bucket-1")
+    with pytest.raises(RuntimeError, match="search did not end"):
+        validate_windows_ec2.run_checks(
+            _FakeSession(), REGION, resources, _injected_args(files, old_runtime)
+        )
+    assert ran[-2:] == ["system", "uninstall"]
+
+
+def test_a_clean_injection_has_no_problem():
+    assert validate_windows_ec2.inject_problems(CLEAN_INJECT) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({"ok": False, "error": "boom"}, "injection failed: boom"),
+        ({"warning": ""}, "was not injected"),
+        ({"warning": r"warning: msvcp140.dll is loaded from C:\Other"}, "C:\\Other"),
+    ],
+)
+def test_each_injection_failure_is_reported(change, expected):
+    problems = validate_windows_ec2.inject_problems({**CLEAN_INJECT, **change})
+    assert len(problems) == 1
+    assert expected in problems[0]
+
+
+def test_the_old_runtime_is_uploaded_and_staged(files, old_runtime):
+    msi, documents, pi_bundle = files
+    session = _FakeSession()
+    provision(session, REGION, RUN_ID, msi, documents, pi_bundle, old_runtime)
+    keys = [call["Key"] for call in session.kwargs("s3", "upload_file")]
+    assert "old/msvcp140.dll" in keys
+    calls: list[str] = []
+    validate_windows_ec2.stage_files(
+        lambda script: calls.append(script) or "",
+        REGION,
+        "bucket-1",
+        USER,
+        prefixes=("msi", "documents", "pi", "old"),
+    )
+    assert "-KeyPrefix 'old/'" in calls[0]
+
+
+def test_an_old_runtime_folder_without_the_dll_is_refused(files, tmp_path, capsys):
+    msi, documents, pi_bundle = files
+    with pytest.raises(SystemExit):
+        parse_args(
+            [
+                "--msi",
+                str(msi),
+                "--region",
+                REGION,
+                "--bedrock-model",
+                "model-1",
+                "--pi-bundle",
+                str(pi_bundle),
+                "--old-runtime",
+                str(tmp_path),
+            ]
+        )
+    assert "msvcp140.dll" in capsys.readouterr().err
+
+
+def test_the_probe_reads_the_warning_of_the_installed_command():
+    probe = validate_windows_ec2.INJECT_PROBE
+    assert "config" in probe
+    assert "2>&1" in probe
+    assert "Confirm-SecureBootUEFI" in validate_windows_ec2.INJECT

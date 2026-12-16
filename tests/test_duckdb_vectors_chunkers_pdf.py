@@ -140,49 +140,46 @@ def test_threshold_keeps_embedded_text_above_min_chars(tmp_path):
     assert "should not appear" not in chunks[0].text
 
 
-def test_engine_built_once_and_released(monkeypatch):
+@pytest.fixture
+def counting_engine(monkeypatch):
+    """Count the RapidOCR engines built, with stubbed recognition."""
     built = {"count": 0}
 
-    class _Counting:
+    class _Counting(_StubEngine):
         def __init__(self, *args, **kwargs):
+            super().__init__()
             built["count"] += 1
 
-        def __call__(self, image):  # pragma: no cover - not called here
-            return None, 0.0
-
-    import duckdb_vectors.chunkers.pdf as pdf_module
-
     monkeypatch.setattr("rapidocr_onnxruntime.RapidOCR", _Counting, raising=False)
+    return built
+
+
+def test_a_run_without_scanned_pages_builds_no_engine(tmp_path, counting_engine):
+    # The engine loads onnxruntime, which an injected old msvcp140.dll crashes:
+    # a run over Markdown or born-digital PDF files must not load it (#148).
+    pdf = _write_born_digital(
+        tmp_path / "long.pdf", ["plenty of real embedded words here"]
+    )
     chunker = PdfChunker()
-    assert chunker._engine is None
-
     chunker.begin_indexing()
-    chunker.begin_indexing()  # idempotent — no rebuild
-    assert built["count"] == 1
-    assert chunker._engine is not None
+    list(chunker.chunk_file(pdf))
+    chunker.end_indexing()
+    assert counting_engine["count"] == 0
 
+
+def test_the_engine_is_built_once_per_run_and_released(tmp_path, counting_engine):
+    first = _write_scanned(tmp_path / "first.pdf", page_count=2)
+    second = _write_scanned(tmp_path / "second.pdf", page_count=1)
+    chunker = PdfChunker()
+    chunker.begin_indexing()
+    assert chunker._engine is None
+    list(chunker.chunk_file(first))
+    engine = chunker._engine
+    list(chunker.chunk_file(second))
+    assert chunker._engine is engine
+    assert counting_engine["count"] == 1
     chunker.end_indexing()
     assert chunker._engine is None
-    assert pdf_module  # module import kept for monkeypatch target clarity
-
-
-def test_engine_reused_across_multiple_files(monkeypatch):
-    built = {"count": 0}
-
-    class _Counting:
-        def __init__(self, *args, **kwargs):
-            built["count"] += 1
-
-        def __call__(self, image):  # pragma: no cover - not exercised
-            return None, 0.0
-
-    monkeypatch.setattr("rapidocr_onnxruntime.RapidOCR", _Counting, raising=False)
-    chunker = PdfChunker()
-    chunker.begin_indexing()
-    engine = chunker._engine
-    chunker.begin_indexing()
-    assert chunker._engine is engine
-    assert built["count"] == 1
 
 
 def test_chunk_text_is_not_supported():
