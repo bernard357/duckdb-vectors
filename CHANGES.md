@@ -10,6 +10,64 @@
 
 ### Removed
 
+## v261216
+
+Agents get typed MCP tools over a described knowledge base, quotable fragments
+and a `get` command, and a repository can be indexed as a corpus. The Windows
+MSI survives an endpoint agent that injects an old `msvcp140.dll`.
+
+### Added
+
+- MCP tools `find`, `count`, `schema`, `stat` and `vocabulary`, with one typed
+  filter grammar shared with `search`; `find` takes an `order`, and grouped
+  `count` pages with a cursor (#129, #130, #132)
+- fragments: each chunk is addressable as `document-slug#N` in search hits,
+  `find` and the context block (#135)
+- `get` on the CLI and MCP reads a document by path, slug, fragment or chunk id,
+  from a chunk or a line, under a byte cap (#136)
+- search results print as readable snippets on a terminal; JSON stays the
+  default when piped (#137)
+- `doctor` diagnoses an installation, read-only, with a fix per check (#138)
+- an AST code chunker, `code`, behind the `code` extra (#139)
+- an HTTP transport for the MCP server, `mcp --http`, so several clients share
+  one process and one loaded model (#140)
+- index a repository as a corpus: `.gitignore`, secrets, include and ignore
+  patterns, a size cap and a binary sniff, a `files` MCP tool (#141)
+- `dv`, a short alias of the `duckdb-vectors` command (#133)
+- an introduction page, and fit and alternatives merged into one page (#146,
+  #147)
+
+### Changed
+
+- chunk windows no longer overlap by default; `chunking.overlap_words` opts in
+  (#134)
+- SDK: `add_texts` takes a `source`, and a chunk without a source is rejected
+  (#135)
+- the Windows MSI gives onnxruntime and pyclipper their own renamed C++
+  runtime, ships one Visual C++ version, and warns when `msvcp140.dll` comes
+  from another folder (#148)
+- the OCR engine is built on the first scanned page, so indexing Markdown or
+  text no longer loads onnxruntime (#148)
+
+### Fixed
+
+- the Windows MSI no longer crashes on `index` when an endpoint agent such as
+  McAfee injects an old `msvcp140.dll` (#148)
+- `get --from` finds the right chunk in a file with CRLF line endings (#136)
+- an unreadable file is skipped instead of aborting the index run (#141)
+- the release workflow accepts a same-day tag when publishing to the MCP
+  registry (#128)
+
+### Removed
+
+- the `sql` MCP tool; the CLI `sql` command stays (#129)
+
+### Metrics
+
+- test coverage: 92% (1654 tests)
+- python: 36166 lines (239 files)
+- markdown: 8552 lines (243 files)
+
 ## v261212.171028
 
 The server becomes a LangChain vector store and a containerized MCP server, and
