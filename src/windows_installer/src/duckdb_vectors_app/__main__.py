@@ -4,7 +4,9 @@ It uses the models shipped beside it, in ``models/``, and turns the offline
 mode on, as defaults only: a flag, a ``DUCKDB_VECTORS_*`` variable or a
 manifest key still wins. DuckDB loads its extensions from ``extensions/``, so
 that ``INSTALL`` needs no network (#118). ``--selfcheck PDF`` is for the release
-workflow: it loads onnxruntime and reads one page of ``PDF`` with OCR.
+workflow: it indexes a Markdown file with the ``hashing`` embedder, loads each
+bundled DuckDB extension, then loads onnxruntime and reads one page of ``PDF``
+with OCR.
 
 An endpoint agent can inject an old ``msvcp140.dll`` into the process, and
 Windows then gives it to every module that asks for that name (#148). The
@@ -105,8 +107,42 @@ def preload(
     return 0
 
 
+def index_markdown(folder: Path) -> int:
+    """Index one Markdown file with ``hashing``, and load each DuckDB extension."""
+    from duckdb_vectors import extensions
+    from duckdb_vectors.cli import app
+
+    if EXTENSIONS.is_dir():
+        extensions.use_bundled_extensions(EXTENSIONS)
+    documents = folder / "documents"
+    documents.mkdir(parents=True, exist_ok=True)
+    (documents / "check.md").write_text(
+        "# Self-check\n\nA Markdown page, indexed with the hashing embedder.\n",
+        encoding="utf-8",
+    )
+    database = str(folder / "check.duckdb")
+    app(
+        ["index", str(documents), "--database", database, "--embeddings", "hashing"],
+        prog_name="duckdb-vectors",
+        standalone_mode=False,
+    )
+    con = extensions.connect(database)
+    try:
+        names = [name for name, _ in extensions.EXTENSIONS]
+        for name in names:
+            con.execute(f"LOAD {name}")
+    finally:
+        con.close()
+    print("extensions loaded:", ", ".join(names))
+    return 0
+
+
 def selfcheck(pdf: str) -> int:
-    """Print the providers of onnxruntime and the OCR text of the first page."""
+    """Check the paths that an injected runtime broke: index, DuckDB, then OCR."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as folder:
+        index_markdown(Path(folder))
     import onnxruntime
     import pypdfium2
     from rapidocr_onnxruntime import RapidOCR

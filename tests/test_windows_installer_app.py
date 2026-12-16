@@ -78,3 +78,14 @@ def test_the_command_prints_the_python_stack_on_a_crash(entry, monkeypatch):
     with pytest.raises(SystemExit):
         entry.main()
     assert enabled == [True]
+
+
+def test_the_selfcheck_indexes_markdown_and_loads_the_extensions(
+    entry, tmp_path, capsys
+):
+    # The crash of #148 hit `index` with the hashing embedder on Markdown: the
+    # self-check runs that path, and opens DuckDB with each bundled extension.
+    assert entry.index_markdown(tmp_path) == 0
+    printed = capsys.readouterr().out
+    assert '"files": 1' in printed
+    assert "extensions loaded: fts, markdown" in printed
