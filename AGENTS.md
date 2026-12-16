@@ -12,6 +12,7 @@ restate them here. The binding principles are in the
 
 ## Git workflow
 
+- Ticket provider: GitHub. File and track work as GitHub issues in this repository (`gh issue`).
 - Stay on the current branch: never create or switch branches unless asked.
   Run `make rebase` to resync with the trunk at any time.
 - Do not push until the user asks; then publish with `make push`.
