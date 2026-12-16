@@ -210,6 +210,12 @@ def test_the_fragment_follows_from_line(store):
     assert document.fragment == "guide-intro#3"
 
 
+def test_a_crlf_source_is_located(store, pages):
+    (pages / "guide" / "intro.md").write_bytes(INTRO.replace("\n", "\r\n").encode())
+    document = store.get_document("guide/intro.md", from_line=5)
+    assert document.fragment == "guide-intro#3"
+
+
 def test_from_line_beyond_the_end_is_empty(store):
     document = store.get_document("guide/intro.md", from_line=999)
     assert document.text == ""

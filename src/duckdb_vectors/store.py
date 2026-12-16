@@ -884,10 +884,12 @@ class VectorStore:
         """The full text of a document, its reassembled flag and its staleness.
 
         Reads the file under the pages folder when it is still there, so the
-        returned text is the true one; otherwise joins the stored chunks in
-        order. That join is lossless for text and Markdown at the default zero
-        overlap, and loses what the PDF chunker drops (running lines) and any
-        stripped frontmatter, as the chunkers reference documents.
+        returned text is the true one, with its line endings normalized to
+        ``\n`` so a CRLF file still matches the stored chunk texts; otherwise
+        joins the stored chunks in order. That join is lossless for text and
+        Markdown at the default zero overlap, and loses what the PDF chunker
+        drops (running lines) and any stripped frontmatter, as the chunkers
+        reference documents.
         """
         root = self.settings.pages
         path = root / source
@@ -905,7 +907,8 @@ class VectorStore:
             stale: bool | None = None
             if database.exists() and path.stat().st_mtime > database.stat().st_mtime:
                 stale = True
-            return data.decode("utf-8", errors="replace"), False, stale
+            text = data.decode("utf-8", errors="replace")
+            return "\n".join(text.splitlines()), False, stale
         return "\n".join(chunk.text for chunk in chunks), True, None
 
     def _start_line(self, text: str, chunks: list[Chunk], index: int) -> int:
