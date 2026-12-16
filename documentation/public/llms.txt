@@ -4,6 +4,7 @@
 
 ## Get started with duckdb-vectors
 
+- [Introduction](https://bernard357.github.io/duckdb-vectors/introduction-workbook): What duckdb-vectors is, the problem it solves, and the concepts the rest of the documentation builds on.
 - [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether in-process semantic search fits your use case, and how it compares with the alternatives.
 - [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): Index three small pages, search them by meaning and by exact token, and see how an agent plugs in.
 - [Windows offline install](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Install duckdb-vectors on Windows from one MSI, without admin rights, and index and search with no network connection.
