@@ -423,7 +423,7 @@ def test_indexing_has_its_documented_defaults():
     from duckdb_vectors.manifest import Manifest
 
     indexing = Manifest().indexing
-    assert indexing.max_file_bytes == 524288
+    assert indexing.max_file_bytes == 5 * 1024 * 1024
     assert ".m" in indexing.text_extensions
     assert ".json" not in indexing.text_extensions
     assert "vendor" in indexing.ignore

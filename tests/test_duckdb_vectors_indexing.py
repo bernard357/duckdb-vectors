@@ -20,7 +20,7 @@ def test_defaults_claim_matlab_and_leave_json_out(tmp_path):
     assert rules.text(tmp_path / "main.py")
     assert rules.text(tmp_path / "Dockerfile")
     assert not rules.text(tmp_path / "records.json")
-    assert rules.max_file_bytes == DEFAULT_MAX_FILE_BYTES == 524288
+    assert rules.max_file_bytes == DEFAULT_MAX_FILE_BYTES == 5 * 1024 * 1024
 
 
 def test_gitignore_excludes_a_directory_and_its_children(tmp_path):

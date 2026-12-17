@@ -35,7 +35,7 @@ chunking:
 indexing:                       # which repository files a walk reads
   text_extensions: [.py, .m]    # replaces the shipped list; MATLAB .m is in it
   # ignore, include and secrets default to the shipped patterns
-  max_file_bytes: 524288        # 512 KiB, checked before the file is read
+  max_file_bytes: 5242880       # 5 MiB, checked before the file is read
 annotation:
   model: bedrock:eu.anthropic.claude-haiku-4-5-20251001-v1:0
   bedrock_region: ${AWS_REGION:-eu-central-1}
@@ -91,7 +91,7 @@ batch:
 | `indexing.ignore` | list of gitignore-style patterns | the shipped list | none | none |
 | `indexing.include` | list of gitignore-style patterns | none | none | none |
 | `indexing.secrets` | list of gitignore-style patterns | the shipped list | none | none |
-| `indexing.max_file_bytes` | integer, at least 1 | `524288` | none | none |
+| `indexing.max_file_bytes` | integer, at least 1 | `5242880` | none | none |
 | `annotation.model` | model | none | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
 | `annotation.write_to` | `sidematter` or `frontmatter` | `sidematter` | none | `--write-to` |
 | `annotation.workers` | integer | `8` | none | `--workers` |

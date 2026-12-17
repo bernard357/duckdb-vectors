@@ -8,7 +8,7 @@ Feature: A collection tunes what it indexes
     Then the text extensions claim ".py"
     And the ignore list skips "vendor"
     And the secret list skips ".env"
-    And the size cap is 524288 bytes
+    And the size cap is 5242880 bytes
     And a maximum file size of 0 is rejected
 
   @FR-012

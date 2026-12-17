@@ -134,8 +134,8 @@ DEFAULT_SECRETS: tuple[str, ...] = (
 )
 """Files that are never indexed, even when the include list asks for them."""
 
-DEFAULT_MAX_FILE_BYTES = 512 * 1024
-"""The default size cap of one file: 512 KiB."""
+DEFAULT_MAX_FILE_BYTES = 5 * 1024 * 1024
+"""The default size cap of one file: 5 MiB."""
 
 BINARY_SNIFF_BYTES = 8192
 """How many leading bytes the binary sniff reads."""
