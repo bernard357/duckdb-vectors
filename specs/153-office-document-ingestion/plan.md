@@ -54,9 +54,8 @@ deterministic chunk ids
   The readers are core dependencies, like the PDF stack, imported lazily per
   file; no torch, no pandas, no magika, no model download. `lxml` and `Pillow`
   are the only compiled transitive dependencies, and both ship wheels for the
-  supported platforms. The constitution's "behind an optional extra" clause is
-  deliberately overridden by the maintainer's 2026-12-17 request; a
-  constitution amendment is the remaining governance step.
+  supported platforms. The constitution's optional-extra clause was amended on
+  2026-12-18 (Principle I, v1.2.0) to allow core format readers.
 - **II. Retrieval quality is a measured ladder** — PASS. The feature reuses the
   existing metadata and `section_path` mechanism instead of inventing a new
   field; the end-to-end check searches a phrase unique to one spreadsheet cell.

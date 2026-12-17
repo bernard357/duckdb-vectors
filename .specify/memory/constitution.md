@@ -1,14 +1,16 @@
 # duckdb-vectors Constitution
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-14
+**Version**: 1.2.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-18
 
 ## Core Principles
 
 ### I. Frugal and embeddable
 A local DuckDB file with hybrid vector + exact-token search, no external vector
 database. Prefer the stdlib and existing dependencies; a new runtime dependency
-is a deliberate choice, recorded in `pyproject.toml` behind an optional extra and
-justified in the commit body.
+is a deliberate choice, recorded in `pyproject.toml` and justified in the commit
+body. A dependency that a core format reader needs ships in the core install,
+like the PDF stack and the office readers; a heavy or alternative backend (ML
+models, alternate converters, provider SDKs) stays behind an optional extra.
 
 ### II. Retrieval quality is a measured ladder
 Fix wrong-document results in four layers, ordered by cost: project metadata that

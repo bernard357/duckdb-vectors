@@ -67,9 +67,10 @@ restate them here. The binding principles are in the
 - Pydantic v2 `BaseModel` for data classes, never `@dataclass`.
 - `X | None`, never `Optional[X]`. 88-character lines; ruff and mypy clean.
 - Give boto-dependent code an optional, injectable boto3 `session`.
-- Prefer the stdlib and existing dependencies. A new runtime dependency goes
-  behind an optional extra in `pyproject.toml` and is justified in the
-  commit body.
+- Prefer the stdlib and existing dependencies. A new runtime dependency is a
+  deliberate choice, justified in the commit body: a core format reader ships
+  in the core install, a heavy or alternative backend goes behind an optional
+  extra in `pyproject.toml`.
 - The version comes from the `vYYMMDD` git tag (hatch-vcs). Never write a
   version string. Pushing a tag publishes to PyPI: tag only when asked.
 
