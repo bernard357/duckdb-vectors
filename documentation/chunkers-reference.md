@@ -128,7 +128,25 @@ chunker = resolve_chunker("code:max_words=200,overlap_words=20")
 | `max_words` | 300 | Soft upper bound of a chunk, in words. |
 | `overlap_words` | 0 | Words shared by two consecutive windows of an oversized symbol. |
 
-The extra ships the Python grammar (`tree-sitter-python`); install another `tree-sitter-<language>` package and its suffixes are claimed too. On the #139 benchmark, AST chunking kept 94% of symbols whole against 70% on the Anthropic codebase set, and with the `potion` embedder it raised pass@10 there from 0.50 to 0.68.
+The extra ships the Python, C, C++, Fortran and Ada grammars; install another `tree-sitter-<language>` package and its suffixes are claimed too. On the #139 benchmark, AST chunking kept 94% of symbols whole against 70% on the Anthropic codebase set, and with the `potion` embedder it raised pass@10 there from 0.50 to 0.68.
+
+| Language | Suffixes | Grammar package |
+| --- | --- | --- |
+| Python | `.py` | `tree-sitter-python` |
+| Rust | `.rs` | `tree-sitter-rust` |
+| Go | `.go` | `tree-sitter-go` |
+| Java | `.java` | `tree-sitter-java` |
+| Kotlin | `.kt` | `tree-sitter-kotlin` |
+| Swift | `.swift` | `tree-sitter-swift` |
+| Ruby | `.rb` | `tree-sitter-ruby` |
+| TypeScript | `.ts` | `tree-sitter-typescript` |
+| MATLAB | `.m` | `tree-sitter-matlab` |
+| C | `.c`, `.h` | `tree-sitter-c` |
+| C++ | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.tpp`, `.inl` | `tree-sitter-cpp` |
+| Fortran | `.f`, `.for`, `.f77`, `.f90`, `.f95`, `.f03`, `.f08` | `tree-sitter-fortran` |
+| Ada | `.ada`, `.adb`, `.ads` | `tree-sitter-ada` |
+
+`.h` is C: C++ headers usually use `.hpp`, `.hh` or `.hxx`. `.m` is MATLAB, and Objective-C only when its grammar replaces it. Without the grammar the file is still claimed as text by the `text` chunker, so it indexes and searches, with coarser chunks.
 
 ## PDF ingestion
 

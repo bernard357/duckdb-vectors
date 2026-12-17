@@ -36,6 +36,10 @@ LANGUAGES: dict[str, tuple[str, str]] = {
     "ruby": ("tree_sitter_ruby", "language"),
     "typescript": ("tree_sitter_typescript", "language_typescript"),
     "matlab": ("tree_sitter_matlab", "language"),
+    "c": ("tree_sitter_c", "language"),
+    "cpp": ("tree_sitter_cpp", "language"),
+    "fortran": ("tree_sitter_fortran", "language"),
+    "ada": ("tree_sitter_ada", "language"),
 }
 """Language name to its grammar module and factory attribute."""
 
@@ -49,8 +53,32 @@ SUFFIXES: dict[str, str] = {
     ".rb": "ruby",
     ".ts": "typescript",
     ".m": "matlab",
+    ".c": "c",
+    ".h": "c",
+    ".cpp": "cpp",
+    ".cc": "cpp",
+    ".cxx": "cpp",
+    ".hpp": "cpp",
+    ".hh": "cpp",
+    ".hxx": "cpp",
+    ".ipp": "cpp",
+    ".tpp": "cpp",
+    ".inl": "cpp",
+    ".f": "fortran",
+    ".for": "fortran",
+    ".f77": "fortran",
+    ".f90": "fortran",
+    ".f95": "fortran",
+    ".f03": "fortran",
+    ".f08": "fortran",
+    ".ada": "ada",
+    ".adb": "ada",
+    ".ads": "ada",
 }
-"""File suffix to language name."""
+"""File suffix to language name.
+
+``.h`` is C: C++ headers usually use ``.hpp``, ``.hh`` or ``.hxx``.
+"""
 
 SYMBOLS: dict[str, frozenset[str]] = {
     "python": frozenset({"function_definition", "class_definition"}),
@@ -87,6 +115,51 @@ SYMBOLS: dict[str, frozenset[str]] = {
         }
     ),
     "matlab": frozenset({"function_definition", "lambda"}),
+    "c": frozenset(
+        {
+            "function_definition",
+            "struct_specifier",
+            "enum_specifier",
+            "union_specifier",
+            "type_definition",
+        }
+    ),
+    "cpp": frozenset(
+        {
+            "function_definition",
+            "class_specifier",
+            "struct_specifier",
+            "enum_specifier",
+            "union_specifier",
+            "namespace_definition",
+            "template_declaration",
+        }
+    ),
+    "fortran": frozenset(
+        {
+            "module",
+            "submodule",
+            "program",
+            "subroutine",
+            "function",
+            "interface",
+            "block_data",
+        }
+    ),
+    "ada": frozenset(
+        {
+            "compilation_unit",
+            "package_declaration",
+            "package_body",
+            "subprogram_declaration",
+            "subprogram_body",
+            "task_type_declaration",
+            "task_body",
+            "protected_type_declaration",
+            "protected_body",
+            "generic_package_declaration",
+        }
+    ),
 }
 """Node types that count as a symbol, per language."""
 
@@ -101,10 +174,55 @@ def _is_trivia(node_type: str) -> bool:
     )
 
 
+NAME_NODES = frozenset(
+    {
+        "name",
+        "identifier",
+        "field_identifier",
+        "type_identifier",
+        "operator_name",
+        "destructor_name",
+    }
+)
+"""Node types that carry a declared name."""
+
+
+def _declared_name(node) -> str | None:
+    """The name declared under ``node``, following fields and wrappers."""
+    if node.type in NAME_NODES:
+        return node.text.decode()
+    for field in ("name", "declarator"):
+        child = node.child_by_field_name(field)
+        if child is not None:
+            found = _declared_name(child)
+            return found if found is not None else child.text.decode()
+    for child in node.named_children:
+        if child.type in NAME_NODES:
+            return child.text.decode()
+    return None
+
+
 def _symbol_name(node) -> str:
-    """The declared name of a symbol node, or its node type."""
-    name = node.child_by_field_name("name")
-    return name.text.decode() if name is not None else node.type
+    """The declared name of a symbol node, or its node type.
+
+    The grammars disagree on where a name lives: C and C++ put it under the
+    ``declarator`` field, Fortran in a ``*_statement`` child, Ada in a
+    ``*_specification`` child, and some nodes (a C++ template) only wrap one
+    that declares the name.
+    """
+    found = _declared_name(node)
+    if found is not None:
+        return found
+    for child in node.named_children:
+        if child.type.endswith(("_statement", "_specification")):
+            found = _declared_name(child)
+            if found is not None:
+                return found
+    for child in node.named_children:
+        found = _declared_name(child)
+        if found is not None:
+            return found
+    return node.type
 
 
 def _picked(node, types: frozenset[str]) -> Iterator:
@@ -200,9 +318,10 @@ class CodeChunker(FilesystemChunker):
                 self._cut(child, path, child.type, pending, source, types, chunks)
                 pending = ""
             elif _is_trivia(child.type):
-                pending += child.text.decode() + "\n"
+                pending += (child.text or b"").decode() + "\n"
             else:
-                self._emit(child.text.decode(), ["module"], "remainder", chunks)
+                body = (child.text or b"").decode()
+                self._emit(body, ["module"], "remainder", chunks)
         if pending.strip():
             self._emit(pending, ["module"], "remainder", chunks)
         for position, chunk in enumerate(chunks):
@@ -232,9 +351,10 @@ class CodeChunker(FilesystemChunker):
             return
         start = node.start_byte
         for child in children:
+            name = _symbol_name(child)
             self._cut(
                 child,
-                [*path, _symbol_name(child)],
+                path if path[-1] == name else [*path, name],
                 child.type,
                 source[start : child.start_byte].decode(),
                 source,

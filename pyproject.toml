@@ -65,7 +65,14 @@ openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
 benchmarks = ["tiktoken>=0.7"]
 skos = ["rdflib>=7"]
-code = ["tree-sitter>=0.25", "tree-sitter-python>=0.23"]
+code = [
+    "tree-sitter>=0.25",
+    "tree-sitter-python>=0.23",
+    "tree-sitter-c>=0.24",
+    "tree-sitter-cpp>=0.23",
+    "tree-sitter-fortran>=0.6",
+    "tree-sitter-ada>=0.9",
+]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5",
