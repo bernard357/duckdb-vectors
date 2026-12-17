@@ -1,5 +1,6 @@
 ---
 description: "The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour."
+budget: 2900
 ---
 # Chunkers
 
@@ -27,6 +28,7 @@ Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` 
 | PdfChunker | `application/pdf` | per-page text with local OCR for scanned pages |
 | TextChunker | `text/plain`, `text/csv` | structural blocks with word-window splitting |
 | MailChunker | `message/rfc822`, `application/mbox` | `.eml`, Maildir, mbox and `.msg`: one document per message |
+| OfficeChunker | `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp` (suffix) | Word, Excel, PowerPoint and OpenDocument through native readers |
 | CompositeChunker | dispatches by MIME type | default; dispatches a mixed folder to the matching chunker per file in one pass |
 
 The markdown chunker opens one section per heading of level 1 to `max_depth` (3 by default), and its `section_path` is the chain of heading slugs. The text under a deeper heading is appended to the nearest enclosing section, in page order, after a line with that heading's text, so a `####` or `#####` part is indexed and searched with its parent. A page whose first heading is deeper than `max_depth` starts a section at that heading.
@@ -44,6 +46,7 @@ A chunk is made for retrieval, not for reconstruction, so joining the chunk text
 | `markdown` | not equal in general | de-overlap each section | heading lines (kept in `title` and `section_path`), frontmatter (kept in the chunk metadata), Markdown rendered to plain text, whitespace inside a windowed body, section boundaries (kept in `section_path`) |
 | `text` | not equal in general | de-overlap a single block; join short blocks with a blank line | blank-line separators, leading and trailing whitespace, CRLF, whitespace inside a windowed block |
 | `pdf` | not equal in general | de-overlap each page | page boundaries (kept in the `page` metadata), running headers and footers when dropped, OCR variance, text-extraction artefacts |
+| `office` | not equal in general | as `markdown` on the converted document | office layout, pictures and styling lost by the conversion |
 | `composite` | as the file's chunker | as the file's chunker | dispatch adds nothing |
 
 The known inverse is exact where the grouping is known. With an overlap of `N` words, take the first window whole and drop the first `N` words of every following window: the result is the source with its whitespace normalized to single spaces. It needs `N` to be smaller than `target_words`, which is why the chunkers reject a larger overlap. Group the PDF chunks by `metadata["page"]` and the Markdown chunks by `metadata["section_path"]` before de-overlapping. The text chunker carries no block key, so its inverse is exact for a single block; across blocks, join the chunks of each unwindowed block with a blank line.
@@ -148,6 +151,29 @@ The extra ships the Python, C, C++, Fortran and Ada grammars; install another `t
 | Ada | `.ada`, `.adb`, `.ads` | `tree-sitter-ada` |
 
 `.h` is C: C++ headers usually use `.hpp`, `.hh` or `.hxx`. `.m` is MATLAB, and Objective-C only when its grammar replaces it. Without the grammar the file is still claimed as text by the `text` chunker, so it indexes and searches, with coarser chunks.
+
+## Office ingestion
+
+Word, Excel, PowerPoint and OpenDocument files are read in-process by native document libraries, behind one optional extra:
+
+```shell
+$ pip install "duckdb-vectors[office]"
+```
+
+The composite claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` by suffix when the extra is installed. Each file is converted to Markdown and then cut by the Markdown chunker, so a Word heading chain, a sheet name or a slide number lands in `section_path` like any other section:
+
+| Format | Section path | Indexed content |
+| --- | --- | --- |
+| `.docx` | Word heading chain | headings, lists, tables, document properties |
+| `.xlsx` | `## <sheet name>` | one table per used range, merged cells expanded, cached value or formula |
+| `.pptx` | `## Slide N: <title>` | text by outline level, tables, speaker notes under `### Notes` |
+| `.odt` | ODF heading chain | headings, lists, tables |
+| `.ods` | `## <sheet name>` | one table per sheet |
+| `.odp` | `## Slide N: <title>` | slide text, tables, notes |
+
+Document properties such as title, author, subject and creation date become chunk metadata through the same frontmatter path as a Markdown page.
+
+Without the extra the chunker claims nothing, so a default install skips office files exactly as before and the composite is unchanged. Requesting the office chunker directly without the extra raises an error naming the install command. Legacy binary formats (`.doc`, `.xls`, `.ppt`), RTF and macro-enabled or template variants are not claimed; convert them first with the [transcode procedure](transcode-to-markdown-procedure). Pictures and diagrams are not read. Office files obey `indexing.max_file_bytes` like any other file, and an archive that would expand beyond a safety limit is reported as unreadable instead of exhausting memory.
 
 ## PDF ingestion
 

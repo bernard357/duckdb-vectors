@@ -13,6 +13,8 @@ This is a basic, best-effort path. Headings, text, tables and, for Word files, l
 
 PDF files are not part of this procedure. `duckdb-vectors` indexes them directly, and markitdown returns flat text without headings for them.
 
+The six formats covered here (`.docx`, `.odt`, `.pptx`, `.odp` and, for native ingestion, `.xlsx`, `.ods`) can now be indexed directly by `duckdb-vectors` itself with the optional office support: `pip install "duckdb-vectors[office]"` (see [Office ingestion](chunkers-reference#office-ingestion)). This procedure remains useful for legacy formats (`.doc`, `.xls`, `.ppt`), for RTF, and when you want Markdown files as the durable intermediate.
+
 ## What do you need?
 
 You need [`uv`](https://docs.astral.sh/uv/). For `.odt` and `.odp` files you also need LibreOffice, whose `soffice` command converts them to Word and PowerPoint formats first. On macOS, install it with `brew install --cask libreoffice`. The binary sits at `/Applications/LibreOffice.app/Contents/MacOS/soffice` and is usually not on your `PATH`.

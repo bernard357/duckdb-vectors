@@ -90,6 +90,12 @@ def _code_factory(variant: str | None) -> Chunker:
     return CodeChunker.from_variant(variant)
 
 
+def _office_factory(variant: str | None) -> Chunker:
+    from duckdb_vectors.chunkers.office import OfficeChunker
+
+    return OfficeChunker.from_variant(variant)
+
+
 def _mail_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.mail import MailChunker
 
@@ -163,4 +169,9 @@ register_chunker(
     options=frozenset({"target_words", "overlap_words"}),
 )
 register_chunker("mail", _mail_factory, options=frozenset({"attachments"}))
+register_chunker(
+    "office",
+    _office_factory,
+    options=frozenset({"max_depth", "overlap_words"}),
+)
 register_chunker("composite", _composite_factory)
