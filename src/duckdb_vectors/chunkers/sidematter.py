@@ -190,8 +190,24 @@ def _topics(metadata: Any) -> list[str]:
     return _names(metadata.get(TOPICS_KEY) if isinstance(metadata, dict) else None)
 
 
-def orphans(folder: Path, recursive: bool = True) -> list[Path]:
-    """Sidematter files under ``folder`` whose document does not exist."""
+def orphans(
+    folder: Path,
+    recursive: bool = True,
+    entries: list[Path] | None = None,
+) -> list[Path]:
+    """Sidematter files under ``folder`` whose document does not exist.
+
+    ``entries``, when given, is the file listing of the run: the check then
+    uses that set instead of globbing the tree and stat-ing each document.
+    """
+    if entries is not None:
+        known = set(entries)
+        return [
+            path
+            for path in entries
+            if path.name.endswith(SIDEMATTER_SUFFIX)
+            and path.with_name(path.name[: -len(SIDEMATTER_SUFFIX)]) not in known
+        ]
     pattern = f"**/*{SIDEMATTER_SUFFIX}" if recursive else f"*{SIDEMATTER_SUFFIX}"
     return [
         path

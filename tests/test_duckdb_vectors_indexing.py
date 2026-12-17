@@ -1,5 +1,6 @@
 """Walk rules: the gitignore subset, the defaults, precedence and the guards."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from duckdb_vectors.indexing import (
     RepositoryWalk,
     SkipReason,
     WalkRules,
+    list_files,
 )
 
 
@@ -121,3 +123,36 @@ def test_a_nul_byte_marks_a_binary_file(tmp_path):
     path = tmp_path / "image.txt"
     path.write_bytes(b"text\x00more")
     assert _walk(tmp_path).content_reason(path) == SkipReason.BINARY
+
+
+def test_list_files_matches_the_glob_order(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "a.md").write_text("a", encoding="utf-8")
+    (tmp_path / "sub" / "b.md").write_text("b", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("x\n", encoding="utf-8")
+    expected = sorted(path for path in tmp_path.glob("**/*") if path.is_file())
+    assert list_files(tmp_path) == expected
+
+
+def test_list_files_scans_each_directory_once(tmp_path, monkeypatch):
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    (tmp_path / "one" / "a.md").write_text("a", encoding="utf-8")
+    (tmp_path / "two" / "b.md").write_text("b", encoding="utf-8")
+    scanned = []
+    original = os.scandir
+
+    def counting(path):
+        scanned.append(Path(path))
+        return original(path)
+
+    monkeypatch.setattr(os, "scandir", counting)
+    list_files(tmp_path)
+    assert sorted(scanned) == sorted([tmp_path, tmp_path / "one", tmp_path / "two"])
+
+
+def test_list_files_stays_in_the_root_when_not_recursive(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "a.md").write_text("a", encoding="utf-8")
+    (tmp_path / "sub" / "b.md").write_text("b", encoding="utf-8")
+    assert list_files(tmp_path, recursive=False) == [tmp_path / "a.md"]

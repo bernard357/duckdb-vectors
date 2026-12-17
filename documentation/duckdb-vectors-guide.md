@@ -17,7 +17,7 @@ See [Is it for me?](fit-workbook) for the fit decision, the reasons and the alte
 
 ## How to gather content?
 
-Collect the documents you want searchable in one place. Markdown is first-class input because the markdown chunker understands headings. PDF is first-class too, through the `pdf` chunker — it reads per-page text and falls back to local OCR for scanned pages (see [PDF ingestion](#pdf-ingestion) below). Word, Excel, PowerPoint and OpenDocument files are first-class once the optional office support is installed (see [Office ingestion](chunkers-reference#office-ingestion)). Markdown and PDF are claimed automatically by the composite default via their MIME type, office files by suffix; convert other formats (HTML) to markdown first.
+Collect the documents you want searchable in one place. Markdown is first-class input because the markdown chunker understands headings. PDF is first-class too, through the `pdf` chunker — it reads per-page text and falls back to local OCR for scanned pages (see [PDF ingestion](#pdf-ingestion) below). Word, Excel, PowerPoint and OpenDocument files are first-class through their native readers (see [Office ingestion](chunkers-reference#office-ingestion)). Markdown and PDF are claimed automatically by the composite default via their MIME type, office files by suffix; convert other formats (HTML) to markdown first.
 
 ```text
 documentation/
@@ -109,7 +109,7 @@ PDF files are read page by page, with a local OCR fallback, and the running head
 
 ## How to keep the index fresh?
 
-Run the same `index` command again after a change. The folder indexer embeds only the chunks whose content changed, reuses the stored vector of the others, and prunes the chunks of files that disappeared, so a restart over an unchanged folder is cheap (see [What does a restart cost?](performance-workbook#what-does-a-restart-cost)). The embedding backend is part of the fingerprint of each chunk, so switching backends re-embeds everything. Rebuild the index when you build the container image of your agent, so that the image carries the current documents. To add content from code as it arrives, see [Index a folder and add texts](python-api-reference#index-a-folder-and-add-texts). When tags come from a model, [keep them fresh in continuous integration](generate-contextual-tags-procedure).
+Run the same `index` command again after a change. The folder indexer embeds only the chunks whose content changed, reuses the stored vector of the others, and prunes the chunks of files that disappeared, so a restart over an unchanged folder is cheap (see [What does a restart cost?](performance-workbook#what-does-a-restart-cost)). On a network share (SMB, NFS), a run lists each directory once and sniffs each candidate once, and `index --workers N` (default 16, minimum 1) reads several files ahead while the earlier ones are chunked; lower it when the file server is constrained. The embedding backend is part of the fingerprint of each chunk, so switching backends re-embeds everything. Rebuild the index when you build the container image of your agent, so that the image carries the current documents. To add content from code as it arrives, see [Index a folder and add texts](python-api-reference#index-a-folder-and-add-texts). When tags come from a model, [keep them fresh in continuous integration](generate-contextual-tags-procedure).
 
 ## How to search for matching content?
 

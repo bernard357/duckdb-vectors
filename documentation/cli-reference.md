@@ -5,7 +5,7 @@ budget: 3100
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 32 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
 
-The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, on Debian and Fedora (no `dv` binary or package) and in the Windows package indexes (no `dv` package) with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only by the program name in the usage line. Keep `duckdb-vectors` in scripts, MCP configurations and the Dockerfile.
+The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, Debian and Fedora (no `dv` package) and Windows package indexes (no `dv` package), with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only in the usage line's program name. Keep `duckdb-vectors` in scripts, MCP configs and the Dockerfile.
 ## Overview
 The commands read the optional [manifest](manifest-reference) `.duckdb-vectors.yaml` of the knowledge base, and honor the precedence flag > `DUCKDB_VECTORS_*` variable > manifest > default. Without a manifest, they behave as if every key had its default:
 
@@ -69,6 +69,7 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 | --- | --- |
 | `--database`, `--embeddings` | The database file and the embeddings model. |
 | `--recursive` / `--no-recursive` | Recurse into sub-folders. |
+| `--workers` | Files read ahead on a network share (default 16). |
 | `--prefix-field` | Field to embed before each chunk, as `label: $.path`, read from the front matter or the sidematter file. Repeat for several fields. |
 | `--suffix-field` | Field to embed after each chunk, in the same form. Repeat for several fields. |
 | `--bm25` / `--no-bm25` | Also match the projected fields in keyword search. |

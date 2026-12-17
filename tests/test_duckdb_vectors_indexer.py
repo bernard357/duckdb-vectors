@@ -9,8 +9,10 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from duckdb_vectors.chunkers.composite import CompositeChunker
+from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
+from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.indexer import (
     IndexJob,
     IndexProgress,
@@ -19,7 +21,7 @@ from duckdb_vectors.indexer import (
     settle_index_job,
     write_index_job,
 )
-from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.indexing import RepositoryWalk, WalkRules
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -837,3 +839,70 @@ def test_an_unknown_job_version_is_reported_as_interrupted(tmp_path):
     assert job.status == "interrupted"
     assert job.version == 99
     assert "unsupported index job version: 99" in job.error
+
+
+def test_index_walks_the_folder_once(tmp_path, monkeypatch):
+    calls = []
+    original = FilesystemChunker.files
+
+    def counting(self, folder, recursive=True):
+        calls.append((Path(folder), recursive))
+        return original(self, folder, recursive)
+
+    monkeypatch.setattr(FilesystemChunker, "files", counting)
+    store = _store(tmp_path)
+    try:
+        index_folder(store, TREE, recursive=True)
+    finally:
+        store.close()
+    assert len(calls) == 1
+
+
+def test_index_sniffs_each_candidate_once(tmp_path, monkeypatch):
+    sniffed = []
+    original = RepositoryWalk.content_reason
+
+    def counting(self, path):
+        sniffed.append(path)
+        return original(self, path)
+
+    monkeypatch.setattr(RepositoryWalk, "content_reason", counting)
+    store = _store(tmp_path)
+    try:
+        index_folder(store, TREE, recursive=True)
+    finally:
+        store.close()
+    assert sniffed
+    assert len(sniffed) == len(set(sniffed))
+
+
+def test_workers_must_be_positive(tmp_path):
+    store = _store(tmp_path)
+    try:
+        with pytest.raises(ValueError):
+            index_folder(store, TREE, workers=0)
+    finally:
+        store.close()
+
+
+def test_worker_count_does_not_change_the_index(tmp_path):
+    folder = tmp_path / "docs"
+    folder.mkdir()
+    for number in range(6):
+        (folder / f"page-{number}.txt").write_text(
+            f"# Page {number}\n\n" + ("word " * 120), encoding="utf-8"
+        )
+    results = {}
+    for workers in (1, 16):
+        work = tmp_path / f"w{workers}"
+        work.mkdir()
+        store = VectorStore(db_path=str(work / "idx.duckdb"), backend="hashing")
+        try:
+            index_folder(store, folder, chunker=TextChunker(), workers=workers)
+            results[workers] = store._con.execute(
+                "SELECT chunk_id, etag, source, position, title, metadata "
+                "FROM chunks ORDER BY chunk_id"
+            ).fetchall()
+        finally:
+            store.close()
+    assert results[1] == results[16]

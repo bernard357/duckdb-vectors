@@ -226,6 +226,12 @@ def index(
     skos_scheme: str | None = SKOS_SCHEME_OPTION,
     drop_repeated_lines: bool | None = DROP_REPEATED_LINES_OPTION,
     no_batch: bool = NO_BATCH_OPTION,
+    workers: int = typer.Option(
+        16,
+        "--workers",
+        min=1,
+        help="Files read ahead of chunking, for network shares (default: 16).",
+    ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
     output: OutputFormat = OUTPUT_OPTION,
@@ -269,6 +275,7 @@ def index(
                 recursive=recursive,
                 exclude=skip,
                 rules=rules,
+                workers=workers,
             )
         else:
             report, code = batched(
@@ -279,6 +286,7 @@ def index(
                     recursive=recursive,
                     exclude=skip,
                     rules=rules,
+                    workers=workers,
                 )
             )
             if report is None:

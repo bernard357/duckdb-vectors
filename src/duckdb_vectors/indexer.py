@@ -27,7 +27,7 @@ from pydantic import BaseModel, ValidationError
 
 from duckdb_vectors.attribute_stats import rebuild as rebuild_stats
 from duckdb_vectors.chunkers.base import Chunker
-from duckdb_vectors.chunkers.filesystem import reserve
+from duckdb_vectors.chunkers.filesystem import FilesystemChunker, reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.indexing import SkippedFile, WalkRules
@@ -197,6 +197,7 @@ def index_folder(
     rules: WalkRules | None = None,
     batch_size: int | None = None,
     progress: Callable[[IndexProgress], bool | None] | None = None,
+    workers: int = 16,
 ) -> IndexReport:
     """Index every file ``chunker`` handles under ``folder`` into ``store``.
 
@@ -233,6 +234,8 @@ def index_folder(
     the chunks and the keyword index stay untouched.
     """
     chunker = chunker or resolve_chunker("composite")
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
     if rules is not None:
         configure = getattr(chunker, "configure", None)
         if configure is not None:
@@ -243,7 +246,12 @@ def index_folder(
     scheme = _scheme(store)
     stamp = datetime.datetime.now(datetime.UTC)
     report = IndexReport()
-    status = IndexProgress(files_total=_count_files(chunker, folder, recursive))
+    paths = (
+        chunker.files(folder, recursive)
+        if isinstance(chunker, FilesystemChunker)
+        else None
+    )
+    status = IndexProgress(files_total=len(paths) if paths is not None else 0)
     written: list[Chunk] = []
     pending: list[Chunk] = []
     done: set[str] = set()
@@ -310,7 +318,13 @@ def index_folder(
             return report
         chunker.begin_indexing()
         try:
-            for chunk in chunker.chunk_folder(folder, recursive=recursive):
+            if isinstance(chunker, FilesystemChunker):
+                stream = chunker.chunk_folder(
+                    folder, recursive=recursive, paths=paths, workers=workers
+                )
+            else:
+                stream = chunker.chunk_folder(folder, recursive=recursive)
+            for chunk in stream:
                 if _is_excluded(folder, chunk.source, skipped):
                     continue
                 if (
@@ -383,12 +397,6 @@ def _walk_skipped_files(chunker: Chunker) -> list[SkippedFile]:
     """The files the last walk skipped, named and bounded, or an empty list."""
     named = getattr(chunker, "skipped_files", None)
     return list(named) if named else []
-
-
-def _count_files(chunker: Chunker, folder: Path, recursive: bool) -> int:
-    """How many files the walk of ``chunker`` visits, or 0 when it cannot say."""
-    files = getattr(chunker, "files", None)
-    return len(files(folder, recursive)) if files is not None else 0
 
 
 def _write_batch(

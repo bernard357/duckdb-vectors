@@ -32,7 +32,7 @@ usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
 | `files` | The indexed files with their chunk counts, filtered by a path prefix and capped |
 | `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
-| `index` | Re-index the configured folder in the background; present only when a folder is configured |
+| `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |
 
 The server is self-describing at the `initialize` handshake: alongside the
 per-tool descriptions it returns a server-level `description` and an

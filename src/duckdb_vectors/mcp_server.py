@@ -301,7 +301,7 @@ class _IndexingJob:
         with self._lock:
             return self._state.state == "running"
 
-    def start(self, folder: str, recursive: bool) -> IndexingState:
+    def start(self, folder: str, recursive: bool, workers: int = 16) -> IndexingState:
         """Index ``folder`` in a daemon thread, unless a job is running.
 
         Returns the state of the job: the one started, or the running one. The
@@ -315,17 +315,17 @@ class _IndexingJob:
             started = self._state.model_copy()
         threading.Thread(
             target=self._run,
-            args=(folder, recursive, False),
+            args=(folder, recursive, False, workers),
             name="duckdb-vectors-indexing",
             daemon=True,
         ).start()
         return started
 
-    def run(self, folder: str, recursive: bool) -> None:
+    def run(self, folder: str, recursive: bool, workers: int = 16) -> None:
         """Index ``folder`` now; an error is recorded, then raised."""
         with self._lock:
             self._begin(folder)
-        self._run(folder, recursive, True)
+        self._run(folder, recursive, True, workers)
 
     def _begin(self, folder: str) -> None:
         """Mark the job running on ``folder``; the caller holds the lock."""
@@ -342,7 +342,9 @@ class _IndexingJob:
             cancelled = self._cancel.is_set()
         return not cancelled
 
-    def _run(self, folder: str, recursive: bool, raise_errors: bool) -> None:
+    def _run(
+        self, folder: str, recursive: bool, raise_errors: bool, workers: int = 16
+    ) -> None:
         try:
             # Resolve the dimension before loading the model, so that `report`,
             # which needs only the dimension, does not wait for the load.
@@ -360,6 +362,7 @@ class _IndexingJob:
                     exclude=self._exclude,
                     rules=manifest.indexing.rules() if manifest is not None else None,
                     progress=self._progress,
+                    workers=workers,
                 )
             finally:
                 store.close()
@@ -1220,7 +1223,7 @@ def build_server(
         configured = folder
 
         @server.tool()
-        def index(cancel: bool = False) -> dict:
+        def index(cancel: bool = False, workers: int = 16) -> dict:
             """Refresh the index from the folder of documents the server serves.
 
             Call it when the user says documents were added to the folder or
@@ -1243,11 +1246,15 @@ def build_server(
                     and a later ``index`` resumes cheaply through etag reuse.
                     The final status of the run is in
                     ``report().indexing.last_job.status``.
+                workers: Files read ahead of chunking, for a network share
+                    (default 16, minimum 1).
             """
             if cancel:
                 job.cancel()
                 return job.snapshot().model_dump()
-            return job.start(configured, recursive).model_dump()
+            if workers < 1:
+                raise ValueError("workers must be at least 1")
+            return job.start(configured, recursive, workers).model_dump()
 
     if index_folder is not None:
         if foreground:

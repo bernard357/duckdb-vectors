@@ -245,6 +245,9 @@ class CodeChunker(FilesystemChunker):
     """
 
     options = frozenset({"max_words", "overlap_words"})
+    parallel_safe = True
+    """One file is parsed with its own parser; only the grammar cache is shared,
+    and a duplicate build under the GIL is harmless."""
 
     def __init__(
         self,

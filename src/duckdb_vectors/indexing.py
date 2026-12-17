@@ -21,6 +21,7 @@ negation, a trailing ``/`` for directories, anchoring when the pattern holds a
 """
 
 import logging
+import os
 import re
 from collections.abc import Iterable, Iterator
 from enum import StrEnum
@@ -181,6 +182,36 @@ class SkippedFile(BaseModel):
     path: str
     size: int
     reason: SkipReason
+
+
+def list_files(root: Path, recursive: bool = True) -> list[Path]:
+    """Every file under ``root``, sorted, in one directory scan.
+
+    One ``os.scandir`` pass per directory: the entry type and its attributes
+    come from the directory read instead of a separate ``stat`` per entry,
+    which is what a network share charges for. A symlinked directory is not
+    followed (as ``Path.glob("**/*")`` does not), while a symlink to a file is
+    kept (as ``Path.is_file()`` follows it).
+    """
+    root = Path(root)
+    found: list[Path] = []
+    stack = [root]
+    while stack:
+        directory = stack.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if recursive:
+                                stack.append(Path(entry.path))
+                        elif entry.is_file():
+                            found.append(Path(entry.path))
+                    except OSError:  # pragma: no cover - a race on one entry
+                        continue
+        except OSError:  # pragma: no cover - a race on a removed directory
+            continue
+    return sorted(found)
 
 
 def _chain(rel: str, is_dir: bool) -> Iterator[tuple[str, bool]]:
@@ -347,18 +378,34 @@ class WalkRules(BaseModel):
 class RepositoryWalk:
     """The walk rules applied to the files of one repository folder."""
 
-    def __init__(self, root: Path, rules: WalkRules) -> None:
+    def __init__(
+        self,
+        root: Path,
+        rules: WalkRules,
+        entries: Iterable[Path] | None = None,
+    ) -> None:
         self.root = Path(root)
         self.rules = rules
         self._ignore = _Patterns(rules.ignore)
         self._include = _Patterns(rules.include)
         self._secrets = _Patterns(rules.secrets)
-        self._gitignores = self._load_gitignores()
+        self._gitignores = self._load_gitignores(entries)
 
-    def _load_gitignores(self) -> list[GitIgnore]:
-        """Every ``.gitignore`` of the tree, root first, then by depth."""
+    def _load_gitignores(
+        self, entries: Iterable[Path] | None = None
+    ) -> list[GitIgnore]:
+        """Every ``.gitignore`` of the tree, root first, then by depth.
+
+        ``entries``, when given, is the file listing of the run: the
+        ``.gitignore`` files are picked from it instead of globbing the tree a
+        second time.
+        """
+        if entries is None:
+            candidates: Iterable[Path] = sorted(self.root.glob("**/.gitignore"))
+        else:
+            candidates = (path for path in entries if path.name == ".gitignore")
         found: list[GitIgnore] = []
-        for path in sorted(self.root.glob("**/.gitignore")):
+        for path in candidates:
             if not path.is_file():
                 continue
             base = path.parent.relative_to(self.root).as_posix()

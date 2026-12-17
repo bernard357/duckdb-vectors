@@ -53,6 +53,14 @@ class Chunker(Protocol):
     ``handles`` resolves a path's MIME type and tests membership in this set.
     """
 
+    parallel_safe: bool
+    """Whether ``chunk_file`` may run for several files at once.
+
+    A chunker that shares run-scoped state between calls (a database
+    connection, an OCR engine) keeps the default ``False`` and is driven
+    serially even when the run asks for several workers.
+    """
+
     def chunk(self, text: str, source: str) -> list[Chunk]:
         """Return the chunks for one document, in document order."""
         ...

@@ -41,6 +41,17 @@ class CompositeChunker(FilesystemChunker):
         """Claim ``path`` if any sub-chunker claims it."""
         return any(chunker.handles(path) for chunker in self._chunkers)
 
+    def resolve(self, path: Path) -> FilesystemChunker | None:
+        """The first sub-chunker that claims ``path``, or ``None``."""
+        for chunker in self._chunkers:
+            if chunker.handles(path):
+                return chunker
+        return None
+
+    def owner(self, path: Path) -> FilesystemChunker | None:
+        """The chunker responsible for ``path``; the composite delegates."""
+        return self.resolve(path)
+
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Dispatch ``path`` to the first sub-chunker that claims it.
 
@@ -48,12 +59,9 @@ class CompositeChunker(FilesystemChunker):
         keeps that file on the sub-chunker's own id scheme. If no sub-chunker
         claims the file, resets ``self._active`` and yields nothing.
         """
-        self._active = None
-        for chunker in self._chunkers:
-            if chunker.handles(path):
-                self._active = chunker
-                yield from chunker.chunk_file(path)
-                return
+        self._active = self.resolve(path)
+        if self._active is not None:
+            yield from self._active.chunk_file(path)
 
     def _chunk_id(self, source: str, chunk: Chunk) -> str:
         """Delegate id derivation to the active sub-chunker's scheme."""

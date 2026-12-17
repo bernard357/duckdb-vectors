@@ -23,6 +23,10 @@ _HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 
 
 class TextChunker(FilesystemChunker):
+    """Split plain text into structural blocks, windowed when oversized."""
+
+    parallel_safe = True
+    """One file is read and split with no shared mutable state."""
     """Chunk text-family files on document structure.
 
     ``target_words`` is the soft upper bound per chunk; a longer block is

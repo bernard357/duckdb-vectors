@@ -1049,3 +1049,16 @@ def test_two_searches_run_while_the_index_writes(tmp_path, monkeypatch):
         embedder.release.set()
     assert all(result.is_error is False for result in results)
     _wait_for(server, lambda item: item["state"] != "running")
+
+
+def test_the_index_tool_advertises_and_accepts_workers(tmp_path):
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), recursive=True)
+    tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+    assert "workers" in tools["index"].input_schema["properties"]
+    started = json.loads(
+        asyncio.run(server.call_tool("index", {"workers": 2})).content[0].text
+    )
+    assert started["state"] == "running"
+    _wait_for(server, lambda item: item["state"] != "running")

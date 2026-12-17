@@ -25,7 +25,9 @@ detection is ambiguous.
 
 import logging
 import mimetypes
+from collections import deque
 from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +38,7 @@ from duckdb_vectors.indexing import (
     SkippedFile,
     SkipReason,
     WalkRules,
+    list_files,
 )
 from duckdb_vectors.models import Chunk
 
@@ -63,6 +66,11 @@ def reserve(metadata: dict, group: str, values: dict[str, Any]) -> None:
     metadata[group] = {**(current or {}), **values}
 
 
+def _read(owner: "FilesystemChunker", path: Path) -> list[Chunk]:
+    """Read and chunk one file in a worker; an exception travels in the future."""
+    return list(owner.chunk_file(path))
+
+
 class FilesystemChunker:
     """Walk a folder, claim files via ``handles``, and chunk them.
 
@@ -79,8 +87,21 @@ class FilesystemChunker:
     _files_seen: int = 0
     _skipped: dict[SkipReason, int] = {}
     _skipped_files: list[SkippedFile] = []
+    _walked: tuple[Path, bool, list[Path]] | None = None
     rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
+    parallel_safe: bool = False
+    """Whether ``chunk_file`` may run for several files at once.
+
+    Defaults to ``False``: a chunker that shares run-scoped state (a database
+    connection, an OCR engine) stays serial. A chunker that declares itself
+    safe must not rely on the file hooks for per-file setup, since the read may
+    happen in a worker before ``begin_file`` fires on the main thread.
+    """
+
+    def owner(self, path: Path) -> "FilesystemChunker | None":
+        """The chunker responsible for ``path``; a plain chunker owns them all."""
+        return self
 
     def configure(self, rules: WalkRules) -> None:
         """Adopt the walk rules of the run: text kinds, patterns and size cap."""
@@ -186,13 +207,14 @@ class FilesystemChunker:
         for :attr:`skipped_files`.
         """
         folder = Path(folder)
-        pattern = "**/*" if recursive else "*"
-        walk = RepositoryWalk(folder, self.rules)
+        entries = list_files(folder, recursive)
+        self._walked = (folder, recursive, entries)
+        walk = RepositoryWalk(folder, self.rules, entries=entries)
         skipped: dict[SkipReason, int] = {}
         self._skipped_files = []
         kept: list[Path] = []
-        for path in sorted(folder.glob(pattern)):
-            if not path.is_file() or not self.handles(path):
+        for path in entries:
+            if not self.handles(path):
                 continue
             reason = walk.reason(path)
             if reason is None and self._textual(path):
@@ -205,7 +227,13 @@ class FilesystemChunker:
         self._skipped = skipped
         return kept
 
-    def chunk_folder(self, folder: Path, recursive: bool = True) -> Iterator[Chunk]:
+    def chunk_folder(
+        self,
+        folder: Path,
+        recursive: bool = True,
+        paths: list[Path] | None = None,
+        workers: int = 16,
+    ) -> Iterator[Chunk]:
         """Walk ``folder`` and yield chunks for every handled file.
 
         Files are visited in sorted path order — the same order the indexer used
@@ -219,9 +247,17 @@ class FilesystemChunker:
         ``{source}:{position}``) so ids and sources are owned here and stay
         stable across runs regardless of the placeholder source ``chunk_file``
         used.
+
+        ``paths`` is the handled-file list when the caller already walked the
+        folder, so the tree is not listed twice. With ``workers`` above one, a
+        file whose owning chunker declares ``parallel_safe`` is read and
+        chunked in a worker while the earlier ones are consumed; results are
+        still delivered in listing order, and the hooks always run on the
+        calling thread. A file whose chunker is not safe is processed inline at
+        its turn.
         """
         folder = Path(folder)
-        candidates = self.files(folder, recursive)
+        candidates = self.files(folder, recursive) if paths is None else paths
         # Group handled files by parent directory so each directory's hooks
         # fire exactly once, even when lexical sort order interleaves a
         # subdirectory's files between a parent's (e.g. "a/b/d.md" sorts before
@@ -231,33 +267,117 @@ class FilesystemChunker:
         for path in candidates:
             groups.setdefault(path.parent, []).append(path)
         self._files_seen = 0
-        for parent, paths in groups.items():
-            self.begin_folder(parent)
-            for path in paths:
-                self._files_seen += 1
-                self.begin_file(path)
-                source = path.relative_to(folder).as_posix()
-                try:
-                    for chunk in self.chunk_file(path):
-                        chunk.source = source
-                        reserve(
-                            chunk.metadata,
-                            DOCUMENT_KEY,
-                            {"path": Path(source).with_suffix("").as_posix()},
-                        )
-                        chunk.chunk_id = self._chunk_id(source, chunk)
-                        yield chunk
-                except Exception:
-                    # One unreadable file (a corrupt PDF, a vanished file) must
-                    # not abort the whole repository walk.
-                    logger.warning("%s: could not be read and is skipped", path)
-                    self._skipped[SkipReason.UNREADABLE] = (
-                        self._skipped.get(SkipReason.UNREADABLE, 0) + 1
-                    )
-                    self._record_skip(folder, path, SkipReason.UNREADABLE)
-                self.end_file(path)
-            self.end_folder(parent)
-        for orphan in orphans(folder, recursive):
+        overlap = workers > 1 and any(self._parallel(path) for path in candidates)
+        if overlap:
+            with ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="duckdb-vectors-chunk"
+            ) as pool:
+                for parent, paths in groups.items():
+                    self.begin_folder(parent)
+                    yield from self._overlapped(pool, paths, folder, workers)
+                    self.end_folder(parent)
+        else:
+            for parent, paths in groups.items():
+                self.begin_folder(parent)
+                for path in paths:
+                    self._files_seen += 1
+                    self.begin_file(path)
+                    source = path.relative_to(folder).as_posix()
+                    try:
+                        for chunk in self.chunk_file(path):
+                            chunk.source = source
+                            reserve(
+                                chunk.metadata,
+                                DOCUMENT_KEY,
+                                {"path": Path(source).with_suffix("").as_posix()},
+                            )
+                            chunk.chunk_id = self._chunk_id(source, chunk)
+                            yield chunk
+                    except Exception:
+                        # One unreadable file (a corrupt PDF, a vanished file)
+                        # must not abort the whole repository walk.
+                        self._unreadable(folder, path)
+                    self.end_file(path)
+                self.end_folder(parent)
+        entries = (
+            self._walked[2]
+            if self._walked is not None and self._walked[:2] == (folder, recursive)
+            else None
+        )
+        for orphan in orphans(folder, recursive, entries=entries):
             logger.warning(
                 "%s: sidematter has no document; was the document moved?", orphan
             )
+
+    def _parallel(self, path: Path) -> bool:
+        """Whether ``path`` can be read and chunked concurrently."""
+        owner = self.owner(path)
+        return owner is not None and owner.parallel_safe
+
+    def _overlapped(
+        self,
+        pool: ThreadPoolExecutor,
+        paths: list[Path],
+        folder: Path,
+        workers: int,
+    ) -> Iterator[Chunk]:
+        """Read ``paths`` ahead in ``pool`` and deliver their chunks in order."""
+        window: deque[tuple[Path, FilesystemChunker, Future[list[Chunk]]]] = deque()
+        remaining = iter(paths)
+        pending: Path | None = next(remaining, None)
+        while pending is not None or window:
+            while pending is not None and len(window) < workers:
+                owner = self.owner(pending)
+                if owner is None:
+                    pending = next(remaining, None)
+                    continue
+                if not owner.parallel_safe:
+                    break
+                window.append((pending, owner, pool.submit(_read, owner, pending)))
+                pending = next(remaining, None)
+            if window:
+                path, owner, future = window.popleft()
+                yield from self._deliver(path, owner, future, folder)
+                continue
+            if pending is None:  # pragma: no cover - the loop condition excludes it
+                break
+            owner = self.owner(pending)
+            if owner is not None:
+                yield from self._deliver(pending, owner, None, folder)
+            pending = next(remaining, None)
+
+    def _deliver(
+        self,
+        path: Path,
+        owner: "FilesystemChunker",
+        future: Future[list[Chunk]] | None,
+        folder: Path,
+    ) -> Iterator[Chunk]:
+        """Yield one file's chunks, applying the hooks on the calling thread."""
+        self._files_seen += 1
+        self.begin_file(path)
+        try:
+            chunks = list(owner.chunk_file(path)) if future is None else future.result()
+        except Exception:
+            self._unreadable(folder, path)
+        else:
+            source = path.relative_to(folder).as_posix()
+            for chunk in chunks:
+                chunk.source = source
+                reserve(
+                    chunk.metadata,
+                    DOCUMENT_KEY,
+                    {"path": Path(source).with_suffix("").as_posix()},
+                )
+                chunk.chunk_id = owner._chunk_id(source, chunk)
+                yield chunk
+        finally:
+            self.end_file(path)
+
+    def _unreadable(self, folder: Path, path: Path) -> None:
+        """Count and name one unreadable file, as the serial walk does."""
+        logger.warning("%s: could not be read and is skipped", path)
+        self._skipped[SkipReason.UNREADABLE] = (
+            self._skipped.get(SkipReason.UNREADABLE, 0) + 1
+        )
+        self._record_skip(folder, path, SkipReason.UNREADABLE)

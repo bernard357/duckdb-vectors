@@ -1,6 +1,8 @@
 """MarkdownChunker: header splitting, stable ids, custom chunker, frontmatter."""
 
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -812,3 +814,104 @@ def test_a_secret_is_never_indexed_even_when_included(tmp_path, caplog):
     assert chunker.files(tmp_path) == []
     assert chunker.skipped == {"secret": 2}
     assert ".env" in caplog.text and "secret" in caplog.text
+
+
+class RecordingChunker(TextChunker):
+    """TextChunker that records hooks, threads and concurrency, with a delay."""
+
+    def __init__(self, safe=True, fail=None, delay=0.01):
+        super().__init__()
+        self.parallel_safe = safe
+        self.fail = fail
+        self.delay = delay
+        self.hooks = []
+        self.active = 0
+        self.peak = 0
+        self.lock = threading.Lock()
+
+    def _hook(self, name, path):
+        self.hooks.append((name, path.name, threading.current_thread().name))
+
+    def begin_folder(self, path):
+        self._hook("begin_folder", path)
+
+    def end_folder(self, path):
+        self._hook("end_folder", path)
+
+    def begin_file(self, path):
+        self._hook("begin_file", path)
+
+    def end_file(self, path):
+        self._hook("end_file", path)
+
+    def chunk_file(self, path):
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        try:
+            time.sleep(self.delay)
+            if self.fail is not None and path.name == self.fail:
+                raise OSError("boom")
+            yield from super().chunk_file(path)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+def _write_pages(folder, count):
+    for number in range(count):
+        (folder / f"page-{number}.txt").write_text(
+            f"# Page {number}\n\n" + ("word " * 60), encoding="utf-8"
+        )
+
+
+def test_pipeline_matches_the_serial_chunks(tmp_path):
+    _write_pages(tmp_path, 5)
+    serial = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in TextChunker().chunk_folder(tmp_path, workers=1)
+    ]
+    overlap = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in TextChunker().chunk_folder(tmp_path, workers=4)
+    ]
+    assert overlap == serial
+
+
+def test_pipeline_bounds_the_files_in_flight(tmp_path):
+    _write_pages(tmp_path, 8)
+    chunker = RecordingChunker(delay=0.02)
+    list(chunker.chunk_folder(tmp_path, workers=3))
+    assert 1 < chunker.peak <= 3
+
+
+def test_unsafe_chunker_runs_serially(tmp_path):
+    _write_pages(tmp_path, 5)
+    chunker = RecordingChunker(safe=False)
+    list(chunker.chunk_folder(tmp_path, workers=4))
+    assert chunker.peak == 1
+
+
+def test_hooks_run_on_the_main_thread_in_order(tmp_path):
+    _write_pages(tmp_path, 3)
+    chunker = RecordingChunker()
+    list(chunker.chunk_folder(tmp_path, workers=4))
+    main = threading.main_thread().name
+    assert all(thread == main for _, _, thread in chunker.hooks)
+    names = [(hook, name) for hook, name, _ in chunker.hooks]
+    assert names[0] == ("begin_folder", tmp_path.name)
+    assert names[-1] == ("end_folder", tmp_path.name)
+    for number in range(3):
+        begin = names.index(("begin_file", f"page-{number}.txt"))
+        end = names.index(("end_file", f"page-{number}.txt"))
+        assert begin < end
+
+
+def test_worker_error_is_counted_unreadable(tmp_path):
+    _write_pages(tmp_path, 4)
+    chunker = RecordingChunker(fail="page-1.txt")
+    chunks = list(chunker.chunk_folder(tmp_path, workers=4))
+    assert chunker.skipped["unreadable"] == 1
+    sources = {chunk.source for chunk in chunks}
+    assert "page-1.txt" not in sources
+    assert len(sources) == 3

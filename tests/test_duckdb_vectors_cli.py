@@ -536,3 +536,45 @@ def test_mcp_refuses_a_non_loopback_host():
     result = runner.invoke(app, ["mcp", "--http", "--host", "0.0.0.0"])
     assert result.exit_code == 2
     assert "loopback" in result.output
+
+
+def test_index_workers_flag_is_forwarded(tmp_path, monkeypatch):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    seen = {}
+    from duckdb_vectors import indexer
+
+    original = indexer.index_folder
+
+    def capturing(*args, **kwargs):
+        seen.update(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(indexer, "index_folder", capturing)
+    result = runner.invoke(
+        app,
+        [
+            "index",
+            str(docs),
+            "--db",
+            str(tmp_path / "cli.duckdb"),
+            "--backend",
+            "hashing",
+            "--workers",
+            "3",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert seen["workers"] == 3
+
+
+def test_index_rejects_zero_workers(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    result = runner.invoke(
+        app,
+        ["index", str(docs), "--db", str(tmp_path / "cli.duckdb"), "--workers", "0"],
+    )
+    assert result.exit_code == 2
