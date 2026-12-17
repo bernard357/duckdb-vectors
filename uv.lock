@@ -619,6 +619,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pypdf" },
     { name = "pypdfium2" },
+    { name = "python-oxmsg" },
     { name = "pyyaml" },
     { name = "rapidocr-onnxruntime" },
     { name = "typer" },
@@ -666,9 +667,6 @@ dev = [
 langchain = [
     { name = "langchain-core" },
 ]
-mail = [
-    { name = "python-oxmsg" },
-]
 office = [
     { name = "odfdo" },
     { name = "openpyxl" },
@@ -712,7 +710,7 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
     { name = "python-docx", marker = "extra == 'dev'", specifier = ">=1.2" },
     { name = "python-docx", marker = "extra == 'office'", specifier = ">=1.2" },
-    { name = "python-oxmsg", marker = "extra == 'mail'", specifier = ">=0.0.1" },
+    { name = "python-oxmsg", specifier = ">=0.0.1" },
     { name = "python-pptx", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "python-pptx", marker = "extra == 'office'", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6" },
@@ -730,7 +728,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.12" },
     { name = "vulture", marker = "extra == 'dev'", specifier = ">=2.11" },
 ]
-provides-extras = ["anthropic", "bedrock", "benchmarks", "code", "dev", "langchain", "mail", "office", "openai", "skos"]
+provides-extras = ["anthropic", "bedrock", "benchmarks", "code", "dev", "langchain", "office", "openai", "skos"]
 
 [[package]]
 name = "et-xmlfile"

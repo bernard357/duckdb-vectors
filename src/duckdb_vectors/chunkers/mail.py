@@ -5,10 +5,9 @@ each with its own envelope, body renditions and attachments. This chunker walks
 them, emits the envelope as filterable metadata, and delegates each attachment
 to the format chunker that claims its MIME type.
 
-`.msg` (Outlook) is read through `python-oxmsg`, installed with the `mail`
-extra; everything else uses the standard library (`email`, `mailbox`,
-`html.parser`). PST and OST archives are not claimed: export them to mbox or
-`.eml` first.
+`.msg` (Outlook) is read through `python-oxmsg`, a core dependency; everything
+else uses the standard library (`email`, `mailbox`, `html.parser`). PST and OST
+archives are not claimed: export them to mbox or `.eml` first.
 """
 
 from __future__ import annotations
@@ -55,13 +54,13 @@ _HTML_TYPES = frozenset({"text/html"})
 _SAFE_KEY = re.compile(r"[^A-Za-z0-9._@-]+")
 _MBOX_FIRST_LINE = re.compile(rb"^From \S+ .+")
 _SUPPORT_HINT = (
-    "Outlook .msg files need the optional mail support; install it with: "
-    "pip install 'duckdb-vectors[mail]'"
+    "Outlook .msg files need python-oxmsg, a core dependency of duckdb-vectors; "
+    "reinstall it with: pip install --force-reinstall duckdb-vectors"
 )
 
 
 class MailSupportError(RuntimeError):
-    """A `.msg` file was found but the optional mail support is not installed."""
+    """A `.msg` file was found but python-oxmsg cannot be imported."""
 
 
 def _oxmsg():

@@ -27,7 +27,7 @@ It is false for sidematter files, Maildir bookkeeping files
 (`dovecot-uidlist`, `subscriptions`, `maildirfolder`, ...), `tmp/`, PST and OST.
 
 A `.msg` when `oxmsg` is not importable raises `MailSupportError` with a
-message naming `duckdb-vectors[mail]`.
+message naming `python-oxmsg`.
 
 ## Emitted chunks
 

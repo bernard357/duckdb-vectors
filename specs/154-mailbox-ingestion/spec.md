@@ -48,16 +48,16 @@ An archive exported from Thunderbird, Apple Mail or a mail provider is one large
 
 ### User Story 3 - Read saved Outlook messages (Priority: P2)
 
-A person holding messages saved from Outlook (`.msg` files) can index them once the optional mail support is installed. Without that support, the run stops with a message that says what to install instead of silently skipping the files.
+A person holding messages saved from Outlook (`.msg` files) can index them like any other mail. When `python-oxmsg` cannot be imported (a broken install), the run stops with an actionable message instead of silently skipping the files.
 
 **Why this priority**: It covers the legacy-Microsoft workstation case that `.eml` and mbox do not, but it depends on an optional component.
 
-**Independent Test**: Index a folder holding one `.msg` file with the optional support installed, then run the same index without it and check the error.
+**Independent Test**: Index a folder holding one `.msg` file, then block the `oxmsg` import and check the error.
 
 **Acceptance Scenarios**:
 
-1. **Given** the optional mail support is installed, **When** a folder holding `.msg` files is indexed, **Then** each message yields the same envelope metadata and body treatment as an equivalent `.eml`.
-2. **Given** the optional mail support is missing, **When** a folder holding `.msg` files is indexed, **Then** the run stops with an actionable message naming what to install, rather than skipping the files as unreadable.
+1. **Given** a folder holding `.msg` files, **When** it is indexed, **Then** each message yields the same envelope metadata and body treatment as an equivalent `.eml`.
+2. **Given** `python-oxmsg` cannot be imported, **When** a folder holding `.msg` files is indexed, **Then** the run stops with an actionable message naming the dependency, rather than skipping the files as unreadable.
 3. **Given** a `.msg` whose body is HTML-only, **When** it is indexed, **Then** its text is searchable.
 4. **Given** a `.msg` with attachments, **When** it is indexed, **Then** its attachments follow the same rules as those of an `.eml`.
 
@@ -96,7 +96,7 @@ Attachments are never silently lost. A supported attachment is indexed and its c
 
 ### Functional Requirements
 
-- **FR-001**: Users MUST be able to index a folder of `.eml` files, a Maildir directory, an mbox file and (with the optional mail support) `.msg` files.
+- **FR-001**: Users MUST be able to index a folder of `.eml` files, a Maildir directory, an mbox file and `.msg` files.
 - **FR-002**: Every message MUST become one document, with its envelope fields exposed as filterable attributes: sender, recipients, date, subject, message id and the id of the message it replies to.
 - **FR-003**: A message identity MUST be stable across runs and independent of the message's position in an archive, falling back to a deterministic identity when no message id exists.
 - **FR-004**: The body MUST prefer the plain-text rendition, MUST convert an HTML-only body to readable text, and MUST NOT index both renditions of the same content.
@@ -104,7 +104,7 @@ Attachments are never silently lost. A supported attachment is indexed and its c
 - **FR-006**: An unsupported or oversized attachment MUST be recorded with its name, type and size, marked as not indexed; no attachment is silently dropped.
 - **FR-007**: Users MUST be able to turn attachment content indexing off while keeping attachment names.
 - **FR-008**: One malformed message MUST NOT abort the indexing of the other messages of the same mailbox.
-- **FR-009**: Indexing `.msg` files without the optional mail support MUST fail with an actionable message naming what to install.
+- **FR-009**: Indexing `.msg` files when `python-oxmsg` cannot be imported MUST fail with an actionable message naming the dependency.
 - **FR-010**: PST and OST archives MUST NOT be claimed; the documentation MUST describe how to export them to a supported format.
 - **FR-011**: A mailbox or archive larger than the default text-file size limit MUST still be indexed.
 - **FR-012**: Mailbox ingestion MUST work entirely offline and MUST NOT send message content anywhere.
@@ -133,5 +133,5 @@ Attachments are never silently lost. A supported attachment is indexed and its c
 - Attachment content is indexed by default for supported formats and can be turned off; attachment names are always recorded.
 - PST and OST are out of scope; users export them to mbox or `.eml` first (Outlook, `readpst` or `pffexport`).
 - Threading is out of scope: messages carry the ids needed to group them later, but no thread document is built now.
-- Apple `.emlx` files and Outlook `.msg` files without the optional support are out of scope for this ticket.
+- Apple `.emlx` files are out of scope for this ticket.
 - The existing tag-filter mechanism is reused for sender and subject filters; no new query language is introduced.

@@ -39,7 +39,7 @@ rejected.
 
 ## 4. Outlook `.msg`
 
-- **Decision**: `python-oxmsg` (import `oxmsg`) behind the `mail` extra;
+- **Decision**: `python-oxmsg` (import `oxmsg`) as a core dependency;
   normalize to `email.message.EmailMessage`.
 - **Rationale**: MIT, pure Python over `olefile`, small, exposes headers,
   bodies and attachments. Normalizing gives one body/attachment code path for
@@ -47,7 +47,7 @@ rejected.
 - **Alternatives**: `extract-msg` (GPL-3, rejected for an MIT project unless
   RTF fidelity is later required), `msg-parser` (less maintained), Aspose
   (commercial), PST libraries (out of scope).
-- **Missing extra**: `handles()` raises an actionable error for a `.msg` when
+- **Missing dependency**: `handles()` raises an actionable error for a `.msg` when
   `oxmsg` cannot be imported; the walk calls `handles()` outside its per-file
   guard, so the run stops instead of silently skipping the file.
 

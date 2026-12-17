@@ -235,7 +235,6 @@ def test_attachment_ids_are_unique_across_messages(tmp_path):
 
 
 def test_msg_is_read():
-    pytest.importorskip("oxmsg")
     chunks = _chunks(FIXTURES / "samples" / "outlook.msg")
     mail = chunks[0].metadata["mail"]
     assert mail["subject"] == "This is the subject"
@@ -244,9 +243,9 @@ def test_msg_is_read():
     assert "This is a message" in " ".join(chunk.text for chunk in chunks)
 
 
-def test_msg_without_the_extra_raises(monkeypatch):
+def test_msg_without_python_oxmsg_raises(monkeypatch):
     monkeypatch.setitem(sys.modules, "oxmsg", None)
-    with pytest.raises(MailSupportError, match=r"duckdb-vectors\[mail\]"):
+    with pytest.raises(MailSupportError, match="python-oxmsg"):
         MailChunker().handles(FIXTURES / "samples" / "outlook.msg")
 
 

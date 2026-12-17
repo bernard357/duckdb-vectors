@@ -84,7 +84,7 @@ types (or filename suffixes).
 
 | Situation | Behavior |
 | --- | --- |
-| `.msg` found, `oxmsg` missing | `handles()` raises an actionable error naming the `mail` extra; the run stops |
+| `.msg` found, `oxmsg` missing | `handles()` raises an actionable error naming `python-oxmsg`; the run stops |
 | malformed message | warning, counted unreadable, other messages continue |
 | unsupported attachment | metadata with `indexed: false`, never dropped |
 | attachment over the size limit | metadata with `indexed: false`, never dropped |

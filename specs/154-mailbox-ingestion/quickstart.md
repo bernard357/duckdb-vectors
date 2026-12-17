@@ -14,8 +14,8 @@ make setup            # venv and dev tools
 UV_NO_SYNC=1 uv run pytest tests/test_duckdb_vectors_chunkers_mail.py -q
 ```
 
-Expected: all pass; the `.msg` fixture test is skipped when `python-oxmsg` is
-not installed, and the missing-extra error is tested with a fake module.
+Expected: all pass; the missing-dependency error is tested by blocking the
+`oxmsg` import.
 
 ## Index the mail fixtures
 
@@ -77,12 +77,12 @@ UV_NO_SYNC=1 uv run duckdb-vectors index tmp/mailbox-copy --db tmp/mail.duckdb \
 Expected: only the new message's chunks are embedded; the ids of the earlier
 messages are unchanged.
 
-## Missing extra
+## Broken install (python-oxmsg missing)
 
 ```shell
-UV_NO_SYNC=1 uv run duckdb-vectors index fixtures/mail --db tmp/no-extra.duckdb \
+UV_NO_SYNC=1 uv run duckdb-vectors index fixtures/mail --db tmp/no-oxmsg.duckdb \
     --backend hashing
 ```
 
-Expected, in an environment without `python-oxmsg`: the run stops with a
-message naming `duckdb-vectors[mail]`, not a silent skip of the `.msg` file.
+Expected, with `python-oxmsg` removed from the environment: the run stops
+with a message naming it, not a silent skip of the `.msg` file.

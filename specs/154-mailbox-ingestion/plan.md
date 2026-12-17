@@ -9,7 +9,7 @@
 Add a `MailChunker` to the chunker registry: it walks `.eml` files, Maildir
 directories, mbox archives and Outlook `.msg` files, and emits one indexed
 document per message with the envelope as filterable metadata. `.msg` reading
-uses `python-oxmsg` behind an optional `mail` extra; everything else uses the
+uses `python-oxmsg`, a core dependency; everything else uses the
 standard library (`email`, `mailbox`, `html.parser`). Attachments are delegated
 by MIME type to the registered format chunkers and stay attributed to their
 message. PST/OST are out of scope and documented as an export step.
@@ -19,7 +19,7 @@ message. PST/OST are out of scope and documented as an export step.
 **Language/Version**: Python >= 3.12 (the package supports 3.12, 3.13 and 3.14)
 
 **Primary Dependencies**: standard library `email`, `mailbox`, `mimetypes`,
-`html.parser`, `tempfile`; optional `python-oxmsg` (MIT) behind the `mail` extra;
+`html.parser`, `tempfile`; `python-oxmsg` (MIT) as a core dependency;
 the existing `duckdb-vectors` chunker framework (`FilesystemChunker`, registry,
 `pdf`/`markdown`/`text`/`code` chunkers)
 
@@ -37,8 +37,8 @@ no Windows-only code, no Outlook installation required
 message is parsed, chunked and yielded at a time; per-message work is linear in
 the message size
 
-**Constraints**: fully offline; no new runtime dependency outside the `mail`
-extra; the archive must not be subject to the 5 MiB text-file cap or the NUL
+**Constraints**: fully offline; no new runtime dependency beyond
+`python-oxmsg`; the archive must not be subject to the 5 MiB text-file cap or the NUL
 sniff; 88-character lines, ruff and mypy clean
 
 **Scale/Scope**: mailboxes and archives with thousands of messages and
@@ -50,7 +50,7 @@ gigabyte mbox files; one chunker, one test module, one documentation section
 
 - **I. Frugal and embeddable**: PASS. Mailbox parsing and HTML conversion use
   the standard library; the only new dependency is `python-oxmsg`, MIT-licensed,
-  pure Python, behind the optional `mail` extra and justified in the commit body.
+  pure Python, in the core dependencies and justified in the commit body.
 - **II. Retrieval quality**: PASS. The envelope is exposed as metadata, so the
   existing tag filters narrow by sender and subject before any ranking change.
 - **III. House conventions**: PASS. Flat layout, Pydantic models where data
@@ -88,7 +88,7 @@ src/duckdb_vectors/
 │   ├── registry.py      # register "mail"; share the filesystem member list
 │   └── composite.py     # consumes the shared member list (refactor only)
 ├── manifest.py          # chunking.attachments key
-pyproject.toml           # mail extra: python-oxmsg
+pyproject.toml           # python-oxmsg (mail)
 fixtures/mail/           # mbox, Maildir, .eml with HTML+PDF, .msg
 tests/test_duckdb_vectors_chunkers_mail.py
 documentation/chunkers-reference.md

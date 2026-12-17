@@ -19,7 +19,7 @@ testable increment.
 
 **Purpose**: dependency, fixtures and module scaffolding
 
-- [X] T001 Add the `mail` optional extra (`python-oxmsg`) to `pyproject.toml` and sync the lock
+- [X] T001 Add `python-oxmsg` to the core dependencies of `pyproject.toml` and sync the lock
 - [X] T002 [P] Create `fixtures/mail/` with a README that records provenance and the anonymization rule
 - [X] T003 [P] Add the mail suffix MIME mappings (`application/mbox` for `.mbx`, `application/vnd.ms-outlook` for `.msg`) at import time in `src/duckdb_vectors/chunkers/mail.py`
 
@@ -87,20 +87,20 @@ testable increment.
 
 ## Phase 5: User Story 3 - Read saved Outlook messages (Priority: P2)
 
-**Goal**: `.msg` files index through `python-oxmsg` when the extra is installed, and the run stops with an actionable message when it is missing.
+**Goal**: `.msg` files index through `python-oxmsg`, and the run stops with an actionable message when the dependency cannot be imported.
 
-**Independent Test**: index one `.msg` with the extra, then run the same index without it and check the error.
+**Independent Test**: index one `.msg`, then block the `oxmsg` import and check the error.
 
 ### Tests for User Story 3
 
-- [X] T021 [P] [US3] `.msg` tests: normalization (subject, sender, date, body, attachments), HTML-only body, missing-extra `MailSupportError` via a blocked import, in `tests/test_duckdb_vectors_chunkers_mail.py`
+- [X] T021 [P] [US3] `.msg` tests: normalization (subject, sender, date, body, attachments), HTML-only body, missing-dependency `MailSupportError` via a blocked import, in `tests/test_duckdb_vectors_chunkers_mail.py`
 - [X] T022 [P] [US3] Add one anonymized `.msg` fixture under `fixtures/mail/` with its provenance in the README
 
 ### Implementation for User Story 3
 
 - [X] T023 [US3] Implement `oxmsg` loading and normalization to `email.message.EmailMessage` in `src/duckdb_vectors/chunkers/mail.py`
-- [X] T024 [US3] Raise the actionable `MailSupportError` from `handles()` for a `.msg` when `oxmsg` cannot be imported, naming `duckdb-vectors[mail]`
-- [X] T025 [US3] Run `make test-wip` and make the US3 tests pass (skip the real-fixture test when the extra is absent)
+- [X] T024 [US3] Raise the actionable `MailSupportError` from `handles()` for a `.msg` when `oxmsg` cannot be imported, naming `python-oxmsg`
+- [X] T025 [US3] Run `make test-wip` and make the US3 tests pass
 
 **Checkpoint**: `.msg` joins the same pipeline as `.eml`.
 
@@ -131,7 +131,7 @@ testable increment.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [X] T033 Update `documentation/chunkers-reference.md`: the MailChunker row, mail ingestion section, attachment rules and the `mail` extra
+- [X] T033 Update `documentation/chunkers-reference.md`: the MailChunker row, mail ingestion section, attachment rules
 - [X] T034 Update `documentation/duckdb-vectors-guide.md` with mailbox ingestion and the PST/OST export note
 - [X] T035 Remove every `wip` mark, run `make lint`, `make test`, and rebuild the documentation (`make build-documentation`)
 - [X] T036 Run the quickstart end to end: index `fixtures/mail/` with the hashing backend, search a body phrase, filter on the sender, check attachment metadata and the incremental re-index

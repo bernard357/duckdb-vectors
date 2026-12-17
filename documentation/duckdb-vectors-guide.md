@@ -105,7 +105,7 @@ PDF files are read page by page, with a local OCR fallback, and the running head
 
 ### Mailbox ingestion
 
-`.eml` files, Maildir folders, mbox archives and Outlook `.msg` files are read message by message: each message becomes its own document, with its envelope (sender, recipients, date, subject, message id) as filterable metadata such as `mail.from` or `mail.subject`. A message with both a plain-text and an HTML rendition is indexed once, from the plain text; an HTML-only body is converted to text. Attachments of supported types are indexed and attributed to their message under `mail.attachment.*`; the others are recorded there with `indexed: false`, never dropped. The `attachments` chunking option turns content indexing off, or restricts it to a `+`-separated MIME list, while keeping the names. `.msg` files need the `mail` extra (`pip install 'duckdb-vectors[mail]'`). PST and OST archives are not read: export them to mbox or `.eml` first.
+`.eml` files, Maildir folders, mbox archives and Outlook `.msg` files are read message by message: each message becomes its own document, with its envelope (sender, recipients, date, subject, message id) as filterable metadata such as `mail.from` or `mail.subject`. A message with both a plain-text and an HTML rendition is indexed once, from the plain text; an HTML-only body is converted to text. Attachments of supported types are indexed and attributed to their message under `mail.attachment.*`; the others are recorded there with `indexed: false`, never dropped. The `attachments` chunking option turns content indexing off, or restricts it to a `+`-separated MIME list, while keeping the names. PST and OST archives are not read: export them to mbox or `.eml` first.
 
 ## How to keep the index fresh?
 
