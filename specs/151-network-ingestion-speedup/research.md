@@ -81,9 +81,9 @@ drained, so order is preserved.
 call from several threads; the default must be conservative, and the user should
 not lose parallelism for a whole mixed corpus because one format is unsafe.
 Markdown is safe: its DuckDB connection is read-only and each thread runs on its
-own cursor of the same in-memory database, with the extension loaded once, so
-the dominant documentation format overlaps too; PDF and the OCR formats stay
-serial.
+own cursor of the same in-memory database, with the extension loaded once. PDF is
+safe too: each file opens its own document, and the shared OCR engine is
+serialized by a lock, so a born-digital PDF never waits behind a scanned one.
 `CompositeChunker._active` is shared main-thread state: the worker returns
 chunks only, the consumer resolves the claiming sub-chunker (a new
 `resolve(path)`) and derives `_chunk_id` from it, so a worker never writes

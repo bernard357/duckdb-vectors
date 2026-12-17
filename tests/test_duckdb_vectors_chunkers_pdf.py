@@ -6,6 +6,8 @@ with pypdf (born-digital pages carry a real text layer; scanned pages carry
 none), so no PDF binaries are committed.
 """
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -376,3 +378,37 @@ def test_the_composite_gives_each_option_to_its_chunker():
     members = {type(member).__name__: member for member in composite._chunkers}
     assert members["PdfChunker"].drop_repeated_lines is False
     assert members["MarkdownChunker"]._max_depth == 5
+
+
+def test_digital_pdfs_are_chunked_in_parallel(tmp_path, monkeypatch):
+    for number in range(4):
+        _write_born_digital(
+            tmp_path / f"doc-{number}.pdf",
+            [f"Page one of document {number}.", "Page two with more words."],
+        )
+    threads = set()
+    original = PdfChunker._page_text
+
+    def recording(self, path, reader, index):
+        threads.add(threading.current_thread().name)
+        time.sleep(0.01)
+        return original(self, path, reader, index)
+
+    monkeypatch.setattr(PdfChunker, "_page_text", recording)
+    serial_chunker = PdfChunker()
+    serial_chunker.begin_indexing()
+    serial = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in serial_chunker.chunk_folder(tmp_path, workers=1)
+    ]
+    serial_chunker.end_indexing()
+    threads.clear()
+    overlap_chunker = PdfChunker()
+    overlap_chunker.begin_indexing()
+    overlap = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in overlap_chunker.chunk_folder(tmp_path, workers=4)
+    ]
+    overlap_chunker.end_indexing()
+    assert overlap == serial
+    assert len(threads) > 1

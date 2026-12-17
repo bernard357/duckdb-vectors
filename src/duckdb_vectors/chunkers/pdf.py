@@ -33,6 +33,7 @@ drags the OCR stack in until a PDF is actually indexed.
 
 import logging
 import tempfile
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -103,6 +104,10 @@ class PdfChunker(FilesystemChunker):
 
     mimetypes = frozenset({"application/pdf"})
     options = frozenset({"drop_repeated_lines", "overlap_words"})
+    parallel_safe = True
+    """Files parse in parallel - each opens its own document - and the shared
+    OCR engine is serialized by a lock, so a born-digital PDF never waits for
+    a scanned one to finish OCR."""
 
     def __init__(
         self,
@@ -120,6 +125,7 @@ class PdfChunker(FilesystemChunker):
         self._ocr_scale = ocr_scale
         self.drop_repeated_lines = drop_repeated_lines
         self._engine: Any = None
+        self._engine_lock = threading.Lock()
 
     @classmethod
     def from_variant(cls, variant: str | None) -> "PdfChunker":
@@ -155,17 +161,19 @@ class PdfChunker(FilesystemChunker):
 
         Imports pypdf, pypdfium2, and RapidOCR lazily so a core import never
         pulls in the OCR stack. A missing dependency raises a clear
-        ``ImportError`` naming the PDF requirements.
+        ``ImportError`` naming the PDF requirements. The lock makes the lazy
+        build safe when several files are chunked at once.
         """
-        if self._engine is not None:
-            return
-        try:
-            import pypdf  # noqa: F401
-            import pypdfium2  # noqa: F401
-            from rapidocr_onnxruntime import RapidOCR
-        except ImportError as exc:  # pragma: no cover - import guard
-            raise ImportError(_IMPORT_ERROR) from exc
-        self._engine = RapidOCR()
+        with self._engine_lock:
+            if self._engine is not None:
+                return
+            try:
+                import pypdf  # noqa: F401
+                import pypdfium2  # noqa: F401
+                from rapidocr_onnxruntime import RapidOCR
+            except ImportError as exc:  # pragma: no cover - import guard
+                raise ImportError(_IMPORT_ERROR) from exc
+            self._engine = RapidOCR()
 
     def end_indexing(self) -> None:
         """Release the OCR engine at the end of the run."""
@@ -195,7 +203,8 @@ class PdfChunker(FilesystemChunker):
             image = bitmap.to_numpy()
         finally:
             document.close()
-        result, _ = self._engine(image)
+        with self._engine_lock:
+            result, _ = self._engine(image)
         if not result:
             return ""
         return "\n".join(line[1] for line in result)
