@@ -16,6 +16,7 @@ factory, keeping the core free of heavy dependencies.
 from collections.abc import Callable
 
 from duckdb_vectors.chunkers.base import Chunker
+from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 
 ChunkerFactory = Callable[[str | None], Chunker]
@@ -89,6 +90,36 @@ def _code_factory(variant: str | None) -> Chunker:
     return CodeChunker.from_variant(variant)
 
 
+def _mail_factory(variant: str | None) -> Chunker:
+    from duckdb_vectors.chunkers.mail import MailChunker
+
+    return MailChunker.from_variant(variant)
+
+
+def resolve_filesystem_chunkers(
+    variant: str | None = None,
+    exclude: frozenset[str] = frozenset({"composite"}),
+) -> list[tuple[str, FilesystemChunker]]:
+    """Resolve every registered filesystem chunker with its share of ``variant``.
+
+    ``exclude`` drops the names a caller must not recurse into: the composite
+    excludes itself, and the mail chunker excludes itself and the composite.
+    The names come back with the instances so a caller can read the options a
+    chunker declared. The list is sorted by name, so it is deterministic
+    regardless of registration order.
+    """
+    claimed = frozenset().union(*_OPTIONS.values())
+    members: list[tuple[str, FilesystemChunker]] = []
+    for name in sorted(_REGISTRY):
+        if name in exclude:
+            continue
+        own = _variant_for(name, variant, claimed)
+        chunker = resolve_chunker(f"{name}:{own}" if own else name)
+        if isinstance(chunker, FilesystemChunker):
+            members.append((name, chunker))
+    return members
+
+
 def _composite_factory(variant: str | None) -> Chunker:
     """Build a composite over every other real format chunker.
 
@@ -100,28 +131,19 @@ def _composite_factory(variant: str | None) -> Chunker:
     registration order.
     """
     from duckdb_vectors.chunkers.composite import CompositeChunker
-    from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 
+    members = resolve_filesystem_chunkers(variant)
     claimed = frozenset().union(*_OPTIONS.values())
     keys = [
         item.partition("=")[0].strip()
         for item in (variant or "").split(",")
         if item.strip()
     ]
-    members: list[FilesystemChunker] = []
-    flexible = False
-    for name in sorted(_REGISTRY):
-        if name == "composite":
-            continue
-        own = _variant_for(name, variant, claimed)
-        chunker = resolve_chunker(f"{name}:{own}" if own else name)
-        if isinstance(chunker, FilesystemChunker):
-            members.append(chunker)
-            flexible = flexible or name not in _OPTIONS
+    flexible = any(name not in _OPTIONS for name, _ in members)
     unclaimed = [key for key in keys if key not in claimed]
     if unclaimed and not flexible:
         raise ValueError(f"unknown composite chunker option {unclaimed[0]!r}")
-    return CompositeChunker(members)
+    return CompositeChunker([chunker for _, chunker in members])
 
 
 register_chunker(
@@ -140,4 +162,5 @@ register_chunker(
     _text_factory,
     options=frozenset({"target_words", "overlap_words"}),
 )
+register_chunker("mail", _mail_factory, options=frozenset({"attachments"}))
 register_chunker("composite", _composite_factory)

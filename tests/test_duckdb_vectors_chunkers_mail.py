@@ -1,0 +1,265 @@
+"""The mail chunker turns mailboxes into one document per message."""
+
+import mailbox
+import sys
+from email.message import EmailMessage
+from pathlib import Path
+
+import pytest
+
+from duckdb_vectors.chunkers.mail import (
+    MailChunker,
+    MailSupportError,
+    _html_to_text,
+)
+from duckdb_vectors.indexing import WalkRules
+
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "mail"
+
+
+def _chunks(path: Path, chunker: MailChunker | None = None) -> list:
+    return list((chunker or MailChunker()).chunk_file(path))
+
+
+def _keys(chunks: list) -> list[str]:
+    return [chunk.metadata["mail"]["key"] for chunk in chunks]
+
+
+def _message(subject: str, body: str, message_id: str | None = None) -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = "Alice Martin <alice@example.com>"
+    message["To"] = "Bob Stone <bob@example.com>"
+    message["Date"] = "Tue, 15 Dec 2026 09:30:00 +0100"
+    message["Subject"] = subject
+    if message_id:
+        message["Message-ID"] = message_id
+    message.set_content(body)
+    return message
+
+
+def _mbox_with(path: Path, messages: list[EmailMessage]) -> Path:
+    box = mailbox.mbox(str(path), create=True)
+    box.lock()
+    try:
+        for message in messages:
+            box.add(message)
+        box.flush()
+    finally:
+        box.unlock()
+        box.close()
+    return path
+
+
+def test_mail_formats_are_claimed():
+    chunker = MailChunker()
+    assert chunker.handles(FIXTURES / "plain.eml")
+    assert chunker.handles(FIXTURES / "mailbox.mbox")
+    assert chunker.handles(FIXTURES / "Maildir" / "cur" / "1702000002.M2P2.example:2,S")
+    assert chunker.handles(FIXTURES / "Maildir" / "new" / "1702000001.M1P1.example")
+    assert not chunker.handles(FIXTURES / "Maildir" / "dovecot-uidlist")
+    assert not chunker.handles(FIXTURES / "Maildir" / "subscriptions")
+    assert not chunker.handles(FIXTURES / "README.md")
+
+
+def test_extensionless_mbox_is_sniffed(tmp_path):
+    path = tmp_path / "Inbox"
+    path.write_bytes((FIXTURES / "mailbox.mbox").read_bytes())
+    assert MailChunker().handles(path)
+    assert [chunk.metadata["mail"]["subject"] for chunk in _chunks(path)] == [
+        "Offsite logistics",
+        "From the archive",
+        "Newsletter",
+    ]
+
+
+def test_eml_yields_one_document_with_its_envelope():
+    chunks = _chunks(FIXTURES / "plain.eml")
+    assert len(set(_keys(chunks))) == 1
+    mail = chunks[0].metadata["mail"]
+    assert mail["from"] == "alice@example.com"
+    assert mail["from_name"] == "Alice Martin"
+    assert mail["to"] == ["bob@example.com"]
+    assert mail["subject"] == "Quarterly planning offsite"
+    assert mail["message_id"] == "offsite-1@example.com"
+    assert mail["date"] == "2026-12-15T09:30:00+01:00"
+    assert mail["part"] == "body"
+    assert chunks[0].metadata["document"]["title"] == "Quarterly planning offsite"
+    assert [chunk.position for chunk in chunks] == list(range(len(chunks)))
+
+
+def test_plain_text_is_preferred_over_html():
+    chunks = _chunks(FIXTURES / "alternative.eml")
+    text = " ".join(chunk.text for chunk in chunks)
+    assert "approved" in text
+    assert "rejected" not in text
+
+
+def test_html_only_body_is_converted():
+    chunks = _chunks(FIXTURES / "html-only.eml")
+    text = " ".join(chunk.text for chunk in chunks)
+    assert "Release notes" in text
+    assert "The parser handles HTML bodies." in text
+    assert "tracker" not in text
+
+
+def test_html_conversion_keeps_block_boundaries():
+    assert _html_to_text("<p>one</p><p>two</p>") == "one\n\ntwo"
+    assert _html_to_text("<ul><li>first</li><li>second</li></ul>") == (
+        "- first\n- second"
+    )
+
+
+def test_mbox_yields_one_document_per_message():
+    chunks = _chunks(FIXTURES / "mailbox.mbox")
+    assert _keys(chunks)[0] == "mbox-1@example.com"
+    assert _keys(chunks)[2] == "mbox-3@example.com"
+    # a message without a Message-ID gets a deterministic fallback
+    assert _keys(chunks)[1]
+    assert [chunk.metadata["mail"]["subject"] for chunk in chunks] == [
+        "Offsite logistics",
+        "From the archive",
+        "Newsletter",
+    ]
+
+
+def test_appending_to_mbox_keeps_the_earlier_ids(tmp_path):
+    path = _mbox_with(
+        tmp_path / "box.mbox",
+        [_message("first", "one", "<first@example.com>")],
+    )
+    before = [chunk.chunk_id for chunk in _chunks(path)]
+    box = mailbox.mbox(str(path))
+    box.lock()
+    try:
+        box.add(_message("second", "two", "<second@example.com>"))
+        box.flush()
+    finally:
+        box.unlock()
+        box.close()
+    after = _chunks(path)
+    assert [chunk.chunk_id for chunk in after][: len(before)] == before
+    assert "second@example.com" in _keys(after)
+    assert len({chunk.chunk_id for chunk in after}) == len(after)
+
+
+def test_duplicate_message_ids_do_not_collide(tmp_path):
+    path = _mbox_with(
+        tmp_path / "dupes.mbox",
+        [
+            _message("same", "first body", "<same@example.com>"),
+            _message("same", "second body", "<same@example.com>"),
+        ],
+    )
+    chunks = _chunks(path)
+    assert len({chunk.metadata["mail"]["key"] for chunk in chunks}) == 2
+    assert len({chunk.chunk_id for chunk in chunks}) == len(chunks)
+
+
+def test_malformed_message_does_not_abort_the_archive(monkeypatch):
+    original = MailChunker._message_chunks
+
+    def flaky(self, message, key):
+        if "Newsletter" in str(message.get("Subject", "")):
+            raise ValueError("boom")
+        yield from original(self, message, key)
+
+    monkeypatch.setattr(MailChunker, "_message_chunks", flaky)
+    chunker = MailChunker()
+    chunks = _chunks(FIXTURES / "mailbox.mbox", chunker)
+    assert chunker.messages_skipped == 1
+    assert [chunk.metadata["mail"]["subject"] for chunk in chunks] == [
+        "Offsite logistics",
+        "From the archive",
+    ]
+
+
+def test_large_mail_file_is_not_subject_to_the_text_cap(tmp_path):
+    path = _mbox_with(
+        tmp_path / "box.mbox", [_message("one", "body", "<one@example.com>")]
+    )
+    chunker = MailChunker()
+    chunker.configure(WalkRules(max_file_bytes=10))
+    assert chunker.files(tmp_path) == [path]
+    assert chunker.skipped == {}
+
+
+def test_attachments_are_delegated_and_attributed():
+    chunks = _chunks(FIXTURES / "attachment.eml")
+    body = [chunk for chunk in chunks if chunk.metadata["mail"]["part"] == "body"]
+    attached = [
+        chunk for chunk in chunks if chunk.metadata["mail"]["part"] == "attachment"
+    ]
+    assert body and attached
+    summary = body[0].metadata["mail"]["attachments"]
+    assert {(item["name"], item["indexed"]) for item in summary} == {
+        ("board-pack.pdf", True),
+        ("data.bin", False),
+    }
+    pdf = attached[0]
+    assert pdf.metadata["mail"]["attachment"]["name"] == "board-pack.pdf"
+    assert pdf.metadata["mail"]["attachment"]["indexed"] is True
+    assert pdf.metadata["mail"]["attachment"]["page"] == 1
+    assert pdf.metadata["mail"]["key"] == body[0].metadata["mail"]["key"]
+    assert "board" in pdf.text.lower()
+    assert all(
+        chunk.metadata["mail"]["key"] == body[0].metadata["mail"]["key"]
+        for chunk in attached
+    )
+
+
+def test_attachment_indexing_can_be_turned_off():
+    chunker = MailChunker.from_variant("attachments=off")
+    chunks = _chunks(FIXTURES / "attachment.eml", chunker)
+    assert all(chunk.metadata["mail"]["part"] == "body" for chunk in chunks)
+    summary = chunks[0].metadata["mail"]["attachments"]
+    assert {item["name"] for item in summary} == {"board-pack.pdf", "data.bin"}
+    assert not any(item["indexed"] for item in summary)
+
+
+def test_attachment_ids_are_unique_across_messages(tmp_path):
+    first = _message("one", "body one", "<one@example.com>")
+    first.add_attachment(
+        b"same text", maintype="text", subtype="plain", filename="same.txt"
+    )
+    second = _message("two", "body two", "<two@example.com>")
+    second.add_attachment(
+        b"same text", maintype="text", subtype="plain", filename="same.txt"
+    )
+    path = _mbox_with(tmp_path / "box.mbox", [first, second])
+    chunks = _chunks(path)
+    attached = [
+        chunk for chunk in chunks if chunk.metadata["mail"]["part"] == "attachment"
+    ]
+    assert len(attached) == 2
+    assert len({chunk.chunk_id for chunk in attached}) == 2
+
+
+def test_msg_is_read():
+    pytest.importorskip("oxmsg")
+    chunks = _chunks(FIXTURES / "samples" / "outlook.msg")
+    mail = chunks[0].metadata["mail"]
+    assert mail["subject"] == "This is the subject"
+    assert mail["from"] == "peterpan@neverland.com"
+    assert mail["to"] == ["crocodile@neverland.com"]
+    assert "This is a message" in " ".join(chunk.text for chunk in chunks)
+
+
+def test_msg_without_the_extra_raises(monkeypatch):
+    monkeypatch.setitem(sys.modules, "oxmsg", None)
+    with pytest.raises(MailSupportError, match=r"duckdb-vectors\[mail\]"):
+        MailChunker().handles(FIXTURES / "samples" / "outlook.msg")
+
+
+def test_variant_reads_the_attachments_option():
+    assert MailChunker.from_variant(None).attachments == "supported"
+    assert MailChunker.from_variant("attachments=off").attachments == "off"
+    assert MailChunker.from_variant("attachments=pdf+md").attachments == "pdf+md"
+
+
+def test_walk_sets_the_source_and_document_path(tmp_path):
+    (tmp_path / "plain.eml").write_bytes((FIXTURES / "plain.eml").read_bytes())
+    chunker = MailChunker()
+    chunks = list(chunker.chunk_folder(tmp_path))
+    assert {chunk.source for chunk in chunks} == {"plain.eml"}
+    assert chunks[0].metadata["document"]["path"] == "plain"
+    assert all(chunk.chunk_id.startswith("plain.eml#") for chunk in chunks)

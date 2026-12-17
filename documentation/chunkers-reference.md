@@ -26,6 +26,7 @@ Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` 
 | MarkdownChunker | `text/markdown` | heading-scoped sections with word-window splitting |
 | PdfChunker | `application/pdf` | per-page text with local OCR for scanned pages |
 | TextChunker | `text/plain`, `text/csv` | structural blocks with word-window splitting |
+| MailChunker | `message/rfc822`, `application/mbox` | `.eml`, Maildir, mbox and `.msg`: one document per message |
 | CompositeChunker | dispatches by MIME type | default; dispatches a mixed folder to the matching chunker per file in one pass |
 
 The markdown chunker opens one section per heading of level 1 to `max_depth` (3 by default), and its `section_path` is the chain of heading slugs. The text under a deeper heading is appended to the nearest enclosing section, in page order, after a line with that heading's text, so a `####` or `#####` part is indexed and searched with its parent. A page whose first heading is deeper than `max_depth` starts a section at that heading.

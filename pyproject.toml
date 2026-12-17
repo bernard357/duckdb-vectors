@@ -65,6 +65,7 @@ openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
 benchmarks = ["tiktoken>=0.7"]
 skos = ["rdflib>=7"]
+mail = ["python-oxmsg>=0.0.1"]
 code = [
     "tree-sitter>=0.25",
     "tree-sitter-python>=0.23",

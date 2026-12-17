@@ -128,6 +128,7 @@ class ChunkingConfig(_Strict):
     max_depth: int = 3
     drop_repeated_lines: bool = True
     overlap_words: int = 0
+    attachments: str = "supported"
 
     @field_validator("max_depth")
     @classmethod
@@ -135,6 +136,13 @@ class ChunkingConfig(_Strict):
         if not 1 <= value <= 6:
             raise ValueError("must be between 1 and 6")
         return value
+
+    @field_validator("attachments")
+    @classmethod
+    def _attachments(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must be 'supported', 'off' or a '+'-separated list")
+        return value.strip()
 
     @field_validator("overlap_words")
     @classmethod
@@ -157,6 +165,8 @@ class ChunkingConfig(_Strict):
             options.append("drop_repeated_lines=false")
         if self.overlap_words != 0:
             options.append(f"overlap_words={self.overlap_words}")
+        if self.attachments != "supported":
+            options.append(f"attachments={self.attachments}")
         return f"composite:{','.join(options)}" if options else "composite"
 
     def options(self) -> dict:

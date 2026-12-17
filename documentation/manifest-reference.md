@@ -32,6 +32,7 @@ chunking:
   max_depth: 3                  # deepest heading that opens a section
   drop_repeated_lines: true     # drop running headers and footers of PDF pages
   overlap_words: 0              # words shared by consecutive windows; 0 is disjoint
+  attachments: supported        # mail attachments: supported, off or a +-list
 indexing:                       # which repository files a walk reads
   text_extensions: [.py, .m]    # replaces the shipped list; MATLAB .m is in it
   # ignore, include and secrets default to the shipped patterns
@@ -87,6 +88,7 @@ batch:
 | `chunking.max_depth` | integer from 1 to 6 | `3` | none | none |
 | `chunking.drop_repeated_lines` | boolean | `true` | `DUCKDB_VECTORS_DROP_REPEATED_LINES` | `--drop-repeated-lines/--keep-repeated-lines` |
 | `chunking.overlap_words` | integer from 0 to 299 | `0` | none | none |
+| `chunking.attachments` | `supported`, `off` or a `+`-separated MIME list | `supported` | none | none |
 | `indexing.text_extensions` | list of suffixes | the shipped list, MATLAB `.m` included | none | none |
 | `indexing.ignore` | list of gitignore-style patterns | the shipped list | none | none |
 | `indexing.include` | list of gitignore-style patterns | none | none | none |
@@ -106,7 +108,7 @@ batch:
 | `batch.bedrock_bucket` | S3 bucket | none | none | none |
 | `batch.bedrock_role_arn` | IAM role ARN | none | none | none |
 
-`chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped. `chunking.overlap_words` applies to the Markdown, PDF, text and code pages: it is the words shared by two consecutive windows of a long body, and `0`, the default, makes them disjoint, which the [chunkers reference](chunkers-reference#reassembling-chunks) explains with the reassembly matrix.
+`chunking` applies wherever pages are cut: `index`, `annotate` and the question commands. `chunking.max_depth` applies to Markdown pages, and also sets the sections that `annotate` writes `breadcrumbs` and `notes` for, and `annotate --check` reports pages to refresh after it changes. `chunking.drop_repeated_lines` applies to PDF pages: the [chunkers reference](chunkers-reference#running-headers-and-footers) says which lines are dropped. `chunking.overlap_words` applies to the Markdown, PDF, text and code pages: it is the words shared by two consecutive windows of a long body, and `0`, the default, makes them disjoint, which the [chunkers reference](chunkers-reference#reassembling-chunks) explains with the reassembly matrix. `chunking.attachments` applies to mail: `supported` indexes the attachments a registered chunker claims, `off` keeps their names only, and a `+`-separated list such as `pdf+md` restricts content indexing to those types; the [user guide](duckdb-vectors-guide#mailbox-ingestion) gives the metadata.
 `indexing` decides which files a repository walk reads. `text_extensions` are the suffixes the text chunker claims, on top of `text/plain` and `text/csv`: the shipped list covers code and configuration, MATLAB `.m` included, and leaves `.json` out. `ignore`, `include` and `secrets` are gitignore-style patterns: the repository's `.gitignore` files always apply first and silently, then secrets (which no include overrides), then `include` (which re-includes a path skipped by `ignore`), then `ignore`. `max_file_bytes` caps one file, checked before it is read, and `0` disables the cap; a file whose first bytes hold a NUL byte is skipped as binary. `index` counts the skipped files per reason under `skipped` and names the first 100 of them, with their path, size and reason, under `skipped_files`.
 `skos.scheme` and `topics.scheme` default to the dot files at the root of `pages`, so a vocabulary travels with the collection it describes. A legacy `skos.ttl` and `skos.yaml` are still read when the dot files are absent, with a warning.
 `prefix.fields` and `suffix.fields` place each projected value before or after the chunk text that is embedded; the [tags reference](tags-reference) explains both. The keys `tags`, `chunking.footnotes` and `chunking.note_words` were removed: a manifest that still holds one fails with a message that names its replacement.

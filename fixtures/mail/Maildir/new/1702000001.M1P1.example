@@ -1,0 +1,10 @@
+From: Alice Martin <alice@example.com>
+To: Bob Stone <bob@example.com>
+Date: Tue, 15 Dec 2026 09:30:00 +0100
+Subject: Maildir welcome
+Message-ID: <maildir-1@example.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+This message lives in a Maildir.

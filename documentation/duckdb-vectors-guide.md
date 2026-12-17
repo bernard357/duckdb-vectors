@@ -103,6 +103,10 @@ The composite chunker indexes a mixed folder in one pass; see the [chunkers refe
 
 PDF files are read page by page, with a local OCR fallback, and the running headers and footers are dropped; see the [chunkers reference](chunkers-reference#pdf-ingestion).
 
+### Mailbox ingestion
+
+`.eml` files, Maildir folders, mbox archives and Outlook `.msg` files are read message by message: each message becomes its own document, with its envelope (sender, recipients, date, subject, message id) as filterable metadata such as `mail.from` or `mail.subject`. A message with both a plain-text and an HTML rendition is indexed once, from the plain text; an HTML-only body is converted to text. Attachments of supported types are indexed and attributed to their message under `mail.attachment.*`; the others are recorded there with `indexed: false`, never dropped. The `attachments` chunking option turns content indexing off, or restricts it to a `+`-separated MIME list, while keeping the names. `.msg` files need the `mail` extra (`pip install 'duckdb-vectors[mail]'`). PST and OST archives are not read: export them to mbox or `.eml` first.
+
 ## How to keep the index fresh?
 
 Run the same `index` command again after a change. The folder indexer embeds only the chunks whose content changed, reuses the stored vector of the others, and prunes the chunks of files that disappeared, so a restart over an unchanged folder is cheap (see [What does a restart cost?](performance-workbook#what-does-a-restart-cost)). The embedding backend is part of the fingerprint of each chunk, so switching backends re-embeds everything. Rebuild the index when you build the container image of your agent, so that the image carries the current documents. To add content from code as it arrives, see [Index a folder and add texts](python-api-reference#index-a-folder-and-add-texts). When tags come from a model, [keep them fresh in continuous integration](generate-contextual-tags-procedure).
