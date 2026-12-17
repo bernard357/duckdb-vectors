@@ -80,6 +80,10 @@ drained, so order is preserved.
 **Rationale**: a shared OCR engine loaded in `begin_indexing` is not safe to
 call from several threads; the default must be conservative, and the user should
 not lose parallelism for a whole mixed corpus because one format is unsafe.
+Markdown is safe: its DuckDB connection is read-only and each thread runs on its
+own cursor of the same in-memory database, with the extension loaded once, so
+the dominant documentation format overlaps too; PDF and the OCR formats stay
+serial.
 `CompositeChunker._active` is shared main-thread state: the worker returns
 chunks only, the consumer resolves the claiming sub-chunker (a new
 `resolve(path)`) and derives `_chunk_id` from it, so a worker never writes

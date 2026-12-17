@@ -27,6 +27,7 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -218,6 +219,8 @@ class MarkdownChunker(FilesystemChunker):
 
     mimetypes = frozenset({"text/markdown"})
     options = frozenset({"max_depth", "overlap_words"})
+    parallel_safe = True
+    """The shared connection is read-only, and each thread gets its own cursor."""
 
     def __init__(
         self,
@@ -233,6 +236,8 @@ class MarkdownChunker(FilesystemChunker):
         self._overlap_words = overlap_words
         self._max_depth = max_depth
         self._connection: duckdb.DuckDBPyConnection | None = None
+        self._cursors: dict[int, duckdb.DuckDBPyConnection] = {}
+        self._lock = threading.Lock()
 
     @classmethod
     def from_variant(cls, variant: str | None) -> "MarkdownChunker":
@@ -254,24 +259,39 @@ class MarkdownChunker(FilesystemChunker):
         return cls(**options)
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
-        """Return the pooled in-memory connection, loading the extension once.
+        """Return this thread's connection, loading the extension once per run.
 
         Opening a connection and loading the ``markdown`` extension cost about
-        20 ms per file, roughly 85% of chunking time, so one connection is kept
-        for every file in a run and closed in :meth:`end_indexing`.
+        20 ms per file, roughly 85% of chunking time, so the extension is
+        loaded once on the run's root connection and each thread reads through
+        its own cursor - a connection to the same in-memory database, so the
+        loaded extension is shared - and the cursors are closed in
+        :meth:`end_indexing`. The queries only read, so concurrent cursors do
+        not contend on a write.
         """
-        if self._connection is None:
-            con = extensions.connect()
-            con.execute("INSTALL markdown FROM community")
-            con.execute("LOAD markdown")
-            self._connection = con
-        return self._connection
+        ident = threading.get_ident()
+        with self._lock:
+            con = self._cursors.get(ident)
+            if con is not None:
+                return con
+            if self._connection is None:
+                root = extensions.connect()
+                root.execute("INSTALL markdown FROM community")
+                root.execute("LOAD markdown")
+                self._connection = root
+            con = self._connection.cursor()
+            self._cursors[ident] = con
+            return con
 
     def end_indexing(self) -> None:
-        """Close the pooled connection at the end of an indexing run."""
-        if self._connection is not None:
-            self._connection.close()
-            self._connection = None
+        """Close the pooled connections at the end of an indexing run."""
+        with self._lock:
+            for con in self._cursors.values():
+                con.close()
+            self._cursors.clear()
+            if self._connection is not None:
+                self._connection.close()
+                self._connection = None
         super().end_indexing()
 
     def _sections(self, text: str) -> list[tuple[str, str, str]]:

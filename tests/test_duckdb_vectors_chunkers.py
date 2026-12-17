@@ -915,3 +915,34 @@ def test_worker_error_is_counted_unreadable(tmp_path):
     sources = {chunk.source for chunk in chunks}
     assert "page-1.txt" not in sources
     assert len(sources) == 3
+
+
+def test_markdown_files_are_chunked_in_parallel(tmp_path, monkeypatch):
+    for number in range(8):
+        (tmp_path / f"page-{number}.md").write_text(
+            f"# Page {number}\n\n" + ("word " * 60), encoding="utf-8"
+        )
+    threads = set()
+    original = MarkdownChunker._query
+
+    def recording(self, path):
+        threads.add(threading.current_thread().name)
+        time.sleep(0.01)
+        return original(self, path)
+
+    monkeypatch.setattr(MarkdownChunker, "_query", recording)
+    serial_chunker = MarkdownChunker()
+    serial = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in serial_chunker.chunk_folder(tmp_path, workers=1)
+    ]
+    serial_chunker.end_indexing()
+    threads.clear()
+    overlap_chunker = MarkdownChunker()
+    overlap = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in overlap_chunker.chunk_folder(tmp_path, workers=4)
+    ]
+    overlap_chunker.end_indexing()
+    assert overlap == serial
+    assert len(threads) > 1
