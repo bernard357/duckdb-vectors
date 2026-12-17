@@ -1,6 +1,7 @@
 """Regenerate the office fixtures under ``fixtures/office/``.
 
-Run once after changing the sample content, with the office extra installed::
+Run once after changing the sample content, with the office readers installed
+(they are core dependencies)::
 
     $ UV_NO_SYNC=1 uv run python -m scripts.make_office_fixtures
 

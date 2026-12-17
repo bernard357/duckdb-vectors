@@ -6,9 +6,8 @@ is in [data-model.md](data-model.md).
 
 ## Prerequisites
 
-- The repository environment: `make setup` (the office readers are part of the
-  `dev` extra, so the tests run in the standard gate).
-- A user install would instead be `pip install "duckdb-vectors[office]"`.
+- The repository environment: `make setup` (the office readers are core
+  dependencies, so the tests run in the standard gate).
 
 ## 1. Static gate
 
@@ -43,25 +42,27 @@ Expected: the top results come from `sample.xlsx`, and their metadata carries
 `section_path` with the sheet name. Repeat with a phrase only in the deck and
 check that the slide number and title are in the section path.
 
-## 4. Frugality check
+## 4. Broken reader environment
 
-In an environment without the office readers:
-
-```shell
-$ UV_NO_SYNC=1 uv run python -c \
-  "from duckdb_vectors.chunkers.registry import resolve_chunker; \
-   print(resolve_chunker('composite').handles(__import__('pathlib').Path('fixtures/office/sample.docx')))"
-```
-
-Expected: `False` (the file is ignored). Then:
+Simulate a reader that cannot be imported:
 
 ```shell
-$ UV_NO_SYNC=1 uv run python -c \
-  "from pathlib import Path; from duckdb_vectors.chunkers.registry import resolve_chunker; \
-   list(resolve_chunker('office').chunk_file(Path('fixtures/office/sample.docx')))"
+$ UV_NO_SYNC=1 uv run python - <<'EOF'
+from pathlib import Path
+from unittest.mock import patch
+from duckdb_vectors.chunkers.registry import resolve_chunker
+
+with patch("duckdb_vectors.chunkers.office._readers_installed", return_value=False):
+    print(resolve_chunker("composite").handles(Path("fixtures/office/sample.docx")))
+    try:
+        list(resolve_chunker("office").chunk_file(Path("fixtures/office/sample.docx")))
+    except ImportError as error:
+        print(error)
+EOF
 ```
 
-Expected: an `ImportError` naming `pip install "duckdb-vectors[office]"`.
+Expected: `False` (the file is ignored by the composite), then an
+`ImportError` naming `pip install duckdb-vectors`.
 
 ## 5. Robustness
 

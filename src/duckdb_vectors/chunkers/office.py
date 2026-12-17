@@ -8,13 +8,12 @@ to an owned :class:`~duckdb_vectors.chunkers.markdown.MarkdownChunker`, so
 ``section_path``, the reserved ``document.*`` metadata and the chunk ids stay
 owned by one implementation, exactly as for a plain Markdown page.
 
-The readers are optional. They live behind the ``office`` extra
-(``python-docx``, ``python-pptx``, ``openpyxl``, ``odfdo``); when they are not
-installed the chunker claims nothing, so the composite walk of a default
-install is unchanged, and a direct call raises an ``ImportError`` naming the
-install command.
+The readers (``python-docx``, ``python-pptx``, ``openpyxl``, ``odfdo``) ship
+with the base install but are imported lazily, per file, so a core import
+never loads them. A broken environment still makes the chunker claim nothing,
+so one composite walk never fails on an import, and a direct call raises an
+``ImportError`` naming the reinstall command.
 
-    $ pip install "duckdb-vectors[office]"
     >>> resolve_chunker("office:max_depth=5")
 """
 
@@ -36,8 +35,9 @@ SUFFIXES = (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp")
 
 _BACKENDS = ("docx", "pptx", "openpyxl", "odfdo")
 _INSTALL = (
-    "The office chunker requires python-docx, python-pptx, openpyxl and odfdo. "
-    'Install them with: pip install "duckdb-vectors[office]"'
+    "The 'office' chunker requires python-docx, python-pptx, openpyxl and "
+    "odfdo. They ship with the base install; reinstall with "
+    "'pip install duckdb-vectors'."
 )
 MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
 """Refuse an archive that declares more uncompressed content than this."""
@@ -50,7 +50,7 @@ _SLIDE_TITLE_MAX = 120
 
 
 def _readers_installed() -> bool:
-    """Whether every optional reader can be imported, without importing it."""
+    """Whether every reader can be imported, without importing it."""
     try:
         return all(importlib.util.find_spec(name) is not None for name in _BACKENDS)
     except (ImportError, ValueError):  # pragma: no cover - broken environment
@@ -502,9 +502,9 @@ class OfficeChunker(FilesystemChunker):
     """Turn Office and OpenDocument files into Markdown, then chunk them.
 
     ``max_depth`` and ``overlap_words`` are forwarded to the owned
-    :class:`~duckdb_vectors.chunkers.markdown.MarkdownChunker`. The optional
-    readers are imported per file, never at import time, and a missing one
-    makes :meth:`handles` return False rather than fail a composite walk.
+    :class:`~duckdb_vectors.chunkers.markdown.MarkdownChunker`. The readers are
+    imported per file, never at import time, and a broken environment makes
+    :meth:`handles` return False rather than fail a composite walk.
     """
 
     options = frozenset({"max_depth", "overlap_words"})
@@ -528,7 +528,7 @@ class OfficeChunker(FilesystemChunker):
         return cls(**options)
 
     def available(self) -> bool:
-        """Whether the optional readers are installed, probed once per run."""
+        """Whether the readers are importable, probed once per run."""
         if self._available is None:
             self._available = _readers_installed()
         return self._available
@@ -553,7 +553,7 @@ class OfficeChunker(FilesystemChunker):
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Convert ``path`` to Markdown and yield its chunks.
 
-        A missing office support raises an ``ImportError`` naming the install
+        A broken environment raises an ``ImportError`` naming the reinstall
         command; in a composite walk such a file is simply not claimed. An
         unreadable archive or document raises and is reported by the walk.
         """

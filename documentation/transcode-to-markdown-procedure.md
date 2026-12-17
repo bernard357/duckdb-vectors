@@ -13,7 +13,7 @@ This is a basic, best-effort path. Headings, text, tables and, for Word files, l
 
 PDF files are not part of this procedure. `duckdb-vectors` indexes them directly, and markitdown returns flat text without headings for them.
 
-The six formats covered here (`.docx`, `.odt`, `.pptx`, `.odp` and, for native ingestion, `.xlsx`, `.ods`) can now be indexed directly by `duckdb-vectors` itself with the optional office support: `pip install "duckdb-vectors[office]"` (see [Office ingestion](chunkers-reference#office-ingestion)). This procedure remains useful for legacy formats (`.doc`, `.xls`, `.ppt`), for RTF, and when you want Markdown files as the durable intermediate.
+The six formats covered here (`.docx`, `.odt`, `.pptx`, `.odp` and, for native ingestion, `.xlsx`, `.ods`) can now be indexed directly by `duckdb-vectors` itself with its built-in office readers (see [Office ingestion](chunkers-reference#office-ingestion)). This procedure remains useful for legacy formats (`.doc`, `.xls`, `.ppt`), for RTF, and when you want Markdown files as the durable intermediate.
 
 ## What do you need?
 

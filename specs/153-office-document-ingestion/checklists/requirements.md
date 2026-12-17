@@ -37,4 +37,4 @@
 - Scope is bounded to the six formats; macro, template and legacy variants are
   explicitly deferred.
 - No clarification was needed: the ticket and the repository conventions settle
-  format scope, optional extra, offline operation and metadata reuse.
+  format scope, lazy imports, offline operation and metadata reuse.

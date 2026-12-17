@@ -38,21 +38,23 @@ reasoning that drives the implementation.
   `importlib.util.find_spec` and cached.
 - **Rationale**: `mimetypes` strings for OOXML vary across platforms
   (Windows registry). `find_spec` decides availability without importing the
-  optional backend, so a default install pays nothing (`TextChunker` already
-  claims `.xml` through the walk rules; office suffixes are not text
-  extensions).
+  readers, so a walk of a folder without office files pays nothing
+  (`TextChunker` already claims `.xml` through the walk rules; office suffixes
+  are not text extensions).
 - **Alternatives considered**: MIME matching (fragile); importing in
   `handles` (side effects on every walk).
 
-## R4. Missing extra: silent in the composite, loud when asked
+## R4. Broken reader environment: silent in the composite, loud when asked
 
 - **Decision**: construction never raises. In the composite, unclaimed office
-  files are ignored exactly as today. Direct use (`OfficeChunker().chunk_file`,
-  or `index_folder(..., chunker=resolve_chunker("office"))`) raises
-  `ImportError` with the install command.
+  files are ignored. Direct use (`OfficeChunker().chunk_file`, or
+  `index_folder(..., chunker=resolve_chunker("office"))`) raises `ImportError`
+  with the reinstall command.
 - **Rationale**: the composite resolves every registered chunker at startup;
-  raising at construction would break the default install. The issue's test
-  "a missing extra raises a clear error" is satisfied on the direct path.
+  raising at construction would break every run. The issue's test "a missing
+  extra raises a clear error" is satisfied on the direct path. With the readers
+  in the core dependencies this is a broken-environment path, not the normal
+  one.
 
 ## R5. Archive expansion guard
 
@@ -110,16 +112,15 @@ reasoning that drives the implementation.
 
 ## R10. Testing and fixtures
 
-- **Decision**: add the four office readers to the `dev` extra (they are the
-  test dependency of the default office path) and also declare the runtime
-  `office` extra; tests still use `pytest.importorskip` so a minimal env skips
-  rather than fails. Fixtures are six small committed files under
+- **Decision**: the four office readers are core dependencies, next to the PDF
+  stack (maintainer decision, 2026-12-17); the tests therefore read them without
+  `pytest.importorskip`. Fixtures are six small committed files under
   `fixtures/office/`, generated once by a script under `scripts/`.
-- **Rationale**: `make setup` installs `--extra dev`, so the office tests run in
-  the standard gate; the code chunker's skip pattern still protects minimal
-  environments.
-- **Alternatives considered**: keeping `office` out of `dev`, with tests always
-  skipped, which would leave the feature unverified by `make test`.
+- **Rationale**: `uv sync` installs the core dependencies, so the office tests
+  run in the standard gate.
+- **Alternatives considered**: keeping the readers behind an `office` extra
+  (the earlier plan), which left the default install smaller but made office
+  files invisible until the extra was installed.
 
 ## R11. Documentation update
 

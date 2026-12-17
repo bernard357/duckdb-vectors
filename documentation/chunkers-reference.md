@@ -154,13 +154,9 @@ The extra ships the Python, C, C++, Fortran and Ada grammars; install another `t
 
 ## Office ingestion
 
-Word, Excel, PowerPoint and OpenDocument files are read in-process by native document libraries, behind one optional extra:
+Word, Excel, PowerPoint and OpenDocument files are read in-process by native document libraries that ship with the package, like the PDF stack:
 
-```shell
-$ pip install "duckdb-vectors[office]"
-```
-
-The composite claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` by suffix when the extra is installed. Each file is converted to Markdown and then cut by the Markdown chunker, so a Word heading chain, a sheet name or a slide number lands in `section_path` like any other section:
+The composite claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` by suffix. Each file is converted to Markdown and then cut by the Markdown chunker, so a Word heading chain, a sheet name or a slide number lands in `section_path` like any other section:
 
 | Format | Section path | Indexed content |
 | --- | --- | --- |
@@ -173,7 +169,7 @@ The composite claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` by suf
 
 Document properties such as title, author, subject and creation date become chunk metadata through the same frontmatter path as a Markdown page.
 
-Without the extra the chunker claims nothing, so a default install skips office files exactly as before and the composite is unchanged. Requesting the office chunker directly without the extra raises an error naming the install command. Legacy binary formats (`.doc`, `.xls`, `.ppt`), RTF and macro-enabled or template variants are not claimed; convert them first with the [transcode procedure](transcode-to-markdown-procedure). Pictures and diagrams are not read. Office files obey `indexing.max_file_bytes` like any other file, and an archive that would expand beyond a safety limit is reported as unreadable instead of exhausting memory.
+The readers are imported lazily per file: if they cannot be imported, the chunker claims nothing instead of failing the walk, and requesting it directly raises an error naming the reinstall command. Legacy binary formats (`.doc`, `.xls`, `.ppt`), RTF and macro-enabled or template variants are not claimed; convert them first with the [transcode procedure](transcode-to-markdown-procedure). Pictures and diagrams are not read. Office files obey `indexing.max_file_bytes` like any other file, and an archive that would expand beyond a safety limit is reported as unreadable instead of exhausting memory.
 
 ## PDF ingestion
 

@@ -12,9 +12,7 @@ SUFFIXES = (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp")
 
 
 def office_chunker(**options) -> OfficeChunker:
-    """An OfficeChunker, skipped when the office readers are not installed."""
-    for module in ("docx", "pptx", "openpyxl", "odfdo"):
-        pytest.importorskip(module)
+    """An OfficeChunker on the office readers shipped with the package."""
     return OfficeChunker(**options)
 
 
@@ -54,7 +52,7 @@ def test_a_missing_backend_is_not_claimed_and_raises_when_used(monkeypatch):
     chunker = OfficeChunker()
     monkeypatch.setattr(chunker, "_available", False)
     assert not chunker.handles(FIXTURES / "sample.docx")
-    with pytest.raises(ImportError, match=r"duckdb-vectors\[office\]"):
+    with pytest.raises(ImportError, match=r"pip install duckdb-vectors"):
         chunks_of(chunker, FIXTURES / "sample.docx")
 
 

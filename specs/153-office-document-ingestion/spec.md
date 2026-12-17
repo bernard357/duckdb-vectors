@@ -14,7 +14,7 @@
 
 ### User Story 1 - Index a folder of office documents in one pass (Priority: P1)
 
-A person holding a folder of Word, Excel, PowerPoint and OpenDocument files installs the optional office support and indexes the folder with one command. Every document yields searchable chunks, and each chunk names the file it came from, so a mixed folder of Markdown, PDF and office files is indexed in a single pass.
+A person holding a folder of Word, Excel, PowerPoint and OpenDocument files indexes the folder with one command. Every document yields searchable chunks, and each chunk names the file it came from, so a mixed folder of Markdown, PDF and office files is indexed in a single pass.
 
 **Why this priority**: This is the feature: turning "convert first, then index" into one step for the formats corporate archives are made of.
 
@@ -46,19 +46,20 @@ A reader of a Word report, a workbook or a slide deck gets chunks that still kno
 
 ---
 
-### User Story 3 - Frugal by default (Priority: P2)
+### User Story 3 - Light when office files are unused (Priority: P2)
 
-A person who never touches office documents keeps the exact install and behaviour they have today. Office support is one optional extra; without it the composite simply does not claim office files, and asking for the office chunker explicitly fails with a message that says what to install.
+A person who never touches office documents pays nothing at run time: the office readers ship with the package but are imported only when an office file is actually indexed, and a folder without one behaves exactly as before. If a reader cannot be imported, the composite skips office files instead of failing, and asking for the office chunker explicitly stops with a message that names the reinstall command.
 
-**Why this priority**: The project's frugality is a promise; office support must not tax every install.
+**Why this priority**: The project's frugality is a promise; shipping the readers must not cost anything until they are used.
 
-**Independent Test**: Run the same folder once without the office support and once with it, and compare the reports.
+**Independent Test**: Index a Markdown-only folder and check that no office reader module is imported.
 
 **Acceptance Scenarios**:
 
-1. **Given** the office support is not installed, **When** a folder holding office files is indexed with the default chunker, **Then** the run succeeds, no office file is indexed, and no optional backend is imported.
-2. **Given** the office support is not installed, **When** the office chunker is requested explicitly, **Then** the run stops with a message naming the install command.
-3. **Given** the office support is installed, **When** any of the six formats is indexed, **Then** nothing is downloaded and no network access happens.
+1. **Given** a folder with no office files, **When** it is indexed, **Then** no office reader is imported and the run is unchanged.
+2. **Given** a reader that cannot be imported, **When** a folder holding office files is indexed with the default chunker, **Then** the run succeeds and no office file is indexed.
+3. **Given** a reader that cannot be imported, **When** the office chunker is requested explicitly, **Then** the run stops with a message naming the reinstall command.
+4. **Given** office files, **When** they are indexed, **Then** nothing is downloaded and no network access happens.
 
 ---
 
@@ -98,8 +99,8 @@ A corporate folder holds a corrupt workbook, an encrypted contract and a huge sl
 
 ### Functional Requirements
 
-- **FR-001**: Users MUST be able to index `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` files once the optional office support is installed.
-- **FR-002**: The default install MUST be unchanged: office support MUST live behind one optional extra, and the composite MUST claim office files only when the backend is importable.
+- **FR-001**: Users MUST be able to index `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` files in one pass.
+- **FR-002**: The office readers MUST be imported lazily, so a folder without office files pays nothing, and the composite MUST claim office files only when the backend is importable.
 - **FR-003**: Requesting the office chunker without its support MUST fail with an actionable message naming the install command.
 - **FR-004**: Every chunk MUST carry its source file, and its section path MUST reflect the document structure: the heading chain for text documents, the sheet name for worksheets, the slide number and title for presentations.
 - **FR-005**: Document properties (title, author, subject, creation date) MUST be exposed in chunk metadata through the existing reserved keys where the format provides them.
@@ -126,14 +127,14 @@ A corporate folder holds a corrupt workbook, an encrypted contract and a huge sl
 - **SC-001**: On a fixture folder with one file per format, 100% of the six files produce chunks.
 - **SC-002**: 100% of spreadsheet chunks carry their sheet name in the section path, and 100% of slide chunks carry their slide number.
 - **SC-003**: Re-indexing an unchanged office folder embeds 0 chunks.
-- **SC-004**: Without the office support, the same folder indexes 0 office chunks, with 0 failures; requesting the office chunker explicitly produces 1 actionable error.
+- **SC-004**: With the readers unavailable, the same folder indexes 0 office chunks, with 0 failures; requesting the office chunker directly produces 1 actionable error.
 - **SC-005**: With one corrupt file among N office files, the run completes and indexes N-1.
 - **SC-006**: A phrase unique to one spreadsheet cell is returned among the top results of a search.
 - **SC-007**: Indexing performs 0 network calls and downloads 0 models.
 
 ## Assumptions
 
-- The office readers run in-process on native document libraries; no external converter binary is required. The plan picks the libraries.
+- The office readers run in-process on native document libraries; no external converter binary is required. They ship with the package like the PDF stack (maintainer decision, 2026-12-17), so no extra is needed; the plan picks the libraries.
 - Scope is the six formats of the ticket: `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`. Macro-enabled, template and legacy variants come later unless a reader handles them for free.
 - Pictures and diagrams are not OCR'd; chart data is indexed only when the reader exposes it trivially.
 - The office reader produces Markdown and the existing Markdown chunker owns the final splitting, so section metadata keeps a single owner.

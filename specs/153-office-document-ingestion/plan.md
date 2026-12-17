@@ -12,17 +12,18 @@ Add an `OfficeChunker` that claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and
 by suffix, converts each file to Markdown in-process with native readers
 (`python-docx`, `openpyxl`, `python-pptx`, `odfdo`), and delegates the splitting to
 an owned `MarkdownChunker`, so `section_path`, `document.*` metadata and chunk ids
-keep a single owner. The readers run behind one optional `office` extra; the
-composite claims office files only when the backend is importable, and the
-default install is unchanged.
+keep a single owner. The readers are core dependencies of the package, imported
+lazily per file, and the composite claims office files only when the backend is
+importable. The `office` extra is gone: the default install carries the readers,
+as it already does the PDF stack.
 
 ## Technical Context
 
 **Language/Version**: Python 3.12+ (project supports 3.12, 3.13 and 3.14)
 
 **Primary Dependencies**: existing `duckdb`, `pydantic`, `fastembed`, `typer`, `pyyaml`,
-`mcp`, `pypdf`, `pypdfium2`, `rapidocr-onnxruntime`; new optional `office` extra:
-`python-docx>=1.2`, `python-pptx>=1.0`, `openpyxl>=3.1`, `odfdo>=3.28`
+`mcp`, `pypdf`, `pypdfium2`, `rapidocr-onnxruntime`; office readers in the core
+dependencies: `python-docx>=1.2`, `python-pptx>=1.0`, `openpyxl>=3.1`, `odfdo>=3.28`
 (transitive: `lxml`, `Pillow`, `XlsxWriter`, `et-xmlfile`)
 
 **Storage**: the existing DuckDB database file through `VectorStore`; nothing new
@@ -38,9 +39,9 @@ fixtures under `fixtures/office/`, and a `wip` mark while iterating with `make t
 in-process and bounded by `indexing.max_file_bytes`; a workbook or deck under the
 size cap converts without loading a model
 
-**Constraints**: default install unchanged; office support behind one optional
-extra; offline operation; suffix-based claims (MIME strings vary across
-platforms); bounded archive expansion; deterministic chunk ids
+**Constraints**: readers imported lazily; no ML models, no network; suffix-based
+claims (MIME strings vary across platforms); bounded archive expansion;
+deterministic chunk ids
 
 **Scale/Scope**: six formats, one `OfficeChunker`, four reader families
 (docx, pptx, xlsx, OpenDocument)
@@ -49,10 +50,13 @@ platforms); bounded archive expansion; deterministic chunk ids
 
 *GATE: checked before Phase 0 and re-checked after Phase 1 design.*
 
-- **I. Frugal and embeddable** — PASS. The readers live behind an optional
-  `office` extra; no torch, no pandas, no magika, no model download. `lxml` and
-  `Pillow` are the only compiled transitive dependencies, and both ship wheels
-  for the supported platforms.
+- **I. Frugal and embeddable** — PASS with an explicit maintainer decision.
+  The readers are core dependencies, like the PDF stack, imported lazily per
+  file; no torch, no pandas, no magika, no model download. `lxml` and `Pillow`
+  are the only compiled transitive dependencies, and both ship wheels for the
+  supported platforms. The constitution's "behind an optional extra" clause is
+  deliberately overridden by the maintainer's 2026-12-17 request; a
+  constitution amendment is the remaining governance step.
 - **II. Retrieval quality is a measured ladder** — PASS. The feature reuses the
   existing metadata and `section_path` mechanism instead of inventing a new
   field; the end-to-end check searches a phrase unique to one spreadsheet cell.
@@ -117,7 +121,7 @@ documentation/
 ├── duckdb-vectors-guide.md
 └── transcode-to-markdown-procedure.md
 
-pyproject.toml           # the office extra; office readers in dev extras
+pyproject.toml           # office readers in the core dependencies
 ```
 
 **Structure Decision**: single project, the existing flat

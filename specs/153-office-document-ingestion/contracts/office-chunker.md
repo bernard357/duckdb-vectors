@@ -45,7 +45,7 @@ the markdown and the office chunker.
 | Situation | Behaviour |
 | --- | --- |
 | Backend missing, composite walk | file not claimed, no error |
-| Backend missing, `chunk_file` called directly | `ImportError` naming `pip install "duckdb-vectors[office]"` |
+| Backend missing, `chunk_file` called directly | `ImportError` naming `pip install duckdb-vectors` |
 | Corrupt or encrypted file | the file is reported and skipped as unreadable |
 | File over `indexing.max_file_bytes` | skipped by the walk as too large |
 | Archive over `MAX_UNCOMPRESSED_BYTES` | reported and skipped as unreadable |

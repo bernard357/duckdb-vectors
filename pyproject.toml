@@ -55,7 +55,11 @@ dependencies = [
     "mcp>=2.3",
     "pypdf>=7.2",
     "pypdfium2>=4",
+    "python-docx>=1.2",
     "python-oxmsg>=0.0.1",
+    "python-pptx>=1.0",
+    "openpyxl>=3.1",
+    "odfdo>=3.28",
     "rapidocr-onnxruntime>=1.3,<2",
 ]
 
@@ -66,12 +70,6 @@ openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
 benchmarks = ["tiktoken>=0.7"]
 skos = ["rdflib>=7"]
-office = [
-    "python-docx>=1.2",
-    "python-pptx>=1.0",
-    "openpyxl>=3.1",
-    "odfdo>=3.28",
-]
 code = [
     "tree-sitter>=0.25",
     "tree-sitter-python>=0.23",
@@ -96,10 +94,6 @@ dev = [
     "pytest-agent-bdd>=261205",
     "rdflib>=7",
     "hypothesis>=6.173.3",
-    "python-docx>=1.2",
-    "python-pptx>=1.0",
-    "openpyxl>=3.1",
-    "odfdo>=3.28",
 ]
 
 [project.scripts]
