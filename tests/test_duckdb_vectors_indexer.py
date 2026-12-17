@@ -9,6 +9,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from duckdb_vectors.chunkers.composite import CompositeChunker
+from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.indexer import (
     IndexJob,
@@ -18,6 +19,7 @@ from duckdb_vectors.indexer import (
     settle_index_job,
     write_index_job,
 )
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -76,6 +78,63 @@ def test_first_run_embeds_all(tmp_path):
     assert report.embedded == report.chunks
     assert report.reused == 0
     store.close()
+
+
+def test_report_names_a_skipped_file_with_its_size_and_reason(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "small.md").write_text(DOC_B)
+    big = docs / "big.md"
+    big.write_text(DOC_A * 5)
+    store = _store(tmp_path)
+    report = index_folder(store, docs, rules=WalkRules(max_file_bytes=100))
+    store.close()
+    assert report.skipped == {"too_large": 1}
+    assert len(report.skipped_files) == 1
+    entry = report.skipped_files[0]
+    assert entry.path == "big.md"
+    assert entry.size == big.stat().st_size
+    assert entry.reason == "too_large"
+
+
+def test_a_multi_megabyte_markdown_document_indexes(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    closing = "The closing token is zebra quasar."
+    page = docs / "book.md"
+    page.write_text(
+        "# Book\n\n" + ("A line of a long book.\n\n" * 150000) + closing + "\n"
+    )
+    assert page.stat().st_size > 1024 * 1024
+    chunks = list(MarkdownChunker().chunk_file(page))
+    assert closing in chunks[-1].text
+    store = _store(tmp_path)
+    report = index_folder(store, docs)
+    store.close()
+    assert report.files == 1
+    assert report.skipped == {}
+    assert report.chunks == len(chunks)
+
+
+def test_a_multi_page_pdf_indexes_and_drops_its_running_lines(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    words = "alpha bravo charlie delta echo foxtrot golf hotel".split()
+    pages = [
+        f"Running header\nBody of page {n} talks about {words[n - 1]}.\nRunning footer"
+        for n in range(1, 9)
+    ]
+    pdf = _write_born_digital(docs / "book.pdf", pages)
+    chunks = list(PdfChunker().chunk_file(pdf))
+    assert chunks
+    assert all("Running header" not in chunk.text for chunk in chunks)
+    assert all("Running footer" not in chunk.text for chunk in chunks)
+    assert any("Body of page 5 talks about echo" in chunk.text for chunk in chunks)
+    store = _store(tmp_path)
+    report = index_folder(store, docs, chunker=PdfChunker())
+    store.close()
+    assert report.files == 1
+    assert report.chunks == len(chunks)
 
 
 def test_second_run_reuses_everything(tmp_path):

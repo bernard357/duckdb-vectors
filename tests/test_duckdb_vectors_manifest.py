@@ -447,7 +447,14 @@ def test_indexing_overrides_normalize_extensions(tmp_path):
     assert rules.text_extensions == frozenset({".json", ".r"})
 
 
-def test_indexing_rejects_a_zero_size_cap(tmp_path):
+def test_indexing_accepts_a_zero_size_cap_that_disables_it(tmp_path):
     (tmp_path / MANIFEST_NAME).write_text("indexing:\n  max_file_bytes: 0\n")
+    manifest = load_manifest(tmp_path, env={})
+    assert manifest.indexing.max_file_bytes == 0
+    assert manifest.indexing.rules().max_file_bytes == 0
+
+
+def test_indexing_rejects_a_negative_size_cap(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text("indexing:\n  max_file_bytes: -1\n")
     with pytest.raises(ManifestError, match="indexing.max_file_bytes"):
         load_manifest(tmp_path, env={})

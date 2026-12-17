@@ -13,7 +13,6 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from pydantic import ValidationError
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from duckdb_vectors.chunkers.registry import resolve_chunker
@@ -285,6 +284,21 @@ def skip_counts(context, count, reason):
     assert context["report"].skipped.get(reason, 0) == count
 
 
+@then("the skipped files are named with their size and reason")
+def skipped_files_are_named(context):
+    named = context["report"].skipped_files
+    assert len(named) == sum(context["report"].skipped.values())
+    assert {item.reason for item in named} == set(context["report"].skipped)
+    assert all(item.size > 0 for item in named)
+
+
+@then(parsers.parse('the skipped file "{name}" has reason "{reason}"'))
+def a_skipped_file_has_reason(context, name, reason):
+    named = {item.path: item for item in context["report"].skipped_files}
+    assert named[name].reason == reason
+    assert named[name].size == (context["root"] / name).stat().st_size
+
+
 @then("the folder of pages is the repository folder")
 def pages_is_the_repository(context):
     assert Path(context["manifest"].pages) == context["root"].resolve()
@@ -325,10 +339,9 @@ def the_size_cap(context, size):
     assert context["indexing"].max_file_bytes == size
 
 
-@then("a maximum file size of 0 is rejected")
-def zero_size_is_rejected(context):
-    with pytest.raises(ValidationError):
-        IndexingConfig(max_file_bytes=0)
+@then("a maximum file size of 0 disables the cap")
+def zero_size_disables_the_cap(context):
+    assert IndexingConfig(max_file_bytes=0).max_file_bytes == 0
 
 
 @then("the indexing job walks the folder recursively")

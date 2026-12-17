@@ -8,7 +8,8 @@ import pytest
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
-from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.chunkers.text import TextChunker
+from duckdb_vectors.indexing import MAX_REPORTED_SKIPS, WalkRules
 from duckdb_vectors.models import Chunk
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -27,6 +28,29 @@ Alpha body content for the first section.
 
 Beta body content for the second section.
 """
+
+
+@pytest.mark.parametrize("frontmatter", [False, True])
+def test_chunk_file_streams_the_document_instead_of_reading_it_whole(
+    tmp_path, monkeypatch, frontmatter
+):
+    page = tmp_path / "book.md"
+    head = "---\ntitle: Book\n---\n" if frontmatter else ""
+    page.write_text(
+        head + "# Book\n\n" + ("A line of the book.\n\n" * 20000), encoding="utf-8"
+    )
+    expected = MarkdownChunker().chunk(page.read_text(encoding="utf-8"), str(page))
+    original = Path.read_text
+
+    def guarded(self, *args, **kwargs):
+        assert self != page, "the document is read whole"
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", guarded)
+    chunks = list(MarkdownChunker().chunk_file(page))
+    assert [chunk.model_dump() for chunk in chunks] == [
+        chunk.model_dump() for chunk in expected
+    ]
 
 
 def test_splits_on_headers_with_stable_ids():
@@ -717,6 +741,23 @@ def test_repository_walk_keeps_sources_and_counts_skips():
         "secret": 1,
         "too_large": 1,
     }
+    named = {item.path: item for item in chunker.skipped_files}
+    assert len(named) == sum(chunker.skipped.values())
+    huge = named["assets/huge.txt"]
+    assert huge.reason == "too_large"
+    assert huge.size == (REPOSITORY / "assets/huge.txt").stat().st_size
+    assert named["assets/image.txt"].reason == "binary"
+
+
+def test_skipped_files_are_bounded_but_the_counts_are_not(tmp_path):
+    for index in range(MAX_REPORTED_SKIPS + 5):
+        (tmp_path / f"note{index}.txt").write_bytes(b"text\x00more")
+    chunker = TextChunker()
+    assert chunker.files(tmp_path) == []
+    assert chunker.skipped == {"binary": MAX_REPORTED_SKIPS + 5}
+    assert len(chunker.skipped_files) == MAX_REPORTED_SKIPS
+    assert chunker.skipped_files[0].path == "note0.txt"
+    assert chunker.skipped_files[0].reason == "binary"
 
 
 def test_repository_walk_skips_vendored_generated_and_lock_paths(tmp_path):

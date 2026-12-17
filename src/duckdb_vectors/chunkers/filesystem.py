@@ -30,7 +30,13 @@ from pathlib import Path
 from typing import Any
 
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, orphans
-from duckdb_vectors.indexing import RepositoryWalk, SkipReason, WalkRules
+from duckdb_vectors.indexing import (
+    MAX_REPORTED_SKIPS,
+    RepositoryWalk,
+    SkippedFile,
+    SkipReason,
+    WalkRules,
+)
 from duckdb_vectors.models import Chunk
 
 logger = logging.getLogger(__name__)
@@ -72,6 +78,7 @@ class FilesystemChunker:
 
     _files_seen: int = 0
     _skipped: dict[SkipReason, int] = {}
+    _skipped_files: list[SkippedFile] = []
     rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
 
@@ -83,6 +90,29 @@ class FilesystemChunker:
     def skipped(self) -> dict[str, int]:
         """Files the last walk skipped, counted per reason."""
         return {reason.value: count for reason, count in self._skipped.items() if count}
+
+    @property
+    def skipped_files(self) -> list[SkippedFile]:
+        """Files the last walk skipped, named with size and reason, bounded.
+
+        At most :data:`~duckdb_vectors.indexing.MAX_REPORTED_SKIPS` entries are
+        kept, in walk order; the ``skipped`` counts stay complete.
+        """
+        return list(self._skipped_files)
+
+    def _record_skip(self, folder: Path, path: Path, reason: SkipReason) -> None:
+        """Name one skipped file in :attr:`skipped_files`, within the bound."""
+        if len(self._skipped_files) >= MAX_REPORTED_SKIPS:
+            return
+        try:
+            size = path.stat().st_size
+        except OSError:  # pragma: no cover - a race on a removed file
+            size = 0
+        self._skipped_files.append(
+            SkippedFile(
+                path=path.relative_to(folder).as_posix(), size=size, reason=reason
+            )
+        )
 
     def handles(self, path: Path) -> bool:
         """Return whether this chunker claims ``path`` by MIME type.
@@ -152,12 +182,14 @@ class FilesystemChunker:
         A handled file is kept only when the walk rules keep it: the
         ``.gitignore`` files of the tree exclude first, silently, then the
         secret, include and ignore patterns, then the size cap and the binary
-        sniff. The skips are counted per reason for :attr:`skipped`.
+        sniff. The skips are counted per reason for :attr:`skipped` and named
+        for :attr:`skipped_files`.
         """
         folder = Path(folder)
         pattern = "**/*" if recursive else "*"
         walk = RepositoryWalk(folder, self.rules)
         skipped: dict[SkipReason, int] = {}
+        self._skipped_files = []
         kept: list[Path] = []
         for path in sorted(folder.glob(pattern)):
             if not path.is_file() or not self.handles(path):
@@ -169,6 +201,7 @@ class FilesystemChunker:
                 kept.append(path)
             else:
                 skipped[reason] = skipped.get(reason, 0) + 1
+                self._record_skip(folder, path, reason)
         self._skipped = skipped
         return kept
 
@@ -221,6 +254,7 @@ class FilesystemChunker:
                     self._skipped[SkipReason.UNREADABLE] = (
                         self._skipped.get(SkipReason.UNREADABLE, 0) + 1
                     )
+                    self._record_skip(folder, path, SkipReason.UNREADABLE)
                 self.end_file(path)
             self.end_folder(parent)
         for orphan in orphans(folder, recursive):

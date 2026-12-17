@@ -93,6 +93,7 @@ from duckdb_vectors.chunkers.markdown import (
     _split_frontmatter,
 )
 from duckdb_vectors.chunkers.registry import _REGISTRY, register_chunker
+from duckdb_vectors.chunkers.sidematter import read_sidematter
 from duckdb_vectors.evaluation import evaluate as _ev
 from duckdb_vectors.evaluation import validation as _v
 from duckdb_vectors.evaluation.validation import Item as QuestionItem
@@ -633,6 +634,11 @@ class StrategyChunker(MarkdownChunker):
             if lines:
                 chunk.text = f"{lines}\n\n{chunk.text}"
         return chunks
+
+    def chunk_file(self, path: Path) -> Iterator[Chunk]:
+        """Read a page whole: a strategy parses its text, not its path."""
+        text = path.read_text(encoding="utf-8", errors="replace")
+        yield from self.chunk(text, source=str(path), sidematter=read_sidematter(path))
 
 
 class _StubEngine:

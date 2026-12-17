@@ -17,6 +17,24 @@ runner = CliRunner(env={"NO_COLOR": "1", "COLUMNS": "200", "TERM": "dumb"})
 DOC = "# Title\n\nDuckDB is an in-process analytical database.\n"
 
 
+def test_index_names_skipped_files_in_the_json_report(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    big = docs / "big.md"
+    big.write_text("x" * (5 * 1024 * 1024 + 1))
+    db = str(tmp_path / "cli.duckdb")
+    indexed = runner.invoke(
+        app, ["index", str(docs), "--db", db, "--backend", "hashing"]
+    )
+    assert indexed.exit_code == 0, indexed.output
+    report = json.loads(indexed.output)
+    assert report["skipped"] == {"too_large": 1}
+    assert report["skipped_files"] == [
+        {"path": "big.md", "size": big.stat().st_size, "reason": "too_large"}
+    ]
+
+
 def test_index_report_search_flow_defaults_to_json(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()

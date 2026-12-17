@@ -55,6 +55,14 @@ Feature: A repository indexes its code
     And the skip counts report 1 "too_large" file
     And the skip counts report 1 "binary" file
 
+  @FR-011
+  Scenario: The report names every skipped file with its size and reason
+    Given a repository folder with one file skipped for each reason
+    When the repository is indexed
+    Then the skipped files are named with their size and reason
+    And the skipped file "big.txt" has reason "too_large"
+    And the skipped file "image.txt" has reason "binary"
+
   @FR-015
   Scenario: A folder of pages still indexes as before
     Given a documentation folder with a Markdown page and a PDF page

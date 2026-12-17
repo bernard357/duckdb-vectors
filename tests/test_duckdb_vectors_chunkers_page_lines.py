@@ -1,6 +1,8 @@
 """Repeated page lines: running headers and footers are found and dropped."""
 
-from duckdb_vectors.chunkers.page_lines import drop_repeated_lines
+import pytest
+
+from duckdb_vectors.chunkers.page_lines import RepeatedLines, drop_repeated_lines
 
 WORDS = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo".split()
 
@@ -81,3 +83,25 @@ def test_a_page_without_the_line_is_unchanged():
     cleaned, _ = drop_repeated_lines(pages)
     assert cleaned[3] == "Only a figure caption"
     assert all("Footer" not in text for text in cleaned.values())
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [
+        {n: f"{_body(n)}\nAcme report - page {n} of 6" for n in range(1, 7)},
+        {
+            n: f"{'Chapter one' if n % 2 else 'The book title'}\n{_body(n)}"
+            for n in range(1, 9)
+        },
+        {n: f"Same header\n{_body(n)}" for n in range(1, 4)},
+        {n: _body(n) for n in range(1, 6)},
+    ],
+)
+def test_repeated_lines_matches_the_whole_document_function(pages):
+    stats = RepeatedLines()
+    for number, text in pages.items():
+        stats.add(number, text)
+    streamed = {number: stats.clean(number, text) for number, text in pages.items()}
+    cleaned, removed = drop_repeated_lines(pages)
+    assert streamed == cleaned
+    assert stats.removed() == removed

@@ -32,6 +32,7 @@ drags the OCR stack in until a PDF is actually indexed.
 """
 
 import logging
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,7 @@ from duckdb_vectors.chunkers.filesystem import (
     FilesystemChunker,
     reserve,
 )
-from duckdb_vectors.chunkers.page_lines import drop_repeated_lines
+from duckdb_vectors.chunkers.page_lines import RepeatedLines, drop_repeated_lines
 from duckdb_vectors.chunkers.sidematter import (
     deep_merge,
     merge_native,
@@ -218,33 +219,46 @@ class PdfChunker(FilesystemChunker):
         """The text of every page, cleaned of its running headers and footers.
 
         Every page is read before any is windowed, since a repeated line is
-        only known once the whole document has been seen.
+        only known once the whole document has been seen. This is the
+        whole-document form for :meth:`page_texts`; :meth:`chunk_file` streams
+        the same reading through :class:`RepeatedLines` instead.
         """
-        pages: dict[int, str] = {}
-        for index, reader_page in enumerate(reader.pages):
-            text = reader_page.extract_text() or ""
-            if len(text.strip()) < self._min_chars:
-                text = self._ocr_page(path, index)
-            pages[index + 1] = text
+        pages = {
+            index + 1: self._page_text(path, reader, index)
+            for index in range(len(reader.pages))
+        }
         if not self.drop_repeated_lines:
             return pages
         cleaned, removed = drop_repeated_lines(pages)
+        self._log_removed(path, removed)
+        return cleaned
+
+    def _page_text(self, path: Path, reader: Any, index: int) -> str:
+        """The text of one 0-based page: embedded text, or OCR when scanned."""
+        text = reader.pages[index].extract_text() or ""
+        if len(text.strip()) < self._min_chars:
+            text = self._ocr_page(path, index)
+        return text
+
+    def _log_removed(self, path: Path, removed: list[str]) -> None:
         if removed:
             logger.info(
                 "%s: dropped repeated lines: %s",
                 path,
                 "; ".join(repr(line) for line in removed),
             )
-        return cleaned
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
-        """Read a PDF and yield one chunk per page window, in page order.
+        """Read a PDF page by page and yield one chunk per page window.
 
         For each page the embedded text is extracted first; a page whose text
         is shorter than ``min_chars`` is treated as scanned and read through
-        OCR. ``position`` runs across the whole document while ``chunk_id`` is
-        page-scoped. The placeholder ``source`` and ``chunk_id`` set here are
-        re-derived by :meth:`FilesystemChunker.chunk_folder`.
+        OCR. Pages are spilled to a temporary file instead of being kept in
+        memory: the first pass records the running headers and footers, the
+        second cleans and windows each page. ``position`` runs across the whole
+        document while ``chunk_id`` is page-scoped. The placeholder ``source``
+        and ``chunk_id`` set here are re-derived by
+        :meth:`FilesystemChunker.chunk_folder`.
         """
         import pypdf
 
@@ -253,8 +267,9 @@ class PdfChunker(FilesystemChunker):
         side = read_sidematter(path)
         entries = page_entries(side.pop("pages", None), source)
         native = _document_info(reader)
+        total = len(reader.pages)
         if entries:
-            unknown = sorted(set(entries) - set(range(1, len(reader.pages) + 1)))
+            unknown = sorted(set(entries) - set(range(1, total + 1)))
             if unknown:
                 logger.warning(
                     "%s: pages entries match no page: %s",
@@ -263,29 +278,46 @@ class PdfChunker(FilesystemChunker):
                 )
         document_title = native.get("title") or path.stem
         position = 0
-        for page, text in self._read_pages(path, reader).items():
-            for local_pos, window in enumerate(
-                split_windows(text, self._target_words, self._overlap_words)
-            ):
-                if not window.strip():
-                    continue
-                entry = entries.get(page, {})
-                merged = merge_native(native, deep_merge(side, entry), source)
-                metadata = {
-                    **with_topics(
-                        with_subjects(merged, union_subjects(side, entry)),
-                        union_topics(side, entry),
-                    ),
-                    "page": page,
-                    "local_pos": local_pos,
-                }
-                reserve(metadata, DOCUMENT_KEY, {"title": document_title})
-                yield Chunk(
-                    chunk_id=f"{source}#p{page}:{local_pos}",
-                    text=window,
-                    source=source,
-                    position=position,
-                    title=f"Page {page}",
-                    metadata=metadata,
-                )
-                position += 1
+        stats = RepeatedLines()
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as spool:
+            offsets: list[tuple[int, int]] = []
+            for index in range(total):
+                text = self._page_text(path, reader, index)
+                offsets.append((spool.tell(), len(text)))
+                spool.write(text)
+                if self.drop_repeated_lines:
+                    stats.add(index + 1, text)
+            spool.flush()
+            for index, (offset, length) in enumerate(offsets):
+                spool.seek(offset)
+                text = spool.read(length)
+                page = index + 1
+                if self.drop_repeated_lines:
+                    text = stats.clean(page, text)
+                for local_pos, window in enumerate(
+                    split_windows(text, self._target_words, self._overlap_words)
+                ):
+                    if not window.strip():
+                        continue
+                    entry = entries.get(page, {})
+                    merged = merge_native(native, deep_merge(side, entry), source)
+                    metadata = {
+                        **with_topics(
+                            with_subjects(merged, union_subjects(side, entry)),
+                            union_topics(side, entry),
+                        ),
+                        "page": page,
+                        "local_pos": local_pos,
+                    }
+                    reserve(metadata, DOCUMENT_KEY, {"title": document_title})
+                    yield Chunk(
+                        chunk_id=f"{source}#p{page}:{local_pos}",
+                        text=window,
+                        source=source,
+                        position=position,
+                        title=f"Page {page}",
+                        metadata=metadata,
+                    )
+                    position += 1
+        if self.drop_repeated_lines:
+            self._log_removed(path, stats.removed())

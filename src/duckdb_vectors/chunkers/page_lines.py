@@ -55,31 +55,80 @@ def drop_repeated_lines(
     """
     if len(pages) < MIN_PAGES:
         return dict(pages), []
-    split = {number: text.splitlines() for number, text in pages.items()}
-    edges = {number: _edge_indexes(lines) for number, lines in split.items()}
-    seen: dict[str, Counter[int]] = {}
-    for number, lines in split.items():
-        for key in {line_key(lines[index]) for index in edges[number]}:
-            seen.setdefault(key, Counter())[number % 2] += 1
-    odd = sum(1 for number in pages if number % 2)
-    sizes = {1: odd, 0: len(pages) - odd}
-    frequent = {
-        key
-        for key, parity in seen.items()
-        if _is_frequent(sum(parity.values()), len(pages))
-        or any(_is_frequent(parity[side], sizes[side]) for side in (0, 1))
-    }
-    cleaned: dict[int, str] = {}
-    removed: dict[str, str] = {}
-    for number in sorted(split):
-        lines = split[number]
-        dropped = {i for i in edges[number] if line_key(lines[i]) in frequent}
+    stats = RepeatedLines()
+    for number, text in pages.items():
+        stats.add(number, text)
+    cleaned = {number: stats.clean(number, pages[number]) for number in sorted(pages)}
+    return cleaned, stats.removed()
+
+
+class RepeatedLines:
+    """Find the repeated edge lines of a document one page at a time.
+
+    :func:`drop_repeated_lines` keeps every page text in memory to make two
+    passes over it. This class holds only what the decision needs: for each
+    page, the indexes of its edge lines, and for each distinct edge line, how
+    many pages of each parity carry it. A caller that can re-read a page, such
+    as the PDF chunker spilling pages to disk, adds every page once, then cleans
+    each page as it reads it again, so the document text is never held whole.
+
+    ``add`` records one page; ``clean`` returns a page without the lines found
+    on enough pages, and ``removed`` lists those lines once each, in page order.
+    """
+
+    def __init__(self) -> None:
+        self._edges: dict[int, list[int]] = {}
+        self._seen: dict[str, Counter[int]] = {}
+        self._pages = 0
+        self._odd = 0
+        self._frequent: set[str] | None = None
+        self._removed: dict[str, str] = {}
+
+    def add(self, number: int, text: str) -> None:
+        """Record the edge lines of one 1-based page."""
+        lines = text.splitlines()
+        edges = _edge_indexes(lines)
+        self._edges[number] = edges
+        self._pages += 1
+        self._odd += number % 2
+        for key in {line_key(lines[index]) for index in edges}:
+            self._seen.setdefault(key, Counter())[number % 2] += 1
+        self._frequent = None
+
+    def _keys(self) -> set[str]:
+        """The line keys to drop, computed once from every recorded page."""
+        if self._frequent is None:
+            if self._pages < MIN_PAGES:
+                self._frequent = set()
+            else:
+                sizes = {1: self._odd, 0: self._pages - self._odd}
+                self._frequent = {
+                    key
+                    for key, parity in self._seen.items()
+                    if _is_frequent(sum(parity.values()), self._pages)
+                    or any(_is_frequent(parity[side], sizes[side]) for side in (0, 1))
+                }
+        return self._frequent
+
+    def clean(self, number: int, text: str) -> str:
+        """One page without its repeated edge lines."""
+        frequent = self._keys()
+        if not frequent:
+            return text
+        lines = text.splitlines()
+        dropped = {
+            index
+            for index in self._edges.get(number, [])
+            if line_key(lines[index]) in frequent
+        }
         for index in sorted(dropped):
-            removed.setdefault(line_key(lines[index]), lines[index].strip())
-        if dropped:
-            cleaned[number] = "\n".join(
-                line for index, line in enumerate(lines) if index not in dropped
-            )
-        else:
-            cleaned[number] = pages[number]
-    return cleaned, list(removed.values())
+            self._removed.setdefault(line_key(lines[index]), lines[index].strip())
+        if not dropped:
+            return text
+        return "\n".join(
+            line for index, line in enumerate(lines) if index not in dropped
+        )
+
+    def removed(self) -> list[str]:
+        """The dropped lines, once each, as first seen in page order."""
+        return list(self._removed.values())

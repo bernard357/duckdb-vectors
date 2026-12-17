@@ -16,6 +16,7 @@ from duckdb_vectors.embedders.registry import register_embedder, resolve_embedde
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.formatting import format_context
 from duckdb_vectors.indexer import IndexReport, index_folder
+from duckdb_vectors.indexing import SkippedFile
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.store import DatabaseLockedError, VectorStore
@@ -31,6 +32,7 @@ __all__ = [
     "PdfChunker",
     "SearchResult",
     "Settings",
+    "SkippedFile",
     "TextChunker",
     "VectorStore",
     "build_server",

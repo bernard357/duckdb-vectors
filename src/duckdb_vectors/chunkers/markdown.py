@@ -25,6 +25,7 @@ written to the sidematter, and merged here like any other ``sections`` entry.
 
 import logging
 import os
+import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -56,6 +57,8 @@ DEFAULT_TARGET_WORDS = 300
 DEFAULT_OVERLAP_WORDS = 0
 MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
+FRONTMATTER_SCAN_LIMIT = 1024 * 1024
+"""How far into a file the frontmatter is searched before the rest is body."""
 SECTIONS_KEY = "sections"
 REMOVED_OPTIONS = {
     "footnotes": (
@@ -284,34 +287,84 @@ class MarkdownChunker(FilesystemChunker):
         The parser reads from a path, so the text is staged to a temp file for
         the duration of the parse. The parse runs on the pooled connection.
         """
-        con = self._connect()
         directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
         path = os.path.join(directory, "document.md")
         try:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(text)
-            rows = con.execute(
-                """
-                SELECT COALESCE(section_path, '') AS section_path,
-                       level,
-                       COALESCE(title, '') AS title,
-                       COALESCE(md_to_text(content), '') AS body
-                FROM read_markdown_sections(?)
-                WHERE level >= 1
-                ORDER BY start_line
-                """,
-                [path],
-            ).fetchall()
+            return self._query(Path(path))
         finally:
-            try:
-                os.remove(path)
-                os.rmdir(directory)
-            except OSError:
-                pass
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def _query(
+        self, path: Path
+    ) -> tuple[list[tuple[str, str, str]], dict[str, tuple[int, str]]]:
+        """Parse the markdown file at ``path`` on the pooled connection.
+
+        Returns the folded sections and the ``{section_path: (level, title)}``
+        of every heading, including those whose own body is empty.
+        """
+        con = self._connect()
+        rows = con.execute(
+            """
+            SELECT COALESCE(section_path, '') AS section_path,
+                   level,
+                   COALESCE(title, '') AS title,
+                   COALESCE(md_to_text(content), '') AS body
+            FROM read_markdown_sections(?)
+            WHERE level >= 1
+            ORDER BY start_line
+            """,
+            [str(path)],
+        ).fetchall()
         titles: dict[str, tuple[int, str]] = {}
         for section_path, level, title, _ in rows:
             titles.setdefault(section_path, (level, title))
         return _fold_deep_sections(rows, self._max_depth), titles
+
+    def _stage(self, path: Path) -> tuple[dict, Path, str | None]:
+        """The frontmatter of ``path`` and a file holding its markdown body.
+
+        The body file is ``path`` itself when the page has no frontmatter, so
+        the parser reads the document in place. Otherwise the body is streamed
+        to a temporary file, frontmatter removed, without holding the document
+        in memory; the temporary directory is returned for the caller to
+        remove. A frontmatter block that does not close within
+        :data:`FRONTMATTER_SCAN_LIMIT` bytes is body text, as an unclosed block
+        is for :func:`_split_frontmatter`.
+        """
+        with path.open(encoding="utf-8", errors="replace") as source:
+            first = source.readline()
+            if first.rstrip("\r\n") != FRONTMATTER_FENCE:
+                return {}, path, None
+            head = [first]
+            scanned = len(first)
+            while scanned <= FRONTMATTER_SCAN_LIMIT:
+                line = source.readline()
+                if not line:
+                    break
+                head.append(line)
+                scanned += len(line)
+                if line.rstrip("\r\n") != FRONTMATTER_FENCE:
+                    continue
+                block = "".join(head[1:-1])
+                try:
+                    parsed = yaml.safe_load(block)
+                except yaml.YAMLError:
+                    parsed = None
+                if isinstance(parsed, dict):
+                    directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
+                    target = Path(directory) / "document.md"
+                    with target.open("w", encoding="utf-8") as sink:
+                        shutil.copyfileobj(source, sink)
+                    return parsed, target, directory
+                break
+            directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
+            target = Path(directory) / "document.md"
+            with target.open("w", encoding="utf-8") as sink:
+                sink.write("".join(head))
+                shutil.copyfileobj(source, sink)
+            return {}, target, directory
 
     def outline(self, text: str) -> list[Section]:
         """The sections of a page, frontmatter removed, with their breadcrumbs.
@@ -359,10 +412,21 @@ class MarkdownChunker(FilesystemChunker):
         which wins on a collision.
         """
         frontmatter, body_text = _split_frontmatter(text)
+        parsed, titles = self._parse(body_text)
+        return self._build(parsed, titles, frontmatter, source, sidematter)
+
+    def _build(
+        self,
+        parsed: list[tuple[str, str, str]],
+        titles: dict[str, tuple[int, str]],
+        frontmatter: dict,
+        source: str,
+        sidematter: dict | None = None,
+    ) -> list[Chunk]:
+        """Turn parsed sections into chunks, merging page and section metadata."""
         if sidematter:
             frontmatter = merge_native(frontmatter, sidematter, source)
         page, per_section = _split_sections(frontmatter, source)
-        parsed, titles = self._parse(body_text)
         document_title = _document_title(page, titles, source)
         section_paths = [path for path, _, body in parsed if body]
         per_section, unknown = resolve_sections(per_section, section_paths)
@@ -402,10 +466,18 @@ class MarkdownChunker(FilesystemChunker):
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Read a markdown file and yield its chunks.
 
-        Reads with ``errors="replace"`` exactly as the folder indexer did, then
-        delegates to the text-level ``chunk`` so output is byte-identical. The
-        placeholder ``source`` given here is overwritten by
+        Reads with ``errors="replace"`` exactly as the folder indexer did, but
+        streams the document to the parser instead of holding it in memory, and
+        produces the same chunks as the text-level ``chunk``. The placeholder
+        ``source`` given here is overwritten by
         :meth:`FilesystemChunker.chunk_folder` with the folder-relative path.
         """
-        text = path.read_text(encoding="utf-8", errors="replace")
-        yield from self.chunk(text, source=str(path), sidematter=read_sidematter(path))
+        frontmatter, body, directory = self._stage(path)
+        try:
+            parsed, titles = self._query(body)
+        finally:
+            if directory is not None:
+                shutil.rmtree(directory, ignore_errors=True)
+        yield from self._build(
+            parsed, titles, frontmatter, str(path), read_sidematter(path)
+        )

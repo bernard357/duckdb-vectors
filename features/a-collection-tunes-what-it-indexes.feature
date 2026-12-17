@@ -9,7 +9,7 @@ Feature: A collection tunes what it indexes
     And the ignore list skips "vendor"
     And the secret list skips ".env"
     And the size cap is 5242880 bytes
-    And a maximum file size of 0 is rejected
+    And a maximum file size of 0 disables the cap
 
   @FR-012
   Scenario: The MCP index tool honors the manifest recursive value

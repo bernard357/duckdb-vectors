@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from duckdb_vectors.indexing import (
     DEFAULT_MAX_FILE_BYTES,
     RepositoryWalk,
@@ -82,6 +84,37 @@ def test_size_cap_is_checked_before_reading(tmp_path):
     path.write_text("x" * 100, encoding="utf-8")
     walk = _walk(tmp_path, max_file_bytes=10)
     assert walk.content_reason(path) == SkipReason.TOO_LARGE
+
+
+def test_a_file_at_the_cap_is_kept_and_one_byte_more_is_skipped(tmp_path):
+    walk = _walk(tmp_path, max_file_bytes=10)
+    for name, size, expected in (
+        ("under.txt", 9, None),
+        ("at.txt", 10, None),
+        ("over.txt", 11, SkipReason.TOO_LARGE),
+    ):
+        path = tmp_path / name
+        path.write_bytes(b"x" * size)
+        assert walk.content_reason(path) == expected
+
+
+def test_the_default_cap_is_five_mebibytes(tmp_path):
+    path = tmp_path / "big.txt"
+    path.write_bytes(b"")
+    with path.open("r+b") as stream:
+        stream.truncate(DEFAULT_MAX_FILE_BYTES + 1)
+    assert _walk(tmp_path).content_reason(path) == SkipReason.TOO_LARGE
+
+
+def test_a_zero_cap_disables_the_size_check(tmp_path):
+    path = tmp_path / "big.txt"
+    path.write_text("x" * 100, encoding="utf-8")
+    assert _walk(tmp_path, max_file_bytes=0).content_reason(path) is None
+
+
+def test_a_negative_cap_is_rejected():
+    with pytest.raises(ValueError):
+        WalkRules(max_file_bytes=-1)
 
 
 def test_a_nul_byte_marks_a_binary_file(tmp_path):

@@ -30,7 +30,7 @@ from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.etag import compute_etag
-from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.indexing import SkippedFile, WalkRules
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.skos import SKOS_KEY, Scheme, graph_rows, load_scheme, subjects_of
 from duckdb_vectors.store import VectorStore
@@ -69,6 +69,7 @@ class IndexReport(BaseModel):
     written: int = 0
     pruned: int = 0
     skipped: dict[str, int] = {}
+    skipped_files: list[SkippedFile] = []
 
 
 INDEX_JOB_KEY = "index_job"
@@ -207,7 +208,8 @@ def index_folder(
     indexing uses the composite chunker, which dispatches each file to the
     registered chunker that claims its MIME type. ``rules`` is the walk policy
     of the manifest's ``indexing`` section, applied to the chunker before the
-    walk; the report counts the skipped files per reason under ``skipped``.
+    walk; the report counts the skipped files per reason under ``skipped`` and
+    names the first ones under ``skipped_files``.
     Files at or under a path of ``exclude`` are never indexed, such as the
     manifest, the work folder and the database file of a knowledge base.
     The chunker owns the folder
@@ -326,6 +328,7 @@ def index_folder(
         finally:
             chunker.end_indexing()
         report.skipped = _walk_skips(chunker)
+        report.skipped_files = _walk_skipped_files(chunker)
 
         if cancelled:
             report.files = len(done)
@@ -374,6 +377,12 @@ def _walk_skips(chunker: Chunker) -> dict[str, int]:
     """The files the last walk skipped, per reason, or an empty mapping."""
     skipped = getattr(chunker, "skipped", None)
     return dict(skipped) if skipped else {}
+
+
+def _walk_skipped_files(chunker: Chunker) -> list[SkippedFile]:
+    """The files the last walk skipped, named and bounded, or an empty list."""
+    named = getattr(chunker, "skipped_files", None)
+    return list(named) if named else []
 
 
 def _count_files(chunker: Chunker, folder: Path, recursive: bool) -> int:

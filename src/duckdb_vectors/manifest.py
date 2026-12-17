@@ -173,7 +173,8 @@ class IndexingConfig(_Strict):
     ``text_extensions`` adds to the MIME types the text chunker claims;
     ``ignore``, ``include`` and ``secrets`` are gitignore-style patterns,
     applied after the repository's own ``.gitignore`` in that precedence;
-    ``max_file_bytes`` caps the size of one file, which is never read beyond it.
+    ``max_file_bytes`` caps the size of one file, which is never read beyond
+    it; ``0`` disables the cap.
     """
 
     text_extensions: list[str] = list(DEFAULT_TEXT_EXTENSIONS)
@@ -196,8 +197,8 @@ class IndexingConfig(_Strict):
     @field_validator("max_file_bytes")
     @classmethod
     def _max_file_bytes(cls, value: int) -> int:
-        if value < 1:
-            raise ValueError("must be at least 1")
+        if value < 0:
+            raise ValueError("must be at least 0; 0 disables the cap")
         return value
 
     def rules(self) -> WalkRules:

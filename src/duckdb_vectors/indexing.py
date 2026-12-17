@@ -26,7 +26,7 @@ from collections.abc import Iterable, Iterator
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -150,10 +150,13 @@ DEFAULT_SECRETS: tuple[str, ...] = (
 """Files that are never indexed, even when the include list asks for them."""
 
 DEFAULT_MAX_FILE_BYTES = 5 * 1024 * 1024
-"""The default size cap of one file: 5 MiB."""
+"""The default size cap of one file: 5 MiB. ``0`` disables the cap."""
 
 BINARY_SNIFF_BYTES = 8192
 """How many leading bytes the binary sniff reads."""
+
+MAX_REPORTED_SKIPS = 100
+"""How many skipped files the index report names before it only counts them."""
 
 
 class SkipReason(StrEnum):
@@ -165,6 +168,19 @@ class SkipReason(StrEnum):
     TOO_LARGE = "too_large"
     BINARY = "binary"
     UNREADABLE = "unreadable"
+
+
+class SkippedFile(BaseModel):
+    """One file the walk refused, as named in the index report.
+
+    ``path`` is relative to the indexed folder, in ``/`` form on every system,
+    like the ``source`` of a chunk. ``size`` is the file size in bytes when it
+    was known, else ``0``.
+    """
+
+    path: str
+    size: int
+    reason: SkipReason
 
 
 def _chain(rel: str, is_dir: bool) -> Iterator[tuple[str, bool]]:
@@ -313,6 +329,13 @@ class WalkRules(BaseModel):
     secrets: tuple[str, ...] = DEFAULT_SECRETS
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
 
+    @field_validator("max_file_bytes")
+    @classmethod
+    def _cap(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("must be at least 0; 0 disables the cap")
+        return value
+
     def text(self, path: Path) -> bool:
         """Whether ``path`` has a text suffix or a classic text filename."""
         return (
@@ -397,12 +420,14 @@ class RepositoryWalk:
         """Why the walk skips ``path`` by content, or ``None`` when it keeps it.
 
         The size cap is checked first, from the file metadata, so an oversized
-        file is never read. Then the first bytes are sniffed for a NUL byte,
-        which marks a binary file whatever its suffix says. A UTF-16 text file
-        holds NUL bytes too, and is skipped in this first step.
+        file is never read; a cap of ``0`` disables the check. Then the first
+        bytes are sniffed for a NUL byte, which marks a binary file whatever
+        its suffix says. A UTF-16 text file holds NUL bytes too, and is skipped
+        in this first step.
         """
         try:
-            if path.stat().st_size > self.rules.max_file_bytes:
+            cap = self.rules.max_file_bytes
+            if cap and path.stat().st_size > cap:
                 return SkipReason.TOO_LARGE
             with path.open("rb") as stream:
                 head = stream.read(BINARY_SNIFF_BYTES)
