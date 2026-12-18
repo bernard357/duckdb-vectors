@@ -137,6 +137,13 @@ def test_a_high_threshold_merges_everything(store):
     assert report.clusters[0].documents == len(GROUPS)
 
 
+def test_threshold_one_joins_orthogonal_documents(store):
+    add(store, {"a": "alpha beta", "b": "gamma delta"})
+    report = run(store, threshold=1.0, min_size=2)
+    assert len(report.clusters) == 1
+    assert report.clusters[0].documents == 2
+
+
 def test_threshold_zero_keeps_only_identical_directions(store):
     add(
         store,
@@ -215,7 +222,9 @@ def test_the_fixture_groups_versions_and_leaves_the_orphan(store):
         "release-notes-v3.md",
     } <= members
     assert stored(store, "orphan.md") == (NOISE, None)
-    assert report.documents == 10
+    assert "pinned.md" in report.skipped
+    assert stored(store, "pinned.md") == ("manual", None)
+    assert report.documents == 11
 
 
 def test_the_cli_prints_the_report(tmp_path):
