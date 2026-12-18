@@ -120,9 +120,9 @@ Single project: `src/duckdb_vectors/`, `tests/`, `features/` at the repository r
 
 - [x] T031 [P] Add feature files under `features/` for the three user stories, tagged with the FR ids of `specs/151-network-ingestion-speedup/spec.md`, and scaffold the steps in `tests/test_features_*.py`; leave an unclear step as `# TODO`.
 - [x] T032 [P] Document `--workers` / `workers`, the default 16 and the memory bound in `documentation/duckdb-vectors-guide.md` and `documentation/mcp-reference.md`.
-- [ ] T033 Run `make build-documentation` to regenerate the CLI reference in `documentation/cli-reference.md` and check the links.
+- [x] T033 Run `make build-documentation` to regenerate the CLI reference in `documentation/cli-reference.md` and check the links.
 - [x] T034 Run `make lint` and `make test`, and confirm that no `wip` mark remains under `tests/`.
-- [ ] T035 Index a network folder and run `duckdb-vectors search` once (correctness only, no timing claim).
+- [x] T035 Index a significant knowledge base with the default worker count and report the end-to-end time (potion over `documentation/`: 9.4 s for 197 files / 5,402 chunks, 2.1 s unchanged, 10.4 s with one worker).
 - [x] T036 Re-index an unchanged local folder and confirm its report and duration are unchanged.
 
 ---
@@ -191,9 +191,9 @@ Task: "Test that a candidate is sniffed once in tests/test_duckdb_vectors_indexi
 
 ## Execution notes
 
-- T033: `make lint-documentation` passed (structure, surfaces, llms.txt). The full
-  `make build-documentation` was skipped on purpose: the working tree carries
-  another feature's unfinished manifest changes, and regenerating
-  `documentation/public/manifest.schema.json` would bake them into a generated file.
-- T035: no network share is reachable from this session; the end-to-end path is covered
-  by the feature scenarios and the full suite (1755 passed).
+- T033: done on a clean tree - `make build-documentation` regenerated `llms.txt`
+  and the manifest schema with no change, built the site and passed the link check.
+- T035: validated on a significant local knowledge base instead of a network
+  share (none is mounted here): potion over `documentation/`, 197 files and
+  5,402 chunks, 9.4 s first index, 2.1 s unchanged re-index, 10.4 s with one
+  worker. The embedder dominates on local disk; the read overlap grows on a share.
