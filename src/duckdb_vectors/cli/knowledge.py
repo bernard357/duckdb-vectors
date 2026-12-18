@@ -1,4 +1,5 @@
-"""The commands of the database: status, index, search, tags, graph and mcp."""
+"""The commands of the database: status, index, search, tags, cluster, graph
+and mcp."""
 
 import json
 import sys
@@ -505,6 +506,68 @@ def tags(
     finally:
         store.close()
     emit(result.model_dump(), output)
+
+
+@app.command()
+def cluster(
+    ctx: typer.Context,
+    database: str | None = DATABASE_OPTION,
+    embeddings: str | None = EMBEDDINGS_OPTION,
+    threshold: float = typer.Option(
+        0.25,
+        "--threshold",
+        min=0.0,
+        max=2.0,
+        help="Maximum cosine distance between two documents of one group.",
+    ),
+    min_size: int = typer.Option(
+        3,
+        "--min-size",
+        min=1,
+        help="Groups smaller than this become noise.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Recompute documents whose cluster was set by hand.",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Group and report without writing.",
+    ),
+    db: str | None = DB_ALIAS,
+    backend: str | None = BACKEND_ALIAS,
+    output: OutputFormat = OUTPUT_OPTION,
+) -> None:
+    """Group documents by embedding similarity and annotate every chunk.
+
+    Single-linkage groups cut at --threshold cosine distance, over document
+    centroids that DuckDB computes from the stored embeddings. Writes
+    $.cluster and $.cluster_label, then refreshes the attribute statistics so
+    schema and stat discover them. A document whose cluster was set outside
+    this command is skipped unless --force. The defaults mirror
+    duckdb_vectors.clustering.
+    """
+
+    from duckdb_vectors.clustering import run
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    store = VectorStore(settings=settings)
+    try:
+        with usage_errors():
+            report = run(
+                store,
+                threshold=threshold,
+                min_size=min_size,
+                force=force,
+                dry_run=dry_run,
+                scheme=scheme_of(ctx),
+            )
+    finally:
+        store.close()
+    emit(report.model_dump(), output)
 
 
 class GraphFormat(StrEnum):

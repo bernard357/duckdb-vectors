@@ -101,3 +101,4 @@ The [skills procedure](setup-skills-search-procedure) shows how to give an agent
 - Pick a method page from the table above, and follow its procedure.
 - Read the [evaluation workbook](evaluation-workbook) before you trust a gain.
 - Look up the projection syntax in the [tags reference](tags-reference).
+- Browse a whole archive with [document clustering](document-clustering-workbook), which groups documents by similarity instead of projecting values into each chunk.

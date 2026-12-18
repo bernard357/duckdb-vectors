@@ -1,9 +1,9 @@
 ---
-description: "The duckdb-vectors command: its global options, its 32 commands in workflow order, their options and exit codes."
-budget: 3100
+description: "The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes."
+budget: 3120
 ---
 # CLI
-The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 32 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
+The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 33 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
 
 The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, Debian and Fedora (no `dv` package) and Windows package indexes (no `dv` package), with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only in the usage line's program name. Keep `duckdb-vectors` in scripts, MCP configs and the Dockerfile.
 ## Overview
@@ -85,6 +85,8 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 `duckdb-vectors get REFERENCE` reads one document, with line numbers and a cap. A reference is a source path (`faq/billing.md`), a slug (`faq-billing`), a fragment (`faq-billing#3`) or a chunk id (`faq/billing.md:2`, and the PDF form `manual.pdf#p2:4`); a fragment or a chunk id starts the text at that chunk, and `--from N` overrides it. The text is read from the source file under the pages folder while it exists, and reassembled from the stored chunks otherwise, which the structured form marks `reassembled: true`. Options: `--database`, `--embeddings`, `--max-bytes`, `--max-lines`, `--from`, `--line-numbers/--no-line-numbers` and `--format text|json|yaml`. The default output is numbered text; the structured form carries `source`, `slug`, `fragment`, `text`, `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. Truncation always cuts at a line boundary. It exits 2 when the reference is malformed, unknown or ambiguous, or when a line bound is below 1; an unknown reference lists the nearest slugs.
 ### tags
 `duckdb-vectors tags` measures which front matter tags help search and which only add noise. For each tag it reports the coverage, the cardinality, the entropy, the documents per value and the embedding separation, with an effective or decorative verdict. With `--queries FILE`, the verdict also checks that queries use the values of the tag. Tags come from `--prefix-field` and `--suffix-field`, or from `prefix.fields` and `suffix.fields`.
+### cluster
+`duckdb-vectors cluster` groups documents by embedding similarity; the [clustering workbook](document-clustering-workbook) covers the options.
 ### graph
 `duckdb-vectors graph` prints the concept tree and the pages linked to each concept, from the graph tables that `index` writes with a SKOS scheme. `--format mermaid` (default) draws a flowchart; `--format turtle` exports the concepts, their relations and one `dct:subject` per page and concept. Options: `--database`, `--embeddings`.
 ### mcp

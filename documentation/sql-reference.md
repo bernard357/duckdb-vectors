@@ -16,6 +16,7 @@ Write your SQL against the views, not the tables: the `chunks` table and its `me
 | `kb_annotations` | Leaf value of the metadata of a chunk | `chunk_id`, `path`, `value`, `type` |
 | `kb_topics` | Topic of a chunk | `chunk_id`, `topic` |
 | `kb_subjects` | SKOS subject of a chunk | `chunk_id`, `subject` |
+| `kb_clusters` | Cluster of the metadata of a chunk | `cluster`, `label`, `documents`, `chunks` |
 | `kb_projection` | Field the index was embedded with | `placement`, `label`, `path`, `bm25` |
 
 Some columns need a word:
@@ -25,6 +26,7 @@ Some columns need a word:
 - `tags` is the text of the prefix and the suffix, as `label: value` lines.
 - In `kb_annotations`, `path` writes every array index as `[*]`, the way `prefix.fields` and `suffix.fields` do: the topics of a chunk are under `$.topics[*]`, and its SKOS labels under `$.skos.labels[*]`. `value` is the value as text, and `type` its JSON type, such as `VARCHAR`, `BIGINT` or `BOOLEAN`. The view covers every key of the metadata, the reserved ones included.
 - `kb_topics` and `kb_subjects` read `topics` and `skos.subject`, a list or a single value.
+- `kb_clusters` sums up `cluster` and `cluster_label`, written by `dv cluster`: one row per cluster value, with its label, its number of documents and its number of chunks. Noise appears as the `noise` row. The [clustering workbook](document-clustering-workbook) shows the queries.
 - `kb_projection` records the `prefix.fields`, `suffix.fields` and `bm25` of the last `index`, so a check can compare it with the manifest. It is empty for a database written before this view existed, until the next `index` writes a chunk.
 
 With a SKOS scheme, `index` also writes the tables `concepts`, `concept_edges` and `chunk_subjects`; the [SKOS procedure](organize-concepts-with-skos-procedure) describes them.

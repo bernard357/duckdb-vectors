@@ -12,7 +12,7 @@ older file, opened read-only, gets the same views as temporary views.
 import duckdb
 
 # Bump when a view changes, so that writers replace the stored definitions.
-VIEWS_VERSION = "1"
+VIEWS_VERSION = "2"
 VIEWS_KEY = "views"
 PROJECTION_KEY = "projection"
 
@@ -55,6 +55,19 @@ VIEWS: dict[str, str] = {
         SELECT chunk_id, value AS subject
         FROM kb_annotations
         WHERE path IN ('$.skos.subject', '$.skos.subject[*]') AND value <> ''
+    """,
+    "kb_clusters": """
+        SELECT a.value AS cluster,
+               any_value(l.value) AS label,
+               count(DISTINCT c.source) AS documents,
+               count(DISTINCT a.chunk_id) AS chunks
+        FROM kb_annotations AS a
+        JOIN kb_chunks AS c USING (chunk_id)
+        LEFT JOIN kb_annotations AS l
+          ON l.chunk_id = a.chunk_id AND l.path = '$.cluster_label'
+        WHERE a.path = '$.cluster'
+        GROUP BY a.value
+        ORDER BY documents DESC, cluster
     """,
     "kb_projection": f"""
         SELECT json_extract_string(f.value, '$.placement') AS placement,

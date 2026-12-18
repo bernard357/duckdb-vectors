@@ -122,6 +122,10 @@
         "link": "/check-knowledge-base-with-sql-procedure"
       },
       {
+        "text": "Document clustering",
+        "link": "/document-clustering-workbook"
+      },
+      {
         "text": "Troubleshoot wrong passages <span class=\"VPBadge tip\">Advanced</span>",
         "link": "/troubleshoot-retrieval-procedure"
       },

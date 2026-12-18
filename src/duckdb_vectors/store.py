@@ -682,6 +682,45 @@ class VectorStore:
                 rows,
             )
 
+    def merge_metadata(self, updates: dict[str, dict]) -> None:
+        """Merge keys into the metadata of existing chunks, without re-embedding.
+
+        ``updates`` maps a chunk id to the keys to merge; a key whose value is
+        ``None`` is removed instead. The JSON column and the derived attribute
+        rows change in one transaction, and chunks absent from the index are
+        ignored. The keyword index is untouched: metadata is not indexed text.
+        """
+        if not updates:
+            return
+        rows = self._con.execute(
+            "SELECT chunk_id, metadata FROM chunks "
+            "WHERE chunk_id IN (SELECT unnest(?))",
+            [list(updates)],
+        ).fetchall()
+        chunks = []
+        for chunk_id, metadata in rows:
+            merged = dict(json.loads(metadata))
+            for key, value in updates[chunk_id].items():
+                if value is None:
+                    merged.pop(key, None)
+                else:
+                    merged[key] = value
+            chunks.append(Chunk(chunk_id=chunk_id, text="", metadata=merged))
+        if not chunks:
+            return
+        with self.writing():
+            self._con.execute("BEGIN TRANSACTION")
+            try:
+                self._con.executemany(
+                    "UPDATE chunks SET metadata = ? WHERE chunk_id = ?",
+                    [(json.dumps(chunk.metadata), chunk.chunk_id) for chunk in chunks],
+                )
+                self.sync_attributes(chunks)
+                self._con.execute("COMMIT")
+            except BaseException:
+                self._con.execute("ROLLBACK")
+                raise
+
     def delete_attributes(self, chunk_ids: list[str]) -> None:
         """Remove derived rows for deleted chunks, in the caller's transaction."""
         if chunk_ids:

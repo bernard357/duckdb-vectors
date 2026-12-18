@@ -1,0 +1,242 @@
+"""Tests of document clustering: ``src/duckdb_vectors/clustering.py``."""
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from duckdb_vectors.cli import app
+from duckdb_vectors.clustering import NOISE, ClusteringError, run
+from duckdb_vectors.config import Settings
+from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.store import VectorStore
+
+FIXTURE = Path(__file__).parent.parent / "fixtures" / "clusters" / "pages"
+
+GROUPS = {
+    "a1": "alpha beta gamma",
+    "a2": "alpha beta gamma delta",
+    "a3": "alpha beta gamma epsilon",
+    "b1": "zeta eta theta",
+    "b2": "zeta eta theta iota",
+    "b3": "zeta eta theta kappa",
+}
+
+
+@pytest.fixture
+def store(tmp_path):
+    """A hashing-embedder store, empty unless a test adds documents."""
+    settings = Settings(db_path=str(tmp_path / "clusters.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    yield store
+    store.close()
+
+
+def add(store, documents: dict[str, str], metadata: dict[str, dict] | None = None):
+    """Add one single-chunk document per entry, with ``source`` in metadata."""
+    extra = metadata or {}
+    store.add_texts(
+        [f"{source}#0" for source in documents],
+        list(documents.values()),
+        metadatas=[{"source": source, **extra.get(source, {})} for source in documents],
+    )
+
+
+def stored(store, source: str) -> tuple:
+    return store._con.execute(
+        "SELECT json_extract_string(metadata, '$.cluster'), "
+        "json_extract_string(metadata, '$.cluster_label') "
+        "FROM chunks WHERE source = ?",
+        [source],
+    ).fetchone()
+
+
+def test_similar_documents_form_one_group_each(store):
+    add(store, GROUPS)
+    report = run(store)
+    assert sorted(group.documents for group in report.clusters) == [3, 3]
+    assert report.noise_documents == 0
+    assert {group.label for group in report.clusters} == {
+        "alpha, beta, gamma",
+        "eta, theta, zeta",
+    }
+    assert all(group.id.startswith("c-") for group in report.clusters)
+    assert all(group.medoid in GROUPS for group in report.clusters)
+
+
+def test_versions_of_one_document_form_one_group(store):
+    add(
+        store,
+        {
+            "release-notes-v1.md": "release notes version stable one",
+            "release-notes-v2.md": "release notes version stable two",
+            "release-notes-v3.md": "release notes version stable three",
+        },
+    )
+    report = run(store)
+    assert len(report.clusters) == 1
+    assert report.clusters[0].documents == 3
+    assert store._con.execute(
+        "SELECT count(*) FROM chunks WHERE "
+        "json_extract_string(metadata, '$.cluster') = ?",
+        [report.clusters[0].id],
+    ).fetchone() == (3,)
+
+
+def test_a_second_run_is_identical(store):
+    add(store, GROUPS)
+    first = run(store)
+    before = store._con.execute(
+        "SELECT chunk_id, metadata FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+    second = run(store)
+    after = store._con.execute(
+        "SELECT chunk_id, metadata FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+    assert first.clusters == second.clusters
+    assert first.skipped == second.skipped == []
+    assert before == after
+
+
+def test_a_small_group_is_noise(store):
+    add(store, {**GROUPS, "x1": "omega"})
+    report = run(store)
+    assert report.noise_documents == 1
+    assert report.noise_chunks == 1
+    assert stored(store, "x1") == (NOISE, None)
+
+
+def test_empty_index(store):
+    report = run(store)
+    assert report.documents == 0
+    assert report.chunks == 0
+    assert report.clusters == []
+    assert report.written is False
+
+
+def test_one_document_is_noise(store):
+    add(store, {"only": "alpha beta"})
+    report = run(store)
+    assert report.documents == 1
+    assert report.noise_documents == 1
+    assert report.clusters == []
+
+
+def test_identical_documents_form_one_group(store):
+    add(store, {f"d{index}": "alpha beta gamma" for index in range(5)})
+    report = run(store)
+    assert len(report.clusters) == 1
+    assert report.clusters[0].documents == 5
+
+
+def test_a_high_threshold_merges_everything(store):
+    add(store, GROUPS)
+    report = run(store, threshold=2.0, min_size=1)
+    assert len(report.clusters) == 1
+    assert report.clusters[0].documents == len(GROUPS)
+
+
+def test_threshold_zero_keeps_only_identical_directions(store):
+    add(
+        store,
+        {
+            "a1": "alpha beta gamma",
+            "a2": "alpha beta gamma",
+            "b1": "delta epsilon zeta",
+        },
+    )
+    report = run(store, threshold=0.0, min_size=2)
+    assert len(report.clusters) == 1
+    assert report.clusters[0].documents == 2
+    assert report.noise_documents == 1
+
+
+def test_invalid_options(store):
+    with pytest.raises(ClusteringError):
+        run(store, threshold=2.5)
+    with pytest.raises(ClusteringError):
+        run(store, min_size=0)
+
+
+def test_a_dry_run_writes_nothing(store):
+    add(store, GROUPS)
+    report = run(store, dry_run=True)
+    assert report.clusters
+    assert report.written is False
+    assert stored(store, "a1") == (None, None)
+
+
+def test_a_manual_cluster_is_skipped_unless_forced(store):
+    add(
+        store,
+        {**GROUPS, "m1": "manual document"},
+        metadata={"m1": {"cluster": "manual"}},
+    )
+    report = run(store)
+    assert report.skipped == ["m1"]
+    assert stored(store, "m1") == ("manual", None)
+    forced = run(store, force=True)
+    assert forced.skipped == []
+    assert stored(store, "m1")[0] != "manual"
+
+
+def test_attributes_reach_the_filters_and_the_view(store):
+    add(store, GROUPS)
+    report = run(store)
+    group = report.clusters[0]
+    hits = store.query("alpha", filter={"cluster": group.id}, hybrid=False)
+    assert {result.chunk.source for result in hits} == {
+        source for source in GROUPS if stored(store, source)[0] == group.id
+    }
+    rows = store._con.execute(
+        "SELECT cluster, label, documents, chunks FROM kb_clusters"
+    ).fetchall()
+    assert sum(row[2] for row in rows) == len(GROUPS)
+    assert {row[0] for row in rows} == {group.id for group in report.clusters}
+
+
+def test_the_fixture_groups_versions_and_leaves_the_orphan(store):
+    index_folder(store, FIXTURE)
+    report = run(store)
+    cluster = stored(store, "release-notes-v1.md")[0]
+    assert cluster != NOISE
+    members = {
+        row[0]
+        for row in store._con.execute(
+            "SELECT DISTINCT source FROM chunks "
+            "WHERE json_extract_string(metadata, '$.cluster') = ?",
+            [cluster],
+        ).fetchall()
+    }
+    assert {
+        "release-notes-v1.md",
+        "release-notes-v2.md",
+        "release-notes-v3.md",
+    } <= members
+    assert stored(store, "orphan.md") == (NOISE, None)
+    assert report.documents == 10
+
+
+def test_the_cli_prints_the_report(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "cli.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    add(store, GROUPS)
+    store.close()
+    result = CliRunner().invoke(
+        app,
+        [
+            "cluster",
+            "--database",
+            settings.db_path,
+            "--embeddings",
+            "hashing",
+            "--output",
+            "json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["documents"] == len(GROUPS)
+    assert report["written"] is True
+    assert report["clusters"]
