@@ -508,6 +508,9 @@ class OfficeChunker(FilesystemChunker):
     """
 
     options = frozenset({"max_depth", "overlap_words"})
+    parallel_safe = True
+    """The readers build one document per call, and the owned Markdown chunker
+    is itself safe (one read-only cursor per thread)."""
 
     def __init__(self, max_depth: int = 3, overlap_words: int = 0) -> None:
         self._markdown = MarkdownChunker(

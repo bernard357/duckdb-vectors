@@ -2,6 +2,8 @@
 
 import mailbox
 import sys
+import threading
+import time
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -158,10 +160,10 @@ def test_duplicate_message_ids_do_not_collide(tmp_path):
 def test_malformed_message_does_not_abort_the_archive(monkeypatch):
     original = MailChunker._message_chunks
 
-    def flaky(self, message, key):
+    def flaky(self, run, message, key):
         if "Newsletter" in str(message.get("Subject", "")):
             raise ValueError("boom")
-        yield from original(self, message, key)
+        yield from original(self, run, message, key)
 
     monkeypatch.setattr(MailChunker, "_message_chunks", flaky)
     chunker = MailChunker()
@@ -262,3 +264,37 @@ def test_walk_sets_the_source_and_document_path(tmp_path):
     assert {chunk.source for chunk in chunks} == {"plain.eml"}
     assert chunks[0].metadata["document"]["path"] == "plain"
     assert all(chunk.chunk_id.startswith("plain.eml#") for chunk in chunks)
+
+
+def test_mail_files_are_chunked_in_parallel(tmp_path, monkeypatch):
+    for number in range(4):
+        _mbox_with(
+            tmp_path / f"box-{number}.mbox",
+            [_message(f"subject {number}", "body " * 50, f"<{number}@example.com>")],
+        )
+    threads = set()
+    original = MailChunker.chunk_file
+
+    def recording(self, path):
+        threads.add(threading.current_thread().name)
+        time.sleep(0.01)
+        yield from original(self, path)
+
+    monkeypatch.setattr(MailChunker, "chunk_file", recording)
+    serial_chunker = MailChunker()
+    serial_chunker.begin_indexing()
+    serial = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in serial_chunker.chunk_folder(tmp_path, workers=1)
+    ]
+    serial_chunker.end_indexing()
+    threads.clear()
+    overlap_chunker = MailChunker()
+    overlap_chunker.begin_indexing()
+    overlap = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in overlap_chunker.chunk_folder(tmp_path, workers=4)
+    ]
+    overlap_chunker.end_indexing()
+    assert overlap == serial
+    assert len(threads) > 1

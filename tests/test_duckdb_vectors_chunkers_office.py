@@ -166,3 +166,38 @@ def test_composite_options_reach_the_office_chunker():
     composite = resolve_chunker("composite:max_depth=5")
     member = next(c for c in composite._chunkers if isinstance(c, OfficeChunker))
     assert member._markdown._max_depth == 5
+
+
+def test_office_files_are_chunked_in_parallel(tmp_path, monkeypatch):
+    import shutil
+    import threading
+    import time
+
+    for number, suffix in enumerate(SUFFIXES):
+        shutil.copy(FIXTURES / f"sample{suffix}", tmp_path / f"doc-{number}{suffix}")
+    threads = set()
+    original = OfficeChunker.chunk_file
+
+    def recording(self, path):
+        threads.add(threading.current_thread().name)
+        time.sleep(0.01)
+        yield from original(self, path)
+
+    monkeypatch.setattr(OfficeChunker, "chunk_file", recording)
+    serial_chunker = office_chunker()
+    serial_chunker.begin_indexing()
+    serial = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in serial_chunker.chunk_folder(tmp_path, workers=1)
+    ]
+    serial_chunker.end_indexing()
+    threads.clear()
+    overlap_chunker = office_chunker()
+    overlap_chunker.begin_indexing()
+    overlap = [
+        (chunk.chunk_id, chunk.text)
+        for chunk in overlap_chunker.chunk_folder(tmp_path, workers=4)
+    ]
+    overlap_chunker.end_indexing()
+    assert overlap == serial
+    assert len(threads) > 1

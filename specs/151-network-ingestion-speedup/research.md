@@ -84,6 +84,10 @@ Markdown is safe: its DuckDB connection is read-only and each thread runs on its
 own cursor of the same in-memory database, with the extension loaded once. PDF is
 safe too: each file opens its own document, and the shared OCR engine is
 serialized by a lock, so a born-digital PDF never waits behind a scanned one.
+Office is safe: the readers build one document per call, and its owned Markdown
+chunker is safe. Mail is safe: its per-file bookkeeping now lives in a local run
+object, its attachment delegates declare their own safety, and the mailbox cache
+is read-mostly.
 `CompositeChunker._active` is shared main-thread state: the worker returns
 chunks only, the consumer resolves the claiming sub-chunker (a new
 `resolve(path)`) and derives `_chunk_id` from it, so a worker never writes

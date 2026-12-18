@@ -21,12 +21,15 @@ import mailbox
 import mimetypes
 import re
 import tempfile
+import threading
 from collections.abc import Iterator
 from email.message import EmailMessage, Message
 from email.utils import format_datetime, getaddresses, parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import NamedTuple
+
+from pydantic import BaseModel, Field
 
 from duckdb_vectors.chunkers.filesystem import (
     DOCUMENT_KEY,
@@ -38,6 +41,15 @@ from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.models import Chunk
 
 logger = logging.getLogger(__name__)
+
+
+class _MailRun(BaseModel):
+    """The state of one ``chunk_file`` call, local so files can overlap."""
+
+    source: str
+    position: int = 0
+    keys: set[str] = Field(default_factory=set)
+
 
 mimetypes.add_type("application/mbox", ".mbx")
 mimetypes.add_type("application/vnd.ms-outlook", ".msg")
@@ -256,17 +268,17 @@ class MailChunker(FilesystemChunker):
 
     mimetypes = frozenset({"message/rfc822", "application/mbox"})
     options = frozenset({"attachments"})
+    parallel_safe = True
+    """Each file call keeps its state in a local run object; the attachment
+    delegates are the format chunkers, which declare their own safety."""
 
     def __init__(self, attachments: str = DEFAULT_ATTACHMENTS) -> None:
         self.attachments = attachments
         self._wanted = _parse_attachments(attachments)
         self._maildir: dict[Path, bool] = {}
         self._members: list[FilesystemChunker] | None = None
-        self._pending: dict[int, str] = {}
-        self._keys_seen: set[str] = set()
-        self._position = 0
-        self._source_name = ""
         self.messages_skipped = 0
+        self._counter_lock = threading.Lock()
 
     @classmethod
     def from_variant(cls, variant: str | None) -> MailChunker:
@@ -313,18 +325,16 @@ class MailChunker(FilesystemChunker):
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Yield the chunks of every message of `path`."""
-        self._source_name = path.name
-        self._position = 0
-        self._pending.clear()
-        self._keys_seen.clear()
+        run = _MailRun(source=path.name)
         for number, message in enumerate(self._messages(path)):
             try:
-                key = self._message_key(message, number)
-                yield from self._message_chunks(message, key)
+                key = self._message_key(run, message, number)
+                yield from self._message_chunks(run, message, key)
             except MailSupportError:
                 raise
             except Exception:  # noqa: BLE001 - one bad message must not stop the walk
-                self.messages_skipped += 1
+                with self._counter_lock:
+                    self.messages_skipped += 1
                 logger.warning(
                     "%s: message %d could not be read and is skipped", path, number
                 )
@@ -418,7 +428,7 @@ class MailChunker(FilesystemChunker):
             )
         return message
 
-    def _message_key(self, message: Message, number: int) -> str:
+    def _message_key(self, run: _MailRun, message: Message, number: int) -> str:
         """A stable key for one message: its id, or a deterministic fallback."""
         message_id = _clean_id(_header(message, "Message-ID"))
         if message_id:
@@ -433,10 +443,10 @@ class MailChunker(FilesystemChunker):
                 )
             )
             key = hashlib.sha256(basis.encode("utf-8", "replace")).hexdigest()[:16]
-        if key in self._keys_seen:
+        if key in run.keys:
             digest = hashlib.sha256(message.as_bytes()).hexdigest()[:8]
             key = f"{key}-{digest}"
-        self._keys_seen.add(key)
+        run.keys.add(key)
         return key
 
     def _envelope(self, message: Message, key: str) -> dict:
@@ -459,7 +469,9 @@ class MailChunker(FilesystemChunker):
             ],
         }
 
-    def _message_chunks(self, message: Message, key: str) -> Iterator[Chunk]:
+    def _message_chunks(
+        self, run: _MailRun, message: Message, key: str
+    ) -> Iterator[Chunk]:
         """The body chunks, then the attachment chunks, of one message."""
         texts: list[str] = []
         htmls: list[str] = []
@@ -481,9 +493,9 @@ class MailChunker(FilesystemChunker):
             }
             for attachment, member in plans
         ]
-        yield from self._body_chunks(body, envelope, summary)
+        yield from self._body_chunks(run, body, envelope, summary)
         for attachment, member in plans:
-            yield from self._attachment_chunks(attachment, envelope, member)
+            yield from self._attachment_chunks(run, attachment, envelope, member)
 
     def _collect(
         self,
@@ -566,29 +578,36 @@ class MailChunker(FilesystemChunker):
 
     def _members_now(self) -> list[FilesystemChunker]:
         """The delegable format chunkers, resolved once per run."""
-        if self._members is None:
-            from duckdb_vectors.chunkers.registry import resolve_filesystem_chunkers
+        members = self._members
+        if members is None:
+            with self._counter_lock:
+                members = self._members
+                if members is None:
+                    from duckdb_vectors.chunkers.registry import (
+                        resolve_filesystem_chunkers,
+                    )
 
-            self._members = [
-                chunker
-                for _, chunker in resolve_filesystem_chunkers(
-                    exclude=frozenset({"mail", "composite"})
-                )
-            ]
-        return self._members
+                    members = [
+                        chunker
+                        for _, chunker in resolve_filesystem_chunkers(
+                            exclude=frozenset({"mail", "composite"})
+                        )
+                    ]
+                    self._members = members
+        return members
 
     def _body_chunks(
-        self, body: str, envelope: dict, summary: list[dict]
+        self, run: _MailRun, body: str, envelope: dict, summary: list[dict]
     ) -> Iterator[Chunk]:
         """The body split like text, with the envelope on every chunk."""
         subject = envelope["subject"]
-        pieces = TextChunker().chunk(body, self._source_name) if body else []
+        pieces = TextChunker().chunk(body, run.source) if body else []
         if not pieces:
             pieces = [
                 Chunk(
                     chunk_id="",
                     text=subject or "(no content)",
-                    source=self._source_name,
+                    source=run.source,
                 )
             ]
         for local, piece in enumerate(pieces):
@@ -602,15 +621,16 @@ class MailChunker(FilesystemChunker):
             chunk = Chunk(
                 chunk_id="",
                 text=piece.text,
-                source=self._source_name,
+                source=run.source,
                 position=0,
                 title=subject,
                 metadata=metadata,
             )
-            yield self._locate(chunk, f"{envelope['key']}:body:{local}")
+            yield self._locate(run, chunk, f"{envelope['key']}:body:{local}")
 
     def _attachment_chunks(
         self,
+        run: _MailRun,
         attachment: _Attachment,
         envelope: dict,
         member: FilesystemChunker | None,
@@ -659,28 +679,32 @@ class MailChunker(FilesystemChunker):
                 chunk = Chunk(
                     chunk_id="",
                     text=sub.text,
-                    source=self._source_name,
+                    source=run.source,
                     position=0,
                     title=title,
                     metadata=metadata,
                 )
                 yield self._locate(
+                    run,
                     chunk,
                     f"{envelope['key']}:attachment:{attachment.number}:{local}",
                 )
 
-    def _locate(self, chunk: Chunk, suffix: str) -> Chunk:
-        """Assign the monotonic position, the provisional id and the id suffix."""
-        chunk.position = self._position
-        self._position += 1
-        self._pending[chunk.position] = suffix
-        chunk.chunk_id = f"{self._source_name}#{suffix}"
+    def _locate(self, run: _MailRun, chunk: Chunk, suffix: str) -> Chunk:
+        """Assign the monotonic position and the provisional id with its suffix."""
+        chunk.position = run.position
+        run.position += 1
+        chunk.chunk_id = f"{run.source}#{suffix}"
         return chunk
 
     def _chunk_id(self, source: str, chunk: Chunk) -> str:
-        """Namespace the id under the message container: `{source}#{suffix}`."""
-        suffix = self._pending.pop(chunk.position, None)
-        if suffix is None:  # pragma: no cover - only on a direct chunk_file call
+        """Namespace the id under the message container: `{source}#{suffix}`.
+
+        The suffix was written into the provisional id by :meth:`_locate`, so
+        this is stateless and safe when several files overlap.
+        """
+        _, separator, suffix = chunk.chunk_id.partition("#")
+        if not separator:  # pragma: no cover - only on a direct chunk_file call
             return chunk.chunk_id
         return f"{source}#{suffix}"
 
