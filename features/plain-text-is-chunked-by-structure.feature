@@ -42,6 +42,6 @@ Feature: Plain text is chunked by structure
     Then it yields no chunk
 
   @FR-013
-  Scenario: JSON and HTML stay unclaimed
-    When the composite chunker handles "a.json" and "a.html"
+  Scenario: JSON stays unclaimed
+    When the composite chunker handles "a.json" and "a.bin"
     Then it does not claim them

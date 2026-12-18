@@ -17,7 +17,7 @@ See [Is it for me?](fit-workbook) for the fit decision, the reasons and the alte
 
 ## How to gather content?
 
-Collect the documents you want searchable in one place. Markdown is first-class input because the markdown chunker understands headings. PDF is first-class too, through the `pdf` chunker — it reads per-page text and falls back to local OCR for scanned pages (see [PDF ingestion](#pdf-ingestion) below). Word, Excel, PowerPoint and OpenDocument files are first-class through their native readers (see [Office ingestion](chunkers-reference#office-ingestion)). Markdown and PDF are claimed automatically by the composite default via their MIME type, office files by suffix; convert other formats (HTML) to markdown first.
+Collect the documents you want searchable in one place. Markdown is first-class input because the markdown chunker understands headings. PDF is first-class too, through the `pdf` chunker — it reads per-page text and falls back to local OCR for scanned pages (see [PDF ingestion](#pdf-ingestion) below). Word, Excel, PowerPoint and OpenDocument files are first-class through their native readers (see [Office ingestion](chunkers-reference#office-ingestion)). HTML and XHTML pages are first-class through the `html` chunker (see [HTML ingestion](chunkers-reference#html-ingestion)). Markdown and PDF are claimed automatically by the composite default via their MIME type, HTML by suffix or MIME type, office files by suffix; convert other formats to markdown first.
 
 ```text
 documentation/

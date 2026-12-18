@@ -128,7 +128,8 @@ def test_handles_true_for_known_false_for_unknown():
     assert composite.handles(Path("x.md")) is True
     assert composite.handles(Path("y.pdf")) is True
     assert composite.handles(Path("z.txt")) is True
-    assert composite.handles(Path("z.html")) is False
+    assert composite.handles(Path("z.html")) is True
+    assert composite.handles(Path("z.xyz")) is False
 
 
 def test_first_claimer_dispatch_is_deterministic(tmp_path):
