@@ -641,6 +641,12 @@ dependencies = [
     { name = "python-pptx" },
     { name = "pyyaml" },
     { name = "rapidocr-onnxruntime" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-ada" },
+    { name = "tree-sitter-c" },
+    { name = "tree-sitter-cpp" },
+    { name = "tree-sitter-fortran" },
+    { name = "tree-sitter-python" },
     { name = "typer" },
 ]
 
@@ -653,14 +659,6 @@ bedrock = [
 ]
 benchmarks = [
     { name = "tiktoken" },
-]
-code = [
-    { name = "tree-sitter" },
-    { name = "tree-sitter-ada" },
-    { name = "tree-sitter-c" },
-    { name = "tree-sitter-cpp" },
-    { name = "tree-sitter-fortran" },
-    { name = "tree-sitter-python" },
 ]
 dev = [
     { name = "anthropic" },
@@ -726,16 +724,16 @@ requires-dist = [
     { name = "rdflib", marker = "extra == 'skos'", specifier = ">=7" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "tiktoken", marker = "extra == 'benchmarks'", specifier = ">=0.7" },
-    { name = "tree-sitter", marker = "extra == 'code'", specifier = ">=0.25" },
-    { name = "tree-sitter-ada", marker = "extra == 'code'", specifier = ">=0.9" },
-    { name = "tree-sitter-c", marker = "extra == 'code'", specifier = ">=0.24" },
-    { name = "tree-sitter-cpp", marker = "extra == 'code'", specifier = ">=0.23" },
-    { name = "tree-sitter-fortran", marker = "extra == 'code'", specifier = ">=0.6" },
-    { name = "tree-sitter-python", marker = "extra == 'code'", specifier = ">=0.23" },
+    { name = "tree-sitter", specifier = ">=0.25" },
+    { name = "tree-sitter-ada", specifier = ">=0.9" },
+    { name = "tree-sitter-c", specifier = ">=0.24" },
+    { name = "tree-sitter-cpp", specifier = ">=0.23" },
+    { name = "tree-sitter-fortran", specifier = ">=0.6" },
+    { name = "tree-sitter-python", specifier = ">=0.23" },
     { name = "typer", specifier = ">=0.12" },
     { name = "vulture", marker = "extra == 'dev'", specifier = ">=2.11" },
 ]
-provides-extras = ["anthropic", "bedrock", "benchmarks", "code", "dev", "langchain", "openai", "skos"]
+provides-extras = ["anthropic", "bedrock", "benchmarks", "dev", "langchain", "openai", "skos"]
 
 [[package]]
 name = "et-xmlfile"

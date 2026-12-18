@@ -151,15 +151,9 @@ A collection that wants the raw XML markup indexed as text adds `.xml` back to `
 
 ## Code ingestion
 
-Code files are read as text by default: the `text` chunker claims the suffixes of `indexing.text_extensions`, so a `.py`, `.ts`, `.rs` or `.m` file is cut on blank lines and into word windows, without language awareness, and a function can span two chunks. `index_folder` also skips what the walk rules exclude: the paths of the repository's `.gitignore`, the shipped ignore list (vendored trees, lockfiles, minified bundles), secrets, files over `indexing.max_file_bytes` and binaries. The [manifest reference](manifest-reference) lists the keys.
+Code files are cut on their AST symbols: the `code` chunker claims the suffixes below and the composite tries it before the text chunker. A file whose language has no grammar stays on the `text` chunker, which claims the suffixes of `indexing.text_extensions` and cuts on blank lines and into word windows, without language awareness, so a function can span two chunks. `index_folder` also skips what the walk rules exclude: the paths of the repository's `.gitignore`, the shipped ignore list (vendored trees, lockfiles, minified bundles), secrets, files over `indexing.max_file_bytes` and binaries. The [manifest reference](manifest-reference) lists the keys.
 
-Install the `code` extra to cut code on its AST symbols instead:
-
-```shell
-$ pip install "duckdb-vectors[code]"
-```
-
-The `code` chunker parses a file with tree-sitter, emits one chunk per function, method or class, keeps the largest symbol under `max_words` whole, splits a bigger one on its children, and windows a symbol that has no symbol children. Leading comments, attributes and annotations travel with the symbol that follows them, and the symbol path and node kind are recorded in the chunk metadata. Only suffixes whose grammar is installed are claimed, so a language without a grammar keeps the text chunker, and the default install is unchanged.
+The `code` chunker parses a file with tree-sitter, emits one chunk per function, method or class, keeps the largest symbol under `max_words` whole, splits a bigger one on its children, and windows a symbol that has no symbol children. Leading comments, attributes and annotations travel with the symbol that follows them, and the symbol path and node kind are recorded in the chunk metadata. Only suffixes whose grammar is installed are claimed, so a language without a grammar keeps the text chunker.
 
 ```python
 from duckdb_vectors.chunkers.registry import resolve_chunker
@@ -172,7 +166,7 @@ chunker = resolve_chunker("code:max_words=200,overlap_words=20")
 | `max_words` | 300 | Soft upper bound of a chunk, in words. |
 | `overlap_words` | 0 | Words shared by two consecutive windows of an oversized symbol. |
 
-The extra ships the Python, C, C++, Fortran and Ada grammars; install another `tree-sitter-<language>` package and its suffixes are claimed too. On the #139 benchmark, AST chunking kept 94% of symbols whole against 70% on the Anthropic codebase set, and with the `potion` embedder it raised pass@10 there from 0.50 to 0.68.
+The package ships the Python, C, C++, Fortran and Ada grammars; install another `tree-sitter-<language>` package and its suffixes are claimed too. On the #139 benchmark, AST chunking kept 94% of symbols whole against 70% on the Anthropic codebase set, and with the `potion` embedder it raised pass@10 there from 0.50 to 0.68.
 
 | Language | Suffixes | Grammar package |
 | --- | --- | --- |
