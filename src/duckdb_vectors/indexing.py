@@ -72,13 +72,14 @@ DEFAULT_TEXT_EXTENSIONS: tuple[str, ...] = (
     ".ini",
     ".cfg",
     ".conf",
-    ".xml",
 )
 """Code and configuration suffixes the text chunker claims by default.
 
 ``.m`` is MATLAB, and also Objective-C; the text chunker is language-agnostic,
 so both index as text. ``.json`` is left out on purpose: knowledge-base
 folders often carry JSON state files, so a collection that wants it adds it.
+``.xml`` is left out too: the XML chunker claims it, and a collection that
+wants the raw markup indexed as text adds it back.
 """
 
 DEFAULT_TEXT_FILENAMES: tuple[str, ...] = (

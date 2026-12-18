@@ -78,6 +78,12 @@ def _pdf_factory(variant: str | None) -> Chunker:
     return PdfChunker.from_variant(variant)
 
 
+def _html_factory(variant: str | None) -> Chunker:
+    from duckdb_vectors.chunkers.html import HtmlChunker
+
+    return HtmlChunker.from_variant(variant)
+
+
 def _text_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.text import TextChunker
 
@@ -100,6 +106,12 @@ def _mail_factory(variant: str | None) -> Chunker:
     from duckdb_vectors.chunkers.mail import MailChunker
 
     return MailChunker.from_variant(variant)
+
+
+def _xml_factory(variant: str | None) -> Chunker:
+    from duckdb_vectors.chunkers.xml import XmlChunker
+
+    return XmlChunker.from_variant(variant)
 
 
 def resolve_filesystem_chunkers(
@@ -157,6 +169,11 @@ register_chunker(
     _markdown_factory,
     options=frozenset({"max_depth", "overlap_words"}),
 )
+register_chunker(
+    "html",
+    _html_factory,
+    options=frozenset({"drop_tags", "max_depth", "overlap_words"}),
+)
 register_chunker("pdf", _pdf_factory, options=PdfChunker.options)
 register_chunker(
     "code",
@@ -169,6 +186,11 @@ register_chunker(
     options=frozenset({"target_words", "overlap_words"}),
 )
 register_chunker("mail", _mail_factory, options=frozenset({"attachments"}))
+register_chunker(
+    "xml",
+    _xml_factory,
+    options=frozenset({"section_tags", "max_depth", "target_words", "overlap_words"}),
+)
 register_chunker(
     "office",
     _office_factory,

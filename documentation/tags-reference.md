@@ -1,5 +1,6 @@
 ---
 description: "What a tag is, how the prefix is built, how metadata is merged and which keys are reserved."
+budget: 2600
 ---
 # Tags
 
@@ -140,6 +141,8 @@ These keys mean something to the chunkers and the scripts; use them for nothing 
 | `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
 | `document.title` | Added by the Markdown and PDF chunkers | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. |
 | `document.path` | Added by every chunker | The path of the file relative to the indexed folder, without extension, with its separators. |
+| `element_path` | Added by the XML chunker | The path of a section element from the document root, such as `article/body/sec[2]`; `[n]` is the position among same-named siblings, written when greater than 1. |
+| `tag` | Added by the XML chunker | The local name of the section element, such as `sec`. |
 | `breadcrumbs` | Entry of `sections`, written by `annotate` | The titles of the headings above the section and of its own heading, one per line, from the top. |
 | `notes` | Entry of `sections`, written by `annotate` | The GFM footnotes that the section calls, one `[^label]: text` per line, the calls of the heading first. |
 | `skos` | `annotate`, then `index` | The concepts of a [SKOS scheme](organize-concepts-with-skos-procedure) and their labels. |

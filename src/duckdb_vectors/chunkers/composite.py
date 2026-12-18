@@ -69,6 +69,18 @@ class CompositeChunker(FilesystemChunker):
             raise RuntimeError("_chunk_id called with no active sub-chunker")
         return self._active._chunk_id(source, chunk)
 
+    def _textual(self, path: Path) -> bool:
+        """Whether the sub-chunker that owns ``path`` reads it as text.
+
+        A member knows its format better than the composite does: XML is text
+        even when its MIME type is ``application/xml``, while a PDF is trusted
+        with its bytes and skips the size cap and the binary sniff.
+        """
+        owner = self.resolve(path)
+        if owner is None:
+            return super()._textual(path)
+        return owner._textual(path)
+
     def configure(self, rules: WalkRules) -> None:
         """Adopt ``rules`` here and fan them out to every sub-chunker."""
         super().configure(rules)

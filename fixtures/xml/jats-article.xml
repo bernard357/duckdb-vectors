@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:xlink="http://www.w3.org/1999/xlink">
+  <front>
+    <article-meta>
+      <title-group>
+        <article-title>Chunking XML documents</article-title>
+      </title-group>
+      <abstract>
+        <p>A JATS-like article used by the XML chunker tests.</p>
+      </abstract>
+    </article-meta>
+  </front>
+  <body>
+    <sec id="s1">
+      <title>Introduction</title>
+      <p>XML knowledge bases mix prose, tables and markup.</p>
+    </sec>
+    <sec id="s2">
+      <title>Method</title>
+      <p>The chunker streams the document and never builds a tree.</p>
+      <sec id="s2-1">
+        <title>Details</title>
+        <p>The nested needle is the phrase quiet otter lantern.</p>
+      </sec>
+    </sec>
+  </body>
+  <back>
+    <sec id="ack">
+      <title>Acknowledgements</title>
+      <p>Thanks to the readers.</p>
+    </sec>
+  </back>
+</article>

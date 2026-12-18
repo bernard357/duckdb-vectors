@@ -1,6 +1,6 @@
 ---
 description: "The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour."
-budget: 2900
+budget: 3450
 ---
 # Chunkers
 
@@ -27,6 +27,7 @@ Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` 
 | MarkdownChunker | `text/markdown` | heading-scoped sections with word-window splitting |
 | PdfChunker | `application/pdf` | per-page text with local OCR for scanned pages |
 | TextChunker | `text/plain`, `text/csv` | structural blocks with word-window splitting |
+| HtmlChunker | `text/html`, `application/xhtml+xml`, `.html`, `.htm`, `.xhtml` | HTML and XHTML pages, boilerplate dropped and converted to Markdown sections |
 | MailChunker | `message/rfc822`, `application/mbox` | `.eml`, Maildir, mbox and `.msg`: one document per message |
 | OfficeChunker | `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp` (suffix) | Word, Excel, PowerPoint and OpenDocument through native readers |
 | CompositeChunker | dispatches by MIME type | default; dispatches a mixed folder to the matching chunker per file in one pass |
@@ -107,7 +108,46 @@ chunker = resolve_chunker("text:target_words=200,overlap_words=20")
 | `target_words` | 300 | Soft upper bound of a chunk, in words. |
 | `overlap_words` | 0 | Words shared by two consecutive windows of a long block. |
 
-The chunker claims `text/plain` and `text/csv`, plus the suffixes and filenames of the `indexing` section of the manifest: by default the code and configuration list of the [manifest reference](manifest-reference), MATLAB `.m` included, and the classic extensionless names `Dockerfile`, `Makefile`, `LICENSE` and `.gitignore`. HTML waits for a parser, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them); add `.json` to `indexing.text_extensions` to index it.
+The chunker claims `text/plain` and `text/csv`, plus the suffixes and filenames of the `indexing` section of the manifest: by default the code and configuration list of the [manifest reference](manifest-reference), MATLAB `.m` included, and the classic extensionless names `Dockerfile`, `Makefile`, `LICENSE` and `.gitignore`. HTML and XHTML are claimed by the HTML chunker below, XML by the XML chunker below, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them); add `.json` to `indexing.text_extensions` to index it.
+
+## HTML ingestion
+
+The `html` chunker claims `.html`, `.htm` and `.xhtml` files by suffix, plus the `text/html` and `application/xhtml+xml` MIME types. It parses each page with BeautifulSoup's forgiving stdlib parser, never a strict XML parser, so XHTML and broken markup both go through. Boilerplate elements (`script`, `style`, `noscript`, `nav`, `footer`, `aside`, `iframe`, `svg`) and comments are removed, links keep their text and lose their target, images keep their alt text, and the content is converted to Markdown. The Markdown is then handed to the Markdown chunker, so `section_path`, the reserved `document.*` metadata and the chunk ids are the same as for a `.md` page. A page with no H1 takes its `<title>`, and a page with no heading at all takes its file name, as an H1, so its text is not lost. Files are read as bytes, so the parser honors the charset declared in the page.
+
+```python
+from duckdb_vectors.chunkers.registry import resolve_chunker
+
+chunker = resolve_chunker("html:max_depth=5,drop_tags=nav+footer")
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `drop_tags` | `script,style,noscript,nav,footer,aside,iframe,svg` | Elements removed before the conversion; in a variant, separate them with `+`. |
+| `max_depth` | 3 | Deepest heading level that opens its own section, forwarded to the Markdown chunker. |
+| `overlap_words` | 0 | Words shared by two consecutive windows of a long section. |
+
+The parser and the converter are core dependencies, like the PDF and office readers; when they cannot be imported the chunker claims nothing, so a mixed folder still indexes.
+
+## XML ingestion
+
+The `xml` chunker claims `.xml` files by suffix and streams them with the standard library's expat parser, never building a tree. It opens one chunk for each element whose local name is in `section_tags`, and emits it with the text of its own body: a section nested inside another is emitted on its own and its text is left out of the ancestor, so every word is indexed once. Text outside any section is emitted as text windows too, so the title or the abstract of a document is not lost.
+
+Each section chunk carries `element_path` and `tag` in its metadata. `element_path` is the path from the root, such as `article/body/sec[2]`, where `[n]` is the 1-based position among same-named siblings, written only when greater than 1; `tag` is the local name of the element, such as `sec`. A document with no section element, and a document that does not parse, falls back to plain text windows, so a `pom.xml` stays searchable. Entity declarations are refused and external entities are never fetched.
+
+```python
+from duckdb_vectors.chunkers.registry import resolve_chunker
+
+chunker = resolve_chunker("xml:section_tags=sec|chapter,max_depth=2")
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `section_tags` | `sec,section,chapter,div` | Element local names that open a chunk; in a variant, separate them with `\|`. |
+| `max_depth` | 6 | Deepest section nesting kept as its own chunk; a deeper section folds into its nearest kept ancestor. |
+| `target_words` | 300 | Soft upper bound of a chunk, in words. |
+| `overlap_words` | 0 | Words shared by two consecutive windows of a long section. |
+
+A collection that wants the raw XML markup indexed as text adds `.xml` back to `indexing.text_extensions`; the `text` chunker then claims the file again, because the composite tries its members in name order.
 
 ## Code ingestion
 
