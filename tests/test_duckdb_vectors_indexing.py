@@ -27,6 +27,22 @@ def test_defaults_claim_matlab_and_leave_json_out(tmp_path):
     assert rules.max_file_bytes == DEFAULT_MAX_FILE_BYTES == 5 * 1024 * 1024
 
 
+def test_defaults_claim_avionics_suffixes_as_text(tmp_path):
+    rules = WalkRules()
+    for name in (
+        "blink.asm",
+        "boot.s",
+        "firmware.a51",
+        "guidance.jovial",
+        "guidance.j73",
+        "guidance.jov",
+        "io.plm",
+    ):
+        assert rules.text(tmp_path / name), name
+    assert rules.text(tmp_path / "BLINK.S")
+    assert not rules.text(tmp_path / "config.inc")
+
+
 def test_gitignore_excludes_a_directory_and_its_children(tmp_path):
     (tmp_path / ".gitignore").write_text("generated/\n*.tmp\n", encoding="utf-8")
     (tmp_path / "generated").mkdir()

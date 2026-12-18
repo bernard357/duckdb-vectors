@@ -66,6 +66,13 @@ DEFAULT_TEXT_EXTENSIONS: tuple[str, ...] = (
     ".ada",
     ".adb",
     ".ads",
+    ".asm",
+    ".s",
+    ".a51",
+    ".jovial",
+    ".j73",
+    ".jov",
+    ".plm",
     ".toml",
     ".yaml",
     ".yml",
@@ -79,7 +86,10 @@ DEFAULT_TEXT_EXTENSIONS: tuple[str, ...] = (
 so both index as text. ``.json`` is left out on purpose: knowledge-base
 folders often carry JSON state files, so a collection that wants it adds it.
 ``.xml`` is left out too: the XML chunker claims it, and a collection that
-wants the raw markup indexed as text adds it back.
+wants the raw markup indexed as text adds it back. ``.asm``, ``.s``, ``.a51``,
+``.jovial``, ``.j73``, ``.jov`` and ``.plm`` are the legacy engineering and
+avionics suffixes; no tree-sitter grammar claims them, so they index as text.
+``.inc`` is left out because many languages share it.
 """
 
 DEFAULT_TEXT_FILENAMES: tuple[str, ...] = (
