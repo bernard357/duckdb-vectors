@@ -19,7 +19,7 @@ import json
 import logging
 import threading
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -340,6 +340,7 @@ def index_folder(
             finish("cancelled")
             return report
         chunker.begin_indexing()
+        stream: Iterator[Chunk] | None = None
         try:
             if isinstance(chunker, FilesystemChunker):
                 stream = chunker.chunk_folder(
@@ -363,7 +364,14 @@ def index_folder(
             if pending and not cancelled:
                 flush()
         finally:
-            chunker.end_indexing()
+            # A walk stopped early still has read-ahead workers: closing it
+            # waits for them, before the chunker releases what they use.
+            try:
+                close = getattr(stream, "close", None)
+                if close is not None:
+                    close()
+            finally:
+                chunker.end_indexing()
         report.skipped = _walk_skips(chunker)
         report.skipped_files = _walk_skipped_files(chunker)
 

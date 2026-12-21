@@ -92,7 +92,7 @@ from duckdb_vectors.chunkers.markdown import (
     _fold_deep_sections,
     _split_frontmatter,
 )
-from duckdb_vectors.chunkers.registry import _REGISTRY, register_chunker
+from duckdb_vectors.chunkers.registry import _OPTIONS, _REGISTRY, register_chunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter
 from duckdb_vectors.evaluation import evaluate as _ev
 from duckdb_vectors.evaluation import validation as _v
@@ -856,7 +856,7 @@ def use_strategy(spec: str) -> Iterator[None]:
     Strategy E is also scored on its parents: see :func:`parent_scoring`.
     """
     chunker = chunker_from_spec(spec)  # fail fast on a bad spec
-    saved = _REGISTRY["markdown"]
+    saved, options = _REGISTRY["markdown"], _OPTIONS.get("markdown")
     register_chunker("markdown", lambda variant: chunker_from_spec(spec, variant))
     try:
         if chunker.strategy == "parent":
@@ -865,7 +865,7 @@ def use_strategy(spec: str) -> Iterator[None]:
         else:
             yield
     finally:
-        register_chunker("markdown", saved)
+        register_chunker("markdown", saved, options)
 
 
 @contextmanager

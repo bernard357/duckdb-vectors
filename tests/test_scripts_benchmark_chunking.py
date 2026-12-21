@@ -298,6 +298,15 @@ def test_runner_restores_the_chunker_after_an_error():
     assert type(resolve_chunker("markdown")) is MarkdownChunker
 
 
+def test_runner_restores_the_options_of_the_chunker():
+    with strategies.use_strategy("paragraph"):
+        pass
+
+    composite = resolve_chunker("composite:max_depth=5")
+    members = {type(member): member for member in composite._chunkers}
+    assert members[MarkdownChunker]._max_depth == 5
+
+
 def test_runner_passes_manifest_options_under_the_spec():
     chunker = strategies.chunker_from_spec(
         "paragraph:budget=99", "max_depth=4,footnotes=keep"

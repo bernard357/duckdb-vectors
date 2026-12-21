@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,7 @@ from duckdb_vectors.indexer import (
 )
 from duckdb_vectors.indexing import RepositoryWalk, WalkRules
 from duckdb_vectors.locator import local_path
+from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -848,6 +850,72 @@ def test_a_keyboard_interrupt_is_recorded_as_cancelled(tmp_path, monkeypatch):
         store.close()
     assert job.status == "cancelled"
     assert job.error == "cancelled"
+
+
+class _SlowReader(FilesystemChunker):
+    """Reads ``c.md`` slowly in a read-ahead worker, and notes at the end of
+    the run whether that worker was still reading."""
+
+    parallel_safe = True
+
+    def __init__(self):
+        self.reading = threading.Event()
+        self.ended = threading.Event()
+        self.done = threading.Event()
+        self.busy_at_end = None
+
+    def handles(self, path):
+        return path.suffix == ".md"
+
+    def chunk_file(self, path):
+        if path.name == "c.md":
+            self.reading.set()
+            self.ended.wait(0.5)
+            self.done.set()
+        yield Chunk(chunk_id="", text=path.name, position=0)
+
+    def end_indexing(self):
+        self.busy_at_end = not self.done.is_set()
+        self.ended.set()
+        if self.busy_at_end:
+            raise RuntimeError("connection is busy with another call")
+
+
+def test_an_interrupted_run_waits_for_its_readers(tmp_path, monkeypatch):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    chunker = _SlowReader()
+
+    def interrupt(*args, **kwargs):
+        assert chunker.reading.wait(10)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("duckdb_vectors.indexer._write_batch", interrupt)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            index_folder(store, docs, chunker=chunker, batch_size=1)
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert chunker.busy_at_end is False
+    assert job.status == "cancelled"
+
+
+def test_a_run_stopped_by_progress_waits_for_its_readers(tmp_path):
+    docs = _three_docs(tmp_path)
+    store = _store(tmp_path)
+    chunker = _SlowReader()
+
+    def stop(progress):
+        return progress.files_done == 0 or not chunker.reading.wait(10)
+
+    try:
+        index_folder(store, docs, chunker=chunker, progress=stop, batch_size=1)
+        job = read_index_job(store)
+    finally:
+        store.close()
+    assert chunker.busy_at_end is False
+    assert job.status == "cancelled"
 
 
 def test_a_rerun_after_cancellation_completes(tmp_path):
