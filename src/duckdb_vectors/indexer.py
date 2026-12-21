@@ -164,6 +164,7 @@ def settle_index_job(store: VectorStore) -> IndexJob | None:
     The check is safe under DuckDB's single-writer lock: a process that can
     open the database for writing is the only writer, and any other run that
     left a ``running`` record is dead. A run of this process stays untouched.
+    The record of a read-only database is returned settled, and stays as it is.
     """
     job = read_index_job(store)
     if job is None or job.status != "running":
@@ -179,7 +180,8 @@ def settle_index_job(store: VectorStore) -> IndexJob | None:
             "error": job.error or "the process that ran this job is gone",
         }
     )
-    write_index_job(store, job)
+    if not store.read_only:
+        write_index_job(store, job)
     return job
 
 
@@ -201,7 +203,7 @@ def index_folder(
     store: VectorStore,
     folder: str | Path,
     chunker: Chunker | None = None,
-    recursive: bool = False,
+    recursive: bool = True,
     exclude: Iterable[str | Path] = (),
     rules: WalkRules | None = None,
     batch_size: int | None = None,
@@ -236,11 +238,21 @@ def index_folder(
     the run to stop at the next batch boundary; the index keeps the batches
     already written and returns a report with status ``cancelled``.
 
+    ``recursive`` covers the sub-folders, by default as in a manifest.
+
+    With another embedding model than the one that built the database, every
+    document is embedded again, those added by software included, so that no
+    vector of the previous model stays. Another width needs another file.
+
     The run is recorded under :data:`INDEX_JOB_KEY` in ``index_state``:
     ``running`` at the start, then ``succeeded``, ``failed``, ``cancelled``, or
     ``interrupted`` when a later writer finds a ``running`` record whose run is
     gone. The record is the only write of an otherwise unchanged re-index, so
     the chunks and the keyword index stay untouched.
+
+    Raises:
+        ReadOnlyDatabaseError: the database file cannot be written.
+        EmbeddingMismatchError: the model does not fit the stored vectors.
     """
     chunker = chunker or resolve_chunker("composite")
     if workers < 1:
@@ -249,6 +261,8 @@ def index_folder(
         configure = getattr(chunker, "configure", None)
         if configure is not None:
             configure(rules)
+    store.require_writable()
+    store.check_dimensions()
     folder = Path(folder)
     size = BATCH_CHUNKS if batch_size is None else batch_size
     skipped = [Path(item).resolve() for item in exclude]
@@ -373,8 +387,15 @@ def index_folder(
             report.pruned = _delete_chunks(
                 store, [chunk_id for chunk_id in stored if chunk_id not in current]
             )
-            if report.written or report.pruned or store.keyword_fields_changed():
-                store._rebuild_fts()
+        changing = store.changing_embedding_model()
+        if changing:
+            _embed_other_documents(store, scheme, stamp, report)
+        if changing or (
+            written
+            and (report.written or report.pruned or store.keyword_fields_changed())
+        ):
+            store._rebuild_fts()
+        store.settle_embedding_model()
         store.refresh_graph(graph, namespace)
         report.pinned_clusters = invalidate(store, scheme, refresh=False)
         rebuild_stats(store, scheme, stamp)
@@ -467,6 +488,27 @@ def _write_batch(
         )
         report.written += len(changed)
     store.release()
+
+
+def _embed_other_documents(
+    store: VectorStore,
+    scheme: Scheme | None,
+    stamp: datetime.datetime,
+    report: IndexReport,
+) -> None:
+    """Embed the documents that no file backs with the model of the run.
+
+    The walk embeds the files again when the model changes; the documents that
+    software added would keep vectors of the previous model.
+    """
+    prefix = f"{locators.FILE_SCHEME}{locators.SEPARATOR}"
+    others = [
+        chunk for chunk in store.list_vectors() if not chunk.locator.startswith(prefix)
+    ]
+    seen = report.chunks
+    for start in range(0, len(others), BATCH_CHUNKS):
+        _write_batch(store, others[start : start + BATCH_CHUNKS], scheme, stamp, report)
+    report.chunks = seen  # the report counts the chunks of the folder
 
 
 def _scheme(store: VectorStore) -> Scheme | None:

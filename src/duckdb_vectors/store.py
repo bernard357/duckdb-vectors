@@ -22,7 +22,7 @@ from pathlib import Path
 
 import duckdb
 
-from duckdb_vectors import extensions, fragments
+from duckdb_vectors import extensions, fragments, provenance
 from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_DDL,
@@ -35,6 +35,7 @@ from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.filters import attribute_rows, compile_filters
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, DocumentText, SearchResult
+from duckdb_vectors.provenance import EmbeddingMismatchError, EmbeddingRecord
 from duckdb_vectors.tagging import (
     TagField,
     parse_tag_fields,
@@ -46,6 +47,7 @@ from duckdb_vectors.views import (
     PROJECTION_KEY,
     VIEWS_KEY,
     VIEWS_VERSION,
+    ensure_temporary_views,
     install_views,
     remove_views,
 )
@@ -146,6 +148,10 @@ class DatabaseLockedError(TimeoutError):
     """Raised when another connection holds the database file past the timeout."""
 
 
+class ReadOnlyDatabaseError(PermissionError):
+    """Raised when an operation must write a database file that is read-only."""
+
+
 def open_when_free[T](open_: Callable[[], T], path: str, timeout: float) -> T:
     """Call ``open_`` until DuckDB stops refusing ``path`` as locked.
 
@@ -177,9 +183,12 @@ class VectorStore:
     """A DuckDB-backed vector index with hybrid search.
 
     Open with an embeddings spec (``"local"``, ``"hashing"``, ``"bedrock:titan"``)
-    and an optional manifest, or an explicit :class:`Embedder`. The store always
-    opens writable and ensures its schema, so the same file serves reads and
-    accepts updates (indexing and re-indexing) in one mode.
+    and an optional manifest, or an explicit :class:`Embedder`. The store opens
+    writable and ensures its schema, so the same file serves reads and accepts
+    updates (indexing and re-indexing) in one mode. A file that the process may
+    not write, such as an index baked into a container image, is opened
+    read-only instead: searches and reads work, and a write raises
+    :class:`ReadOnlyDatabaseError`.
 
     The connection is opened lazily, on first database use, so building a store
     and preparing work that needs no database (such as chunking a folder) holds
@@ -217,6 +226,7 @@ class VectorStore:
         # True once this store marked keyword indexing stale and has not yet
         # rebuilt it; close() then rebuilds before releasing the file.
         self._keyword_dirty = False
+        self._read_only = False
 
     @property
     def _con(self) -> duckdb.DuckDBPyConnection:
@@ -227,8 +237,33 @@ class VectorStore:
             # does not lock across those connections.
             with _keyword_lock(self.settings.db_path):
                 self._connection = self._connect()
-                self._ensure_schema()
+                if self._read_only:
+                    try:
+                        self._check_read_only_schema()
+                    except BaseException:
+                        self.release()
+                        raise
+                else:
+                    self._ensure_schema()
         return self._connection
+
+    @property
+    def read_only(self) -> bool:
+        """True when the database file cannot be written; opens the database."""
+        _ = self._con
+        return self._read_only
+
+    def require_writable(self) -> None:
+        """Refuse a write to a read-only file, before any work is done for it.
+
+        Raises:
+            ReadOnlyDatabaseError: the database file cannot be written.
+        """
+        if self.read_only:
+            raise ReadOnlyDatabaseError(
+                f"{self.settings.db_path} is read-only: it can be searched, not "
+                "changed. Make the file writable, or index into another database"
+            )
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
         """Open the database file, waiting out a lock held by another connection.
@@ -241,9 +276,50 @@ class VectorStore:
             if folder:
                 os.makedirs(folder, exist_ok=True)
         path = self.settings.db_path
-        return open_when_free(
-            lambda: extensions.connect(path), path, self.settings.lock_timeout
+        # Ask for the permission rather than trying to open the file: on Linux
+        # and macOS, closing a second descriptor of the file would drop the
+        # lock that another connection of this process holds on it.
+        # The folder counts too: DuckDB commits through a log file next to it.
+        self._read_only = os.path.isfile(path) and not (
+            os.access(path, os.W_OK)
+            and os.access(os.path.dirname(path) or os.curdir, os.W_OK)
         )
+        mode = {"read_only": True} if self._read_only else {}
+        return open_when_free(
+            lambda: extensions.connect(path, **mode), path, self.settings.lock_timeout
+        )
+
+    def _check_read_only_schema(self) -> None:
+        """Check that a read-only file has the current schema, and add the views.
+
+        The migrations of :meth:`_ensure_schema` need to write, so a file of an
+        older release is refused with the way out. The views are temporary.
+        """
+        path = self.settings.db_path
+        columns = {
+            (table, column)
+            for table, column in self._con.execute(
+                "SELECT table_name, column_name FROM duckdb_columns() "
+                "WHERE schema_name = 'main'"
+            ).fetchall()
+        }
+        if ("chunks", "chunk_id") not in columns:
+            raise ReadOnlyDatabaseError(
+                f"{path} is read-only and holds no index: index a folder into a "
+                "writable file first"
+            )
+        needed = {
+            ("chunks", "locator"),
+            ("index_state", "key"),
+            ("chunk_attributes", "path"),
+        }
+        if needed - columns:
+            raise ReadOnlyDatabaseError(
+                f"{path} was written by an older release, and it is read-only: "
+                "open it once from a writable place, for example with "
+                "`duckdb-vectors status`, to update its schema"
+            )
+        ensure_temporary_views(self._con)
 
     def _ensure_schema(self) -> None:
         """Create the schema once, retrying a catalog write-write conflict.
@@ -486,6 +562,12 @@ class VectorStore:
         """
         if not self._keyword_index_is_stale():
             return
+        if self._read_only:
+            raise ReadOnlyDatabaseError(
+                f"the keyword index of {self.settings.db_path} is out of date, and "
+                "the file is read-only: index the folder again where the file is "
+                "writable, or search the vectors only (hybrid=False)"
+            )
         with _keyword_lock(self.settings.db_path):
             if self._keyword_index_is_stale():
                 self._rebuild_fts()
@@ -531,7 +613,11 @@ class VectorStore:
 
         Holding it from the stale marker to the commit keeps a keyword rebuild
         in another thread from marking the index current in between.
+
+        Raises:
+            ReadOnlyDatabaseError: the database file cannot be written.
         """
+        self.require_writable()
         return _keyword_lock(self.settings.db_path)
 
     def __enter__(self) -> "VectorStore":
@@ -586,10 +672,16 @@ class VectorStore:
         rebuilt here: it is marked stale and rebuilt once, at ``close()`` or
         before the next keyword search, so many small batches cost one rebuild
         instead of one each.
+
+        Raises:
+            ReadOnlyDatabaseError: the database file cannot be written.
+            EmbeddingMismatchError: another model built the stored vectors.
         """
         if not chunks:
             return
         self._require_locators(chunks)
+        self.require_writable()
+        self.check_embedding_model()
         texts = self.embedded_texts(chunks)
         vectors = self.embedder.embed(texts)
         rows = [
@@ -673,6 +765,7 @@ class VectorStore:
             self._mark_stale()  # committed before the transaction, see _mark_stale
             self._con.execute("BEGIN TRANSACTION")
             try:
+                self._record_embedding_model()
                 for start in range(0, len(unique), _WRITE_BATCH):
                     end = start + _WRITE_BATCH
                     self._write_sub_batch(unique[start:end], prefixes[start:end], stamp)
@@ -682,6 +775,108 @@ class VectorStore:
                 self._con.execute("ROLLBACK")
                 raise
             self._slugs = None
+
+    def check_embedding_model(self) -> None:
+        """Refuse to compare or mix vectors of two embedding models.
+
+        An empty database fits any model.
+
+        Raises:
+            EmbeddingMismatchError: another model built the stored vectors.
+        """
+        difference = provenance.mismatch(
+            provenance.read(self._con),
+            provenance.stored_dimensions(self._con),
+            self.embedder.model_identifier,
+            self._dimensions,
+        )
+        if difference is None:
+            return
+        self.check_dimensions()
+        if self.count():
+            raise EmbeddingMismatchError(
+                f"{self.settings.db_path} was {difference}. Set the embeddings to "
+                "the model that built it, or index the folder again to embed "
+                "every document with the configured one"
+            )
+
+    def check_dimensions(self) -> None:
+        """Refuse a model whose vectors do not fit the embedding column.
+
+        The column of an empty database takes the width of the model instead.
+
+        Raises:
+            EmbeddingMismatchError: the widths differ.
+        """
+        stored = provenance.stored_dimensions(self._con)
+        if stored is None or stored == self._dimensions:
+            return
+        if not self._read_only and self.count() == 0:
+            self._resize_embedding_column()
+            return
+        difference = provenance.mismatch(
+            provenance.read(self._con),
+            stored,
+            self.embedder.model_identifier,
+            self._dimensions,
+        )
+        raise EmbeddingMismatchError(
+            f"{self.settings.db_path} was {difference}. Set the embeddings to the "
+            "model that built it. To change the model, delete the file, or name "
+            "another database, then index again"
+        )
+
+    def _resize_embedding_column(self) -> None:
+        """Give the embedding column of an empty table the width of the model."""
+        with self.writing():
+            # DuckDB refuses to change a column while the table has indexes.
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_chunk_id")
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_etag")
+            self._con.execute(
+                "ALTER TABLE chunks ALTER embedding "
+                f"SET DATA TYPE FLOAT[{self._dimensions}]"
+            )
+            self._ensure_schema()  # creates the indexes again
+
+    def _write_embedding_record(self, record: EmbeddingRecord) -> None:
+        self.write_state(provenance.EMBEDDING_MODEL_KEY, record.model_dump_json())
+
+    def _record_embedding_model(self) -> None:
+        """Record the model of the rows being written, in their transaction.
+
+        Rows of unknown origin stay so: only a folder run, which embeds every
+        document that changed, vouches for a database that has no record.
+        """
+        model = self.embedder.model_identifier
+        record = provenance.read(self._con)
+        if record is not None and record.model == model:
+            return
+        empty = self.count() == 0
+        if record is None and not empty:
+            return
+        self._write_embedding_record(
+            EmbeddingRecord(
+                model=model,
+                dimensions=self._dimensions,
+                previous=None if empty or record is None else record.model,
+            )
+        )
+
+    def changing_embedding_model(self) -> bool:
+        """True while vectors of a previous model may remain in the database."""
+        record = provenance.read(self._con)
+        return record is not None and (
+            record.previous is not None
+            or record.model != self.embedder.model_identifier
+        )
+
+    def settle_embedding_model(self) -> None:
+        """Record that every stored vector comes from the configured model."""
+        record = EmbeddingRecord(
+            model=self.embedder.model_identifier, dimensions=self._dimensions
+        )
+        if provenance.read(self._con) != record:
+            self._write_embedding_record(record)
 
     def _record_projection(self) -> None:
         """Record the fields the stored rows were embedded with, for SQL.
@@ -1213,6 +1408,7 @@ class VectorStore:
 
     def write_state(self, key: str, value: str) -> None:
         """Store ``value`` under ``key`` in ``index_state``, replacing any value."""
+        self.require_writable()
         self._con.execute(
             "INSERT OR REPLACE INTO index_state VALUES (?, ?)", [key, value]
         )
@@ -1314,8 +1510,12 @@ class VectorStore:
         ``vector_sql`` overrides the ranking SELECT for this call (precedence:
         per-call > ``Settings`` > built-in default). A custom SELECT owns its
         own WHERE and supersedes the ``filter`` dict.
+
+        Raises:
+            EmbeddingMismatchError: the stored vectors have another width.
         """
         top_k = self.settings.top_k if top_k is None else top_k
+        self.check_dimensions()
         ranking = self._vector_ranking(embedding, top_k, filter, vector_sql)
         results = []
         for rank, chunk_id in enumerate(ranking, start=1):
@@ -1351,8 +1551,14 @@ class VectorStore:
         signal. Templates may reference the search text as the bound parameter
         ``$q`` and use the tokens ``{table}``, ``{distance}``, ``{bm25}``,
         ``{top_k}``.
+
+        Raises:
+            EmbeddingMismatchError: another model built the stored vectors.
+            ReadOnlyDatabaseError: the keyword index is out of date and the
+                file cannot be written to rebuild it.
         """
         top_k = self.settings.top_k if top_k is None else top_k
+        self.check_embedding_model()
         embedding = embed_queries(self.embedder, [text])[0]
         fetch = max(top_k * 4, top_k)
         vector_ranking = self._vector_ranking(embedding, fetch, filter, vector_sql)

@@ -115,6 +115,24 @@ def test_doctor_fails_on_an_embedder_dimension_mismatch(tmp_path, monkeypatch):
     assert "dimension" in result.output.lower()
 
 
+def test_doctor_fails_on_another_model_of_the_same_width(tmp_path, monkeypatch):
+    from duckdb_vectors.provenance import EMBEDDING_MODEL_KEY, EmbeddingRecord
+
+    monkeypatch.chdir(tmp_path)
+    write_manifest(tmp_path)
+    (tmp_path / "pages" / "intro.md").write_text("# Title\n\nSome text.\n")
+    settings = Settings(db_path=str(tmp_path / "vectors.duckdb"), backend="hashing")
+    with VectorStore(settings=settings) as store:
+        index_folder(store, tmp_path / "pages")
+        record = EmbeddingRecord(model="fastembed:other", dimensions=384)
+        store.write_state(EMBEDDING_MODEL_KEY, record.model_dump_json())
+
+    result = runner.invoke(app, ["--manifest", str(tmp_path), "doctor"])
+
+    assert result.exit_code == 1, result.output
+    assert "local:other" in result.output
+
+
 def test_doctor_fails_on_a_missing_model_folder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     models = tmp_path / "models"

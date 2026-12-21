@@ -44,7 +44,7 @@ def answer(question: str, db_path: str, top_k: int = 5) -> list[dict]:
         return [
             {
                 "score": hit.score,
-                "source": hit.chunk.source,
+                "source": hit.chunk.locator,
                 "title": hit.chunk.title,
                 "text": hit.chunk.text,
             }
@@ -83,7 +83,7 @@ def chat(db_path: str, top_k: int = 5) -> None:
                 [
                     {
                         "score": hit.score,
-                        "source": hit.chunk.source,
+                        "source": hit.chunk.locator,
                         "title": hit.chunk.title,
                         "text": hit.chunk.text,
                     }

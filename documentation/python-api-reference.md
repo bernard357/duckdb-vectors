@@ -3,7 +3,7 @@ description: "The VectorStore methods and index_folder, with every other package
 ---
 # Python API
 
-The package exports 21 names. `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder, are described here; the chunker and embedder registries are described in the [chunkers](chunkers-reference) and [embedders](embedders-reference) references. Both run in-process, with no server.
+The package exports 23 names. `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder, are described here; the chunker and embedder registries are described in the [chunkers](chunkers-reference) and [embedders](embedders-reference) references. Both run in-process, with no server.
 
 ## The VectorStore methods
 
@@ -57,7 +57,7 @@ The settings table, with the environment variables and defaults, is in the [conf
 
 ## Index a folder and add texts
 
-`index_folder(store, folder, chunker=None, recursive=False)` chunks every file that the chunker handles under `folder` and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. The [user guide](duckdb-vectors-guide#how-to-index-content) shows it at work.
+`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. The [user guide](duckdb-vectors-guide#how-to-index-content) shows it at work.
 
 To add content from code instead of a folder, for example skills registered as they arrive, call `add_texts` (or `put_vectors` with `Chunk` objects) as often as you like, then close the store:
 
@@ -89,6 +89,11 @@ Metadata is stored as JSON, so frontmatter values are normalized on the way in. 
 hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 ```
 
+## Errors
+
+- `EmbeddingMismatchError`, a `ValueError`: the configured model is not the one that built the database. `query`, `add_texts` and `put_vectors` raise it, since vectors of two models are not comparable. `index_folder` accepts another model of the same number of dimensions and embeds every document again, those added with `add_texts` included.
+- `ReadOnlyDatabaseError`, a `PermissionError`: a write was asked for on a file that the process may not write. Such a file, for example an index baked into an image, is opened read-only: searches and reads work, and `store.read_only` is true. A search raises it too when the keyword index is out of date, because it cannot be rebuilt; close the store after the last write, before you ship the file.
+
 ## The package exports
 
 `__all__` names every public export. This page describes `VectorStore` and `index_folder`; the table says where each other name is documented, or that it is internal.
@@ -100,9 +105,11 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | `CompositeChunker` | [Chunkers reference](chunkers-reference) |
 | `DatabaseLockedError` | [Configuration reference](configuration-reference), under the lock timeout |
 | `Embedder` | [Embedders reference](embedders-reference) |
+| `EmbeddingMismatchError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
+| `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
 | `SearchResult` | this page, a hit of `query` |
 | `Settings` | [Configuration reference](configuration-reference) |
 | `SkippedFile` | this page, one file the walk refused |

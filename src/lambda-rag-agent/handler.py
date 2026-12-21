@@ -45,6 +45,6 @@ def _generate(question: str, chunks: list[dict]) -> str:
 def lambda_handler(event, context):
     question = event.get("question", "")
     hits = _store.query(question, top_k=TOP_K)
-    chunks = [{"source": h.chunk.source, "text": h.chunk.text} for h in hits]
+    chunks = [{"source": h.chunk.locator, "text": h.chunk.text} for h in hits]
     answer = _generate(question, chunks)
     return {"answer": answer, "sources": [c["source"] for c in chunks]}

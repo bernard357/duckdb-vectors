@@ -52,7 +52,7 @@ One embedder is shared for the server's lifetime (also used by `--index`), loade
 
 - Two servers on one file interleave safely within `lock_timeout` (`60-write-path-performance`).
 - Tools never write to indexed documents; opening can create an empty database file — stated honestly in the instructions (v261102).
-- `--recursive` extends `--index` to subfolders.
+- `--index` covers sub-folders; `--no-recursive`, or `recursive: false` in the manifest, restricts it to the folder (#161).
 
 ## Requirements
 

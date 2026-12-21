@@ -221,7 +221,7 @@ def config(
         key: resolve_setting(key, None, manifest).model_dump() for key in SETTING_KEYS
     }
     settings["recursive"] = {
-        "value": manifest.recursive if manifest else False,
+        "value": manifest.recursive if manifest else True,
         "origin": manifest.origin("recursive") if manifest else "default",
     }
     payload = {

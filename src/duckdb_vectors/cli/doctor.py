@@ -8,7 +8,6 @@ or as JSON or YAML for agents, and the exit code is 1 only when one fails.
 
 import os
 import platform
-import re
 import shutil
 import sys
 from enum import StrEnum
@@ -226,20 +225,14 @@ class _ReadOnlyState:
         return None if row is None else str(row[0])
 
 
-def _dimension(data_type: str | None) -> int | None:
-    match = re.search(r"\[(\d+)\]", data_type or "")
-    return int(match.group(1)) if match else None
-
-
-def _configured_dimensions(settings: Settings) -> int | None:
-    """The configured dimensions when they are known without loading a model."""
+def _configured_embedder(settings: Settings) -> Any | None:
+    """The configured embedder, not loaded, or ``None`` when it does not resolve."""
     from duckdb_vectors.embedders.registry import resolve_embedder
 
     try:
-        embedder = resolve_embedder(settings.backend, settings.embedder_attributes)
+        return resolve_embedder(settings.backend, settings.embedder_attributes)
     except Exception:  # noqa: BLE001 - the embedder finding reports the error
         return None
-    return getattr(embedder, "known_dimensions", None)
 
 
 def _job_finding(job: "IndexJob") -> Finding:
@@ -264,6 +257,7 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
     """The database file, schema, dimensions and lock, and the index job."""
     import duckdb
 
+    from duckdb_vectors import provenance
     from duckdb_vectors.extensions import connect
     from duckdb_vectors.indexer import read_index_job
     from duckdb_vectors.store import DatabaseLockedError, open_when_free
@@ -296,10 +290,8 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
         try:
             counted = connection.execute("SELECT COUNT(*) FROM chunks").fetchone()
             chunks = int(counted[0]) if counted else 0
-            row = connection.execute(
-                "SELECT data_type FROM duckdb_columns() "
-                "WHERE table_name = 'chunks' AND column_name = 'embedding'"
-            ).fetchone()
+            stored = provenance.stored_dimensions(connection)
+            record = provenance.read(connection)
         except duckdb.Error as error:
             return (
                 _fail(
@@ -309,13 +301,21 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
                 ),
                 _ok("index_job", "not read: no schema"),
             )
-        stored = _dimension(row[0] if row else None)
-        configured = _configured_dimensions(settings)
-        if stored is not None and configured is not None and stored != configured:
+        embedder = _configured_embedder(settings)
+        configured = getattr(embedder, "known_dimensions", None)
+        difference = (
+            provenance.mismatch(record, stored, embedder.model_identifier, configured)
+            if embedder is not None and chunks  # an empty file fits any model
+            else None
+        )
+        if difference is not None:
+            same_width = configured is None or stored == configured
             database = _fail(
                 "database",
-                f"{path}: {stored} stored dimensions, {configured} configured",
-                "re-index with the configured model, or restore its database",
+                f"{path}: {difference}",
+                "set the embeddings to the model that built it, or "
+                + ("" if same_width else "delete the file and ")
+                + "run `duckdb-vectors index`",
             )
         elif stored is None or configured is None:
             database = _ok(

@@ -89,7 +89,7 @@ $ duckdb-vectors index ./documentation --recursive --embeddings huggingface:onnx
 $ duckdb-vectors search "refund window" --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
 ```
 
-A database does not record its model yet: search it with the same model that indexed it, through `--embeddings`, `DUCKDB_VECTORS_EMBEDDINGS` or `embeddings.model` in the manifest. Both models give 256 values, so the wrong one runs without an error and ranks the wrong chunks.
+A database records the model that built it. Search it with the same one, through `--embeddings`, `DUCKDB_VECTORS_EMBEDDINGS` or `embeddings.model` in the manifest: another model is refused, with a message that names both. To change the model, run `index` again with the new one, which embeds every document again. A model with another number of dimensions needs a new database file. A database written by an older release has no record until its next `index`; only the number of dimensions is checked there.
 
 ### Chunkers
 

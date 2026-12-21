@@ -51,7 +51,9 @@ flowchart LR
 ## Step 1: bake the index into the image
 
 Lambda container images are read-only except for `/tmp`. Bake the index at
-build time and open it read-only — no writable path needed:
+build time: the store opens a file that it cannot write read-only, so no
+writable path is needed. This was tested with a read-only file in a read-only
+folder, not on a deployed Lambda function:
 
 ```dockerfile
 FROM public.ecr.aws/lambda/python:3.12

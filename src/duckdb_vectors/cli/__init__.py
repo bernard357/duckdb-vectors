@@ -20,20 +20,27 @@ from duckdb_vectors.cli import campaign  # isort: skip  # reference sets, campai
 
 
 def main(prog_name: str | None = None) -> None:
-    """Run the command line; a model missing in offline mode exits 1, plainly.
+    """Run the command line; an error the user can fix exits 1, plainly.
 
     The console script calls this rather than ``app`` so that the message of
     :class:`~duckdb_vectors.embedders.base.ModelNotAvailableError` reaches the
-    user with no traceback, whichever command needed the model. A packaged
+    user with no traceback, whichever command needed the model. So do a model
+    that did not build the database, and a write to a read-only database. A packaged
     install passes ``prog_name`` so that the help names the command it typed.
     """
     import typer
 
     from duckdb_vectors.embedders.base import ModelNotAvailableError
+    from duckdb_vectors.provenance import EmbeddingMismatchError
+    from duckdb_vectors.store import ReadOnlyDatabaseError
 
     try:
         app(prog_name=prog_name)
-    except ModelNotAvailableError as error:
+    except (
+        ModelNotAvailableError,
+        EmbeddingMismatchError,
+        ReadOnlyDatabaseError,
+    ) as error:
         typer.echo(f"error: {error}", err=True)
         raise SystemExit(1) from error
 

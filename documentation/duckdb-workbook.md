@@ -139,16 +139,15 @@ The index lives in the `fts_main_chunks` schema created by the pragma.
 
 ## How does the store open the database?
 
-`duckdb-vectors` opens the file in one mode — writable — and ensures its
-schema, so the same store serves reads and accepts updates (indexing and
+`duckdb-vectors` opens the file writable and ensures its schema, so the same store serves reads and accepts updates (indexing and
 incremental re-indexing). Because the default ranking is a plain
 `array_cosine_distance` scan with no persisted vector index, opening needs no
 experimental flags.
 
-DuckDB itself still offers an engine-level read-only connection if you open a
-raw connection outside the store, `duckdb.connect("vectors.duckdb",
-read_only=True)`, but the store does not use or expose it: a baked, frozen
-index is simply opened and queried like any other.
+There is no setting to choose the mode. A file that the process may not write,
+such as an index baked into an image, is opened read-only instead: searches and
+reads work, and a write raises `ReadOnlyDatabaseError`. The schema cannot be
+updated there, so bake the file with the release that serves it.
 
 ## How to troubleshoot DuckDB issues?
 

@@ -434,7 +434,31 @@ def test_mcp_without_manifest_nor_index_has_no_pages(tmp_path, monkeypatch):
     result = runner.invoke(app, ["mcp", "--database", str(tmp_path / "v.duckdb")])
     assert result.exit_code == 0, result.output
     assert seen["index_folder"] is None and seen["pages"] is None
-    assert seen["recursive"] is False
+    assert seen["recursive"] is True
+
+
+@pytest.mark.parametrize("flags,files", [([], 2), (["--no-recursive"], 1)])
+def test_index_covers_sub_folders_unless_told_otherwise(
+    tmp_path, monkeypatch, flags, files
+):
+    monkeypatch.chdir(tmp_path)
+    nested = tmp_path / "docs" / "sub" / "deep"
+    nested.mkdir(parents=True)
+    (tmp_path / "docs" / "top.md").write_text("# Top\n\ntext\n", encoding="utf-8")
+    (nested / "low.md").write_text("# Low\n\ntext\n", encoding="utf-8")
+    base = ["--database", str(tmp_path / "v.duckdb"), "--embeddings", "hashing"]
+    result = runner.invoke(app, ["index", "docs", *base, *flags])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["files"] == files
+
+
+def test_config_shows_the_recursive_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["config"])
+    assert json.loads(result.stdout)["settings"]["recursive"] == {
+        "value": True,
+        "origin": "default",
+    }
 
 
 def test_mcp_recursive_flag_wins_over_the_manifest(tmp_path, monkeypatch):

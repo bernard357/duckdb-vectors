@@ -89,6 +89,38 @@ def test_kb_documents_has_one_row_per_source(con):
     assert rows == [("file://faq.md", 1, 0), ("file://guide.md", 2, 10)]
 
 
+@pytest.mark.parametrize("view", ["kb_chunks", "kb_documents"])
+def test_source_stays_as_a_deprecated_column_with_the_bare_path(con, view):
+    rows = con.execute(
+        f"SELECT DISTINCT locator, source FROM {view} ORDER BY locator"
+    ).fetchall()
+    assert rows == [("file://faq.md", "faq.md"), ("file://guide.md", "guide.md")]
+    # Last, so that SELECT * keeps the position of every other column.
+    columns = [row[0] for row in con.execute(f"DESCRIBE {view}").fetchall()]
+    assert columns[-1] == "source"
+
+
+@pytest.mark.parametrize(
+    "locator",
+    ["file://a/b.md", "memory://legacy/x", "bare.md", ""],
+)
+def test_source_strips_the_scheme_as_the_locator_module_does(tmp_path, locator):
+    from duckdb_vectors.locator import local_path
+
+    con = duckdb.connect()
+    con.execute("CREATE TABLE index_state (key TEXT PRIMARY KEY, value TEXT)")
+    con.execute(
+        "CREATE TABLE chunks AS SELECT 'a' AS chunk_id, 'x' AS text, "
+        "? AS locator, 0 AS position, '' AS title, '{}' AS metadata, "
+        "'' AS tags, NULL::TIMESTAMP AS stamped_at",
+        [locator],
+    )
+    install_views(con)
+    assert con.execute("SELECT source FROM kb_chunks").fetchone() == (
+        local_path(locator),
+    )
+
+
 def test_kb_annotations_writes_array_paths_like_a_projection(con):
     rows = con.execute(
         "SELECT path, value FROM kb_annotations WHERE chunk_id = 'guide.md:0' "

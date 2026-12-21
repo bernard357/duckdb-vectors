@@ -11,8 +11,8 @@ Write your SQL against the views, not the tables: the `chunks` table and its `me
 
 | View | One row per | Columns |
 | --- | --- | --- |
-| `kb_chunks` | Chunk | `chunk_id`, `source`, `position`, `title`, `section_path`, `document_title`, `words`, `characters`, `text`, `tags`, `metadata`, `stamped_at` |
-| `kb_documents` | Source file | `source`, `document_title`, `chunks`, `words`, `stamped_at` |
+| `kb_chunks` | Chunk | `chunk_id`, `locator`, `position`, `title`, `section_path`, `document_title`, `words`, `characters`, `text`, `tags`, `metadata`, `stamped_at`, `source` |
+| `kb_documents` | Document | `locator`, `document_title`, `chunks`, `words`, `stamped_at`, `source` |
 | `kb_annotations` | Leaf value of the metadata of a chunk | `chunk_id`, `path`, `value`, `type` |
 | `kb_topics` | Topic of a chunk | `chunk_id`, `topic` |
 | `kb_subjects` | SKOS subject of a chunk | `chunk_id`, `subject` |
@@ -21,6 +21,7 @@ Write your SQL against the views, not the tables: the `chunks` table and its `me
 
 Some columns need a word:
 
+- `locator` names the document, with its scheme: `file://faq/billing.md` for a file, `memory://notes` for content that software added. `source` is its deprecated name, with the path only (`faq/billing.md`), kept for one release.
 - `words` counts the words of the chunk text, split on white space; `characters` counts its characters. Neither counts the title nor the tags.
 - `metadata` is the JSON of the chunk: the front matter of its page, the sidematter of its section, and the `document` and `skos` keys that `index` adds. The [tags reference](tags-reference#which-keys-are-reserved) lists the reserved keys.
 - `tags` is the text of the prefix and the suffix, as `label: value` lines.
@@ -49,13 +50,13 @@ A statement is one `.sql` file. Its name, without the extension, is the name to 
 
 ```sql
 -- Chunks of fewer than 3 words: a heading with no body, or a page that did not transcode.
-SELECT chunk_id, source, words, left(text, 80) AS text
+SELECT chunk_id, locator, words, left(text, 80) AS text
 FROM kb_chunks
 WHERE words < 3
-ORDER BY source, chunk_id;
+ORDER BY locator, chunk_id;
 ```
 
-A file may hold several statements; the command prints the result of the last one. A file named `check-*.sql` is a check: each row it returns is a finding, and the check passes when it returns no row. Write a check so that its rows say what to fix: the chunk, the source, the value.
+A file may hold several statements; the command prints the result of the last one. A file named `check-*.sql` is a check: each row it returns is a finding, and the check passes when it returns no row. Write a check so that its rows say what to fix: the chunk, the locator, the value.
 
 ## The .sql folder
 

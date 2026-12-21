@@ -84,8 +84,9 @@ Each block is small and replaceable. You can use the defaults or swap any one.
 
 - __VectorStore__ — the SDK surface. One instance maps to one DuckDB file. It
   owns the schema, the write path (`put_vectors`, `add_texts`,
-  `delete_vectors`), and the read path (`query`, `query_vectors`). It always
-  opens writable, the same mode for building and serving an index.
+  `delete_vectors`), and the read path (`query`, `query_vectors`). It opens
+  writable, for building and serving alike, and read-only when the file cannot
+  be written.
 - __Embedder registry__ — turns a backend string into an embedder.
   `local:<model>` (bundled ONNX) is the default — the minimum viable setup
   for users, defaulting to the 256-dim static multilingual

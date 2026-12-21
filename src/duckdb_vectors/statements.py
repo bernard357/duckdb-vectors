@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from duckdb_vectors import extensions
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.store import open_when_free
-from duckdb_vectors.views import VIEWS_KEY, VIEWS_VERSION, has_views, install_views
+from duckdb_vectors.views import ensure_temporary_views
 
 SQL_FOLDER_NAME = ".sql"
 CHECK_PREFIX = "check-"
@@ -155,8 +155,7 @@ def connect(db_path: str) -> duckdb.DuckDBPyConnection:
     if not Path(db_path).is_file():
         raise FileNotFoundError(f"{db_path}: no such database")
     con = extensions.connect(db_path, read_only=True)
-    if not has_views(con) or _views_version(con) != VIEWS_VERSION:
-        install_views(con, temporary=True)
+    ensure_temporary_views(con)
     return con
 
 
@@ -187,16 +186,6 @@ def connect_locked(db_path: str, timeout: float) -> duckdb.DuckDBPyConnection:
         con.close()
         raise
     return con
-
-
-def _views_version(con: duckdb.DuckDBPyConnection) -> str | None:
-    try:
-        rows = con.execute(
-            "SELECT value FROM index_state WHERE key = ?", [VIEWS_KEY]
-        ).fetchall()
-    except duckdb.CatalogException:
-        return None
-    return str(rows[0][0]) if rows else None
 
 
 def run(con: duckdb.DuckDBPyConnection, sql: str) -> QueryResult:

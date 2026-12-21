@@ -83,7 +83,7 @@ def answer(question: str, db_path: str, top_k: int = TOP_K) -> dict:
     store = VectorStore(db_path=db_path, backend=BACKEND)
     try:
         hits = store.query(question, top_k=top_k)
-        chunks = [{"source": h.chunk.source, "text": h.chunk.text} for h in hits]
+        chunks = [{"source": h.chunk.locator, "text": h.chunk.text} for h in hits]
     finally:
         store.close()
     generated = generate(question, chunks)

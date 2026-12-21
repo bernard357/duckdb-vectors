@@ -69,9 +69,10 @@ from duckdb_vectors.formatting import format_context
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
+from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.skos import load_scheme
 from duckdb_vectors.statements import connect_locked
-from duckdb_vectors.store import VectorStore
+from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
 
 _SERVER_DESCRIPTION = (
     "A local, embedded knowledge base over a DuckDB index: hybrid semantic "
@@ -464,7 +465,7 @@ def build_server(
     resolved = settings or Settings()
     if recursive is None:
         manifest = resolved.manifest
-        recursive = manifest.recursive if manifest is not None else False
+        recursive = manifest.recursive if manifest is not None else True
     shared = _SharedEmbedder(embedder or _resolve(resolved))
     job = _IndexingJob(resolved, shared, chunker=chunker, exclude=exclude)
     folder = index_folder if index_folder is not None else pages
@@ -562,7 +563,7 @@ def build_server(
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
             results = store.query(query, top_k=top_k, filter=filters)
-        except FilterError as error:
+        except (FilterError, EmbeddingMismatchError, ReadOnlyDatabaseError) as error:
             raise ToolError(str(error)) from error
         finally:
             store.close()
@@ -644,6 +645,9 @@ def build_server(
           ``interrupted``), the same counters plus ``written`` and ``pruned``,
           and ``error``.
         """
+        # The live state first: a job writes its final record before it turns
+        # idle, so an idle state never comes with a record still running.
+        indexing = job.snapshot().model_dump()
         store = VectorStore(settings=resolved, embedder=shared.for_store())
         try:
             last_job = settle_index_job(store)
@@ -655,7 +659,6 @@ def build_server(
                 "(SELECT count(DISTINCT subject) FROM kb_subjects)"
             ).fetchone()
             documents, topics, subjects = row if row else (0, 0, 0)
-            indexing = job.snapshot().model_dump()
             indexing["last_job"] = last_job.model_dump() if last_job else None
             return {
                 "db_path": store.settings.db_path,
@@ -669,6 +672,8 @@ def build_server(
                 "sources": [locators.local_path(value) for value in sources],
                 "indexing": indexing,
             }
+        except ReadOnlyDatabaseError as error:
+            raise ToolError(str(error)) from error
         finally:
             store.close()
 
@@ -995,7 +1000,7 @@ def build_server(
                 max_bytes=max_bytes,
                 line_numbers=line_numbers,
             )
-        except ValueError as error:
+        except (ValueError, ReadOnlyDatabaseError) as error:
             raise ToolError(str(error)) from error
         finally:
             store.close()
@@ -1293,7 +1298,7 @@ def build_server(
                 dry_run=dry_run,
                 scheme=scheme,
             )
-        except ClusteringError as error:
+        except (ClusteringError, ReadOnlyDatabaseError) as error:
             raise ToolError(str(error)) from error
         finally:
             store.close()

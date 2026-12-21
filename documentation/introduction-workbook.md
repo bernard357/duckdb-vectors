@@ -62,7 +62,7 @@ map of meaning: texts about the same thing land close together even when they
 share no word. The embedding model draws that map. The default model is small,
 runs on your machine and works offline; larger local models, Hugging Face
 models and cloud models trade speed and file size for relevance. Index and
-search with the same model.
+search with the same model; a search with another one is refused.
 
 ### 3. Hybrid search
 

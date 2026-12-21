@@ -54,7 +54,8 @@ A deployer sets database path, embedding model and top-k through `DUCKDB_VECTORS
 
 ### Edge Cases
 
-- Opening a database that does not exist creates the file; there is no read-only mode (#48).
+- Opening a database that does not exist creates the file. There is no read-only setting (#48); a file that the process may not write is opened read-only, where searches work and a write is refused by name (#161).
+- A search or an addition with another embedding model than the one that built the database is refused; indexing with another model of the same width embeds every document again (#161).
 - Two processes on one file: the second waits, then raises `DatabaseLockedError` after `lock_timeout` (see `60-write-path-performance`).
 - Front matter values that are not JSON (a bare date) are normalized to their JSON form, never a crash (#63, `11-chunking-pipeline`).
 - Metadata keys become strings; exotic values fall back to `str()`.

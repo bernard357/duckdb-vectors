@@ -9,7 +9,7 @@ A search returns a passage that looks right and is wrong: the rollback procedure
 ## What do you need?
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.
-- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A different model embeds the question in a different space and returns noise.
+- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A search with a different model is refused.
 - Five to ten real questions that fail. Take them from a log or from your users, and write down the document that should have answered each one.
 
 ## Step 1: collect the failing questions

@@ -19,7 +19,12 @@ from duckdb_vectors.indexer import IndexReport, index_folder
 from duckdb_vectors.indexing import SkippedFile
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk, SearchResult
-from duckdb_vectors.store import DatabaseLockedError, VectorStore
+from duckdb_vectors.provenance import EmbeddingMismatchError
+from duckdb_vectors.store import (
+    DatabaseLockedError,
+    ReadOnlyDatabaseError,
+    VectorStore,
+)
 
 __all__ = [
     "Chunk",
@@ -27,9 +32,11 @@ __all__ = [
     "CompositeChunker",
     "DatabaseLockedError",
     "Embedder",
+    "EmbeddingMismatchError",
     "IndexReport",
     "MarkdownChunker",
     "PdfChunker",
+    "ReadOnlyDatabaseError",
     "SearchResult",
     "Settings",
     "SkippedFile",

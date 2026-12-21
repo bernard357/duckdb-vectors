@@ -131,8 +131,8 @@ through etag reuse.
 The tool is registered only when a folder is configured: `--index FOLDER`, or
 a manifest that names its `pages`. A search-only server keeps its read-only tools.
 With a manifest alone, the server does not index at start-up; it waits for a
-call of `index`. Sub-folders are indexed with `--recursive`, else when the
-manifest says `recursive`.
+call of `index`. Sub-folders are indexed unless `--no-recursive` is given or the
+manifest says `recursive: false`.
 
 ```shell
 $ duckdb-vectors mcp --index docs/          # index at start-up, refresh with `index`
@@ -217,7 +217,7 @@ results may be incomplete.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `db_path` | string | Path of the DuckDB file behind the index. |
-| `backend` | string | The embedding backend that produced the vectors. Queries embed with the same backend. |
+| `backend` | string | The embedding backend that produced the vectors. `search` refuses another model than the one that built the database. |
 | `dimensions` | integer | The width of the embedding vectors. |
 | `chunks` | integer | The number of chunks in the index. Zero means an empty index. |
 | `documents` | integer | The number of documents, one per distinct `locator`. |

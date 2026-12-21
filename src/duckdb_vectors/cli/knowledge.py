@@ -248,7 +248,7 @@ def index(
     recursive: bool | None = typer.Option(
         None,
         "--recursive/--no-recursive",
-        help="Recurse into sub-folders (default: the manifest, else off).",
+        help="Recurse into sub-folders (default: the manifest, else on).",
     ),
     prefix_fields: list[str] | None = PREFIX_FIELDS_OPTION,
     suffix_fields: list[str] | None = SUFFIX_FIELDS_OPTION,
@@ -289,7 +289,7 @@ def index(
     manifest = state_of(ctx).manifest()
     pages = pages_of(ctx, folder)
     if recursive is None:
-        recursive = manifest.recursive if manifest else False
+        recursive = manifest.recursive if manifest else True
     skip = excluded(ctx, settings)
     rules = manifest.indexing.rules() if manifest is not None else None
     scheme_of(ctx, settings.skos_scheme)
@@ -670,8 +670,7 @@ def mcp(
     recursive: bool | None = typer.Option(
         None,
         "--recursive/--no-recursive",
-        help="Recurse into sub-folders when indexing (default: the manifest, "
-        "else off).",
+        help="Recurse into sub-folders when indexing (default: the manifest, else on).",
     ),
     foreground: bool = typer.Option(
         False,
@@ -734,7 +733,7 @@ def mcp(
     if pages is None and manifest is not None:
         pages = str(pages_of(ctx))
     if recursive is None:
-        recursive = manifest.recursive if manifest else False
+        recursive = manifest.recursive if manifest else True
     chunker = resolve_chunker(chunking_of(ctx, None).spec()) if pages else None
     if http:
         run_http(
