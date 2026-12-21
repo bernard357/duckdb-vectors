@@ -28,7 +28,9 @@ def world():
 
 def _hit(chunk_id="a:0", text="alpha", source="a.md", title="A"):
     return SearchResult(
-        chunk=Chunk(chunk_id=chunk_id, text=text, source=source, title=title),
+        chunk=Chunk(
+            chunk_id=chunk_id, text=text, locator=f"file://{source}", title=title
+        ),
         score=0.5,
     )
 

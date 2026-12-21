@@ -197,7 +197,7 @@ def test_attributes_reach_the_filters_and_the_view(store):
     report = run(store)
     group = report.clusters[0]
     hits = store.query("alpha", filter={"cluster": group.id}, hybrid=False)
-    assert {result.chunk.source for result in hits} == {
+    assert {local_path(result.chunk.locator) for result in hits} == {
         source for source in GROUPS if stored(store, source)[0] == group.id
     }
     rows = store._con.execute(

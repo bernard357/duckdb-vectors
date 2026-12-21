@@ -16,6 +16,7 @@ import pytest
 
 from duckdb_vectors.annotation.documents import documents, pages
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,7 +48,7 @@ def test_the_documentation_holds_each_vocabulary_file(name):
 def test_no_vocabulary_file_is_indexed(folder, tmp_path):
     store = VectorStore(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
     report = index_folder(store, folder)
-    sources = {chunk.source for chunk in store.list_vectors()}
+    sources = {local_path(chunk.locator) for chunk in store.list_vectors()}
     store.close()
     assert report.files == 1
     assert not any(Path(source).name in DOT_FILES for source in sources)

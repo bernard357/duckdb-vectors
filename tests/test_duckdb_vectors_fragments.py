@@ -13,6 +13,7 @@ from duckdb_vectors.fragments import (
     slugify,
 )
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
@@ -85,8 +86,12 @@ def test_ordinals_count_chunks_not_positions():
 def test_search_fills_the_fragment_of_each_hit(store):
     store.put_vectors(
         [
-            Chunk(chunk_id="doc.md:0", text="alpha", source="doc.md", position=0),
-            Chunk(chunk_id="doc.md:5", text="beta", source="doc.md", position=5),
+            Chunk(
+                chunk_id="doc.md:0", text="alpha", locator="file://doc.md", position=0
+            ),
+            Chunk(
+                chunk_id="doc.md:5", text="beta", locator="file://doc.md", position=5
+            ),
         ]
     )
     results = store.query("alpha", top_k=2)
@@ -102,13 +107,13 @@ def test_chunks_of_locator_reads_a_document_in_fragment_order(store):
             Chunk(
                 chunk_id="manual.pdf#p3:7",
                 text="late",
-                source="manual.pdf",
+                locator="file://manual.pdf",
                 position=12,
             ),
             Chunk(
                 chunk_id="manual.pdf#p1:0",
                 text="early",
-                source="manual.pdf",
+                locator="file://manual.pdf",
                 position=0,
             ),
         ]
@@ -130,7 +135,9 @@ def test_an_indexed_folder_gives_each_document_a_distinct_slug(tmp_path):
         store.close()
     by_source: dict[str, set[str]] = {}
     for result in results:
-        by_source.setdefault(result.chunk.source, set()).add(result.fragment)
+        by_source.setdefault(local_path(result.chunk.locator), set()).add(
+            result.fragment
+        )
     # Same stem, different folders: the path keeps them apart.
     assert {f.split("#")[0] for f in by_source["a/guide.md"]} == {"a-guide"}
     assert {f.split("#")[0] for f in by_source["b/guide.md"]} == {"b-guide"}
@@ -143,7 +150,7 @@ def test_an_indexed_folder_gives_each_document_a_distinct_slug(tmp_path):
 
 
 def test_locator_slugs_is_recomputed_after_a_write(store):
-    store.put_vectors([Chunk(chunk_id="a.md:0", text="a", source="a.md")])
+    store.put_vectors([Chunk(chunk_id="a.md:0", text="a", locator="file://a.md")])
     assert store.locator_slugs() == {"file://a.md": "a"}
-    store.put_vectors([Chunk(chunk_id="b.md:0", text="b", source="b.md")])
+    store.put_vectors([Chunk(chunk_id="b.md:0", text="b", locator="file://b.md")])
     assert store.locator_slugs() == {"file://a.md": "a", "file://b.md": "b"}

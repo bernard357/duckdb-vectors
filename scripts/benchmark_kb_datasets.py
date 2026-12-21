@@ -22,6 +22,7 @@ from development.datasets import load_anthropic
 from development.paths import BENCHMARK_CACHE
 from duckdb_vectors.evaluation.support import chunk_folder, write_json
 from duckdb_vectors.evaluation.validation import Item, ValidationSet, freeze_split
+from duckdb_vectors.locator import local_path
 
 _CACHE = BENCHMARK_CACHE
 _BACKTICKS = re.compile(r"`+")
@@ -68,7 +69,7 @@ def prepare_anthropic(folder: Path, work: Path, cache: Path = _CACHE) -> dict:
     dataset = load_anthropic(cache)
     by_source: dict[str, list] = defaultdict(list)
     for chunk in dataset.chunks:
-        by_source[chunk.source].append(chunk)
+        by_source[local_path(chunk.locator)].append(chunk)
     folder.mkdir(parents=True, exist_ok=True)
     for source, chunks in by_source.items():
         meta = chunks[0].metadata
@@ -82,10 +83,13 @@ def prepare_anthropic(folder: Path, work: Path, cache: Path = _CACHE) -> dict:
         target = folder / f"{source.lstrip('/')}.md"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(page_for(source, front, parts), encoding="utf-8")
-    published = {c.chunk_id: (c.source.lstrip("/"), c.position) for c in dataset.chunks}
+    published = {
+        c.chunk_id: (local_path(c.locator).lstrip("/"), c.position)
+        for c in dataset.chunks
+    }
     windows: dict[tuple[str, int], list[str]] = defaultdict(list)
     for chunk in chunk_folder(folder):
-        source = chunk.source.removesuffix(".md")
+        source = local_path(chunk.locator).removesuffix(".md")
         match = re.search(r"part-(\d+)$", chunk.metadata.get("section_path", ""))
         if match:
             windows[(source, int(match.group(1)))].append(chunk.chunk_id)
@@ -224,9 +228,9 @@ def prepare_financebench(folder: Path, work: Path, cache: Path = _CACHE) -> dict
     for chunk in chunk_folder(folder):
         match = re.search(r"page-(\d+)$", chunk.metadata.get("section_path", ""))
         if match:
-            windows[(chunk.source.removesuffix(".md"), int(match.group(1)))].append(
-                chunk.chunk_id
-            )
+            windows[
+                (local_path(chunk.locator).removesuffix(".md"), int(match.group(1)))
+            ].append(chunk.chunk_id)
     quality = {"evidence": 0, "exact_page": 0, "shifted_page": 0, "missed": 0}
     validation = ValidationSet(corpus="financebench")
     for row in rows:
@@ -353,7 +357,7 @@ def prepare_legalbench(folder: Path, work: Path, cache: Path = _CACHE) -> dict:
     for chunk in chunk_folder(folder):
         match = re.search(r"part-(\d+)$", chunk.metadata.get("section_path", ""))
         if match:
-            key = (chunk.source.removesuffix(".md"), int(match.group(1)))
+            key = (local_path(chunk.locator).removesuffix(".md"), int(match.group(1)))
             sections[key].append(chunk.chunk_id)
     quality = {"snippets": 0, "snippets_mapped": 0}
     for number, (subset, test) in enumerate(sampled):

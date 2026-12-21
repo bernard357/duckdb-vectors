@@ -35,13 +35,13 @@ def kb(tmp_path, monkeypatch):
                 Chunk(
                     chunk_id="a.md:0",
                     text="Roll back a release with one command.",
-                    source="a.md",
+                    locator="file://a.md",
                     metadata={"document": {"title": "A"}, "topics": ["ops"]},
                 ),
                 Chunk(
                     chunk_id="b.md:0",
                     text="Tag the trunk before a release.",
-                    source="b.md",
+                    locator="file://b.md",
                     metadata={"document": {"title": "B"}, "topics": ["ops"]},
                 ),
             ]

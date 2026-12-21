@@ -18,7 +18,7 @@ def test_anthropic_pages_map_every_published_chunk_to_its_section(
         Chunk(
             chunk_id=f"doc:{i}",
             text=f"{code}# part {i}",
-            source="/src/app.py",
+            locator="file://src/app.py",
             position=i,
             title="app.py",
             metadata=meta,

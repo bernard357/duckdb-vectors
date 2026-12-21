@@ -701,7 +701,7 @@ def parent_keys(chunks: list[Chunk]) -> dict[str, str]:
     for chunk in chunks:
         info = chunk.metadata.get(CHUNKING_KEY, {})
         section = info.get("parent_section", chunk.metadata.get("section_path", ""))
-        keys[chunk.chunk_id] = f"{chunk.source}#{section}"
+        keys[chunk.chunk_id] = f"{chunk.locator}#{section}"
     return keys
 
 

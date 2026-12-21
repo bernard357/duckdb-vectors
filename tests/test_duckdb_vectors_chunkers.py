@@ -12,6 +12,7 @@ from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.indexing import MAX_REPORTED_SKIPS, WalkRules
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -84,7 +85,7 @@ def test_long_section_is_windowed():
 
 class _CustomChunker:
     def chunk(self, text: str, source: str) -> list[Chunk]:
-        return [Chunk(chunk_id=f"{source}:0", text=text, source=source)]
+        return [Chunk(chunk_id=f"{source}:0", text=text, locator=source)]
 
 
 def test_custom_chunker_is_accepted():
@@ -185,7 +186,7 @@ def test_markdown_handles_md_and_markdown_via_mime():
 
 def test_chunk_folder_recursive_covers_tree_and_skips_non_markdown():
     chunks = list(MarkdownChunker().chunk_folder(TREE, recursive=True))
-    sources = {chunk.source for chunk in chunks}
+    sources = {local_path(chunk.locator) for chunk in chunks}
     assert sources == {
         "aaa.md",
         "top.md",
@@ -193,16 +194,20 @@ def test_chunk_folder_recursive_covers_tree_and_skips_non_markdown():
         "sub/nested.md",
         "sub/deeper/leaf.md",
     }
-    assert all(not chunk.source.endswith(".txt") for chunk in chunks)
+    assert all(not local_path(chunk.locator).endswith(".txt") for chunk in chunks)
     for chunk in chunks:
-        path = TREE / chunk.source
-        assert chunk.source == path.relative_to(TREE).as_posix()
-        assert chunk.chunk_id == f"{chunk.source}:{chunk.position}"
+        path = TREE / local_path(chunk.locator)
+        assert local_path(chunk.locator) == path.relative_to(TREE).as_posix()
+        assert chunk.chunk_id == f"{local_path(chunk.locator)}:{chunk.position}"
 
 
 def test_chunk_folder_non_recursive_yields_only_top_level():
     chunks = list(MarkdownChunker().chunk_folder(TREE, recursive=False))
-    assert {chunk.source for chunk in chunks} == {"aaa.md", "top.md", "zebra.md"}
+    assert {local_path(chunk.locator) for chunk in chunks} == {
+        "aaa.md",
+        "top.md",
+        "zebra.md",
+    }
 
 
 def test_chunk_file_yields_chunks_for_one_markdown_file():
@@ -317,7 +322,7 @@ def test_markdown_chunker_pools_one_connection_per_run(tmp_path, monkeypatch):
     assert chunker._connection is opened[0]
     chunker.end_indexing()
     assert chunker._connection is None
-    assert {chunk.source for chunk in chunks} == {"a.md", "b.md", "c.md"}
+    assert {local_path(chunk.locator) for chunk in chunks} == {"a.md", "b.md", "c.md"}
 
     # A direct text-level call after a run reconnects lazily and still works.
     assert chunker.chunk(SAMPLE, source="direct.md")
@@ -594,7 +599,7 @@ def test_a_sidematter_without_a_document_is_reported_and_never_indexed(
     (tmp_path / "gone.md.sidematter.yaml").write_text("owner: x\n")
     chunker = resolve_chunker("composite")
     chunks = list(chunker.chunk_folder(tmp_path))
-    assert {c.source for c in chunks} == {"a.md"}
+    assert {local_path(c.locator) for c in chunks} == {"a.md"}
     assert "gone.md.sidematter.yaml: sidematter has no document" in caplog.text
     assert not chunker.handles(tmp_path / "gone.md.sidematter.yaml")
 
@@ -787,7 +792,7 @@ class _BrokenChunker(FilesystemChunker):
     def chunk_file(self, path):
         if path.name == "bad.txt":
             raise ValueError("corrupt file")
-        yield Chunk(chunk_id=f"{path.name}:0", text="ok", source=path.name)
+        yield Chunk(chunk_id=f"{path.name}:0", text="ok", locator=path.name)
 
 
 def test_one_unreadable_file_does_not_abort_the_walk(tmp_path):
@@ -795,7 +800,7 @@ def test_one_unreadable_file_does_not_abort_the_walk(tmp_path):
     (tmp_path / "good.txt").write_text("ok")
     chunker = _BrokenChunker()
     chunks = list(chunker.chunk_folder(tmp_path))
-    assert [chunk.source for chunk in chunks] == ["good.txt"]
+    assert [local_path(chunk.locator) for chunk in chunks] == ["good.txt"]
     assert chunker.skipped == {"unreadable": 1}
 
 
@@ -912,7 +917,7 @@ def test_worker_error_is_counted_unreadable(tmp_path):
     chunker = RecordingChunker(fail="page-1.txt")
     chunks = list(chunker.chunk_folder(tmp_path, workers=4))
     assert chunker.skipped["unreadable"] == 1
-    sources = {chunk.source for chunk in chunks}
+    sources = {local_path(chunk.locator) for chunk in chunks}
     assert "page-1.txt" not in sources
     assert len(sources) == 3
 

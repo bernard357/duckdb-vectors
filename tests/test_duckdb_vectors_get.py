@@ -49,25 +49,25 @@ def db(tmp_path, pages):
             Chunk(
                 chunk_id="guide/intro.md:0",
                 text="# Intro\nalpha line",
-                source="guide/intro.md",
+                locator="file://guide/intro.md",
                 position=0,
             ),
             Chunk(
                 chunk_id="guide/intro.md:1",
                 text="beta line\ngamma line",
-                source="guide/intro.md",
+                locator="file://guide/intro.md",
                 position=1,
             ),
             Chunk(
                 chunk_id="guide/intro.md:2",
                 text="delta line",
-                source="guide/intro.md",
+                locator="file://guide/intro.md",
                 position=2,
             ),
             Chunk(
                 chunk_id="faq/billing.md:0",
                 text="# Billing\nInvoices are monthly.",
-                source="faq/billing.md",
+                locator="file://faq/billing.md",
                 position=0,
             ),
         ]
@@ -91,7 +91,7 @@ def store(db, pages):
 
 def test_a_source_path_returns_the_document(store):
     document = store.get_document("guide/intro.md")
-    assert document.source == "guide/intro.md"
+    assert document.locator == "file://guide/intro.md"
     assert document.slug == "guide-intro"
     assert document.fragment == "guide-intro#1"
     assert document.reassembled is False
@@ -103,7 +103,7 @@ def test_a_source_path_returns_the_document(store):
 
 def test_a_slug_returns_the_document(store):
     document = store.get_document("guide-intro")
-    assert document.source == "guide/intro.md"
+    assert document.locator == "file://guide/intro.md"
 
 
 def test_a_fragment_starts_at_its_chunk(store):
@@ -125,13 +125,13 @@ def test_a_pdf_chunk_id_resolves(store):
             Chunk(
                 chunk_id="manual.pdf#p2:4",
                 text="page two",
-                source="manual.pdf",
+                locator="file://manual.pdf",
                 position=0,
             )
         ]
     )
     document = store.get_document("manual.pdf#p2:4")
-    assert document.source == "manual.pdf"
+    assert document.locator == "file://manual.pdf"
     assert "page two" in document.text
 
 
@@ -141,7 +141,7 @@ def test_an_ambiguous_reference_lists_the_candidates(store):
             Chunk(
                 chunk_id="guide-intro#2:0",
                 text="x",
-                source="guide-intro#2",
+                locator="file://guide-intro#2",
                 position=0,
             )
         ]
@@ -233,7 +233,7 @@ def test_invalid_arguments_are_refused(store, kwargs):
 
 def test_an_empty_document(store):
     store.put_vectors(
-        [Chunk(chunk_id="empty.md:0", text="", source="empty.md", position=0)]
+        [Chunk(chunk_id="empty.md:0", text="", locator="file://empty.md", position=0)]
     )
     document = store.get_document("empty.md")
     assert document.text == ""

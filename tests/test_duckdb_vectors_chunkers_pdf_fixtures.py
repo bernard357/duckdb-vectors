@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from duckdb_vectors.locator import local_path
+
 pytest.importorskip("pypdf")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -99,7 +101,7 @@ def test_pdf_chunks_carry_page_metadata(pdf: Path):
     for chunk in chunks:
         page = chunk.metadata["page"]
         local = chunk.metadata["local_pos"]
-        assert chunk.chunk_id == f"{chunk.source}#p{page}:{local}"
+        assert chunk.chunk_id == f"{local_path(chunk.locator)}#p{page}:{local}"
 
 
 _KIM = FIXTURE_DIR / "20121128-(kim)-Top11ThingsToKnowAboutDevOps.pdf"

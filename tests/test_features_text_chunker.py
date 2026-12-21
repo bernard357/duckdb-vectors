@@ -10,6 +10,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 
 FEATURES = Path(__file__).resolve().parent.parent / "features"
@@ -56,7 +57,9 @@ def mixed_indexed(world, tmp_path):
     store = VectorStore(db_path=str(tmp_path / "mixed.duckdb"), backend="hashing")
     try:
         index_folder(store, world["docs"])
-        world["sources"] = sorted({chunk.source for chunk in store.list_vectors()})
+        world["sources"] = sorted(
+            {local_path(chunk.locator) for chunk in store.list_vectors()}
+        )
     finally:
         store.close()
 

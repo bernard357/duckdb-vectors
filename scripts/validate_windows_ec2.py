@@ -862,8 +862,8 @@ foreach ($name in @($models.Keys)) {
   if ($searchExit -eq 0) {
     # Windows PowerShell passes a JSON array on as one object: unroll it.
     $hits = @($raw | ConvertFrom-Json | ForEach-Object { $_ })
-    if ($hits.Count -gt 0) { $top = $hits[0].chunk.source }
-    $sources = @($hits | ForEach-Object { $_.chunk.source })
+    if ($hits.Count -gt 0) { $top = $hits[0].chunk.locator }
+    $sources = @($hits | ForEach-Object { $_.chunk.locator })
   } else {
     $tail = (@($raw -split "`n") + @(Get-Content "__WORK__\\out\\$name.search.log") |
       Select-Object -Last 20) -join "`n"

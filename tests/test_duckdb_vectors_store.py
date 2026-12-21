@@ -12,6 +12,7 @@ import pytest
 
 from duckdb_vectors import store as store_module
 from duckdb_vectors.config import DEFAULT_BACKEND, Settings
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import (
     DatabaseLockedError,
@@ -147,12 +148,20 @@ def test_vector_search_orders_by_similarity(db_path):
     store = _store(db_path)
     store.put_vectors(
         [
-            Chunk(chunk_id="fox", text="the quick brown fox jumps", source="notes.md"),
-            Chunk(chunk_id="dog", text="a lazy dog sleeps all day", source="notes.md"),
+            Chunk(
+                chunk_id="fox",
+                text="the quick brown fox jumps",
+                locator="file://notes.md",
+            ),
+            Chunk(
+                chunk_id="dog",
+                text="a lazy dog sleeps all day",
+                locator="file://notes.md",
+            ),
             Chunk(
                 chunk_id="db",
                 text="duckdb analytical database engine",
-                source="notes.md",
+                locator="file://notes.md",
             ),
         ]
     )
@@ -185,7 +194,7 @@ def test_a_chunk_without_a_locator_is_rejected(db_path):
 def test_add_texts_reads_the_source_from_the_metadata(db_path):
     store = _store(db_path)
     store.add_texts(ids=["a"], texts=["alpha"], metadatas=[{"source": "doc.md"}])
-    assert store.get_vectors(["a"])[0].source == "doc.md"
+    assert local_path(store.get_vectors(["a"])[0].locator) == "doc.md"
     store.close()
 
 
@@ -197,8 +206,8 @@ def test_a_legacy_row_without_a_locator_still_reads(db_path):
         f"VALUES (?, ?, ?, ?::FLOAT[{store.dimensions}])",
         ["legacy", "legacy text", datetime.datetime.now(datetime.UTC), vector],
     )
-    assert store.get_vectors(["legacy"])[0].source == ""
-    assert store.source_slugs() == {"": "chunk"}
+    assert store.get_vectors(["legacy"])[0].locator == ""
+    assert store.locator_slugs() == {"": "chunk"}
     store.close()
 
 
@@ -209,17 +218,17 @@ def test_hybrid_fusion_beats_single_signal(db_path):
             Chunk(
                 chunk_id="both",
                 text="postgresql database replication tuning guide",
-                source="notes.md",
+                locator="file://notes.md",
             ),
             Chunk(
                 chunk_id="lexical",
                 text="database database database trivia list",
-                source="notes.md",
+                locator="file://notes.md",
             ),
             Chunk(
                 chunk_id="other",
                 text="unrelated cooking recipe for pancakes",
-                source="notes.md",
+                locator="file://notes.md",
             ),
         ]
     )
@@ -678,10 +687,10 @@ def test_failed_batch_leaves_no_partial_rows(db_path):
     store.add_texts(ids=["keep"], texts=["kept"], source="doc.md")
     good = store.embedder.embed(["x"])[0]
     rows = [
-        (Chunk(chunk_id="new1", text="one", source="doc.md"), "e1", good),
-        (Chunk(chunk_id="keep", text="replaced", source="doc.md"), "e2", good),
+        (Chunk(chunk_id="new1", text="one", locator="file://doc.md"), "e1", good),
+        (Chunk(chunk_id="keep", text="replaced", locator="file://doc.md"), "e2", good),
         (
-            Chunk(chunk_id="bad", text="bad", source="doc.md"),
+            Chunk(chunk_id="bad", text="bad", locator="file://doc.md"),
             "e3",
             good[:-1],
         ),  # wrong width
@@ -699,15 +708,15 @@ def test_metadata_titles_and_positions_round_trip(db_path):
     chunk = Chunk(
         chunk_id="doc.md:2",
         text="body text",
-        source="doc.md",
+        locator="file://doc.md",
         position=2,
         title="Heading",
         metadata={"kind": "policy", "tags": ["a", "b"]},
     )
     store.put_vectors([chunk])
     stored = store.get_vectors(["doc.md:2"])[0]
-    assert (stored.source, stored.position, stored.title, stored.metadata) == (
-        "doc.md",
+    assert (stored.locator, stored.position, stored.title, stored.metadata) == (
+        "file://doc.md",
         2,
         "Heading",
         {"kind": "policy", "tags": ["a", "b"]},
@@ -722,7 +731,8 @@ def test_bulk_stamp_matches_previous_per_row_statement(db_path):
     stamp = datetime.datetime.now(datetime.UTC)
     vector = store.embedder.embed(["x"])[0]
     store._write_rows(
-        [(Chunk(chunk_id="bulk", text="x", source="doc.md"), "e", vector)], stamp
+        [(Chunk(chunk_id="bulk", text="x", locator="file://doc.md"), "e", vector)],
+        stamp,
     )
     store._con.execute(
         "INSERT INTO chunks (chunk_id, text, stamped_at, embedding) "

@@ -22,6 +22,7 @@ from duckdb_vectors.evaluation.reference import (
     load_reference_set,
 )
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
@@ -209,7 +210,7 @@ def index(world: dict, folder: str) -> None:
     store = VectorStore(db_path=str(world["tmp"] / "kb.duckdb"), backend="hashing")
     try:
         index_folder(store, Path(_expand(world, folder)), recursive=True)
-        world["sources"] = [chunk.source for chunk in store.list_vectors()]
+        world["sources"] = [local_path(chunk.locator) for chunk in store.list_vectors()]
     finally:
         store.close()
 
@@ -328,7 +329,7 @@ def a_chunk(world: dict, relation: str) -> None:
     metadata = {"tags": QUOTE} if "projected" in relation else {}
     world["chunk"] = Chunk(
         chunk_id="refund-policy.md:0",
-        source="refund-policy.md",
+        locator="file://refund-policy.md",
         text=texts[relation],
         metadata=metadata,
     )

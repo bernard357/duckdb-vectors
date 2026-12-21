@@ -6,6 +6,7 @@ from development.kb_testing import HASHING
 from development.kb_testing import small_validation_set as _validation
 from duckdb_vectors.evaluation import support as curation
 from duckdb_vectors.evaluation import validation as kb_validation
+from duckdb_vectors.locator import local_path
 
 
 def test_validation_local_drops_copies_and_records_origin(kb, tmp_path):
@@ -26,7 +27,7 @@ def test_validation_contextual_pairs_come_from_different_pages(kb, tmp_path):
     assert validation.items
     for item in validation.items:
         assert item.stratum == "contextual"
-        assert by_id[item.confuser].source != item.source
+        assert local_path(by_id[item.confuser].locator) != item.source
 
 
 def test_validation_split_is_by_page_and_frozen(kb, tmp_path):
@@ -130,11 +131,13 @@ def test_a_footnote_item_is_valid_when_its_call_and_note_answer_it_together(tmp_
     from duckdb_vectors.models import Chunk
 
     call = Chunk(
-        chunk_id="p.md:0", text="claimword here[^n]", source="p.md", position=0
+        chunk_id="p.md:0", text="claimword here[^n]", locator="file://p.md", position=0
     )
-    note = Chunk(chunk_id="p.md:1", text="[^n]: noteword", source="p.md", position=1)
+    note = Chunk(
+        chunk_id="p.md:1", text="[^n]: noteword", locator="file://p.md", position=1
+    )
     both = Chunk(
-        chunk_id="p.md:2", text="claimword noteword", source="p.md", position=2
+        chunk_id="p.md:2", text="claimword noteword", locator="file://p.md", position=2
     )
     item = v.Item(
         id="footnote-1",
@@ -158,9 +161,11 @@ def test_a_footnote_item_is_judged_with_its_whole_note(tmp_path):
     from duckdb_vectors.models import Chunk
 
     call = Chunk(
-        chunk_id="p.md:0", text="claimword here[^n]", source="p.md", position=0
+        chunk_id="p.md:0", text="claimword here[^n]", locator="file://p.md", position=0
     )
-    cut = Chunk(chunk_id="p.md:1", text="[^n]: the start", source="p.md", position=1)
+    cut = Chunk(
+        chunk_id="p.md:1", text="[^n]: the start", locator="file://p.md", position=1
+    )
     item = v.Item(
         id="footnote-1",
         text="question",

@@ -6,7 +6,9 @@ from duckdb_vectors.models import Chunk, SearchResult
 
 def _result(chunk_id: str, text: str, source: str = "a.md", title: str = "A"):
     return SearchResult(
-        chunk=Chunk(chunk_id=chunk_id, text=text, source=source, title=title),
+        chunk=Chunk(
+            chunk_id=chunk_id, text=text, locator=f"file://{source}", title=title
+        ),
         score=0.5,
     )
 

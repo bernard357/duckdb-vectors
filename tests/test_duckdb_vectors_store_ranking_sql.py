@@ -20,19 +20,19 @@ def _seed(store):
                 chunk_id="keep-new",
                 text="database replication tuning for policies",
                 metadata={"kind": "policy", "age_days": "1"},
-                source="notes.md",
+                locator="file://notes.md",
             ),
             Chunk(
                 chunk_id="keep-old",
                 text="database replication tuning for policies archived",
                 metadata={"kind": "policy", "age_days": "3650"},
-                source="notes.md",
+                locator="file://notes.md",
             ),
             Chunk(
                 chunk_id="skip",
                 text="database replication tuning note",
                 metadata={"kind": "scratch", "age_days": "1"},
-                source="notes.md",
+                locator="file://notes.md",
             ),
         ]
     )

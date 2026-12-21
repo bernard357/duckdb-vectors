@@ -16,6 +16,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.locator import local_path
 
 
 def _add_text_page(writer: PdfWriter, words: str) -> None:
@@ -91,7 +92,7 @@ def test_born_digital_pages_in_order_with_page_scoped_ids(tmp_path):
 
     assert [c.metadata["page"] for c in chunks] == [1, 2]
     source = pdf.name
-    assert [c.source for c in chunks] == [source, source]
+    assert [local_path(c.locator) for c in chunks] == [source, source]
     assert [c.chunk_id for c in chunks] == [
         f"{source}#p1:0",
         f"{source}#p2:0",

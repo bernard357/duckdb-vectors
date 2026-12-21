@@ -57,7 +57,7 @@ def contextualize(
     cache.mkdir(parents=True, exist_ok=True)
     by_source: dict[str, list] = {}
     for chunk in dataset.chunks:
-        by_source.setdefault(chunk.source, []).append(chunk)
+        by_source.setdefault(chunk.locator, []).append(chunk)
 
     def one_document(source: str) -> dict[str, str]:
         document = dataset.documents[source]

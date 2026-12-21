@@ -22,7 +22,9 @@ def _result(
     score: float = 0.5,
 ) -> SearchResult:
     return SearchResult(
-        chunk=Chunk(chunk_id="doc:0", text=text, source=source, title=title),
+        chunk=Chunk(
+            chunk_id="doc:0", text=text, locator=f"file://{source}", title=title
+        ),
         score=score,
         fragment=fragment,
     )

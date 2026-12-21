@@ -187,13 +187,13 @@ def evaluate(
     """Per-query pass@1, pass@3, pass@10 and reciprocal rank."""
     by_source: dict[str, list[Chunk]] = {}
     for chunk in chunks:
-        by_source.setdefault(chunk.source, []).append(chunk)
+        by_source.setdefault(chunk.locator, []).append(chunk)
     golden: list[set[str]] = []
     for query in queries:
         golden.append(
             {
                 chunk.chunk_id
-                for chunk in by_source.get(query.source, [])
+                for chunk in by_source.get(query.locator, [])
                 if any(line in chunk.text for line in query.lines)
             }
         )

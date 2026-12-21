@@ -301,7 +301,7 @@ def test_key_terms_falls_back_to_long_words():
 
 def _result(text: str, source: str = "page.md") -> SearchResult:
     return SearchResult(
-        chunk=Chunk(chunk_id=source, text=text, source=source), score=1.0
+        chunk=Chunk(chunk_id=source, text=text, locator=source), score=1.0
     )
 
 

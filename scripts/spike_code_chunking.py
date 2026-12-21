@@ -41,6 +41,7 @@ from duckdb_vectors.evaluation.metrics import (
     sign_flip_p,
 )
 from duckdb_vectors.evaluation.support import build_index, chunk_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 
 MAX_WORDS = 300
@@ -339,7 +340,9 @@ def evaluate(
     try:
         for question, language, source, needle in queries:
             golden = [
-                c.chunk_id for c in chunks if c.source == source and needle in c.text
+                c.chunk_id
+                for c in chunks
+                if local_path(c.locator) == source and needle in c.text
             ]
             hits = store.query(question, top_k=max(KS), hybrid=True)
             retrieved = [hit.chunk.chunk_id for hit in hits]
@@ -419,7 +422,7 @@ def main() -> None:
     # folder, grouped by source, as `duckdb-vectors index` cuts it (#141).
     default_by_source: dict[str, list[Chunk]] = {}
     for chunk in chunk_folder(folder):
-        default_by_source.setdefault(chunk.source, []).append(chunk)
+        default_by_source.setdefault(chunk.locator, []).append(chunk)
 
     for language in sorted(corpus):
         path = corpus[language]

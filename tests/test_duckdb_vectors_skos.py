@@ -163,7 +163,7 @@ def test_graph_rows_and_exports(scheme):
         Chunk(
             chunk_id="a.md:0",
             text="x",
-            source="a.md",
+            locator="file://a.md",
             metadata={"skos": {"subject": ["kb:extension"]}},
         )
     ]

@@ -18,7 +18,7 @@ QUOTE = "The refund window is 30 days from the invoice date."
 
 
 def _chunk(page: str, index: int, text: str) -> Chunk:
-    return Chunk(chunk_id=f"{page}:{index}", source=page, text=text)
+    return Chunk(chunk_id=f"{page}:{index}", locator=page, text=text)
 
 
 def _reference(*evidence: dict, **changes) -> ReferenceSet:

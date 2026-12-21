@@ -29,6 +29,7 @@ from duckdb_vectors.evaluation.reference import (
     load_reference_set,
 )
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 from duckdb_vectors.tagging import parse_tag_field, project_placed, projected_text
 
@@ -236,7 +237,9 @@ def holds_topics(world: dict, name: str, count: str) -> None:
 def index(world: dict, folder: str) -> None:
     store = VectorStore(db_path=str(world["tmp"] / "kb.duckdb"), backend="hashing")
     index_folder(store, world["kb"] / folder)
-    world["sources"] = {Path(chunk.source).name for chunk in store.list_vectors()}
+    world["sources"] = {
+        Path(local_path(chunk.locator)).name for chunk in store.list_vectors()
+    }
     store.close()
 
 

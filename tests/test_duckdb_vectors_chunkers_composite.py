@@ -16,6 +16,7 @@ from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.locator import local_path
 
 SAMPLE_MD = """# Title
 
@@ -89,7 +90,7 @@ def test_mixed_folder_yields_both_types_in_one_pass(tmp_path):
     chunks = list(composite.chunk_folder(tmp_path, recursive=True))
     composite.end_indexing()
 
-    sources = {chunk.source for chunk in chunks}
+    sources = {local_path(chunk.locator) for chunk in chunks}
     assert "a.md" in sources
     assert "b.pdf" in sources
 
@@ -103,19 +104,19 @@ def test_ids_are_byte_identical_to_each_own_chunker(tmp_path):
     composite.begin_indexing()
     composite_ids: dict[str, list[str]] = {}
     for chunk in composite.chunk_folder(tmp_path, recursive=True):
-        composite_ids.setdefault(chunk.source, []).append(chunk.chunk_id)
+        composite_ids.setdefault(local_path(chunk.locator), []).append(chunk.chunk_id)
     composite.end_indexing()
 
     markdown = MarkdownChunker()
     md_ids: dict[str, list[str]] = {}
     for chunk in markdown.chunk_folder(tmp_path, recursive=True):
-        md_ids.setdefault(chunk.source, []).append(chunk.chunk_id)
+        md_ids.setdefault(local_path(chunk.locator), []).append(chunk.chunk_id)
 
     pdf = PdfChunker()
     pdf._engine = _StubEngine()
     pdf_ids: dict[str, list[str]] = {}
     for chunk in pdf.chunk_folder(tmp_path, recursive=True):
-        pdf_ids.setdefault(chunk.source, []).append(chunk.chunk_id)
+        pdf_ids.setdefault(local_path(chunk.locator), []).append(chunk.chunk_id)
 
     expected = {**md_ids, **pdf_ids}
     assert composite_ids == expected

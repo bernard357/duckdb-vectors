@@ -15,6 +15,7 @@ from duckdb_vectors.chunkers.mail import (
     _html_to_text,
 )
 from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.locator import local_path
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "mail"
 
@@ -261,7 +262,7 @@ def test_walk_sets_the_source_and_document_path(tmp_path):
     (tmp_path / "plain.eml").write_bytes((FIXTURES / "plain.eml").read_bytes())
     chunker = MailChunker()
     chunks = list(chunker.chunk_folder(tmp_path))
-    assert {chunk.source for chunk in chunks} == {"plain.eml"}
+    assert {local_path(chunk.locator) for chunk in chunks} == {"plain.eml"}
     assert chunks[0].metadata["document"]["path"] == "plain"
     assert all(chunk.chunk_id.startswith("plain.eml#") for chunk in chunks)
 

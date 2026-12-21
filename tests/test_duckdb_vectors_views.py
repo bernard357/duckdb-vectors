@@ -12,7 +12,7 @@ CHUNKS = [
     Chunk(
         chunk_id="guide.md:0",
         text="Roll back a release with one command.",
-        source="guide.md",
+        locator="file://guide.md",
         position=0,
         title="Rollback",
         metadata={
@@ -26,7 +26,7 @@ CHUNKS = [
     Chunk(
         chunk_id="guide.md:1",
         text="Tag the trunk.",
-        source="guide.md",
+        locator="file://guide.md",
         position=1,
         title="Tagging",
         metadata={
@@ -37,7 +37,7 @@ CHUNKS = [
     Chunk(
         chunk_id="faq.md:0",
         text="",
-        source="faq.md",
+        locator="file://faq.md",
         position=0,
         metadata={"document": {"title": "", "path": "faq.md"}},
     ),

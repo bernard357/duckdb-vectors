@@ -23,6 +23,7 @@ from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 from duckdb_vectors.cli import app
 from duckdb_vectors.evaluation.support import chunk_folder
 from duckdb_vectors.generation import AnswerCache, Model
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.tagging import parse_tag_fields, project_many
 
 
@@ -287,7 +288,9 @@ def test_annotate_writes_one_context_per_pdf_page_in_the_sidematter(kb_pdf, tmp_
 
 def test_annotate_pdf_contexts_are_indexed_as_page_tags(kb_pdf, tmp_path):
     _run(kb_pdf, tmp_path, "one")
-    chunks = [chunk for chunk in chunk_folder(kb_pdf) if chunk.source == PDF]
+    chunks = [
+        chunk for chunk in chunk_folder(kb_pdf) if local_path(chunk.locator) == PDF
+    ]
     tags = project_many(
         [c.metadata for c in chunks], parse_tag_fields(["context: $.context"])
     )

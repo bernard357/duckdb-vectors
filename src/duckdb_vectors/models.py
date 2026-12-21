@@ -4,22 +4,7 @@ import datetime
 import json
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
-
-from duckdb_vectors import locator as locators
-
-
-def _as_locator(value: str) -> str:
-    """A legacy source as a locator: a bare path becomes ``file://``."""
-    return locators.as_locator(value)
-
-
-def _path_of(value: str) -> str:
-    """The path of a locator, or the value itself when it is a legacy path."""
-    try:
-        return locators.parse(value).path
-    except locators.LocatorError:
-        return value
+from pydantic import BaseModel, Field, field_validator
 
 
 def _jsonable(value: Any) -> Any:
@@ -53,21 +38,6 @@ class Chunk(BaseModel):
     title: str = ""
     metadata: dict = Field(default_factory=dict)
     etag: str = ""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _accept_source(cls, data: Any) -> Any:
-        """Accept the old ``source`` keyword during the rename (transitional)."""
-        if isinstance(data, dict) and "source" in data:
-            data = {**data}
-            value = data.pop("source")
-            data.setdefault("locator", _as_locator(value))
-        return data
-
-    @property
-    def source(self) -> str:
-        """Deprecated: the path of the locator, as the old field returned it."""
-        return _path_of(self.locator)
 
     @field_validator("metadata", mode="after")
     @classmethod
@@ -106,11 +76,6 @@ class DocumentText(BaseModel):
     truncation_reason: str = ""
     reassembled: bool = False
     stale: bool | None = None
-
-    @property
-    def source(self) -> str:
-        """Deprecated: the path of the locator, as the old field returned it."""
-        return _path_of(self.locator)
 
 
 class SearchResult(BaseModel):

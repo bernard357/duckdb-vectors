@@ -18,6 +18,7 @@ from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 from tests.test_duckdb_vectors_chunkers_pdf import _write_born_digital
 
@@ -27,7 +28,7 @@ TREE = Path(__file__).parent.parent / "fixtures" / "free-tags"
 def _by_source(chunks):
     out: dict[str, list] = {}
     for chunk in chunks:
-        out.setdefault(chunk.source, []).append(chunk)
+        out.setdefault(local_path(chunk.locator), []).append(chunk)
     return out
 
 

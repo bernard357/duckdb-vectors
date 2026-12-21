@@ -31,7 +31,7 @@ def _chunk(chunk_id: str, text: str, **metadata) -> Chunk:
     return Chunk(
         chunk_id=chunk_id,
         text=text,
-        source=source,
+        locator=f"file://{source}",
         metadata={"document": {"title": source, "path": source}, **metadata},
     )
 

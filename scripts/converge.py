@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from duckdb_vectors.locator import local_path
 from scripts.docs_surfaces_check import cli_commands, page_problems
 
 if TYPE_CHECKING:
@@ -372,7 +373,9 @@ def vocabulary_findings(
             else "the documentation index returned no page"
         )
         if results:
-            evidence += f"; closest: documentation/{results[0].chunk.source}"
+            evidence += (
+                f"; closest: documentation/{local_path(results[0].chunk.locator)}"
+            )
         findings.append(
             Finding(
                 id=f"VOC-{fr}",
@@ -390,13 +393,15 @@ def vocabulary_findings(
 def page_texts(results: list[SearchResult], documentation: Path | None) -> list[str]:
     """Return each page a result names, falling back to the chunk text."""
     texts: list[str] = []
-    for source in unique([result.chunk.source for result in results]):
+    for source in unique([local_path(result.chunk.locator) for result in results]):
         path = documentation / source if documentation is not None else None
         if path is not None and path.is_file():
             texts.append(path.read_text(encoding="utf-8"))
         else:
             texts.extend(
-                result.chunk.text for result in results if result.chunk.source == source
+                result.chunk.text
+                for result in results
+                if local_path(result.chunk.locator) == source
             )
     return texts
 
@@ -653,7 +658,7 @@ def contradiction_findings(
     pages: dict[str, str] = {}
     for results in candidates.values():
         for result in results:
-            source = result.chunk.source
+            source = local_path(result.chunk.locator)
             pages[source] = pages.get(source, "") + "\n" + result.chunk.text
     commands = set(cli_commands())
     options = cli_options()

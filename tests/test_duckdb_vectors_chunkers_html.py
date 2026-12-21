@@ -6,6 +6,7 @@ import pytest
 
 from duckdb_vectors.chunkers.html import HtmlChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.locator import local_path
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "html"
 
@@ -172,5 +173,7 @@ def test_the_folder_walk_assigns_sources_and_ids(chunker):
     finally:
         chunker.end_indexing()
     assert chunks
-    assert all(chunk.source for chunk in chunks)
-    assert all(chunk.chunk_id.startswith(chunk.source + ":") for chunk in chunks)
+    assert all(local_path(chunk.locator) for chunk in chunks)
+    assert all(
+        chunk.chunk_id.startswith(local_path(chunk.locator) + ":") for chunk in chunks
+    )

@@ -22,6 +22,7 @@ from duckdb_vectors.indexer import (
     write_index_job,
 )
 from duckdb_vectors.indexing import RepositoryWalk, WalkRules
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -447,7 +448,7 @@ def test_dated_page_is_found_by_its_date_text(tmp_path):
     index_folder(store, docs)
     hits = store.query("decommissioning run", top_k=5, filter={"started": "2026-05-30"})
     assert hits
-    assert all(hit.chunk.source.endswith("run.md") for hit in hits)
+    assert all(local_path(hit.chunk.locator).endswith("run.md") for hit in hits)
     store.close()
 
 
@@ -709,7 +710,10 @@ def test_batched_indexing_prunes_and_reuses_like_one_batch(tmp_path):
         assert second.embedded == 0
         assert second.written == 0
         assert second.pruned == first.chunks - second.chunks > 0
-        assert {chunk.source for chunk in store.list_vectors()} == {"a.md", "b.md"}
+        assert {local_path(chunk.locator) for chunk in store.list_vectors()} == {
+            "a.md",
+            "b.md",
+        }
     finally:
         store.close()
 
@@ -855,7 +859,7 @@ def test_a_rerun_after_cancellation_completes(tmp_path):
         index_folder(store, docs, progress=lambda progress: False, batch_size=1)
         report = index_folder(store, docs, batch_size=1)
         job = read_index_job(store)
-        sources = {chunk.source for chunk in store.list_vectors()}
+        sources = {local_path(chunk.locator) for chunk in store.list_vectors()}
     finally:
         store.close()
     assert job.status == "succeeded"

@@ -28,19 +28,19 @@ def world(tmp_path):
             Chunk(
                 chunk_id="intro.md:0",
                 text="# Intro\nalpha line",
-                source="intro.md",
+                locator="file://intro.md",
                 position=0,
             ),
             Chunk(
                 chunk_id="intro.md:1",
                 text="beta line\ngamma line",
-                source="intro.md",
+                locator="file://intro.md",
                 position=1,
             ),
             Chunk(
                 chunk_id="intro.md:2",
                 text="delta line",
-                source="intro.md",
+                locator="file://intro.md",
                 position=2,
             ),
         ]

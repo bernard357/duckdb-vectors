@@ -18,6 +18,7 @@ from duckdb_vectors.chunkers.sidematter import read_sidematter
 from duckdb_vectors.cli import app
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.manifest import load_manifest
 from duckdb_vectors.skos import SkosError, load_scheme
 from duckdb_vectors.store import VectorStore
@@ -322,7 +323,7 @@ def _chunk(world: dict, path: str):
 
 @then('no chunk comes from ".skos.ttl" or ".skos.yaml"')
 def no_scheme_chunks(world: dict) -> None:
-    sources = {chunk.source for chunk in _chunks(world)}
+    sources = {local_path(chunk.locator) for chunk in _chunks(world)}
     assert sources and not sources & {".skos.ttl", ".skos.yaml"}
 
 
