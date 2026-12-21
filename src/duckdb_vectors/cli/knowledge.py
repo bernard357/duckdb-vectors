@@ -69,6 +69,30 @@ def _database_status(settings: Settings, with_documents: bool) -> dict:
         if with_documents:
             block["documents"] = locators
         block["_documents"] = locators
+        from duckdb_vectors.clustering import group_rows, state_of
+        from duckdb_vectors.locator import local_path
+
+        record = state_of(store)
+        assigned = set(record.assignments.values())
+        block["clusters"] = {
+            "state": record.state,
+            "parameters": (
+                record.parameters.model_dump() if record.parameters else None
+            ),
+            "invalidated_at": record.invalidated_at,
+            "groups": [
+                {
+                    **group,
+                    "medoid": (
+                        local_path(record.medoids[group["id"]])
+                        if group["id"] in record.medoids
+                        else None
+                    ),
+                    "pinned": group["id"] not in assigned,
+                }
+                for group in group_rows(store._con)
+            ],
+        }
     finally:
         store.close()
     return block

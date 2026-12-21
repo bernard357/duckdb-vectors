@@ -75,6 +75,14 @@
       "description": "List the SKOS subjects of the corpus with counts, hierarchy and validation."
     },
     {
+      "name": "clusters",
+      "description": "List the document groups, their state, the latest parameters and the members of one group."
+    },
+    {
+      "name": "cluster",
+      "description": "Regroup the documents by embedding similarity after an index."
+    },
+    {
       "name": "index",
       "description": "Re-index the documents folder after files were added or changed."
     }

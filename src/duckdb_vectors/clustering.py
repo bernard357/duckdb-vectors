@@ -23,7 +23,7 @@ import re
 from collections import Counter, defaultdict
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from duckdb_vectors.attribute_stats import rebuild
 from duckdb_vectors.store import VectorStore
@@ -35,6 +35,10 @@ DEFAULT_THRESHOLD = 0.25
 DEFAULT_MIN_SIZE = 3
 MAX_TERMS = 3
 STATE_KEY = "clusters"
+RECORD_VERSION = 1
+STATE_CURRENT = "current"
+STATE_INVALIDATED = "invalidated"
+STATE_UNKNOWN = "unknown"
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 # Document centroids and the pairs closer than the threshold, in one statement.
@@ -93,6 +97,35 @@ class ClusterReport(_Strict):
     written: bool = False
 
 
+class ClusterParameters(_Strict):
+    """What one clustering run was asked for, and what it saw."""
+
+    threshold: float
+    min_size: int
+    generated_at: str
+    documents: int
+    noise_documents: int
+
+
+class ClusterState(_Strict):
+    """The persisted state of the clustering of one database.
+
+    One record lives under ``clusters`` in ``index_state``. ``unknown`` is the
+    state of a record written before the record carried one, or of no record
+    at all. ``assignments`` maps a document locator to the group id of the
+    latest run and survives an invalidation, so a value can still be told from
+    one set by hand; ``medoids`` names the representative document of each
+    group, which the id alone cannot recover.
+    """
+
+    version: int = RECORD_VERSION
+    state: str = STATE_UNKNOWN
+    parameters: ClusterParameters | None = None
+    invalidated_at: str | None = None
+    assignments: dict[str, str] = Field(default_factory=dict)
+    medoids: dict[str, str] = Field(default_factory=dict)
+
+
 def _documents(con: Any) -> list[str]:
     rows = con.execute(
         "SELECT DISTINCT locator FROM chunks ORDER BY locator"
@@ -128,18 +161,123 @@ def _stored_clusters(con: Any) -> dict[str, str | None]:
     return {locator: value for locator, value in rows}
 
 
-def _previous(store: VectorStore) -> dict[str, str]:
-    raw = store.read_state(STATE_KEY)
+def _now() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat()
+
+
+def parse_state(raw: str | None) -> ClusterState:
+    """Read the ``clusters`` record; a missing, legacy or broken one is unknown.
+
+    A record written before this feature carries ``threshold``, ``min_size``,
+    ``generated_at`` and ``assignments`` at the top level: its parameters are
+    recovered, and its state stays ``unknown`` because an index may have run
+    since it was written.
+    """
     if not raw:
-        return {}
+        return ClusterState()
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        return {}
-    assignments = data.get("assignments") if isinstance(data, dict) else None
-    if not isinstance(assignments, dict):
-        return {}
-    return {str(key): str(value) for key, value in assignments.items()}
+        return ClusterState()
+    if not isinstance(data, dict):
+        return ClusterState()
+    assignments = data.get("assignments")
+    assignments = (
+        {str(key): str(value) for key, value in assignments.items()}
+        if isinstance(assignments, dict)
+        else {}
+    )
+    state = data.get("state")
+    if state not in (STATE_CURRENT, STATE_INVALIDATED):
+        state = STATE_UNKNOWN
+    raw_parameters = data.get("parameters")
+    if not isinstance(raw_parameters, dict) and "threshold" in data:
+        raw_parameters = {
+            "threshold": data.get("threshold"),
+            "min_size": data.get("min_size"),
+            "generated_at": data.get("generated_at") or "",
+            "documents": len(assignments),
+            "noise_documents": sum(
+                1 for value in assignments.values() if value == NOISE
+            ),
+        }
+    parameters = None
+    if isinstance(raw_parameters, dict):
+        try:
+            parameters = ClusterParameters(**raw_parameters)
+        except (ValidationError, TypeError):
+            parameters = None
+    try:
+        version = int(data.get("version") or 0)
+    except (TypeError, ValueError):
+        version = 0
+    medoids = data.get("medoids")
+    invalidated_at = data.get("invalidated_at")
+    return ClusterState(
+        version=version,
+        state=state,
+        parameters=parameters,
+        invalidated_at=invalidated_at if isinstance(invalidated_at, str) else None,
+        assignments=assignments,
+        medoids=(
+            {str(key): str(value) for key, value in medoids.items()}
+            if isinstance(medoids, dict)
+            else {}
+        ),
+    )
+
+
+def state_of(store: VectorStore) -> ClusterState:
+    """The clustering state of ``store``, unknown when nothing is recorded."""
+    return parse_state(store.read_state(STATE_KEY))
+
+
+def _write_state(store: VectorStore, state: ClusterState) -> None:
+    store.write_state(STATE_KEY, state.model_dump_json())
+
+
+def group_rows(
+    con: Any,
+    prefix: str = "",
+    limit: int | None = None,
+    cluster: str | None = None,
+) -> list[dict[str, Any]]:
+    """The groups of ``kb_clusters``, noise excluded, largest first.
+
+    ``prefix`` filters the group id, ``cluster`` selects one exact id, and
+    ``limit`` bounds the rows (one more than asked is fetched when a limit is
+    given, so the caller can tell a truncated answer).
+    """
+    sql = (
+        "SELECT cluster, label, documents, chunks FROM kb_clusters "
+        "WHERE cluster <> ? AND starts_with(cluster, ?) "
+    )
+    parameters: list[Any] = [NOISE, prefix]
+    if cluster is not None:
+        sql += "AND cluster = ? "
+        parameters.append(cluster)
+    sql += "ORDER BY documents DESC, cluster"
+    if limit is not None:
+        sql += " LIMIT ?"
+        parameters.append(limit + 1)
+    rows = con.execute(sql, parameters).fetchall()
+    return [
+        {
+            "id": cluster_id,
+            "label": label or "",
+            "documents": documents,
+            "chunks": chunks,
+        }
+        for cluster_id, label, documents, chunks in rows
+    ]
+
+
+def has_groups(con: Any) -> bool:
+    """Whether ``kb_clusters`` holds at least one group besides noise."""
+    row = con.execute(
+        "SELECT 1 FROM kb_clusters WHERE cluster <> ? LIMIT 1", [NOISE]
+    ).fetchone()
+    return row is not None
 
 
 def _components(
@@ -254,7 +392,7 @@ def run(
         return report
 
     stored = _stored_clusters(con)
-    previous = _previous(store)
+    previous = state_of(store).assignments
     skipped = {
         locator
         for locator in locators
@@ -313,20 +451,75 @@ def run(
     }
     store.merge_metadata(updates)
     rebuild(store, scheme)
-    store.write_state(
-        STATE_KEY,
-        json.dumps(
-            {
-                "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
-                "threshold": threshold,
-                "min_size": min_size,
-                "assignments": {
-                    locator: value[0]
-                    for locator, value in sorted(assignments.items())
-                    if locator not in skipped
-                },
-            }
+    _write_state(
+        store,
+        ClusterState(
+            state=STATE_CURRENT,
+            parameters=ClusterParameters(
+                threshold=threshold,
+                min_size=min_size,
+                generated_at=_now(),
+                documents=report.documents,
+                noise_documents=report.noise_documents,
+            ),
+            assignments={
+                locator: value[0]
+                for locator, value in sorted(assignments.items())
+                if locator not in skipped
+            },
+            medoids={group.id: group.medoid for group in report.clusters},
         ),
     )
     report.written = True
     return report
+
+
+def invalidate(
+    store: VectorStore, scheme: Any | None = None, refresh: bool = True
+) -> list[str]:
+    """Drop the derived cluster values after an index; return the pinned ones.
+
+    A value is derived when it equals the assignment the latest run recorded
+    for its document. A value that differs, or every value when no run is
+    recorded, is kept: it was set by a person, in front matter, or by an older
+    release whose record cannot be told apart. The state record becomes
+    ``invalidated``, keeps its parameters, assignments and medoids, and the
+    attribute statistics are rebuilt unless ``refresh`` is false, for a caller
+    that rebuilds them itself. Calling it again changes nothing.
+    """
+    record = state_of(store)
+    rows = store._con.execute(
+        "SELECT chunk_id, locator, json_extract_string(metadata, '$.cluster') "
+        "FROM chunks "
+        "WHERE json_extract_string(metadata, '$.cluster') IS NOT NULL"
+    ).fetchall()
+    derived = [
+        chunk_id
+        for chunk_id, locator, value in rows
+        if value == record.assignments.get(locator)
+    ]
+    pinned = sorted(
+        {
+            value
+            for _, locator, value in rows
+            if value != record.assignments.get(locator)
+        }
+    )
+    if derived:
+        store.merge_metadata(
+            {chunk_id: {CLUSTER_KEY: None, LABEL_KEY: None} for chunk_id in derived}
+        )
+    if record.state == STATE_CURRENT or derived:
+        _write_state(
+            store,
+            record.model_copy(
+                update={
+                    "version": RECORD_VERSION,
+                    "state": STATE_INVALIDATED,
+                    "invalidated_at": record.invalidated_at or _now(),
+                }
+            ),
+        )
+    if derived and refresh:
+        rebuild(store, scheme)
+    return pinned

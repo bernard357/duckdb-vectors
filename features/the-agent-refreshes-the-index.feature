@@ -23,12 +23,12 @@ Feature: The agent refreshes the index
 
   Scenario: A search-only server has no index tool
     When the server starts with no folder
-    Then the client lists only the tools "search", "report", "schema", "stat", "find", "get", "count", "documents" and "vocabulary"
+    Then the client lists only the tools "search", "report", "schema", "stat", "find", "get", "count", "documents", "clusters", "vocabulary" and "cluster"
 
   Scenario: The pages of a manifest give the tool without indexing at start-up
     Given a folder of 2 documents
     When the server starts with the folder as its pages
-    Then the client lists only the tools "search", "report", "schema", "stat", "find", "get", "count", "documents", "vocabulary" and "index"
+    Then the client lists only the tools "search", "report", "schema", "stat", "find", "get", "count", "documents", "clusters", "vocabulary", "cluster" and "index"
     And report shows no indexing job
     When the agent calls index
     Then report shows the indexing job "idle"

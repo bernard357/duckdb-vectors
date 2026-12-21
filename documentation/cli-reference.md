@@ -1,6 +1,6 @@
 ---
 description: "The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes."
-budget: 3120
+budget: 3200
 ---
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 33 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
@@ -55,6 +55,7 @@ Deprecated: `duckdb-vectors init-skos [FOLDER]` runs `assess-skos --template` an
 - the pages, with those whose annotation is missing or stale;
 - the SKOS scheme, its count of concepts and its findings, when `skos.scheme` is set;
 - the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
+- the clusters: their state (`current`, `invalidated` or `unknown`), the parameters of the latest run, the invalidation time, the groups with their pinned flag;
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
 `--documents` also lists the indexed sources.
@@ -63,7 +64,7 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 ### doctor
 `duckdb-vectors doctor` checks the installation and the knowledge base, and prints a `check`, `status` (`ok`, `warn` or `fail`), `detail` and `fix` table. It probes the Python (3.12+) and DuckDB versions, the `fts` and `markdown` extensions, the embedder and its offline model files, the database file, schema, dimensions and lock, the manifest and its paths, the work folder, the last index job, the missing or stale annotations, and the `duckdb-vectors` command on `PATH` used by `duckdb-vectors mcp`. `check` is a stable identifier for agents; `--output json` or `yaml` returns `{check, status, detail, fix}` objects, with the exact next command or `null` as `fix`. It exits 1 on a failing check, and it is read-only: it never creates the database, loads a model or changes the knowledge base.
 ### index
-`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them.
+`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them. A successful index invalidates the derived clusters (a value set by hand in front matter survives): regroup with `cluster`.
 
 | Option | Meaning |
 | --- | --- |

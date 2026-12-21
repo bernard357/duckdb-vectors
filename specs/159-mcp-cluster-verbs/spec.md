@@ -8,7 +8,7 @@
 
 **Input**: User description: "feat(mcp): expose index and cluster verbs and the cluster state to agents", GitHub issue #159, chained from #149.
 
-**Ticket**: #159 (synced 2026-12-18)
+**Ticket**: #159 (synced 2026-12-21)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -67,6 +67,8 @@ An agent discovers the rules without reading the source: index invalidates clust
 - A server is started without a folder: `index` is absent; `cluster` is still available when the database is writable.
 - A threshold outside 0 to 2, or a min size below 1: the call is refused with the valid range.
 - A group becomes empty after a re-run: its id disappears from `clusters` and saved filters on it return nothing.
+- An unknown group id: `clusters` raises a tool error naming it, rather than returning an empty group.
+- A `limit` below 1 or above 1000: the call is refused with the valid range.
 
 ## Requirements *(mandatory)*
 
@@ -74,16 +76,17 @@ An agent discovers the rules without reading the source: index invalidates clust
 
 - **FR-001**: The MCP server MUST expose an `index` verb only when it serves a folder, and a `cluster` verb when its database is writable.
 - **FR-002**: `cluster` MUST accept the threshold, the minimum group size, a force flag and a dry-run flag, with the same defaults as the `dv cluster` command.
-- **FR-003**: A successful index MUST remove the derived cluster values from the knowledge base, so a filter on an old group returns nothing, and MUST record the invalidation in the database.
+- **FR-003**: A successful index MUST remove the derived cluster values from the knowledge base, so a filter on an old group returns nothing, MUST rebuild the attribute statistics in the same run, and MUST record the invalidation in the database.
 - **FR-004**: Cluster values that come from source documents (front matter) MUST survive an index and MUST be reported as pinned.
-- **FR-005**: The database MUST record the state of the clustering (`current` or `invalidated`), the parameters of the latest run (threshold, min size, time), and the time of the last invalidation.
-- **FR-006**: The MCP server MUST expose a `clusters` read verb returning the state, the latest parameters, and the groups with their id, label, medoid, document count and chunk count.
-- **FR-007**: `clusters` MUST return the sorted member documents of a group when called with one id.
+- **FR-005**: The database MUST record, in one versioned `clusters` record, the state of the clustering (`current`, `invalidated`, or `unknown` for a database written before this feature), the parameters of the latest run (threshold, min size, time, document count, noise count), and the time of the last invalidation. The assignments of the latest run MUST survive an invalidation.
+- **FR-006**: The MCP server MUST expose a `clusters` read verb returning `available`, the state, the latest parameters (or null), and the groups from `kb_clusters` with their id, label, medoid, document count, chunk count and a `pinned` flag, plus `returned` and `truncated`. `prefix` MUST filter the group id, case-sensitively; `limit` MUST accept 1 to 1000, default 100. Groups MUST be sorted by document count then id; `noise` MUST NOT be listed as a group and MUST be counted in `parameters.noise_documents`. `available` MUST be true when the database holds at least one group besides noise, whatever the prefix.
+- **FR-007**: `clusters` MUST return the sorted member documents when called with one id, and MUST raise a tool error naming an unknown id. A group MUST be pinned when its id is absent from the assignments of the latest run.
 - **FR-008**: The descriptions of `index`, `cluster` and `clusters` MUST state the lifecycle rules: index invalidates, clustering must follow, only the latest parameters are kept, ids may change.
 - **FR-009**: A second clustering run MUST replace the previous groups and parameters, and MUST NOT keep a history.
 - **FR-010**: A clustering run that fails MUST leave the previous groups, parameters and state unchanged.
 - **FR-011**: The `status` command MUST report the clustering state and the latest parameters.
 - **FR-012**: Group counts in `clusters` MUST be document counts, and the documented difference from the chunk counts of `count` and `stat` MUST stay explicit.
+- **FR-013**: `cluster` MUST be exposed without a folder, unlike `index`, since the server opens the store writable; `clusters` MUST open the database read-only, like `find` and `vocabulary`.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -109,3 +112,6 @@ An agent discovers the rules without reading the source: index invalidates clust
 - Clustering stays explicit: it is never run automatically after an index.
 - The clustering algorithm, the attribute names and the default threshold do not change; this feature exposes and records the existing behavior.
 - `vocabulary` stays SKOS-only; cluster listing has its own verb.
+- The assignments of the latest run survive an invalidation: they are the input of the pinned rule and of the skip rule of a re-run.
+- A mixed group (one id shared by a derived and a hand-set document) is reported as derived; this edge case is accepted.
+- The `clusters` state is one record per database, and only the latest run is kept.

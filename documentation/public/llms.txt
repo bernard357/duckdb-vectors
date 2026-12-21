@@ -38,7 +38,7 @@
 - [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
 - [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
 - [Check with SQL](https://bernard357.github.io/duckdb-vectors/check-knowledge-base-with-sql-procedure): Query a knowledge base in SQL, keep checks next to the pages, and run them as quality gates in a CI pipeline.
-- [Document clustering](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Group the documents of a knowledge base by embedding similarity, read the groups through the MCP tools an agent already has, and query them in DuckDB.
+- [Document clustering](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB.
 - [Troubleshoot wrong passages <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
 - [Project tags in embeddings <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
 - [Evaluate retrieval <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
@@ -65,7 +65,7 @@
 
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): The VectorStore methods and index_folder, with every other package export named and delegated or marked internal.
-- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, report and index results.
+- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, clusters, report, cluster and index results.
 - [Configuration](https://bernard357.github.io/duckdb-vectors/configuration-reference): Every duckdb-vectors setting, its environment variable, its default and the precedence rule.
 - [Manifest](https://bernard357.github.io/duckdb-vectors/manifest-reference): The .duckdb-vectors.yaml manifest: every key, the model prefixes, batch jobs, variables, discovery and precedence.
 - [Embedders](https://bernard357.github.io/duckdb-vectors/embedders-reference): The embeddings prefixes and models, the prefix:model grammar and how to register your own.

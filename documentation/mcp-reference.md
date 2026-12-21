@@ -1,6 +1,6 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, report and index results."
-budget: 2900
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, clusters, report, cluster and index results."
+budget: 3300
 ---
 # MCP
 
@@ -16,10 +16,10 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes nine read-only tools, plus `index` to refresh the index when
-a folder is configured. They are backed by a `VectorStore` resolved from the
-usual configuration (`--manifest`, `--database` / `--embeddings` or the
-`DUCKDB_VECTORS_*` environment variables):
+The server exposes ten read-only tools, plus `cluster` to regroup the documents
+and `index` to refresh the index when a folder is configured. They are backed
+by a `VectorStore` resolved from the usual configuration (`--manifest`,
+`--database` / `--embeddings` or the `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
 | --- | --- |
@@ -31,7 +31,9 @@ usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
 | `documents` | The indexed documents with their chunk counts, filtered by a path prefix and capped |
+| `clusters` | The document groups with their state, the latest parameters and a pinned flag; the members of one group |
 | `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
+| `cluster` | Regroup the documents by embedding similarity, replacing the previous groups |
 | `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |
 
 The server is self-describing at the `initialize` handshake: alongside the
@@ -39,8 +41,9 @@ per-tool descriptions it returns a server-level `description` and an
 `instructions` block that frame the tools together — scope the index with
 `report`, learn attributes with `schema` and `stat` and subjects with
 `vocabulary`, then ground answers with `search`, enumerate in the order you
-need with `find` or count with `count`, and call `index` after documents were
-added or changed. No tool
+need with `find` or count with `count`, call `index` after documents were
+added or changed, then `cluster` and `clusters` to regroup the archive and
+read the groups back. No tool
 changes your documents: the read-only tools only read the index (opening it for
 `search` or `report` can create an empty database file), and `index` writes the
 index only. All tools return JSON, so a client gets that guidance even with no
@@ -141,6 +144,25 @@ settings of the manifest and without the files it excludes, such as the work
 folder. Indexing is incremental, so a refresh after a few new files embeds
 those files only. `index` writes the database, so leave it out of the tools a
 client approves automatically and confirm each call.
+
+A successful index invalidates every derived cluster: the values set by hand
+survive, the state record becomes `invalidated`, and `clusters` reports it.
+Call `cluster` afterwards to regroup the archive.
+
+## Regroup the archive from the agent
+
+`cluster` groups documents by embedding similarity, with the same contract as
+`duckdb-vectors cluster`: `threshold`, `min_size`, `force` and `dry_run`. It
+writes `$.cluster` and `$.cluster_label` and replaces the groups of the previous
+run, so only the latest parameters are kept and a group id may change. Unlike
+`index` it is always registered: it needs a writable database, not a folder to
+index. It refuses to run while an index job is running: wait for
+`report().indexing.state` to be `idle`.
+
+`clusters` reads the result back and tells the agent whether the groups it
+holds are still current: the state, the parameters of the latest run, and the
+groups with their document and chunk counts. A group set in front matter
+survives an index and carries `pinned: true`.
 
 ## The shape of a `search` result
 
@@ -350,6 +372,26 @@ a chunk count, plus `roots`, `validation` findings, `source` identity,
 It returns indexed documents by locator as `documents` (each with `locator`
 and `chunks`), `returned` and `has_more`. Use it to scope a search by
 `document.locator`.
+
+## The shape of a `cluster` result
+
+`cluster` takes optional `threshold` (0 to 2, default 0.25), `min_size`
+(minimum 1, default 3), `force` and `dry_run`. It returns the `ClusterReport`
+of the CLI: `threshold`, `min_size`, `documents`, `chunks`,
+`clustered_documents`, `noise_documents`, `noise_chunks`, `skipped` (the
+documents whose cluster was set by hand), `clusters` (each with `id`, `label`,
+`medoid`, `documents` and `chunks`) and `written`, false on a dry run.
+
+## The shape of a `clusters` result
+
+`clusters` takes optional `cluster` (one group id), `prefix` (on the id) and
+`limit` (1 to 1000, default 100). It returns `available`, `state` (`current`,
+`invalidated` or `unknown`), `invalidated_at`, `parameters` (the latest run:
+`threshold`, `min_size`, `generated_at`, `documents`, `noise_documents`, or
+null), `clusters` (each with `id`, `label`, `medoid`, `documents`, `chunks` and
+`pinned`; the one selected by id also has `members`), `returned` and
+`truncated`. An unknown id is an error; `noise` is read with
+`find(filters={"cluster": "noise"})`.
 
 ## The shape of an `index` result
 

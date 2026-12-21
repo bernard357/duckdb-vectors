@@ -7,7 +7,13 @@ import pytest
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
-from duckdb_vectors.clustering import NOISE, ClusteringError, run
+from duckdb_vectors.clustering import (
+    NOISE,
+    ClusteringError,
+    invalidate,
+    run,
+    state_of,
+)
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locator import local_path
@@ -229,6 +235,118 @@ def test_the_fixture_groups_versions_and_leaves_the_orphan(store):
     assert "pinned.md" in {local_path(value) for value in report.skipped}
     assert stored(store, "pinned.md") == ("manual", None)
     assert report.documents == 11
+
+
+def test_the_state_record_round_trips(store):
+    add(store, GROUPS)
+    report = run(store)
+    state = state_of(store)
+    assert state.version == 1
+    assert state.state == "current"
+    assert state.invalidated_at is None
+    assert state.parameters.threshold == 0.25
+    assert state.parameters.min_size == 3
+    assert state.parameters.documents == len(GROUPS)
+    assert state.medoids == {group.id: group.medoid for group in report.clusters}
+    assert set(state.assignments.values()) == {group.id for group in report.clusters}
+
+
+def test_a_second_run_replaces_the_parameters(store):
+    add(store, GROUPS)
+    run(store, threshold=0.25, min_size=3)
+    run(store, threshold=0.2, min_size=2)
+    state = state_of(store)
+    assert state.parameters.threshold == 0.2
+    assert state.parameters.min_size == 2
+
+
+def test_a_legacy_record_reads_as_unknown(store):
+    store.write_state(
+        "clusters",
+        json.dumps(
+            {
+                "generated_at": "2026-01-01T00:00:00Z",
+                "threshold": 0.2,
+                "min_size": 2,
+                "assignments": {"file://a1": "c-old"},
+            }
+        ),
+    )
+    state = state_of(store)
+    assert state.state == "unknown"
+    assert state.version == 0
+    assert state.parameters.threshold == 0.2
+    assert state.assignments == {"file://a1": "c-old"}
+
+
+def test_an_index_invalidates_the_derived_clusters(store):
+    index_folder(store, FIXTURE)
+    run(store, min_size=2)
+    report = index_folder(store, FIXTURE)
+    assert report.pinned_clusters == ["manual"]
+    state = state_of(store)
+    assert state.state == "invalidated"
+    assert state.invalidated_at
+    assert state.parameters is not None
+    values = store._con.execute(
+        "SELECT DISTINCT json_extract_string(metadata, '$.cluster') "
+        "FROM chunks WHERE json_extract_string(metadata, '$.cluster') IS NOT NULL"
+    ).fetchall()
+    assert values == [("manual",)]
+    attributes = store._con.execute(
+        "SELECT DISTINCT path FROM chunk_attributes "
+        "WHERE path LIKE '$.cluster%' ORDER BY path"
+    ).fetchall()
+    assert attributes == [("$.cluster",)]
+    stats = store._con.execute(
+        "SELECT path FROM kb_attribute_stats WHERE path LIKE '$.cluster%' ORDER BY path"
+    ).fetchall()
+    assert stats == [("$.cluster",)]
+
+
+def test_invalidate_is_idempotent(store):
+    add(store, GROUPS)
+    run(store)
+    assert invalidate(store) == []
+    first = state_of(store)
+    rows = store._con.execute(
+        "SELECT chunk_id, metadata FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+    assert invalidate(store) == []
+    second = state_of(store)
+    assert second.invalidated_at == first.invalidated_at
+    assert (
+        store._con.execute(
+            "SELECT chunk_id, metadata FROM chunks ORDER BY chunk_id"
+        ).fetchall()
+        == rows
+    )
+
+
+def test_status_reports_the_clusters_block(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "status.duckdb"), backend="hashing")
+    store = VectorStore(settings=settings)
+    add(store, GROUPS)
+    run(store)
+    store.close()
+    result = CliRunner().invoke(
+        app,
+        [
+            "status",
+            "--database",
+            settings.db_path,
+            "--embeddings",
+            "hashing",
+            "--output",
+            "json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    block = json.loads(result.output)["database"]["clusters"]
+    assert block["state"] == "current"
+    assert block["parameters"]["threshold"] == 0.25
+    assert block["groups"]
+    assert block["groups"][0]["pinned"] is False
 
 
 def test_the_cli_prints_the_report(tmp_path):

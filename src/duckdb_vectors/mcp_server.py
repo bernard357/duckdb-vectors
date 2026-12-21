@@ -52,6 +52,15 @@ from duckdb_vectors.attribute_stats import (
     VOCABULARY_TABLE,
 )
 from duckdb_vectors.chunkers.base import Chunker
+from duckdb_vectors.clustering import (
+    NOISE,
+    STATE_KEY,
+    ClusteringError,
+    group_rows,
+    has_groups,
+    parse_state,
+)
+from duckdb_vectors.clustering import run as cluster_documents
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
@@ -60,6 +69,7 @@ from duckdb_vectors.formatting import format_context
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
+from duckdb_vectors.skos import load_scheme
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import VectorStore
 
@@ -91,7 +101,10 @@ _SERVER_INSTRUCTIONS = (
     "incomplete; call `report` again later to see the progress. When the server "
     "has an `index` tool and the user says documents were added or changed, "
     "call `index` to refresh the index in the background, then `report` until "
-    "the job is `idle`. The tools return JSON and never change your documents: "
+    "the job is `idle`. When the user wants the archive grouped or a cluster "
+    "map, call `cluster` after the index and read the groups with `clusters`: "
+    "an index invalidates them, only the latest parameters are kept, and a "
+    "group id may change. The tools return JSON and never change your documents: "
     "they only read the index, and opening it for `search` or `report` can "
     "create an empty database file if none exists. `get` also reads the "
     "indexed source files under the pages folder; no tool writes them, and no "
@@ -1235,6 +1248,145 @@ def build_server(
             "truncated": len(rows) > limit,
         }
 
+    @server.tool()
+    def cluster(
+        threshold: Annotated[float, Field(ge=0.0, le=2.0)] = 0.25,
+        min_size: Annotated[int, Field(ge=1)] = 3,
+        force: bool = False,
+        dry_run: bool = False,
+    ) -> dict:
+        """Group the documents of the knowledge base by embedding similarity.
+
+        It writes ``$.cluster`` and ``$.cluster_label`` on every chunk and
+        replaces the groups of the previous run: only the parameters of this
+        run are kept, and a group id may change. An ``index`` invalidates every
+        derived group, so run ``index`` first when documents changed, then
+        ``cluster``, then read the result with ``clusters``. A document whose
+        cluster was set by hand, in front matter for instance, is skipped and
+        listed unless ``force`` is true.
+
+        Args:
+            threshold: Maximum cosine distance between two documents of one
+                group (default 0.25, from 0 to 2).
+            min_size: Groups smaller than this become noise (default 3,
+                minimum 1).
+            force: Recompute documents whose cluster was set by hand.
+            dry_run: Group and report without writing, not even the run state.
+
+        Returns the ``ClusterReport``: the parameters, the counts, the skipped
+        documents and one entry per group with its id, label, medoid, document
+        count and chunk count.
+        """
+        if job.running:
+            raise ToolError(
+                "an index job is running: wait for report().indexing.state to "
+                "be idle, then cluster"
+            )
+        scheme = load_scheme(resolved.skos_scheme) if resolved.skos_scheme else None
+        store = VectorStore(settings=resolved, embedder=shared.for_query())
+        try:
+            report = cluster_documents(
+                store,
+                threshold=threshold,
+                min_size=min_size,
+                force=force,
+                dry_run=dry_run,
+                scheme=scheme,
+            )
+        except ClusteringError as error:
+            raise ToolError(str(error)) from error
+        finally:
+            store.close()
+        return report.model_dump()
+
+    @server.tool()
+    def clusters(
+        cluster: str | None = None,
+        prefix: str = "",
+        limit: Annotated[int, Field(ge=1, le=1000)] = 100,
+    ) -> dict:
+        """List the document groups of the knowledge base, and their state.
+
+        Call it after ``cluster`` to read the groups back, and after ``index``
+        to see whether the groups you hold are still current: an index sets
+        ``state`` to ``invalidated`` and removes the derived groups, so run
+        ``cluster`` again before trusting a group id. ``parameters`` is the
+        latest run only, and ids may change from one run to the next. A group
+        set by hand in front matter survives an index and is marked
+        ``pinned``.
+
+        Args:
+            cluster: One group id, for its sorted member documents. An unknown
+                id is an error; ``noise`` is read with ``find`` instead.
+            prefix: Keep the group ids that start with this prefix.
+            limit: Groups per page (default 100, from 1 to 1000).
+
+        Returns ``available`` (at least one group exists), ``state``
+        (``current``, ``invalidated`` or ``unknown``), ``invalidated_at``,
+        ``parameters`` (or null), and ``clusters`` with each group's id,
+        label, medoid, document count, chunk count and ``pinned`` flag, then
+        ``returned`` and ``truncated``. For chunk text, use ``find`` with
+        ``{"cluster": "<id>"}``.
+        """
+        con = _locked()
+        try:
+            row = con.execute(
+                "SELECT value FROM index_state WHERE key = ?", [STATE_KEY]
+            ).fetchone()
+            record = parse_state(row[0] if row else None)
+            assigned = set(record.assignments.values())
+            if cluster == NOISE:
+                raise ToolError(
+                    "noise is not a group: read it with "
+                    "find(filters={'cluster': 'noise'})"
+                )
+            rows = group_rows(
+                con,
+                prefix="" if cluster is not None else prefix,
+                limit=limit if cluster is None else None,
+                cluster=cluster,
+            )
+            kept = rows if cluster is not None else rows[:limit]
+            entries = [
+                {
+                    **group,
+                    "medoid": (
+                        locators.local_path(record.medoids[group["id"]])
+                        if group["id"] in record.medoids
+                        else None
+                    ),
+                    "pinned": group["id"] not in assigned,
+                }
+                for group in kept
+            ]
+            if cluster is not None:
+                if not entries:
+                    raise ToolError(f"unknown cluster id {cluster!r}")
+                entries[0]["members"] = [
+                    locators.local_path(value)
+                    for (value,) in con.execute(
+                        "SELECT DISTINCT c.locator FROM kb_chunks AS c "
+                        "JOIN kb_annotations AS a USING (chunk_id) "
+                        "WHERE a.path = '$.cluster' AND a.value = ? "
+                        "ORDER BY c.locator",
+                        [cluster],
+                    ).fetchall()
+                ]
+            available = has_groups(con)
+        finally:
+            con.close()
+        return {
+            "available": available,
+            "state": record.state,
+            "invalidated_at": record.invalidated_at,
+            "parameters": (
+                record.parameters.model_dump() if record.parameters else None
+            ),
+            "clusters": entries,
+            "returned": len(entries),
+            "truncated": cluster is None and len(rows) > limit,
+        }
+
     if folder is not None:
         configured = folder
 
@@ -1247,7 +1399,9 @@ def build_server(
             only the folder the server was started with. Indexing is
             incremental, so only new or changed files are embedded, and files
             that disappeared leave the index. It never changes the documents
-            themselves.
+            themselves. A successful index invalidates every derived cluster,
+            keeping the values set by hand: read ``clusters`` to see the
+            state, then call ``cluster`` to regroup.
 
             It returns at once, while the job runs in the background. The
             result is the ``indexing`` object of ``report``: the job it

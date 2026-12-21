@@ -321,6 +321,7 @@ markers = [
     "FR-136: document retrieval by reference, issue #136",
     "FR-139: AST-aware code chunking, issue #139",
     "FR-156: HTML/XHTML ingestion, issue #156",
+    "FR-159: MCP cluster verbs and cluster state, issue #159",
 ]
 
 [tool.coverage.run]

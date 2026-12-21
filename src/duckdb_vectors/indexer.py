@@ -30,6 +30,7 @@ from duckdb_vectors.attribute_stats import rebuild as rebuild_stats
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker, reserve
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.clustering import invalidate
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.indexing import SkippedFile, WalkRules
 from duckdb_vectors.models import Chunk
@@ -71,6 +72,7 @@ class IndexReport(BaseModel):
     pruned: int = 0
     skipped: dict[str, int] = {}
     skipped_files: list[SkippedFile] = []
+    pinned_clusters: list[str] = []
 
 
 INDEX_JOB_KEY = "index_job"
@@ -374,6 +376,7 @@ def index_folder(
             if report.written or report.pruned or store.keyword_fields_changed():
                 store._rebuild_fts()
         store.refresh_graph(graph, namespace)
+        report.pinned_clusters = invalidate(store, scheme, refresh=False)
         rebuild_stats(store, scheme, stamp)
         if status.files_done != report.files and progress is not None:
             status.files_done = report.files

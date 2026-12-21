@@ -516,6 +516,8 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         "count",
         "documents",
         "vocabulary",
+        "clusters",
+        "cluster",
     }
     assert names(build_server(settings)) == expected
     docs = _three_docs(tmp_path)
@@ -651,6 +653,7 @@ def test_report_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
 
 TYPED_PAGES = Path(__file__).parent.parent / "fixtures" / "typed-metadata" / "pages"
 PAGED_PAGES = Path(__file__).parent.parent / "fixtures" / "paged-groups" / "pages"
+CLUSTER_PAGES = Path(__file__).parent.parent / "fixtures" / "clusters" / "pages"
 
 
 def _json(server, tool: str, arguments: dict | None = None):
@@ -965,6 +968,89 @@ def test_vocabulary_reports_unavailable_without_a_scheme(typed_server):
     answer = _json(typed_server, "vocabulary")
     assert answer["available"] is False
     assert answer["concepts"] == []
+
+
+def test_the_cluster_tools_round_trip(tmp_path):
+    db = str(tmp_path / "clustered.duckdb")
+    writer = VectorStore(db_path=db, backend="hashing")
+    try:
+        index_folder(writer, CLUSTER_PAGES)
+    finally:
+        writer.close()
+    server = _server(db)
+    report = _json(server, "cluster", {"min_size": 2})
+    assert report["written"] is True
+    answer = _json(server, "clusters")
+    assert answer["available"] is True
+    assert answer["state"] == "current"
+    assert answer["parameters"]["threshold"] == 0.25
+    assert answer["parameters"]["min_size"] == 2
+    group = answer["clusters"][0]
+    assert group["id"].startswith("c-")
+    assert group["medoid"]
+    assert not group["medoid"].startswith("file://")
+    assert group["pinned"] is False
+    assert answer["returned"] == len(answer["clusters"])
+    assert answer["truncated"] is False
+    one = _json(server, "clusters", {"cluster": group["id"]})
+    assert one["returned"] == 1
+    assert one["clusters"][0]["members"]
+
+
+def test_an_index_invalidates_the_groups_and_keeps_the_pinned_one(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "invalidated.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
+    _json(server, "cluster", {"min_size": 2})
+    asyncio.run(server.call_tool("index", {}))
+    _wait_for(server, lambda item: item["state"] != "running")
+    answer = _json(server, "clusters")
+    assert answer["state"] == "invalidated"
+    assert answer["invalidated_at"]
+    assert answer["parameters"]["min_size"] == 2
+    assert [group["id"] for group in answer["clusters"]] == ["manual"]
+    assert answer["clusters"][0]["pinned"] is True
+
+
+def test_clusters_refuses_an_unknown_id_noise_and_an_out_of_range_limit(tmp_path):
+    db = str(tmp_path / "unknown.duckdb")
+    writer = VectorStore(db_path=db, backend="hashing")
+    writer.add_texts(["a#0"], ["alpha beta"], metadatas=[{"locator": "file://a.md"}])
+    writer.close()
+    server = _server(db)
+    with pytest.raises(ToolError, match="unknown cluster id"):
+        asyncio.run(server.call_tool("clusters", {"cluster": "c-nope"}))
+    with pytest.raises(ToolError, match="noise"):
+        asyncio.run(server.call_tool("clusters", {"cluster": "noise"}))
+    with pytest.raises(ToolError):
+        asyncio.run(server.call_tool("clusters", {"limit": 1001}))
+
+
+def test_clusters_reads_a_legacy_record_as_unknown(tmp_path):
+    db = str(tmp_path / "legacy.duckdb")
+    writer = VectorStore(db_path=db, backend="hashing")
+    try:
+        writer.add_texts(
+            ["a#0"],
+            ["alpha beta"],
+            metadatas=[{"locator": "file://a.md", "cluster": "c-old"}],
+        )
+        writer.write_state(
+            "clusters",
+            json.dumps(
+                {
+                    "generated_at": "2026-01-01T00:00:00Z",
+                    "threshold": 0.2,
+                    "min_size": 2,
+                    "assignments": {"file://a.md": "c-old"},
+                }
+            ),
+        )
+    finally:
+        writer.close()
+    answer = _json(_server(db), "clusters")
+    assert answer["state"] == "unknown"
+    assert answer["parameters"]["threshold"] == 0.2
+    assert answer["clusters"][0]["pinned"] is False
 
 
 # The HTTP transport (issue #140): the same tools over Streamable HTTP.

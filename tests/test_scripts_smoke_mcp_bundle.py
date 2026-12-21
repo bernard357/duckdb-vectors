@@ -73,6 +73,8 @@ def test_the_server_indexes_searches_and_reindexes(
     assert code == 0, out.err
     seen = json.loads(out.out)
     assert seen["tools"] == [
+        "cluster",
+        "clusters",
         "count",
         "documents",
         "find",

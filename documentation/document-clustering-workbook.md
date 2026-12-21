@@ -1,10 +1,10 @@
 ---
 sidebar_label: Document clustering
-description: "Group the documents of a knowledge base by embedding similarity, read the groups through the MCP tools an agent already has, and query them in DuckDB."
+description: "Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB."
 ---
 # Document clustering
 
-A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent then reads the groups with the MCP tools it already has, `schema`, `stat`, `count` and `find`, and a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
+A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent regroups the archive with the `cluster` MCP tool, reads the groups and their state with `clusters`, and filters them with `find`; a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
 
 ## What does clustering write?
 
@@ -67,13 +67,40 @@ clusters:
 
 ## How does an agent use it?
 
-The agent needs no new tool. Three prompts and the sequence each one drives:
+Four prompts and the sequence each one drives:
 
 | Prompt | Agent tool sequence |
 | --- | --- |
-| "Give me a map of this archive." | `schema(prefix="$.cluster")`, then `count(group_by="cluster")`, then `stat(["cluster_label"])` |
+| "Refresh the index and regroup the archive." | `index`, then `clusters` (state `invalidated`), then `cluster(threshold=0.2, min_size=2)`, then `clusters` |
+| "Give me a map of this archive." | `clusters`, then `count(group_by="cluster")`, then `stat(["cluster_label"])` |
 | "Which documents are versions of the release notes?" | `find(filters={"cluster_label": {"contains": "release"}})` |
 | "What is the evaluation group about, and who is in it?" | `stat(["cluster_label"])`, then `find(filters={"cluster": "c-7f3a2b1e"}, order="source")` |
+
+`clusters` reports the state of the groups, the parameters of the latest run and one entry per group:
+
+```json
+{
+  "available": true,
+  "state": "current",
+  "invalidated_at": null,
+  "parameters": {"threshold": 0.25, "min_size": 3, "generated_at": "2026-12-18T10:00:00Z", "documents": 412, "noise_documents": 24},
+  "clusters": [{"id": "c-7f3a2b1e", "label": "retrieval, evaluation, campaign", "medoid": "guide/retrieval.md", "documents": 54, "chunks": 731, "pinned": false}],
+  "returned": 1,
+  "truncated": false
+}
+```
+
+With `cluster="c-7f3a2b1e"`, the entry also carries `members`, the sorted document paths. `find` stays the way to read the chunk text.
+
+## What happens to the groups when you index?
+
+An index rebuilds the chunk metadata from the pages, so the groups derived from the previous embeddings no longer describe the archive. The indexer invalidates them explicitly:
+
+- the derived `$.cluster` and `$.cluster_label` values are deleted from the metadata and from the attribute table, and the attribute statistics are rebuilt;
+- a `cluster` set by hand, in front matter, survives and is reported as pinned (`pinned: true`);
+- the state record becomes `invalidated` and keeps the parameters and assignments of the last run, so `clusters` still shows them.
+
+A `cluster` run replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a `find` on an old id returns nothing until the next `cluster` run.
 
 `count(group_by="cluster")` gives the sizes, in chunks:
 
@@ -147,14 +174,14 @@ dv sql "SELECT cluster, label, documents, chunks FROM kb_clusters ORDER BY docum
 SELECT * FROM kb_clusters ORDER BY documents DESC;
 
 -- The documents of one group, one line each.
-SELECT DISTINCT c.source
+SELECT DISTINCT c.locator
 FROM kb_annotations AS a
 JOIN kb_chunks AS c USING (chunk_id)
 WHERE a.path = '$.cluster' AND a.value = 'c-7f3a2b1e'
-ORDER BY c.source;
+ORDER BY c.locator;
 
 -- The groups an agent's query could reach.
-SELECT a.value AS cluster, count(DISTINCT c.source) AS documents
+SELECT a.value AS cluster, count(DISTINCT c.locator) AS documents
 FROM kb_annotations AS a
 JOIN kb_chunks AS c USING (chunk_id)
 WHERE a.path = '$.cluster'
