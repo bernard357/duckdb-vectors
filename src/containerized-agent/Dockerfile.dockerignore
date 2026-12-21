@@ -1,0 +1,4 @@
+# Replaces the .dockerignore of the repository root for this image.
+**
+!src/containerized-agent
+!documentation/*.md

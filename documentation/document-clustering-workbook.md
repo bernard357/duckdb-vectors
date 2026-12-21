@@ -74,7 +74,7 @@ Four prompts and the sequence each one drives:
 | "Refresh the index and regroup the archive." | `index`, then `clusters` (state `invalidated`), then `cluster(threshold=0.2, min_size=2)`, then `clusters` |
 | "Give me a map of this archive." | `clusters`, then `count(group_by="cluster")`, then `stat(["cluster_label"])` |
 | "Which documents are versions of the release notes?" | `find(filters={"cluster_label": {"contains": "release"}})` |
-| "What is the evaluation group about, and who is in it?" | `stat(["cluster_label"])`, then `find(filters={"cluster": "c-7f3a2b1e"}, order="source")` |
+| "What is the evaluation group about, and who is in it?" | `stat(["cluster_label"])`, then `find(filters={"cluster": "c-7f3a2b1e"}, order="locator")` |
 
 `clusters` reports the state of the groups, the parameters of the latest run and one entry per group:
 
@@ -144,7 +144,7 @@ A `cluster` run replaces the groups and the parameters: only the latest run is k
       "chunk_id": "guide/retrieval.md:0",
       "fragment": "duckdb-vectors-guide#1",
       "text": "Retrieval ranks a passage by ...",
-      "source": "guide/retrieval.md",
+      "locator": "file://guide/retrieval.md",
       "position": 0,
       "title": "Retrieval",
       "metadata": {
@@ -193,19 +193,19 @@ The raw clustering query, for a power user who wants the edges before the groups
 
 ```sql
 WITH dims AS (
-    SELECT source, unnest(embedding) AS x,
+    SELECT locator, unnest(embedding) AS x,
            generate_subscripts(embedding, 1) AS i
     FROM chunks
 ), means AS (
-    SELECT source, i, avg(x) AS x FROM dims GROUP BY source, i
+    SELECT locator, i, avg(x) AS x FROM dims GROUP BY locator, i
 ), centroids AS (
-    SELECT source, array_agg(x ORDER BY i)::FLOAT[384] AS centroid
-    FROM means GROUP BY source
+    SELECT locator, array_agg(x ORDER BY i)::FLOAT[384] AS centroid
+    FROM means GROUP BY locator
 )
-SELECT a.source AS left_doc, b.source AS right_doc,
+SELECT a.locator AS left_doc, b.locator AS right_doc,
        array_cosine_distance(a.centroid, b.centroid) AS distance
 FROM centroids AS a
-JOIN centroids AS b ON a.source < b.source
+JOIN centroids AS b ON a.locator < b.locator
 WHERE array_cosine_distance(a.centroid, b.centroid) <= 0.25
 ORDER BY distance, left_doc, right_doc;
 ```

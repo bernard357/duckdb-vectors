@@ -27,7 +27,7 @@ duckdb-vectors indexes a modest, read-mostly corpus into a single DuckDB file an
 Each fact links to the page that backs it.
 
 ```text
-1. One DuckDB file is one index, baked read-only into the agent's container image: no vector database service and no network hop on the query path.
+1. One DuckDB file is one index, baked into the agent's container image: no vector database service and no network hop on the query path.
 ```
 
 [Architecture](duckdb-vectors-primitive#what-is-the-architecture)
@@ -79,7 +79,7 @@ Install and search, in 3 lines:
 
 ```shell
 $ pip install duckdb-vectors
-$ duckdb-vectors index ./docs
+$ duckdb-vectors index ./docs            # sub-folders included
 $ duckdb-vectors search "my question"
 ```
 
@@ -103,7 +103,7 @@ A line for an awesome-list:
 | One-line pitch | A frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. |
 | Keywords | duckdb, vectors, embeddings, semantic-search, rag, bm25, agents, mcp, llm, vector-search |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| MCP tool | `duckdb-vectors mcp`, an MCP-over-stdio server with seven read-only tools, `search(query, top_k=5, filters)`, `report()`, `schema()`, `stat(attributes)`, `find(filters, limit, cursor, order)`, `count(filters, group_by, limit, cursor)` and `vocabulary()`, plus `index()` when a folder is configured |
+| MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or HTTP, with tools to search, list, count and read the documents of the index; the [MCP reference](mcp-reference) lists them all |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |
 | Documentation | <https://bernard357.github.io/duckdb-vectors/> |

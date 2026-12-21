@@ -73,13 +73,13 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.index:
-        build_index(args.index, args.db)
+        build_index(args.index, args.database)
         return
 
     if not args.question:
         parser.error("provide a question or --index")
 
-    _print_hits(answer(args.question, args.db, args.top_k))
+    _print_hits(answer(args.question, args.database, args.top_k))
 
 
 if __name__ == "__main__":

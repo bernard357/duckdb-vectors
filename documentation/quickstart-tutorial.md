@@ -111,7 +111,7 @@ We keep invoices and contracts for seven years. After that, the finance team del
 ...
 ```
 
-When the output is piped, the command keeps JSON: each result carries its text, its source, its metadata and its fragment, a readable `document-slug#N` alias of the chunk, trimmed here:
+When the output is piped, the command keeps JSON: each result carries its text, its locator, its metadata and its fragment, a readable `document-slug#N` alias of the chunk, trimmed here:
 
 ```text
 [
@@ -119,7 +119,7 @@ When the output is piped, the command keeps JSON: each result carries its text, 
     "chunk": {
       "chunk_id": "retention-policy.md:0",
       "text": "We keep invoices and contracts for seven years. ...",
-      "source": "retention-policy.md",
+      "locator": "file://retention-policy.md",
       "title": "Retention policy",
       "metadata": { "kind": "policy", ... }
     },

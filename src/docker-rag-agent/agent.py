@@ -106,12 +106,12 @@ def main() -> None:
         print("model warmed")
         return
     if args.index:
-        build_index(args.index, args.db)
+        build_index(args.index, args.database)
         return
     if not args.question:
         parser.error("provide a question, --index, or --warm")
 
-    print(json.dumps(answer(args.question, args.db, args.top_k)))
+    print(json.dumps(answer(args.question, args.database, args.top_k)))
 
 
 if __name__ == "__main__":

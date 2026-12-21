@@ -9,8 +9,8 @@ path: SDK
 
 Wire the [Hermes agent framework](https://github.com/NousResearch/hermes-agent)
 to `duckdb-vectors` as a retrieval tool. Hermes loads plugins that register
-tools; the plugin here registers a `search` tool whose handler opens a local,
-read-only index and returns ranked chunks. The primary path imports the SDK in
+tools; the plugin here registers a `search` tool whose handler opens a local
+index and returns ranked chunks. The primary path imports the SDK in
 the plugin handler; the alternative wires the stdio MCP server through Hermes'
 native MCP client.
 
@@ -18,7 +18,7 @@ native MCP client.
 
 A Hermes plugin that registers a `search` tool. The plugin's `register(ctx)`
 function wires a JSON schema (what the model sees) to a handler that calls
-`store.query`. The index is a local DuckDB file opened read-only.
+`store.query`. The index is a local DuckDB file, which the handler only queries.
 
 ```mermaid
 flowchart LR
@@ -88,7 +88,7 @@ def handle_search(params, **kwargs):
     hits = store.query(params["query"], top_k=params.get("top_k", 5))
     chunks = [
         {
-            "source": hit.chunk.locator,
+            "locator": hit.chunk.locator,
             "title": hit.chunk.title,
             "text": hit.chunk.text,
             "score": hit.score,
@@ -107,7 +107,7 @@ def register(ctx):
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text`.
+carries `locator`, `title`, and `text`.
 
 ## Step 3: enable the plugin
 

@@ -4,14 +4,14 @@ description: "The .duckdb-vectors.yaml manifest: every key, the model prefixes, 
 # Manifest
 A manifest is the optional file `.duckdb-vectors.yaml` that holds the settings of one knowledge base, so that no command needs a flag. This page lists every key, and is the only place that does.
 ## Knowledge base
-A knowledge base is the union of two things: a folder of pages (Markdown and PDF files, with their sidematter files) and the database built from them. The manifest sits at the root of the knowledge base. Every key is optional, every path is relative to the folder of the manifest, and `version: 1` is the only schema version.
+A knowledge base is the union of two things: a folder of pages (Markdown, PDF, HTML, office and other [supported files](chunkers-reference), with their sidematter files) and the database built from them. The manifest sits at the root of the knowledge base. Every key is optional, every path is relative to the folder of the manifest, and `version: 1` is the only schema version.
 The manifest, the `work` folder and the database file are never indexed nor annotated, even when they sit under `pages`.
 ## Example
 
 ```yaml
 # yaml-language-server: $schema=https://bernard357.github.io/duckdb-vectors/manifest.schema.json
 version: 1
-pages: .                        # folder of Markdown and PDF documents
+pages: .                        # folder of documents
 recursive: true
 database: vectors.duckdb
 work: .duckdb-vectors           # caches, questions, results, batch queue

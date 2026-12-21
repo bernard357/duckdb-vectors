@@ -15,7 +15,7 @@ process; the alternative reuses the stdio MCP server as a tool node.
 
 ## What you will build
 
-A two-node graph: a `retrieve` node that opens a local read-only index, runs
+A two-node graph: a `retrieve` node that opens a local index, runs
 `store.query`, and stores the ranked chunks in state; and a `generate` node
 that reads those chunks and asks the model to answer from them.
 
@@ -74,7 +74,7 @@ def retrieve(state: State) -> dict:
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text`.
+carries `locator`, `title`, and `text`.
 
 ## Step 3: write the generate node and the graph
 

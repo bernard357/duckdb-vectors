@@ -34,7 +34,7 @@ Many formats can be considered. In the end you need a folder of files, and Markd
 
 ## Step 2: transcode documents to Markdown
 
-`duckdb-vectors` ingests Markdown and PDF natively. The best scenario is still to transcode every file to Markdown. The challenge is to preserve the meaning and the structure of the source as much as possible, and more specifically:
+`duckdb-vectors` reads Markdown, PDF, HTML and office files natively, so this step is optional: the [chunkers reference](chunkers-reference) lists the formats. Transcoding to Markdown still pays when you want to review or repair the text before it is indexed. The challenge is to preserve the meaning and the structure of the source as much as possible, and more specifically:
 
 - the text itself, assembled in consistent blocks
 - the links, that can be used for the navigation of end-users
@@ -63,8 +63,8 @@ The [transcoding procedure](transcode-to-markdown-procedure) applies it to a fol
 Tags are meta-information attached to a page or to a section. Chunking removes context, so a chunk can no longer say which product, which company or which contract it belongs to. A tag puts that context back. The tags of a page are also stored with its chunks, so that a plain `SELECT` can filter on page attributes. For example, to list the chunks of the policy pages:
 
 ```sql
-SELECT source, title
-FROM chunks
+SELECT locator, title
+FROM kb_chunks
 WHERE json_extract_string(metadata, '$.kind') = 'policy';
 ```
 

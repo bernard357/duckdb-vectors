@@ -18,7 +18,7 @@ alternative reuses the stdio MCP server as a toolset.
 A Pydantic AI tool named `search` that wraps `store.query` and returns the
 grounding chunks. The `@agent.tool_plain` decorator registers a plain function
 (one that needs nothing from the run context) as a tool. The index is a local
-DuckDB file opened read-only once at import.
+DuckDB file opened once at import.
 
 ```mermaid
 flowchart LR
@@ -70,7 +70,7 @@ def search(query: str, top_k: int = 5) -> list[dict]:
     hits = store.query(query, top_k=top_k)
     return [
         {
-            "source": hit.chunk.locator,
+            "locator": hit.chunk.locator,
             "title": hit.chunk.title,
             "text": hit.chunk.text,
             "score": hit.score,
@@ -80,7 +80,7 @@ def search(query: str, top_k: int = 5) -> list[dict]:
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text` — all pydantic fields, so the returned
+carries `locator`, `title`, and `text` — all pydantic fields, so the returned
 dicts round-trip without reshaping.
 
 ## Step 3: run the agent

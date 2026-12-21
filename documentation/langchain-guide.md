@@ -9,7 +9,7 @@ path: SDK
 
 Wire a [LangChain](https://python.langchain.com/docs/introduction/) agent to
 [`duckdb-vectors`](https://pypi.org/project/duckdb-vectors/) as a retrieval tool. The agent owns the model and the loop;
-`duckdb-vectors` plugs in as one tool that opens a local, read-only index and
+`duckdb-vectors` plugs in as one tool that opens a local index and
 returns ranked chunks. The primary path imports the SDK and calls it in the
 same process; the alternative reuses the stdio MCP server.
 
@@ -17,7 +17,7 @@ same process; the alternative reuses the stdio MCP server.
 
 A LangChain tool named `search` that wraps `store.query` and returns the
 grounding chunks for a question. The index is a local DuckDB file opened
-read-only once at import; every tool call reuses it.
+once at import; every tool call reuses it.
 
 ```mermaid
 flowchart LR

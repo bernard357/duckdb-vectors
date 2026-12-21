@@ -13,21 +13,23 @@ Here we build an answering machine over your own documents with [`duckdb-vectors
 
 Indexing uses the composite chunker by default, dispatching each file to the
 registered chunker claiming its MIME type. The markdown chunker is one
-registered chunker: it splits markdown on headings. For formats no chunker
-claims, convert to markdown first:
+registered chunker: it splits markdown on headings. The common formats are read
+as they are; the [chunkers reference](chunkers-reference) lists them:
 
 - Already markdown (documentation, wikis, READMEs): use as-is.
-- HTML or web pages: convert to markdown (for example with a reader/clipper).
+- HTML pages: read by the HTML chunker, which drops menus and footers.
 - PDFs and scans: handled directly by the PDF chunker (per-page text with a
   local OCR fallback), so no manual markdown conversion is required.
-- Office documents: export or convert to markdown.
+- Word, Excel, PowerPoint and OpenDocument files: read by the office chunker.
+- Any other format: convert it to markdown first.
 
 Aim for documents with clear headings and sections of roughly a few hundred
 words — that granularity embeds well and keeps retrieved chunks focused.
 
 ## Step 2: gather them in one place
 
-Collect the markdown in a single folder that will be the index input:
+Collect the files in a single folder, with sub-folders if you like, that will
+be the index input:
 
 ```text
 documentation/
@@ -68,8 +70,8 @@ $ duckdb-vectors status
 
 ## Step 4: integrate in agentic software
 
-Use the Python API against the local `.duckdb` file. Open read-only for
-serving, retrieve per request, and hand the chunks to your LLM:
+Use the Python API against the local `.duckdb` file. Open it once
+when the agent starts, retrieve per request, and hand the chunks to your LLM:
 
 ```python
 from duckdb_vectors import VectorStore

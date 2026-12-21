@@ -64,7 +64,7 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 ### doctor
 `duckdb-vectors doctor` checks the installation and the knowledge base, and prints a `check`, `status` (`ok`, `warn` or `fail`), `detail` and `fix` table. It probes the Python (3.12+) and DuckDB versions, the `fts` and `markdown` extensions, the embedder and its offline model files, the database file, schema, embedding model, dimensions and lock, the manifest and its paths, the work folder, the last index job, the missing or stale annotations, and the `duckdb-vectors` command on `PATH` used by `duckdb-vectors mcp`. `check` is a stable identifier for agents; `--output json` or `yaml` returns `{check, status, detail, fix}` objects, with the exact next command or `null` as `fix`. It exits 1 on a failing check, and it is read-only: it never creates the database, loads a model or changes the knowledge base.
 ### index
-`duckdb-vectors index [FOLDER]` chunks every Markdown and PDF file of the pages, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, or everything when the embedding model changed, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them. A successful index invalidates the derived clusters (a value set by hand in front matter survives): regroup with `cluster`.
+`duckdb-vectors index [FOLDER]` chunks every file of the pages that a [chunker](chunkers-reference) reads, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, or everything when the embedding model changed, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them. A successful index invalidates the derived clusters (a value set by hand in front matter survives): regroup with `cluster`.
 
 | Option | Meaning |
 | --- | --- |
@@ -83,7 +83,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 ### search
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. `--output snippet|json|yaml` selects the format, JSON by default off a terminal. Options: `--database`, `--embeddings`, `--top-k` (default 20), `--output`, `--full`.
 ### get
-`duckdb-vectors get REFERENCE` reads one document, with line numbers and a cap. A reference is a source path (`faq/billing.md`), a slug (`faq-billing`), a fragment (`faq-billing#3`) or a chunk id (`faq/billing.md:2`, and the PDF form `manual.pdf#p2:4`); a fragment or a chunk id starts the text at that chunk, and `--from N` overrides it. The text is read from the source file under the pages folder while it exists, and reassembled from the stored chunks otherwise, which the structured form marks `reassembled: true`. Options: `--database`, `--embeddings`, `--max-bytes`, `--max-lines`, `--from`, `--line-numbers/--no-line-numbers` and `--format text|json|yaml`. The default output is numbered text; the structured form carries `source`, `slug`, `fragment`, `text`, `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. Truncation always cuts at a line boundary. It exits 2 when the reference is malformed, unknown or ambiguous, or when a line bound is below 1; an unknown reference lists the nearest slugs.
+`duckdb-vectors get REFERENCE` reads one document, with line numbers and a cap. A reference is a source path (`faq/billing.md`), a slug (`faq-billing`), a fragment (`faq-billing#3`) or a chunk id (`faq/billing.md:2`, and the PDF form `manual.pdf#p2:4`); a fragment or a chunk id starts the text at that chunk, and `--from N` overrides it. The text is read from the source file under the pages folder while it exists, and reassembled from the stored chunks otherwise, which the structured form marks `reassembled: true`. Options: `--database`, `--embeddings`, `--max-bytes`, `--max-lines`, `--from`, `--line-numbers/--no-line-numbers` and `--format text|json|yaml`. The default output is numbered text; the structured form carries `locator`, `slug`, `fragment`, `text`, `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. Truncation always cuts at a line boundary. It exits 2 when the reference is malformed, unknown or ambiguous, or when a line bound is below 1; an unknown reference lists the nearest slugs.
 ### tags
 `duckdb-vectors tags` measures which front matter tags help search and which only add noise. For each tag it reports the coverage, the cardinality, the entropy, the documents per value and the embedding separation, with an effective or decorative verdict. With `--queries FILE`, the verdict also checks that queries use the values of the tag. Tags come from `--prefix-field` and `--suffix-field`, or from `prefix.fields` and `suffix.fields`.
 ### cluster
@@ -157,7 +157,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 
 | Former invocation | Command |
 | --- | --- |
-| `duckdb-vectors report` | `status` |
+| `duckdb-vectors report`, deprecated | `status` |
 | `make kb-context` | `annotate` |
 | `make kb-context KB_ARGS=--check` | `annotate --check` |
 | `make kb-sidematter` | `move-tags-to-sidematter` |
@@ -171,7 +171,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `make kb-validation STEP=audit` | `audit-judge` |
 | `make kb-validation STEP=kappa` | `score-audit` |
 | `make kb-evaluate` | `evaluate-retrieval` |
-| `duckdb-vectors init-skos` | `assess-skos --template` |
+| `duckdb-vectors init-skos`, deprecated | `assess-skos --template` |
 
 ## See also
 - [Manifest reference](manifest-reference): the keys that the commands read.

@@ -54,13 +54,13 @@ Without `--dry-run`, the contexts go into the `sections` key of the sidematter f
 A page much longer than the model needs, such as a 300-page filing, can be bounded with `annotation.max_document_chars` or `--max-document-chars 12000`. The model then sees the opening of the page and the neighbourhood of the section, instead of the whole page.
 Read a sample before you go on. Pick ten sections, and check that each context names what its section loses when it is cut from its page.
 ## Step 3: index with the contexts
-The context is a tag like any other. Index it in the embedding and in the keyword index, by setting `tags` in the manifest:
+The context is a tag like any other. Index it in the embedding and in the keyword index, by projecting it in the manifest:
 
 ```yaml
-tags:
+prefix:
   fields:
     - "context: $.context"
-  bm25: true
+bm25: true
 ```
 
 ```shell

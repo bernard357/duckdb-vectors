@@ -11,11 +11,11 @@ A teach-by-example walk-through: build an agent that answers questions about [`d
 
 ## Understand AgentCore deployment
 
-[Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a managed runtime for AI agents: you supply an entrypoint, and the service runs the harness loop, provides the execution role, memory, and observability, and hosts the deployed artifact. `duckdb-vectors` fits inside that artifact as a local, read-only search index — retrieval runs in-process, and the only cloud calls are the model calls the agent makes to generate answers. This workbook answers the questions specific to that deployment: where the index lives, how permissions reach it, and when to embed locally versus in the cloud.
+[Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/) is a managed runtime for AI agents: you supply an entrypoint, and the service runs the harness loop, provides the execution role, memory, and observability, and hosts the deployed artifact. `duckdb-vectors` fits inside that artifact as a local search index — retrieval runs in-process, and the only cloud calls are the model calls the agent makes to generate answers. This workbook answers the questions specific to that deployment: where the index lives, how permissions reach it, and when to embed locally versus in the cloud.
 
 ## How does this differ from a plain container?
 
-The `duckdb-vectors` usage is identical — open read-only, `query`, feed the model. What differs is the harness and deployment: AgentCore provides the managed runtime, the entrypoint contract (`@app.entrypoint`), the execution role, memory options, and observability, and the toolkit builds and deploys the artifact for you. A plain container (see the [containerized agent guide](containerized-agent-guide.md)) gives you more control and runs anywhere, at the cost of operating the runtime yourself.
+The `duckdb-vectors` usage is identical — open the file, `query`, feed the model. What differs is the harness and deployment: AgentCore provides the managed runtime, the entrypoint contract (`@app.entrypoint`), the execution role, memory options, and observability, and the toolkit builds and deploys the artifact for you. A plain container (see the [containerized agent guide](containerized-agent-guide.md)) gives you more control and runs anywhere, at the cost of operating the runtime yourself.
 
 ## What you will build
 
@@ -57,7 +57,7 @@ deployment.
 ## Step 2: write the agent entrypoint
 
 AgentCore invokes a function decorated with `@app.entrypoint`. Open the index
-read-only once at module load, retrieve per request, and hand the chunks to the
+once at module load, retrieve per request, and hand the chunks to the
 Strands agent as grounding:
 
 ```python

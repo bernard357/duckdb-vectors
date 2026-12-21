@@ -51,9 +51,9 @@ $ uvx duckdb-vectors search "how does the retry policy work?" --database /abs/pa
 ```
 
 `search` returns a JSON array of ranked results, best first. Each result nests
-the matched `chunk` (`chunk_id`, `text`, `source`, `title`, `metadata`) under a
+the matched `chunk` (`chunk_id`, `text`, `locator`, `title`, `metadata`) under a
 fused `score`. Parse the JSON, read the `text` fields of the top hits, and use
-them as grounding context for the answer; cite `source` where useful. Pass
+them as grounding context for the answer; cite `locator` where useful. Pass
 `--output yaml` instead if a human will read the output. Re-running `index` on
 an unchanged folder re-embeds and rewrites nothing (incremental), so it is safe
 to index before every search session; it still re-reads the folder, which takes
@@ -64,8 +64,8 @@ Use this mode for a quick, self-contained lookup from within the skill.
 ## Mode 2 — MCP over stdio (when the harness speaks MCP)
 
 When the agent harness drives tools over the Model Context Protocol, launch the
-server instead of the CLI. It indexes the folder on startup, then serves the
-`search` and `report` tools over stdio:
+server instead of the CLI. It indexes the folder on startup, then serves
+its retrieval tools, `search` first, over stdio:
 
 ```shell
 $ uvx duckdb-vectors mcp --index /abs/path/to/docs --recursive --database /abs/path/to/kb.duckdb

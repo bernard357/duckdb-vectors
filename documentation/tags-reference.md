@@ -174,8 +174,8 @@ The `tags` report warns when prefix plus chunk probably exceeds the window of th
 Yes. The front matter of a page is also stored as JSON in the `metadata` column of each of its chunks, and section metadata is merged into the chunks of that section. A plain `SELECT` can filter on any of it, whether or not the tag is embedded:
 
 ```sql
-SELECT source, title
-FROM chunks
+SELECT locator, title
+FROM kb_chunks
 WHERE json_extract_string(metadata, '$.kind') = 'policy';
 ```
 

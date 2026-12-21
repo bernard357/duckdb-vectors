@@ -21,7 +21,7 @@
 - [Kiro](https://bernard357.github.io/duckdb-vectors/setup-kiro-knowledge-base-procedure): Make a folder of documents searchable from every Kiro workspace, in the IDE and the CLI.
 - [LangChain](https://bernard357.github.io/duckdb-vectors/langchain-guide): Wire a LangChain agent to duckdb-vectors as a retrieval tool.
 - [LangGraph](https://bernard357.github.io/duckdb-vectors/langgraph-guide): Wire a LangGraph graph to duckdb-vectors as a retrieval tool.
-- [n8n](https://bernard357.github.io/duckdb-vectors/n8n-guide): Wire an n8n workflow to duckdb-vectors without writing a server.
+- [n8n](https://bernard357.github.io/duckdb-vectors/n8n-guide): Give an n8n workflow the search of duckdb-vectors, over HTTP.
 - [OpenCode](https://bernard357.github.io/duckdb-vectors/setup-opencode-knowledge-base-procedure): Make a folder of documents searchable from every OpenCode session over MCP.
 - [Pydantic AI](https://bernard357.github.io/duckdb-vectors/pydantic-ai-guide): Wire a Pydantic AI agent to duckdb-vectors as a tool.
 - [Strands Agents](https://bernard357.github.io/duckdb-vectors/strands-agent-guide): Wire a Strands Agents agent to duckdb-vectors as a tool.

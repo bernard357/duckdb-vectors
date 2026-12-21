@@ -29,7 +29,7 @@ flowchart TD
 
 ## Step 1: pick the folder and the database path
 
-Choose the folder to index and where to keep the database. Indexing dispatches each file by type: Markdown is split on headings, PDFs are read per page with a local OCR fallback; convert other formats to Markdown first.
+Choose the folder to index and where to keep the database. Indexing dispatches each file by type: Markdown is split on headings, PDFs are read per page with a local OCR fallback, HTML and office files are read directly. The [chunkers reference](chunkers-reference) lists the formats; convert any other to Markdown first.
 
 Keep the database outside any repository, so it never shows up in a `git status`. Next to the Kiro config works well:
 
@@ -98,10 +98,10 @@ description: >
 # Search the engineering brain
 
 1. If unsure whether the corpus covers the topic, call the `engineering-brain`
-   server's `report` tool and scan `sources`.
+   server's `report` tool and scan `document_locators`.
 2. Call its `search` tool with the question in plain words plus any literal
    identifiers (acronyms, product names, flags).
-3. Answer from the `text` of the top hits and cite each hit's `source`.
+3. Answer from the `text` of the top hits and cite each hit's `locator`.
 4. If the hits do not answer the question, say so rather than filling the gap.
 ```
 
@@ -109,11 +109,11 @@ Adapt the description to your own corpus: name the kinds of pages it holds and t
 
 ## Step 4: confirm it works
 
-In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected with eight tools, `search`, `report`, `schema`, `stat`, `find`, `count`, `vocabulary` and `index`. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
+In __Kiro IDE__, open the Kiro panel's MCP servers tab: `engineering-brain` should be connected, with the tools of the [MCP reference](mcp-reference), `index` included. Startup and indexing messages appear in the Output tab under __Kiro - MCP Logs__. The skill appears under __Agent Steering & Skills__, and typing `/` in chat lists it.
 
 In __Kiro CLI__, start a session and run `/mcp` to see the server's status and tools; in the V3 engine, `/config skills` lists the skill.
 
-Then ask a question your documents answer, such as "how do we name AWS resources?", and check that the agent calls `search` and cites the returned `source` files.
+Then ask a question your documents answer, such as "how do we name AWS resources?", and check that the agent calls `search` and cites the `locator` of the files.
 
 You can also check the index without Kiro:
 

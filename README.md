@@ -28,7 +28,7 @@ $ pip install duckdb-vectors
 
 ## Quick start
 
-Index a folder of Markdown and PDF files into one DuckDB file, then search it:
+Index a folder of Markdown, PDF, HTML or office files, sub-folders included, into one DuckDB file, then search it:
 
 ```shell
 $ duckdb-vectors index ./docs            # index a folder

@@ -47,7 +47,7 @@ $ uvx duckdb-vectors index knowledge
 $ uvx duckdb-vectors search "your question"
 ```
 
-Each result carries the heading of its section, because Word headings and slide titles become Markdown headings, and chunks are split on them. A table stays in one chunk.
+`index` covers the sub-folders too. Each result carries the heading of its section, because Word headings and slide titles become Markdown headings, and chunks are split on them. A table stays in one chunk.
 
 ## Known limits
 

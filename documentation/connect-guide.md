@@ -14,7 +14,7 @@ An agent reaches `duckdb-vectors` along one of two paths. With the __SDK path__,
 | Question | SDK path | MCP path |
 | --- | --- | --- |
 | Latency | A local function call, in the process of your agent. | About 45 ms per search after the first, and about 2 s for the first one, which loads the embedding model. The round trip and the opening of the store add about 20 ms to an in-process query. |
-| Process model | One process: your agent opens the DuckDB file. | Two processes: the client spawns the server over stdio, with no network and no port. |
+| Process model | One process: your agent opens the DuckDB file. | Two processes: the client spawns the server over stdio, with no network and no port. With `mcp --http`, several local clients share one server. |
 | Language | Python only. | Any language that has an MCP client. |
 | Who owns the loop | Your code decides when to call `query` and what to do with the chunks. | The agent runtime or the editor sees the tools and decides when to call them. |
 | When to pick it | You write the agent in Python and want the least moving parts, or you ship the index inside a container image. | You use an editor or an agent runtime that speaks MCP, or an agent that is not written in Python. |
@@ -29,7 +29,7 @@ The [performance workbook](performance-workbook#how-fast-is-search-through-the-m
 | [LangChain](langchain-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
 | [LangGraph](langgraph-guide) | SDK, or MCP in the last section | A retrieval node in a graph. |
 | [Hermes](hermes-guide) | SDK, or MCP in the last section | A plugin that imports the SDK. |
-| [n8n](n8n-guide) | SDK, or MCP behind a bridge | A Code node that calls `store.query`. |
+| [n8n](n8n-guide) | MCP over HTTP | An MCP Client node that calls `search`. |
 | [Strands Agents](strands-agent-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
 | [Pydantic AI](pydantic-ai-guide) | SDK, or MCP in the last section | A tool registered on an `Agent`. |
 | [Kilo Code](setup-kilo-code-knowledge-base-procedure) | MCP | An MCP server entry in the editor settings. |

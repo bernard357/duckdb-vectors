@@ -79,7 +79,7 @@ often, so the answering machine stays in step with the wiki.
 
 ## Step 4: serve answers
 
-Open the index read-only and retrieve per question, then let the agent answer
+Open the index and retrieve per question, then let the agent answer
 from the retrieved pages:
 
 ```python

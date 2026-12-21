@@ -30,7 +30,7 @@ Each method ranks the chunks. The two rankings are fused by rank, with Reciproca
 
 There are two ways to fill an index.
 
-- __Build then freeze.__ Index a folder when you build, then open the file read-only when the agent runs. This suits a corpus that changes at each release. See [Set up a RAG agent](setup-rag-procedure).
+- __Build then freeze.__ Index a folder when you build, then only query it when the agent runs. A file that the process cannot write is opened read-only, with no setting. This suits a corpus that changes at each release. See [Set up a RAG agent](setup-rag-procedure).
 - __Runtime append.__ Open the store for writing when the agent starts, and add items, for example a registry of tools or skills. See [Search over skills](setup-skills-search-procedure).
 
 A DuckDB file has a single writer, so keep writes to one process. Any number of readers can follow, one at a time.
@@ -40,8 +40,8 @@ A DuckDB file has a single writer, so keep writes to one process. Any number of 
 The same index answers through three doors.
 
 - __The SDK.__ `VectorStore` is the Python class that your harness calls. Use it when your code owns the agent.
-- __The CLI.__ The `duckdb-vectors` command has the verbs `index`, `report` and `search`. Use it to build an index and to check it by hand.
-- __MCP.__ `duckdb-vectors mcp` serves the tools `search`, `report`, `schema`, `stat`, `find`, `count` and `vocabulary` over the Model Context Protocol, on standard input and output. Use it when an editor or an agent runtime launches the server for you.
+- __The CLI.__ The `duckdb-vectors` command has the verbs `index`, `status` and `search`, among others. Use it to build an index and to check it by hand.
+- __MCP.__ `duckdb-vectors mcp` serves tools to search, list, count and read the same index over the Model Context Protocol, on standard input and output or over HTTP; the [MCP reference](mcp-reference) lists them all. Use it when an editor or an agent runtime launches the server for you.
 
 ## Glossary
 

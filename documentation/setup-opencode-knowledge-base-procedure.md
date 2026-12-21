@@ -25,7 +25,7 @@ flowchart TD
 
 ## Step 1: pick the folder and the database path
 
-Choose the folder to index and where to keep the database. Indexing dispatches each file by type: Markdown is split on headings, PDFs are read per page; convert other formats to Markdown first.
+Choose the folder to index and where to keep the database. Indexing dispatches each file by type: Markdown is split on headings, PDFs are read per page, HTML and office files are read directly. The [chunkers reference](chunkers-reference) lists the formats; convert any other to Markdown first.
 
 Keep the database outside any repository, so it never shows up in a `git status`. Next to the OpenCode config works well:
 
@@ -90,15 +90,9 @@ $ opencode mcp list
 ✓ engineering-brain  connected
 ```
 
-`duckdb-vectors mcp` registers four read-only tools, and an `index` tool because the folder is given with `--index`:
+The server gives the agent `search`, which returns ranked chunks with the `locator` of their document, `report`, which tells what the index contains, and other tools to filter, count and read documents. Because the folder is given with `--index`, it also has an `index` tool, which indexes that folder again after you change documents and never writes to them. The [MCP reference](mcp-reference) describes every tool.
 
-- `search(query, top_k=5)` — hybrid semantic and exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
-- `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
-- `schema()` — the attributes available as filters, with their type, coverage and operators; use `stat` for values and `vocabulary` for SKOS subjects.
-- `sql(statement, max_rows=100)` — a named statement, such as `topics`, or a `SELECT` over the views, read-only and with no file or network access; the agent learns the vocabulary of your documents before it searches.
-- `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
-
-Then ask a question your documents answer, and check that the agent calls the tools and cites the returned `source`:
+Then ask a question your documents answer, and check that the agent calls the tools and cites the returned `locator`:
 
 ```shell
 $ opencode run "Using the engineering-brain knowledge base, what is our convention for git commit messages? Cite the source document."

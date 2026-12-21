@@ -360,6 +360,7 @@ selective filter.
 
 ## The shape of a `vocabulary` result
 
+<!-- example: skip, this source is the scheme, not the document -->
 `vocabulary` takes optional `root`, `depth` (1 to 3), `prefix` and `limit`. It
 returns `concepts` with `iri`, `pref_label`, `level`, `broader`, `narrower` and
 a chunk count, plus `roots`, `validation` findings, `source` identity,

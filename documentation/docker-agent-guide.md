@@ -26,14 +26,14 @@ flowchart LR
 
 ## The tools exposed
 
-`duckdb-vectors mcp` registers two query-only tools:
+The configuration below lets the agent call two of the tools of `duckdb-vectors mcp`:
 
-- `search(query, top_k=5)` — hybrid semantic + exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
-- `report()` — meta-information about the knowledge base: database path, backend, dimensions, chunk count, and sources.
+- __`search`__ takes a question and returns the ranked chunks, each with its text, its `locator`, its title, its metadata and its score.
+- __`report`__ tells what the index contains: the database path, the embeddings model, the number of chunks and the documents.
 
-Both open the index resolved from the `DUCKDB_VECTORS_*` environment variables and only query it, matching the baked-index serving lifecycle. A server started with `--index FOLDER` or with a manifest that names its `pages` adds a third tool, `index`, which re-indexes that folder; a baked index is served without it. No tool changes your documents.
+The [MCP reference](mcp-reference) describes the others, which filter, count, list and read documents. Add their names to `tools:` to offer them, or drop the key to offer them all. No tool changes your documents. A server started with `--index FOLDER`, or with a manifest that names its `pages`, also has an `index` tool, which indexes that folder again; a baked index is served without it.
 
-At the `initialize` handshake the server also returns a server-level `description` and an `instructions` block framing the tools together — scope the index with `report`, learn its attributes with `schema` and `stat` and its subjects with `vocabulary`, then ground answers with `search`, enumerate in a chosen order with `find` (`stamp`, `source`, `title` or `chunk_id`) or count with `count`; your documents are never changed; JSON — so the agent gets whole-server guidance, not just the per-tool descriptions.
+At the `initialize` handshake the server also returns a server-level `description` and an `instructions` block framing the tools together — scope the index with `report`, learn its attributes with `schema` and `stat` and its subjects with `vocabulary`, then ground answers with `search`, enumerate in a chosen order with `find` (`stamp`, `locator`, `title` or `chunk_id`) or count with `count`; your documents are never changed; JSON — so the agent gets whole-server guidance, not just the per-tool descriptions.
 
 ## The Docker Agent configuration
 

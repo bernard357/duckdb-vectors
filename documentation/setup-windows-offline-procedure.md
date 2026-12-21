@@ -62,7 +62,7 @@ $ duckdb-vectors index C:\Users\you\Documents\policies --recursive --database C:
 $ duckdb-vectors search "travel expenses abroad" --database C:\Users\you\policies.duckdb
 ```
 
-Search returns JSON: each hit has its `chunk_id`, its `source` file, its text and its score. A scanned page is read with the bundled OCR, on your machine.
+In a terminal, each hit is printed with its title, its file, its score and a snippet of its text. Add `--output json` to get every field, for a script. A scanned page is read with the bundled OCR, on your machine.
 
 On a machine without internet access, `index` fails with the MSI of v261209 and v261211, with __Failed to download extension "fts"__: these releases do not carry the DuckDB extensions that indexing needs. Use a later release, which ships them.
 

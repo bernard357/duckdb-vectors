@@ -29,7 +29,7 @@ features:
 
 ## Get started
 
-Install the package, index a folder, and search it:
+Install the package, index a folder with its sub-folders, and search it:
 
 ::: code-group
 

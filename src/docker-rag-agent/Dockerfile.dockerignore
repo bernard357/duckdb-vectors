@@ -1,0 +1,5 @@
+# Replaces the .dockerignore of the repository root for this image.
+**
+!src/docker-rag-agent
+!dist
+!documentation/*.md

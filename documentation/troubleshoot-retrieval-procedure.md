@@ -31,7 +31,7 @@ $ duckdb-vectors search "what is the refund window for the enterprise plan?" \
     --database knowledge.duckdb --top-k 20
 ```
 
-Each hit carries the `source` of its page, the `title` of its section, the `text` of the chunk, and the `metadata` of the page, which includes `document.title` and, once `annotate` has run, the `breadcrumbs` and `notes` of the section. Two other attributes help to read the ranking: `vector_rank` and `text_rank` say where the embedding and the keyword search put the chunk. A `score` is an RRF value, higher is better, and it is not a probability.
+Each hit carries the `locator` of its page, the `title` of its section, the `text` of the chunk, and the `metadata` of the page, which includes `document.title` and, once `annotate` has run, the `breadcrumbs` and `notes` of the section. Two other attributes help to read the ranking: `vector_rank` and `text_rank` say where the embedding and the keyword search put the chunk. A `score` is an RRF value, higher is better, and it is not a probability.
 
 For each question, answer these checks, in this order:
 
@@ -44,7 +44,7 @@ For each question, answer these checks, in this order:
 | Symptom | What you see in the hits | Layer that fixes it |
 | --- | --- | --- |
 | Wrong document | Hits are the right kind of passage, from another product, year or contract. The expected page is lower, or absent. | [Project the metadata you already have](project-tags-in-embeddings-procedure) |
-| Right document, wrong section | The expected `source` is in the hits, but the chunk is another section of the page. | [Project the headings](project-tags-in-embeddings-procedure#where-do-the-values-come-from), then [generate contextual tags](generate-contextual-tags-procedure) |
+| Right document, wrong section | The expected `locator` is in the hits, but the chunk is another section of the page. | [Project the headings](project-tags-in-embeddings-procedure#where-do-the-values-come-from), then [generate contextual tags](generate-contextual-tags-procedure) |
 | Nothing relevant | No hit is close to the question, whatever the document. | Not a tag problem. See below |
 | Results change after a rebuild | The same question gives other hits after indexing again. | Not a tag problem. See below |
 

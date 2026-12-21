@@ -18,7 +18,7 @@ alternative reuses the stdio MCP server.
 
 A Strands `@tool` named `search` that wraps `store.query`. The docstring and
 type hints become the tool spec the model reads. The index is a local DuckDB
-file opened read-only once at import.
+file opened once at import.
 
 ```mermaid
 flowchart LR
@@ -74,7 +74,7 @@ def search(query: str, top_k: int = 5) -> str:
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text`.
+carries `locator`, `title`, and `text`.
 
 ## Step 3: give the tool to an agent
 

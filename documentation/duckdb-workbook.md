@@ -35,11 +35,11 @@ import duckdb
 
 con = duckdb.connect("vectors.duckdb")
 
-# Count chunks per source.
+# Count chunks per document.
 rows = con.execute("""
-    SELECT source, COUNT(*) AS n
+    SELECT locator, COUNT(*) AS n
     FROM chunks
-    GROUP BY source
+    GROUP BY locator
     ORDER BY n DESC
 """).fetchall()
 
@@ -128,8 +128,11 @@ PRAGMA create_fts_index(
     stemmer = 'none', stopwords = 'none', overwrite = 1
 );
 
-SELECT chunk_id, fts_main_chunks.match_bm25(chunk_id, 'ESRS') AS score
-FROM chunks
+SELECT chunk_id, score
+FROM (
+    SELECT chunk_id, fts_main_chunks.match_bm25(chunk_id, 'ESRS') AS score
+    FROM chunks
+)
 WHERE score IS NOT NULL
 ORDER BY score DESC;
 ```

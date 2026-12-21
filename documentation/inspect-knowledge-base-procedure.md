@@ -29,8 +29,8 @@ A tag is useful only on the pages that carry it. Count the pages, and those that
 
 ```shell
 $ duckdb-vectors sql --database knowledge.duckdb "
-    SELECT count(DISTINCT source) AS pages,
-           count(DISTINCT source) FILTER (
+    SELECT count(DISTINCT locator) AS pages,
+           count(DISTINCT locator) FILTER (
                metadata->>'$.product.name' IS NOT NULL
            ) AS tagged
     FROM kb_chunks"
@@ -39,10 +39,10 @@ $ duckdb-vectors sql --database knowledge.duckdb "
 The `metadata` column holds the front matter of each page as JSON, with section metadata merged in, so any path that you give to `--prefix-field` works here too. The reference statement `annotation-coverage` gives the same figure for every path at once. List the pages that lack the tag, and fill in their front matter or leave them out on purpose:
 
 ```sql
-SELECT DISTINCT source
+SELECT DISTINCT locator
 FROM kb_chunks
 WHERE metadata->>'$.product.name' IS NULL
-ORDER BY source;
+ORDER BY locator;
 ```
 
 A tag that covers fewer than half of the pages helps little: most chunks get no context from it. Run each SQL block of this procedure with `duckdb-vectors sql "..."`, or save it in the `.sql` folder of the pages and run it by name. To turn a rule into a check that runs on every change, follow the [SQL check procedure](check-knowledge-base-with-sql-procedure).
@@ -53,7 +53,7 @@ Count the pages for each value of a tag. A tag works when values repeat across r
 
 ```sql
 SELECT metadata->>'$.product.name' AS value,
-       count(DISTINCT source) AS pages,
+       count(DISTINCT locator) AS pages,
        count(*) AS chunks
 FROM kb_chunks
 GROUP BY value
@@ -140,7 +140,7 @@ WITH RECURSIVE expanded(iri, depth) AS (
   FROM concept_edges e JOIN expanded x ON e.to_iri = x.iri
   WHERE e.kind = 'broader' AND x.depth < 2
 )
-SELECT DISTINCT c.source, c.title
+SELECT DISTINCT c.locator, c.title
 FROM chunk_subjects s
 JOIN expanded x ON s.iri = x.iri
 JOIN chunks c USING (chunk_id);

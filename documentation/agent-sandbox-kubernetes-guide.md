@@ -12,8 +12,8 @@ Deploy an agent that uses `duckdb-vectors` on
 `Sandbox` CRD for isolated, stateful, singleton workloads. This is a deployment
 guide: it sits alongside the [AWS Lambda guide](aws-lambda-guide.md) and the
 [AWS Bedrock AgentCore guide](aws-bedrock-agentcore-guide.md), and targets the
-Kubernetes community. The index ships inside the sandbox image and is opened
-read-only in the pod — retrieval is in-process, with no external vector
+Kubernetes community. The index ships inside the sandbox image and is only
+queried in the pod — retrieval is in-process, with no external vector
 service.
 
 ## When should I use Agent Sandbox?
@@ -29,7 +29,7 @@ isolation through a `RuntimeClass`.
 
 A `Sandbox` pod whose image carries the `duckdb-vectors` package and a
 pre-built `vectors.duckdb` index. The agent runs in the pod and calls the SDK
-(or CLI) against the baked index, opened read-only. The index is frozen at
+(or CLI) against the baked index. The index is frozen at
 build time — no volume, no network for retrieval.
 
 ```mermaid
@@ -46,7 +46,8 @@ flowchart LR
 ## Step 1: bake the index into the sandbox image
 
 Install `duckdb-vectors`, copy the documentation, and index it at build time so
-the pod opens a frozen, read-only file. Pin the fastembed cache so the model
+the pod opens a frozen file. No setting is needed: a file that the process
+cannot write is opened read-only. Pin the fastembed cache so the model
 ships in the image and the pod needs no network for retrieval:
 
 ```dockerfile
@@ -70,7 +71,7 @@ $ docker push <registry>/duckdb-vectors-sandbox:latest
 
 ## Step 2: call the SDK in the pod
 
-Inside the pod the agent opens the baked index read-only and retrieves
+Inside the pod the agent opens the baked index and retrieves
 in-process. The `DUCKDB_VECTORS_DATABASE` set in the image means the CLI and SDK
 resolve the index without an explicit path:
 
@@ -86,7 +87,7 @@ for hit in hits:
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text`.
+carries `locator`, `title`, and `text`.
 
 ## Step 3: declare the Sandbox
 
@@ -118,7 +119,7 @@ spec, as the Agent Sandbox install guide describes.
 
 ## Verify the index in the pod
 
-Confirm the baked index resolves read-only inside the running pod:
+Confirm that the baked index is readable inside the running pod:
 
 ```shell
 $ kubectl exec duckdb-vectors-agent -- duckdb-vectors status
@@ -141,9 +142,11 @@ Stdio is a same-container transport: an MCP client speaks to the server over
 the child process's stdin/stdout, so the server must run in the __same
 container__ as the agent, not a separate sidecar. Containers in a pod share a
 network namespace but not a process tree or stdio, so a true sidecar split
-would need a network transport (streamable-HTTP over `localhost`) — which this
-server does not expose; it serves stdio only. Keep the MCP server in the agent
-container, or use the in-process SDK call above.
+needs a network transport: `duckdb-vectors mcp --http` serves Streamable HTTP on
+the loopback address, which the containers of a pod share (see [Serve over
+HTTP](mcp-reference#serve-over-http)). We have not run that split on a cluster.
+Keeping the server in the agent container, or the in-process SDK call above, is
+simpler.
 
 ## Next steps
 

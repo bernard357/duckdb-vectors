@@ -23,7 +23,7 @@ flowchart TD
 
 ## Step 1: gather a folder of documents
 
-Collect the documents you want Kilo Code to draw on into one folder. Indexing defaults to the composite chunker, which dispatches each file to the registered chunker claiming its MIME type: the markdown chunker splits markdown on headings and the PDF chunker reads PDFs directly, so both are first-class; convert other formats (HTML, office documents) to markdown first.
+Collect the documents you want Kilo Code to draw on into one folder. Indexing defaults to the composite chunker, which dispatches each file to the registered chunker claiming its MIME type: Markdown is split on headings, and PDF, HTML and office files are read directly. The [chunkers reference](chunkers-reference) lists the formats; convert any other to markdown first.
 
 ```text
 knowledge/
@@ -87,16 +87,7 @@ A few things to get right:
 
 ## Step 4: confirm it works
 
-After saving the config, Kilo Code starts the server and lists its tools. `duckdb-vectors mcp` registers four read-only tools, and an `index` tool because the folder is given with `--index`:
-
-- `search(query, top_k=5)` — hybrid semantic + exact-token search over the knowledge base; returns a JSON array of ranked chunks (`chunk_id`, `text`, `source`, `title`, `metadata`, `score`).
-- `report()` — meta-information about the knowledge base (database path, backend, dimensions, chunk count, and sources), for judging what it contains.
-- `schema()` — the attributes the agent can filter on, with their type, coverage and operators.
-- `stat(attributes)` — KB-wide values, distributions and a valid example filter for selected attributes.
-- `find(filters, limit, cursor, order)` — every matching chunk, paged with an opaque cursor in `stamp` (most recent change, the default), `source`, `title` or `chunk_id` order.
-- `count(filters, group_by, limit, cursor)` — a count of matching chunks, optionally grouped by one attribute; pass `limit` or `cursor` to page the groups.
-- `vocabulary()` — the SKOS subjects of the corpus with counts, hierarchy and validation findings.
-- `index()` — re-indexes the `--index` folder in the background after you add or change documents; follow it with `report`. It writes the index, never your documents.
+After saving the config, Kilo Code starts the server and lists its tools. The ones to know first are `search`, which returns ranked chunks with the `locator` of their document, and `report`, which tells what the index contains and how the indexing job goes. Because the folder is given with `--index`, the server also has an `index` tool, which indexes that folder again after you change documents and never writes to them. The [MCP reference](mcp-reference) describes every tool.
 
 Ask the assistant something your documents answer and confirm it calls `search` and grounds its reply in the returned chunks. You can also verify the server independently of Kilo Code:
 

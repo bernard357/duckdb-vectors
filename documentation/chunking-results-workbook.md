@@ -88,6 +88,7 @@ The top line of a prefix is the document title when the page has no H1, and ever
 
 A strategy is written with the keys of the tables above, in the manifest's `chunking` section:
 
+<!-- example: skip, the package refuses the keys of the prototype -->
 ```yaml
 chunking:
   strategy: adaptive

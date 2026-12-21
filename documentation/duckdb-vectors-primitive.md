@@ -30,8 +30,8 @@ flowchart LR
 
 The solution supports static and dynamic indexing:
 
-- __Build-then-freeze__ — build the index at image-build time, open it
-  read-only at runtime. The container answers from a baked-in file with no
+- __Build-then-freeze__ — build the index at image-build time, and only
+  query it at runtime. The container answers from a baked-in file with no
   external service. See the example [Setup a RAG agent](setup-rag-procedure.md).
 - __Runtime append__ — open the store read-write at harness init and append a
   registry (for example a set of tools or skills), then search it. See
@@ -70,8 +70,8 @@ flowchart TD
 
 A few deliberate choices shape how `duckdb-vectors` retrieves, and they are backed by measurement rather than assumption:
 
-- __One DuckDB file is one index__, baked read-only into the agent's container image — no external vector database and no network hop on the query path.
-- __Indexes Markdown and PDF out of the box__: a composite chunker dispatches each file by MIME type — Markdown is split on headings, PDF is read per page with a local OCR fallback for scanned pages — in one pass over a mixed folder (see [Chunkers](chunkers-reference)). Other formats are a small chunker extension point.
+- __One DuckDB file is one index__, baked into the agent's container image — no external vector database and no network hop on the query path.
+- __Indexes Markdown, PDF, HTML and office files out of the box__: a composite chunker dispatches each file by MIME type — Markdown is split on headings, PDF is read per page with a local OCR fallback for scanned pages — in one pass over a mixed folder (see [Chunkers](chunkers-reference)). Other formats are a small chunker extension point.
 - __Hybrid retrieval__: a brute-force exact cosine scan (`array_cosine_distance` over a `FLOAT[256]` ARRAY column at the default dimension — the width follows the chosen embedding model) fused with a BM25 exact-token scan via Reciprocal Rank Fusion. The BM25 index is built without stemming or stopwords on purpose, for language-agnostic exact-token matching.
 - __No ANN index by default__: the schema is HNSW-ready (a fixed-size ARRAY column), but the default path is brute force, because measurement shows HNSW is not worth the recall and persistence cost at the package's target scale.
 - __Local embedding by default__ (offline, in-process); cloud embedding (Bedrock Titan) is opt-in.
@@ -106,8 +106,8 @@ Each block is small and replaceable. You can use the defaults or swap any one.
   the `PdfChunker`), chunks each file, and embeds only the chunks whose content
   changed since the last run (ETag reuse), then prunes chunks for files that
   disappeared.
-- __CLI__ — a thin wrapper over the store and indexer: `index`, `report`,
-  `search`, and `mcp` (serve retrieval over stdio to an agent).
+- __CLI__ — a thin wrapper over the store and indexer: `index`, `status`,
+  `search`, and `mcp` (serve retrieval to an agent, over stdio or HTTP).
 
 ## What is the data model?
 

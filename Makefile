@@ -135,6 +135,7 @@ lint-documentation:
 	uv run python scripts/docs_llms_txt.py --check
 	uv run python scripts/docs_structure_check.py
 	uv run python scripts/docs_surfaces_check.py
+	uv run python scripts/docs_examples_check.py
 
 converge:
 	@echo "Assessing the spec, the code and the documentation of the active feature..."

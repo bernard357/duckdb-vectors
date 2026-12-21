@@ -40,9 +40,9 @@ The `local:` prefix runs a bundled ONNX model with no torch dependency. Pick the
 | EmbeddingGemma 2, q8 (multilingual) | `huggingface:onnx-community/embeddinggemma-2-ONNX` | 256 | 2,048 | long chunks in many languages; Apache 2.0 |
 | Hugging Face ONNX (any repo) | `huggingface:<repo-id>`, e.g. `huggingface:Qwen/Qwen3-Embedding-0.6B` | probed | 512 | any HF repo shipping ONNX weights |
 | Bedrock Titan | `bedrock:titan` | 1024 | 8,192 | cloud embedding |
+| Hashing (deterministic, no deps) | `hashing` | 384 | none | tests and CI only, not relevance |
 
 The window is the number of tokens the model reads; the rest of a chunk is cut and never embedded, a suffix field included. Run the `tags` report to count the chunks of a collection that pass it. embeddinggemma is trained with a prompt for queries and another for passages; the `local:` backend adds both.
-| Hashing (deterministic, no deps) | `hashing` | 384 | tests and CI only, not relevance |
 
 The `huggingface:<repo-id>` prefix is core (no extra install): it downloads a repository's ONNX weights and `tokenizer.json` via `huggingface_hub`, runs them through the ONNX runtime fastembed already vendors, mean-pools by default, and uses last-token pooling for Qwen3-style repos. Use it to load a model fastembed does not bundle. It now loads the large majority of ONNX embedding exports on the Hub, not just single-file sentence-transformer encoders. A repo must publish ONNX weights (for example `onnx/model.onnx`) for this backend to load it.
 

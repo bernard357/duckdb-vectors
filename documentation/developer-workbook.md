@@ -36,8 +36,8 @@ Contributions land fastest when they fit the project's shape:
   own features over new dependencies. Heavy dependencies belong behind an
   optional extra.
 - __Framework-agnostic.__ No hard dependency on a specific agent framework.
-- __Read-mostly and fast.__ The serving path opens read-only and answers in
-  tens of milliseconds.
+- __Read-mostly and fast.__ The serving path only queries the index, and answers
+  in tens of milliseconds.
 
 ## How do I add an embedding backend?
 
@@ -90,7 +90,7 @@ ids. The base `handles(path)` resolves a path's MIME type via the stdlib
 `mimetypes.guess_type` and matches it against the declared set, so a chunker
 claims files by MIME type rather than by suffix; `handles` stays overridable as
 a hook for refining matching when MIME detection is ambiguous. The base provides
-the recursive `chunk_folder` walk, sets each chunk's `source` to its
+the recursive `chunk_folder` walk, sets each chunk's `locator` from its
 folder-relative path, and gives no-op defaults for the three lifecycle hook pairs
 (`begin_indexing` / `end_indexing`, `begin_folder` / `end_folder`,
 `begin_file` / `end_file`). The run-level pair is where to acquire and release an
@@ -160,6 +160,11 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   anchor to `documentation/.vitepress/redirects.json`, as `"page#old": "page#new"`.
   The theme sends a reader of the old anchor to the new one.
   `make lint-documentation` fails on a section that holds only a "Moved to" link.
+- __The examples run.__ `scripts/docs_examples_check.py`, part of
+  `make lint-documentation`, runs every `sql` block on a small database, loads
+  every manifest, and compares tool lists and field names with the code. Leave out
+  a block that cannot run with `<!-- example: skip, <reason> -->` on the line
+  before it.
 - __Links and anchors are checked on the built site__ by
   `scripts/docs_link_check.py`, which `make build-documentation` runs. It also
   checks that every target of `redirects.json` exists.
@@ -176,7 +181,7 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 
 Open an issue with what you expected and what happened, a minimal snippet or
 steps to reproduce, and your Python version plus how the store was configured
-(backend, read-only).
+(backend, and whether the file is writable).
 
 ## What are the prerequisites?
 

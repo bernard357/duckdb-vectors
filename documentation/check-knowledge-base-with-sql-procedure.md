@@ -17,11 +17,11 @@ A search tells you what one question finds. SQL tells you what the whole knowled
 Ask for the documents of the knowledge base, with their chunks and their words:
 
 ```shell
-$ duckdb-vectors sql "SELECT source, chunks, words FROM kb_documents ORDER BY source"
-| source | chunks | words |
+$ duckdb-vectors sql "SELECT locator, chunks, words FROM kb_documents ORDER BY locator"
+| locator | chunks | words |
 | --- | --- | --- |
-| billing.md | 2 | 41 |
-| shipping.md | 2 | 37 |
+| file://billing.md | 2 | 41 |
+| file://shipping.md | 2 | 37 |
 (2 rows)
 ```
 
@@ -63,14 +63,14 @@ A check is a file named `check-*.sql`. Each row that it returns is a finding, an
 
 ```sql
 -- Policy pages without an owner: nobody keeps them current.
-SELECT DISTINCT source
+SELECT DISTINCT locator
 FROM kb_chunks
-WHERE source LIKE 'policies/%'
+WHERE locator LIKE 'file://policies/%'
   AND metadata->>'$.owner' IS NULL
-ORDER BY source;
+ORDER BY locator;
 ```
 
-Return the rows that a person can act on: the source, the chunk, the value at fault. A check can also guard the index itself. This one fails when the index was built without the topics in the prefix, for instance after someone changed the manifest and forgot to index again:
+Return the rows that a person can act on: the locator, the chunk, the value at fault. A check can also guard the index itself. This one fails when the index was built without the topics in the prefix, for instance after someone changed the manifest and forgot to index again:
 
 ```sql
 -- The index embeds the topics before each chunk.

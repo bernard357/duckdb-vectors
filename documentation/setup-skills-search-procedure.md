@@ -94,17 +94,17 @@ in tens of milliseconds, and adding skills does not grow the prompt.
 ## Step 5: append skills at runtime
 
 If the skill set is assembled at harness startup (plugins, per-tenant skills),
-open the store read-write at init and append them before serving — the
+open the store at init and append them before serving — the
 runtime-append lifecycle:
 
 ```python
 store = VectorStore(db_path="skills.duckdb", backend="local:minishlab/potion-multilingual-128M")
 store.add_texts(ids=[...], texts=[...], metadatas=[...])
-# then switch to read-only queries for the rest of the session
+# then only query for the rest of the session
 ```
 
 Keep writes to one process — a DuckDB file is single-writer. For a fixed skill
-set, prefer indexing once at build time and opening read-only.
+set, prefer indexing once at build time and only querying at run time.
 
 ## Next steps
 
