@@ -113,7 +113,7 @@ The path `$.audience[*]` takes every item of a list, `$.context` takes the secti
 
 The [inspection procedure](inspect-knowledge-base-procedure) is the sub-procedure for this step. It goes further than the commands below: it reviews the coverage and the values of each tag, and the prefix that was embedded.
 
-Show where the knowledge base stands, which means its pages and its database: the number of chunks, the embeddings model, the declared tags, the pages not yet indexed, and, with `--sources`, the indexed sources. It ends with the next command to run.
+Show where the knowledge base stands, which means its pages and its database: the number of chunks, the embeddings model, the declared tags, the pages not yet indexed, and, with `--documents`, the indexed sources. It ends with the next command to run.
 
 ```shell
 $ duckdb-vectors status --database knowledge.duckdb

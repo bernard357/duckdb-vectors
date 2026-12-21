@@ -25,6 +25,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import rebuild as rebuild_stats
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker, reserve
@@ -184,7 +185,13 @@ def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
     """Whether the file of ``source`` is at or under one of the ``skipped`` paths."""
     if not skipped:
         return False
-    path = (folder / source).resolve()
+    try:
+        parsed = locators.parse(source)
+    except locators.LocatorError:
+        parsed = None
+    if parsed is not None and parsed.scheme != locators.FILE_SCHEME:
+        return False
+    path = (folder / (parsed.path if parsed else source)).resolve()
     return any(path == item or item in path.parents for item in skipped)
 
 
@@ -356,7 +363,10 @@ def index_folder(
             report.pruned = _purge_all(store)
         else:
             current = {chunk.chunk_id for chunk in written}
-            rows = store._con.execute("SELECT chunk_id FROM chunks").fetchall()
+            rows = store._con.execute(
+                "SELECT chunk_id FROM chunks WHERE starts_with(locator, ?)",
+                [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
+            ).fetchall()
             stored = [row[0] for row in rows]
             report.pruned = _delete_chunks(
                 store, [chunk_id for chunk_id in stored if chunk_id not in current]
@@ -539,7 +549,10 @@ def _reusable_vectors(store: VectorStore, etags: set[str]) -> dict[str, list]:
 def _purge_all(store: VectorStore) -> int:
     with store.writing():
         store._mark_stale()
-        removed = store._con.execute("DELETE FROM chunks RETURNING chunk_id").fetchall()
+        removed = store._con.execute(
+            "DELETE FROM chunks WHERE starts_with(locator, ?) RETURNING chunk_id",
+            [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
+        ).fetchall()
     store.delete_attributes([row[0] for row in removed])
     store._rebuild_fts()
     return len(removed)

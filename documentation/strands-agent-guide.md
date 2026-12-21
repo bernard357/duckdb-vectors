@@ -68,7 +68,7 @@ def search(query: str, top_k: int = 5) -> str:
     """
     hits = store.query(query, top_k=top_k)
     return "\n\n".join(
-        f"[{hit.chunk.source}] {hit.chunk.title}\n{hit.chunk.text}"
+        f"[{hit.chunk.locator}] {hit.chunk.title}\n{hit.chunk.text}"
         for hit in hits
     )
 ```

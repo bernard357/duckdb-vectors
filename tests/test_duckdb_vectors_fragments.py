@@ -96,7 +96,7 @@ def test_search_fills_the_fragment_of_each_hit(store):
     }
 
 
-def test_chunks_of_source_reads_a_document_in_fragment_order(store):
+def test_chunks_of_locator_reads_a_document_in_fragment_order(store):
     store.put_vectors(
         [
             Chunk(
@@ -113,7 +113,7 @@ def test_chunks_of_source_reads_a_document_in_fragment_order(store):
             ),
         ]
     )
-    chunks = store.chunks_of_source("manual.pdf")
+    chunks = store.chunks_of_locator("file://manual.pdf")
     assert [chunk.chunk_id for chunk in chunks] == [
         "manual.pdf#p1:0",
         "manual.pdf#p3:7",
@@ -142,8 +142,8 @@ def test_an_indexed_folder_gives_each_document_a_distinct_slug(tmp_path):
     assert spaced.pop().startswith("a-b-")
 
 
-def test_source_slugs_is_recomputed_after_a_write(store):
+def test_locator_slugs_is_recomputed_after_a_write(store):
     store.put_vectors([Chunk(chunk_id="a.md:0", text="a", source="a.md")])
-    assert store.source_slugs() == {"a.md": "a"}
+    assert store.locator_slugs() == {"file://a.md": "a"}
     store.put_vectors([Chunk(chunk_id="b.md:0", text="b", source="b.md")])
-    assert store.source_slugs() == {"a.md": "a", "b.md": "b"}
+    assert store.locator_slugs() == {"file://a.md": "a", "file://b.md": "b"}

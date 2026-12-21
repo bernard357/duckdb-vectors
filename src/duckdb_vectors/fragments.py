@@ -17,6 +17,8 @@ from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
+from duckdb_vectors.locator import local_path
+
 if TYPE_CHECKING:
     import duckdb
 
@@ -71,12 +73,19 @@ def resolve_reference(
         raise ReferenceError("empty reference")
     known = sorted(set(locators))
     by_slug = {slug: locator for locator, slug in slugs.items()}
+    by_path: dict[str, set[str]] = {}
+    for locator in known:
+        by_path.setdefault(local_path(locator), set()).add(locator)
 
-    # An exact chunk id: the longest locator that prefixes it, plus its suffix.
-    # Longest first, so a locator that is a prefix of another one still wins.
+    # An exact chunk id: the longest prefix that matches, plus its suffix.
+    # Longest first, so a prefix of another one still wins. The prefix is the
+    # locator or its path, because chunk ids keep the legacy source string.
     for locator in sorted(known, key=len, reverse=True):
-        if value.startswith(locator) and _CHUNK_SUFFIX.fullmatch(value[len(locator) :]):
-            return Reference(locator, chunk_id=value)
+        for prefix in {locator, local_path(locator)}:
+            if value.startswith(prefix) and _CHUNK_SUFFIX.fullmatch(
+                value[len(prefix) :]
+            ):
+                return Reference(locator, chunk_id=value)
 
     matched: dict[str, str] = {}
     fragment = _FRAGMENT.fullmatch(value)
@@ -84,6 +93,10 @@ def resolve_reference(
         matched["fragment"] = by_slug[fragment.group("slug")]
     if value in known:
         matched["locator"] = value
+    else:
+        same_path = by_path.get(value, set())
+        if len(same_path) == 1:
+            matched["path"] = next(iter(same_path))
     if value in by_slug:
         matched["slug"] = by_slug[value]
     distinct = set(matched.values())
@@ -116,10 +129,12 @@ def slugify(locator: str) -> str:
 
     Every run of characters outside ``[a-z0-9]`` becomes one ``-``, so the
     separator of a fragment (``#``) never appears in a slug, and path
-    separators, spaces and dots fold together. An empty result falls back to
-    ``chunk``.
+    separators, spaces and dots fold together. The scheme is dropped, so a
+    ``file://`` document keeps the slug of its path. An empty result falls
+    back to ``chunk``.
     """
-    stem = PurePosixPath(locator).with_suffix("").as_posix() if locator else ""
+    path = local_path(locator)
+    stem = PurePosixPath(path).with_suffix("").as_posix() if path else ""
     return _SLUG_SEPARATORS.sub("-", stem.lower()).strip("-") or FALLBACK_SLUG
 
 

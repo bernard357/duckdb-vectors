@@ -86,7 +86,7 @@ def test_kb_documents_has_one_row_per_source(con):
     rows = con.execute(
         "SELECT locator, chunks, words FROM kb_documents ORDER BY locator"
     ).fetchall()
-    assert rows == [("faq.md", 1, 0), ("guide.md", 2, 10)]
+    assert rows == [("file://faq.md", 1, 0), ("file://guide.md", 2, 10)]
 
 
 def test_kb_annotations_writes_array_paths_like_a_projection(con):

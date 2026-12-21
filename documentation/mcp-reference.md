@@ -151,7 +151,8 @@ client approves automatically and confirm each call.
 | `chunk_id` | string | Stable identifier of the chunk, derived from its source and position at index time. |
 | `fragment` | string | Readable alias, `document-slug#N`: N is the 1-based rank of the chunk in its document. A re-chunk or a rename changes it; `chunk_id` stays the durable key. |
 | `text` | string | The passage itself, to read or quote as grounding. |
-| `source` | string | The folder-relative path of the file the chunk came from. |
+| `locator` | string | The scheme-prefixed locator of the document the chunk came from: `file://faq/billing.md`, or `memory://` for injected content. |
+| `source` | string | Deprecated name of `locator`, with the path only; kept for one release. |
 | `title` | string | The section heading for Markdown, or `Page N` for a PDF page. |
 | `metadata` | object | The front matter of the source document, plus the `section_path` of the heading for Markdown. Empty when the document had none. |
 | `score` | number | The fused Reciprocal Rank Fusion score, higher is better. It is not a probability: compare scores within one result set only. |
@@ -162,6 +163,7 @@ client approves automatically and confirm each call.
     "chunk_id": "faq/billing.md:0",
     "fragment": "faq-billing#1",
     "text": "Refunds are processed within 14 days of the request.",
+    "locator": "file://faq/billing.md",
     "source": "faq/billing.md",
     "title": "Refund window",
     "metadata": {"kind": "faq", "section_path": "Refund window"},
@@ -196,10 +198,11 @@ results may be incomplete.
 | `backend` | string | The embedding backend that produced the vectors. Queries embed with the same backend. |
 | `dimensions` | integer | The width of the embedding vectors. |
 | `chunks` | integer | The number of chunks in the index. Zero means an empty index. |
-| `documents` | integer | The number of documents, one per distinct `source`. |
+| `documents` | integer | The number of documents, one per distinct `locator`. |
 | `topics` | integer | The number of distinct topics, as `kb_topics` lists them. |
 | `subjects` | integer | The number of distinct SKOS subjects, as `kb_subjects` lists them. |
-| `sources` | array of strings | The sorted list of distinct `source` values. |
+| `document_locators` | array of strings | The sorted list of distinct `locator` values. |
+| `sources` | array of strings | Deprecated name of `document_locators`, with the path only; kept for one release. |
 | `indexing` | object | The state of the indexing job that `--index` or the `index` tool starts, described below. |
 
 The `indexing` object has these fields:
@@ -229,6 +232,7 @@ The `indexing` object has these fields:
   "documents": 48,
   "topics": 17,
   "subjects": 0,
+  "document_locators": ["file://faq/billing.md", "file://faq/limits.md"],
   "sources": ["faq/billing.md", "faq/limits.md"],
   "indexing": {
     "state": "running",
@@ -263,9 +267,7 @@ corrective error.
 {"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
 ```
 
-The reserved `document.path` and `document.title` attributes are present:
-`{"document.path": {"prefix": "src/"}}` scopes a search to a repository
-subtree.
+The reserved `document.locator`, `document.path` (deprecated) and `document.title` attributes are present: `{"document.locator": {"prefix": "file://src/"}}` scopes a search to a repository subtree.
 
 ## The shape of a `schema` result
 
@@ -328,7 +330,7 @@ selective filter.
 
 ## The shape of a `get` result
 
-`get` takes a `document` reference (source path, slug, fragment or chunk id) plus optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `source`, `slug`, `fragment`, `text` (line-numbered unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. The byte cap defaults to `get_max_bytes`, clamped to `get_hard_max_bytes`; truncation cuts at a line boundary.
+`get` takes a `locator` reference (a locator, slug, fragment or chunk id; `document` is the deprecated parameter name) plus optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator` (`source` is the deprecated name, with the path only), `slug`, `fragment`, `text` (line-numbered unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. The byte cap defaults to `get_max_bytes`, clamped to `get_hard_max_bytes`; truncation cuts at a line boundary.
 
 ## The shape of a `count` result
 

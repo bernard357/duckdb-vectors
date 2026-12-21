@@ -569,6 +569,8 @@ def test_pool_split_pools_only_the_questions_of_one_split(page):
     original = v.pool
     validation = _questions(["dev", "test", "dev"])
     chunks = MarkdownChunker(max_depth=5).chunk(page, "deep-headings.md")
+    for chunk in chunks:
+        chunk.locator = f"file://{chunk.locator}"
 
     with strategies.pool_split("dev"):
         report = v.pool(validation, chunks, ["hashing"], depth=5)

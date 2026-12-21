@@ -229,7 +229,7 @@ def test_a_concept_scheme_runs_from_init_to_graph(skos_kb):
     runner.invoke(app, ["--manifest", hierarchy, "index"])
     result = runner.invoke(app, ["--manifest", hierarchy, "search", "database"])
     sources = [hit["chunk"]["locator"] for hit in json.loads(result.stdout)]
-    assert "extensions.md" in sources
+    assert "file://extensions.md" in sources
     graph = runner.invoke(app, ["--manifest", hierarchy, "graph"])
     assert graph.exit_code == 0 and graph.stdout.startswith("flowchart TD")
 

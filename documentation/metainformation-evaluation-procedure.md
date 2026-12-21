@@ -22,7 +22,8 @@ The chunkers add three reserved keys to the metadata of each chunk, so a tag fie
 | Key | Value |
 | --- | --- |
 | `document.title` | Front matter `title`, else the first H1, else the file name without extension |
-| `document.path` | Path relative to the indexed folder, without extension |
+| `document.locator` | Scheme-prefixed locator, such as `file://faq/billing.md` |
+| `document.path` | Path relative to the indexed folder, without extension; deprecated in favor of `document.locator` |
 | `section.headings` | Text of the headings of the section, from H1 down, joined with ` > ` |
 
 Each condition adds a set of tags to the embedded text and to the keyword index (the `both` placement of `evaluate-retrieval`).

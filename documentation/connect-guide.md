@@ -48,7 +48,7 @@ store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-mu
 
 def retrieve_context(question: str, k: int = 5) -> str:
     hits = store.query(question, top_k=k)
-    return "\n\n".join(f"[{h.chunk.source}] {h.chunk.text}" for h in hits)
+    return "\n\n".join(f"[{h.chunk.locator}] {h.chunk.text}" for h in hits)
 
 # Hand retrieve_context(question) to your LLM call as grounding, then let the
 # model answer. duckdb-vectors stops at retrieval; the harness owns generation.
@@ -61,7 +61,7 @@ def retrieve_context(question: str, k: int = 5) -> str:
     blocks = []
     for h in store.query(question, top_k=k):
         kind = h.chunk.metadata.get("kind", "doc")
-        blocks.append(f"[{kind}: {h.chunk.source}] {h.chunk.text}")
+        blocks.append(f"[{kind}: {h.chunk.locator}] {h.chunk.text}")
     return "\n\n".join(blocks)
 ```
 

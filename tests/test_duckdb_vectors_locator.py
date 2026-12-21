@@ -6,6 +6,9 @@ from duckdb_vectors.locator import (
     Locator,
     LocatorError,
     canonicalize,
+    for_path,
+    is_file,
+    is_memory,
     parse,
     path_of,
     scheme_of,
@@ -89,3 +92,17 @@ def test_validate_returns_the_canonical_form():
 def test_scheme_of_and_path_of():
     assert scheme_of("file://a/b.md") == "file"
     assert path_of("file://a/b.md") == "a/b.md"
+
+
+def test_for_path_builds_a_file_locator():
+    assert for_path("faq/billing.md") == Locator("file", "faq/billing.md")
+    assert str(for_path("faq/billing.md")) == "file://faq/billing.md"
+    with pytest.raises(LocatorError):
+        for_path("../escape.md")
+
+
+def test_is_file_and_is_memory_read_the_scheme():
+    assert is_file("file://a.md")
+    assert not is_file("memory://a.md")
+    assert is_memory("memory://a.md")
+    assert not is_memory("file://a.md")

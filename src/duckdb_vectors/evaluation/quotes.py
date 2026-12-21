@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.evaluation.validation import Item
 from duckdb_vectors.models import Chunk
 
@@ -75,7 +76,7 @@ class Pages:
 
     def body(self, page: str) -> str | None:
         if page not in self._bodies:
-            path = self.folder / page
+            path = self.folder / locators.local_path(page)
             self._bodies[page] = normalize(page_body(path)) if path.is_file() else None
         return self._bodies[page]
 
@@ -118,7 +119,7 @@ def resolve(
     valid questions that are unreachable."""
     by_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
-        by_page.setdefault(chunk.locator, []).append(chunk)
+        by_page.setdefault(locators.local_path(chunk.locator), []).append(chunk)
     every = [chunk for group in by_page.values() for chunk in group]
     items: list[Item] = []
     unreachable: list[str] = []

@@ -201,6 +201,41 @@ def _stored_rows(store):
     ).fetchall()
 
 
+def test_a_folder_run_keeps_a_memory_document(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# A\n\nSome text here.\n", encoding="utf-8")
+    store = _store(tmp_path)
+    store.add_texts(
+        ids=["mem:0"], texts=["injected text"], locator="memory://skills/rotate"
+    )
+    index_folder(store, docs)
+
+    kept = store._con.execute(
+        "SELECT chunk_id FROM chunks WHERE locator = 'memory://skills/rotate'"
+    ).fetchall()
+    assert kept == [("mem:0",)]
+
+    (docs / "a.md").unlink()
+    index_folder(store, docs)
+    rows = store._con.execute("SELECT chunk_id, locator FROM chunks").fetchall()
+    assert rows == [("mem:0", "memory://skills/rotate")]
+    store.close()
+
+
+def test_the_document_locator_is_projected_beside_the_path(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# A\n\nSome text here.\n", encoding="utf-8")
+    store = _store(tmp_path)
+    index_folder(store, docs)
+    (metadata,) = store._con.execute("SELECT metadata FROM chunks").fetchone()
+    document = json.loads(metadata)["document"]
+    assert document["locator"] == "file://a.md"
+    assert document["path"] == "a"
+    store.close()
+
+
 def test_markdown_tree_indexing_is_stable(tmp_path):
     """Byte-identical regression guard: chunker-driven walk over a nested tree.
 
@@ -227,12 +262,12 @@ def test_markdown_tree_indexing_is_stable(tmp_path):
         "zebra.md:0",
     ]
     assert sources == [
-        "aaa.md",
-        "sub/deeper/leaf.md",
-        "sub/nested.md",
-        "sub/notes.txt",
-        "top.md",
-        "zebra.md",
+        "file://aaa.md",
+        "file://sub/deeper/leaf.md",
+        "file://sub/nested.md",
+        "file://sub/notes.txt",
+        "file://top.md",
+        "file://zebra.md",
     ]
     assert all(row[2] == 0 for row in rows)
     assert report.chunks == 6
@@ -291,8 +326,8 @@ def test_default_chunker_is_composite_over_mixed_folder(tmp_path, monkeypatch):
     store = _store(tmp_path)
     report = index_folder(store, docs, recursive=True)
     sources = {row[1] for row in _stored_rows(store)}
-    assert "a.md" in sources
-    assert "b.pdf" in sources
+    assert "file://a.md" in sources
+    assert "file://b.pdf" in sources
     assert report.files == 2
     store.close()
 

@@ -45,6 +45,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.annotation.documents import split_front_matter
 from duckdb_vectors.batch.queue import Deferred
 from duckdb_vectors.chunkers.footnotes import CALL, extract_footnotes
@@ -163,7 +164,8 @@ def eligible(chunks: list[Chunk]) -> list[Chunk]:
 
 def opening(folder: Path, source: str) -> str:
     """The first characters of a page's body, to say what the page is about."""
-    _, body = split_front_matter((folder / source).read_text(encoding="utf-8"))
+    path = folder / locators.local_path(source)
+    _, body = split_front_matter(path.read_text(encoding="utf-8"))
     return body.strip()[:OPENING_CHARS]
 
 
@@ -397,7 +399,7 @@ def footnote_calls(
         by_source.setdefault(chunk.locator, []).append(chunk)
     found = []
     for source, page_chunks in sorted(by_source.items()):
-        path = folder / source
+        path = folder / locators.local_path(source)
         if path.suffix.lower() not in (".md", ".markdown"):
             continue
         _, body = split_front_matter(path.read_text(encoding="utf-8"))

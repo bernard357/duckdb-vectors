@@ -70,7 +70,7 @@ def search(query: str, top_k: int = 5) -> list[dict]:
     hits = store.query(query, top_k=top_k)
     return [
         {
-            "source": hit.chunk.source,
+            "source": hit.chunk.locator,
             "title": hit.chunk.title,
             "text": hit.chunk.text,
             "score": hit.score,

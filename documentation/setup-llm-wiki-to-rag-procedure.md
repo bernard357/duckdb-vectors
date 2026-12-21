@@ -88,7 +88,7 @@ from duckdb_vectors import VectorStore
 store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 hits = store.query("what did we conclude about pricing?", top_k=5)
 for hit in hits:
-    print(hit.chunk.source, hit.chunk.title)
+    print(hit.chunk.locator, hit.chunk.title)
 ```
 
 The result: the LLM keeps the wiki rich and current; `duckdb-vectors` turns

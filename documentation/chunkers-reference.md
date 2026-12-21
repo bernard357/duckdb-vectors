@@ -36,7 +36,7 @@ The markdown chunker opens one section per heading of level 1 to `max_depth` (3 
 
 The markdown chunker copies a page's front matter into each chunk's metadata, except the reserved `sections` key: a mapping from a `section_path` to metadata for that section's chunks only, merged into them key by key. An entry that matches no section is logged as a warning. The [tagged retrieval guide](tags-reference#how-to-give-each-section-its-own-context) shows how to index it as a tag.
 
-The chunkers also add the reserved keys `document.title` and `document.path` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
+The chunkers also add the reserved keys `document.title`, `document.locator` and the deprecated `document.path` to the metadata of every chunk. They are defined in the [tags reference](tags-reference#which-keys-are-reserved).
 
 ## Reassembling chunks
 

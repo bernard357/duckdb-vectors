@@ -88,7 +88,7 @@ def handle_search(params, **kwargs):
     hits = store.query(params["query"], top_k=params.get("top_k", 5))
     chunks = [
         {
-            "source": hit.chunk.source,
+            "source": hit.chunk.locator,
             "title": hit.chunk.title,
             "text": hit.chunk.text,
             "score": hit.score,

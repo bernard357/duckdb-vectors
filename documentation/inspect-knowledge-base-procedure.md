@@ -14,7 +14,7 @@ This sub-procedure details [step 5 of the build procedure](build-knowledge-base-
 
 ## Step 1: check the content
 
-The `status` verb counts the chunks and, with `--sources`, lists the sources. Declare the tags in the environment to see what the current settings expect:
+The `status` verb counts the chunks and, with `--documents`, lists the sources. Declare the tags in the environment to see what the current settings expect:
 
 ```shell
 $ DUCKDB_VECTORS_PREFIX_FIELDS="product: $.product.name; audience: $.audience[*]" \

@@ -44,7 +44,7 @@ from duckdb_vectors import VectorStore
 
 store = VectorStore()
 for hit in store.query("my question", top_k=3):
-    print(hit.score, hit.chunk.source, hit.chunk.text)
+    print(hit.score, hit.chunk.locator, hit.chunk.text)
 ```
 
 ## Read the documentation

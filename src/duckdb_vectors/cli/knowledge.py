@@ -79,6 +79,7 @@ def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> 
     from duckdb_vectors.annotation.annotate import stale_pages
     from duckdb_vectors.annotation.documents import documents
     from duckdb_vectors.config import resolve_setting
+    from duckdb_vectors.locator import local_path
 
     manifest = state_of(ctx).manifest()
     folder = pages_of(ctx)
@@ -88,7 +89,9 @@ def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> 
     if resolve_setting("annotation_model", None, manifest).value:
         target = manifest.annotation.write_to if manifest else "sidematter"
         block["stale_annotations"] = stale_pages(folder, target, skip)
-    block["not_indexed"] = [name for name in found if name not in indexed]
+    block["not_indexed"] = [
+        name for name in found if name not in {local_path(value) for value in indexed}
+    ]
     return block
 
 
@@ -594,6 +597,7 @@ def graph(
     Mermaid draws the tree, Turtle exports it with a dct:subject per page and
     concept.
     """
+    from duckdb_vectors.locator import local_path
     from duckdb_vectors.skos import to_mermaid, to_turtle
     from duckdb_vectors.store import VectorStore
 
@@ -619,6 +623,8 @@ def graph(
         ).fetchall()
     finally:
         store.close()
+    # The graph names pages, so it shows the path, not the whole locator.
+    links = [(local_path(page), iri) for page, iri in links]
     with usage_errors():
         if format is GraphFormat.turtle:
             text = to_turtle(concepts, edges, links, namespace)

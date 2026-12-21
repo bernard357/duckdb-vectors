@@ -59,7 +59,7 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     assert searched.exit_code == 0, searched.output
     hits = json.loads(searched.output)
     # search emits full SearchResult dumps: the chunk is nested under "chunk".
-    assert hits and hits[0]["chunk"]["locator"] == "intro.md"
+    assert hits and hits[0]["chunk"]["locator"] == "file://intro.md"
     assert hits[0]["fragment"] == "intro#1"
 
     fetched = runner.invoke(app, ["get", "intro#1", "--db", db, "--backend", "hashing"])
@@ -72,7 +72,7 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     )
     payload = json.loads(structured.output)
     assert payload["fragment"] == "intro#1"
-    assert payload["locator"] == "intro.md"
+    assert payload["locator"] == "file://intro.md"
 
     missing = runner.invoke(
         app, ["get", "intro#99", "--db", db, "--backend", "hashing"]
@@ -338,7 +338,7 @@ def test_index_and_search_use_the_manifest_found_by_walking_up(tmp_path, monkeyp
     assert json.loads(indexed.output)["chunks"] >= 1
     assert (base / "vectors.duckdb").exists()
     hits = json.loads(runner.invoke(app, ["search", "analytical database"]).output)
-    assert hits and hits[0]["chunk"]["locator"] == "intro.md"
+    assert hits and hits[0]["chunk"]["locator"] == "file://intro.md"
 
 
 def test_index_without_folder_or_manifest_is_a_usage_error(tmp_path, monkeypatch):

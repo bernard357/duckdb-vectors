@@ -19,7 +19,7 @@ store.add_texts(
     ids=["doc:0", "doc:1"],
     texts=["an in-process analytical database", "vectors capture similarity"],
     metadatas=[{"kind": "intro"}, {"kind": "intro"}],
-    source="doc.md",
+    locator="memory://doc.md",
 )
 
 # Hybrid search (vector + exact-token BM25, fused with RRF).
@@ -40,7 +40,7 @@ store.delete_vectors(["doc:1"])
 store.close()
 ```
 
-`hit.fragment` is the readable `document-slug#N` alias of a hit: `source_slugs()` maps each source to its slug, and `chunks_of_source(source)` reads one document back in fragment order.
+`hit.fragment` is the readable `document-slug#N` alias of a hit: `locator_slugs()` maps each locator to its slug, and `chunks_of_locator(locator)` reads one document back in fragment order.
 
 For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and its worked examples of injectable ranking SQL.
 
@@ -63,8 +63,8 @@ To add content from code instead of a folder, for example skills registered as t
 
 ```python
 store = VectorStore(db_path="vectors.duckdb")
-store.add_texts(ids=["skill-a"], texts=["Rotate the access keys"], metadatas=[{"kind": "skill"}], source="skills.md")
-store.add_texts(ids=["skill-b"], texts=["Tag a release with CalVer"], metadatas=[{"kind": "skill"}], source="skills.md")
+store.add_texts(ids=["skill-a"], texts=["Rotate the access keys"], metadatas=[{"kind": "skill"}], locator="memory://skills.md")
+store.add_texts(ids=["skill-b"], texts=["Tag a release with CalVer"], metadatas=[{"kind": "skill"}], locator="memory://skills.md")
 store.close()
 ```
 
@@ -78,7 +78,7 @@ similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
 ```python
 store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 for hit in store.query("how do retries work?", top_k=5):
-    print(f"{hit.score:.4f}  {hit.chunk.source}  {hit.chunk.title}")
+    print(f"{hit.score:.4f}  {hit.chunk.locator}  {hit.chunk.title}")
 ```
 
 ## Metadata types

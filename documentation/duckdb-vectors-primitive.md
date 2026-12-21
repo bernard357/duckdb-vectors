@@ -116,8 +116,8 @@ The store keeps its content in one table, `chunks`, with a fixed-size embedding 
 | --- | --- |
 | `chunk_id` | Stable key; re-indexing the same position upserts it |
 | `text` | The chunk text, embedded and full-text indexed |
-| `source` | Document identifier (typically a relative path) |
-| `position` | Ordinal of the chunk within its source |
+| `locator` | Document locator: `file://` for a file under the root, `memory://` for injected content |
+| `position` | Ordinal of the chunk within its document |
 | `title` | Heading breadcrumb, prepended context |
 | `metadata` | JSON blob for arbitrary attributes |
 | `etag` | Content fingerprint; unchanged etag skips re-embedding |

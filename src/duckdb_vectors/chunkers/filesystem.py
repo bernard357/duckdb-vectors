@@ -31,6 +31,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, orphans
 from duckdb_vectors.indexing import (
     MAX_REPORTED_SKIPS,
@@ -283,13 +284,17 @@ class FilesystemChunker:
                     self._files_seen += 1
                     self.begin_file(path)
                     source = path.relative_to(folder).as_posix()
+                    locator = str(locators.for_path(source))
                     try:
                         for chunk in self.chunk_file(path):
-                            chunk.locator = source
+                            chunk.locator = locator
                             reserve(
                                 chunk.metadata,
                                 DOCUMENT_KEY,
-                                {"path": Path(source).with_suffix("").as_posix()},
+                                {
+                                    "path": Path(source).with_suffix("").as_posix(),
+                                    "locator": locator,
+                                },
                             )
                             chunk.chunk_id = self._chunk_id(source, chunk)
                             yield chunk
@@ -362,12 +367,16 @@ class FilesystemChunker:
             self._unreadable(folder, path)
         else:
             source = path.relative_to(folder).as_posix()
+            locator = str(locators.for_path(source))
             for chunk in chunks:
-                chunk.locator = source
+                chunk.locator = locator
                 reserve(
                     chunk.metadata,
                     DOCUMENT_KEY,
-                    {"path": Path(source).with_suffix("").as_posix()},
+                    {
+                        "path": Path(source).with_suffix("").as_posix(),
+                        "locator": locator,
+                    },
                 )
                 chunk.chunk_id = owner._chunk_id(source, chunk)
                 yield chunk

@@ -45,7 +45,7 @@ The same index answers through three doors.
 
 ## Glossary
 
-- __Chunk__ — a passage of text, with its source, title and metadata, that is indexed and returned as a unit.
+- __Chunk__ — a passage of text, with its locator, title and metadata, that is indexed and returned as a unit.
 - __Index__ — the DuckDB file that holds chunks, metadata and embeddings.
 - __Embedding__ — a fixed-size list of numbers that represents the meaning of a text.
 - __Hybrid search__ — a search that fuses a ranking by meaning with a ranking by exact token.

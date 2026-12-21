@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
 
@@ -93,7 +94,7 @@ def parse_anthropic(
                 Chunk(
                     chunk_id=_chunk_id(uuid, index),
                     text=chunk["content"],
-                    locator=native["relative_path"],
+                    locator=str(locators.for_path(native["relative_path"].lstrip("/"))),
                     position=index,
                     title=path.name,
                     metadata=tags,
@@ -212,7 +213,7 @@ def _ragmate_chunks(forms: dict[str, list[dict]]) -> list[Chunk]:
                     Chunk(
                         chunk_id=f"{filename}_sec_{digest}_chunk_{number}",
                         text=piece,
-                        locator=filename,
+                        locator=str(locators.for_path(filename)),
                         position=number,
                         title=title,
                         metadata=tags,
@@ -362,7 +363,7 @@ def parse_multihop(
                 Chunk(
                     chunk_id=chunk_id,
                     text=window,
-                    locator=article["url"],
+                    locator="memory://datasets/" + article["url"].split("://", 1)[-1],
                     position=number,
                     title=article["title"],
                     metadata=tags,

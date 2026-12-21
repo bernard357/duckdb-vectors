@@ -92,7 +92,7 @@ You should see:
 }
 ```
 
-The output of `status` has a few more lines, which you can ignore for now. Add `--sources` to list the indexed pages. No manifest exists yet. To write the settings once, run `duckdb-vectors init kb` and see the [manifest reference](manifest-reference).
+The output of `status` has a few more lines, which you can ignore for now. Add `--documents` to list the indexed pages. No manifest exists yet. To write the settings once, run `duckdb-vectors init kb` and see the [manifest reference](manifest-reference).
 
 ## Step 4: search by meaning, then by exact token
 
@@ -150,7 +150,7 @@ from duckdb_vectors import VectorStore
 
 store = VectorStore()
 for hit in store.query("how long do we keep old invoices?", top_k=3, filter={"kind": "policy"}):
-    print(round(hit.score, 3), hit.chunk.source, hit.chunk.title)
+    print(round(hit.score, 3), hit.chunk.locator, hit.chunk.title)
 ```
 
 You should see:

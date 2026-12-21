@@ -82,7 +82,7 @@ store = VectorStore(
 )
 hits = store.query("how is a search answered?", top_k=5)
 for hit in hits:
-    print(f"{hit.score:.4f}  {hit.chunk.source}  {hit.chunk.title}")
+    print(f"{hit.score:.4f}  {hit.chunk.locator}  {hit.chunk.title}")
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`

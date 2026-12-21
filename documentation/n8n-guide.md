@@ -63,7 +63,7 @@ hits = store.query(question, top_k=5)
 return [
     {
         "json": {
-            "source": hit.chunk.source,
+            "source": hit.chunk.locator,
             "title": hit.chunk.title,
             "text": hit.chunk.text,
             "score": hit.score,

@@ -19,6 +19,7 @@ from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.manifest import IndexingConfig, Manifest, load_manifest
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.store import VectorStore
@@ -271,7 +272,7 @@ def the_agent_searches(context, prefix):
 
 @then(parsers.parse('the indexed sources include "{name}"'))
 def sources_include(context, name):
-    assert name in context["sources"]
+    assert name in {local_path(value) for value in context["sources"]}
 
 
 @then(parsers.parse('the indexed sources do not include "{name}"'))
@@ -354,11 +355,11 @@ def each_path_is_listed(context):
     entries = {
         item["locator"]: item["chunks"] for item in context["documents"]["documents"]
     }
-    assert set(entries) == {"src/alpha.py", "docs/beta.md"}
+    assert set(entries) == {"file://src/alpha.py", "file://docs/beta.md"}
     assert all(count >= 1 for count in entries.values())
 
 
 @then(parsers.parse('every hit is under "{prefix}"'))
 def every_hit_is_under(context, prefix):
     assert context["hits"]
-    assert all(hit["locator"].startswith(prefix) for hit in context["hits"])
+    assert all(local_path(hit["locator"]).startswith(prefix) for hit in context["hits"])

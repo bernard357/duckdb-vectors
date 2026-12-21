@@ -568,6 +568,14 @@ class VectorStore:
                 f"chunk {missing!r} has no locator; set the document locator "
                 "of every chunk"
             )
+        for chunk in chunks:
+            try:
+                locators.validate(chunk.locator)
+            except locators.LocatorError as error:
+                raise ValueError(
+                    f"chunk {chunk.chunk_id!r} has an invalid locator "
+                    f"{chunk.locator!r}: {error}"
+                ) from error
 
     def put_vectors(self, chunks: list[Chunk]) -> None:
         """Upsert chunks, embedding their text.
@@ -825,7 +833,7 @@ class VectorStore:
             Chunk(
                 chunk_id=chunk_id,
                 text=text,
-                locator=(
+                locator=locators.as_locator(
                     locator or metadata.get("locator") or metadata.get("source", "")
                 ),
                 title=title,
@@ -1017,24 +1025,45 @@ class VectorStore:
         reference documents.
         """
         root = self.settings.pages
-        path = root / locator
-        try:
-            path.resolve().relative_to(root.resolve())
-        except ValueError:
-            raise fragments.ReferenceError(
-                f"{locator!r} is outside the pages folder {str(root)!r}"
-            ) from None
-        if path.is_file():
-            data = path.read_bytes()
-            if b"\x00" in data:
-                raise fragments.ReferenceError(f"{locator!r} is not a text document")
-            database = Path(self.settings.db_path)
-            stale: bool | None = None
-            if database.exists() and path.stat().st_mtime > database.stat().st_mtime:
-                stale = True
-            text = data.decode("utf-8", errors="replace")
-            return "\n".join(text.splitlines()), False, stale
+        path = self._file_path(locator)
+        if path is not None:
+            try:
+                path.resolve().relative_to(root.resolve())
+            except ValueError:
+                raise fragments.ReferenceError(
+                    f"{locator!r} is outside the pages folder {str(root)!r}"
+                ) from None
+            if path.is_file():
+                data = path.read_bytes()
+                if b"\x00" in data:
+                    raise fragments.ReferenceError(
+                        f"{locator!r} is not a text document"
+                    )
+                database = Path(self.settings.db_path)
+                stale: bool | None = None
+                newer = (
+                    database.exists()
+                    and path.stat().st_mtime > database.stat().st_mtime
+                )
+                if newer:
+                    stale = True
+                text = data.decode("utf-8", errors="replace")
+                return "\n".join(text.splitlines()), False, stale
         return "\n".join(chunk.text for chunk in chunks), True, None
+
+    def _file_path(self, locator: str) -> Path | None:
+        """The file behind a ``file://`` locator, or None when there is none.
+
+        A legacy value without a scheme is read as a path, during the
+        transition from the bare source.
+        """
+        try:
+            parsed = locators.parse(locator)
+        except locators.LocatorError:
+            return self.settings.pages / locator
+        if parsed.scheme != locators.FILE_SCHEME:
+            return None
+        return self.settings.pages / parsed.path
 
     def _start_line(self, text: str, chunks: list[Chunk], index: int) -> int:
         """The 1-based line where chunk ``index`` starts in ``text``.

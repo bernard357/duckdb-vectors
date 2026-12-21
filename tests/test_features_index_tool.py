@@ -15,6 +15,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from duckdb_vectors.config import Settings
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.mcp_server import build_server
 from tests.test_features_background_indexing import _HeldEmbedder
 
@@ -157,7 +158,7 @@ def files_counted(context, done, total):
 def search_finds(context, query, source):
     result = _call(context, "search", {"query": query})
     assert result.is_error is False
-    assert result.structured_content["result"][0]["locator"] == source
+    assert local_path(result.structured_content["result"][0]["locator"]) == source
 
 
 @then("the folder was indexed once")

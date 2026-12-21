@@ -534,14 +534,18 @@ def test_documents_lists_indexed_locators_with_chunk_counts(tmp_path):
     result = asyncio.run(server.call_tool("documents", {}))
     payload = json.loads(result.content[0].text)
     assert payload["documents"] == [
-        {"locator": "a.md", "chunks": 1},
-        {"locator": "b.md", "chunks": 1},
+        {"locator": "file://a.md", "chunks": 1},
+        {"locator": "file://b.md", "chunks": 1},
     ]
     assert payload["returned"] == 2
     assert payload["has_more"] is False
 
 
-def test_search_filters_on_document_path(tmp_path):
+@pytest.mark.parametrize(
+    ("key", "prefix"),
+    [("document.path", "alpha"), ("document.locator", "file://alpha")],
+)
+def test_search_filters_on_document_path(tmp_path, key, prefix):
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "alpha.md").write_text(
@@ -555,7 +559,7 @@ def test_search_filters_on_document_path(tmp_path):
             "search",
             {
                 "query": "quick brown fox",
-                "filters": {"document.path": {"prefix": "alpha"}},
+                "filters": {key: {"prefix": prefix}},
             },
         )
     )

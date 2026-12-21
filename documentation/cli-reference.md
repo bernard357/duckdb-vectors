@@ -57,7 +57,7 @@ Deprecated: `duckdb-vectors init-skos [FOLDER]` runs `assess-skos --template` an
 - the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
-`--sources` also lists the indexed sources.
+`--documents` also lists the indexed sources.
 ### report
 Deprecated: `duckdb-vectors report` prints the database path, backend, dimensions, chunk count, prefix and suffix fields and indexed sources. Use `status`, which adds the pages, the questions and the next command; `report` is hidden from `--help` and is removed in a later release.
 ### doctor

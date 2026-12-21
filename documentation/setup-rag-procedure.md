@@ -79,7 +79,7 @@ store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-mu
 
 def answer(question: str) -> str:
     hits = store.query(question, top_k=5)
-    context = "\n\n".join(f"[{h.chunk.source}] {h.chunk.text}" for h in hits)
+    context = "\n\n".join(f"[{h.chunk.locator}] {h.chunk.text}" for h in hits)
     # Pass `context` and `question` to your LLM call, then return its answer.
     return context
 ```

@@ -57,7 +57,7 @@ def test_a_query_string_prints_a_table(kb):
     result = run("SELECT locator, chunks FROM kb_documents ORDER BY locator")
     assert result.exit_code == 0, result.output
     assert "| locator | chunks |" in result.stdout
-    assert "| a.md | 1 |" in result.stdout
+    assert "| file://a.md | 1 |" in result.stdout
 
 
 def test_json_and_csv_formats(kb):
@@ -72,7 +72,10 @@ def test_json_and_csv_formats(kb):
 def test_a_reference_statement_runs_by_name(kb):
     result = run("documents", "--format", "json")
     assert result.exit_code == 0, result.output
-    assert {row["locator"] for row in json.loads(result.stdout)} == {"a.md", "b.md"}
+    assert {row["locator"] for row in json.loads(result.stdout)} == {
+        "file://a.md",
+        "file://b.md",
+    }
 
 
 def test_a_local_statement_wins_over_the_reference(kb):

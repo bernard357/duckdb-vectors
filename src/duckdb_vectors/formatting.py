@@ -64,7 +64,7 @@ def format_context(results: list[SearchResult], *, instruction: bool = True) -> 
         fragment = f" | fragment: {_label(result.fragment)}" if result.fragment else ""
         lines.append(
             f"{number}. id: {_label(chunk.chunk_id)}{fragment} | "
-            f"file: {_label(chunk.locator)} | title: {_label(chunk.title)}"
+            f"locator: {_label(chunk.locator)} | title: {_label(chunk.title)}"
         )
         lines.append(chunk.text)
         lines.append("")

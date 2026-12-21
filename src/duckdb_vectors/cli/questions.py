@@ -9,6 +9,7 @@ from pathlib import Path
 
 import typer
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.cli._app import app
 from duckdb_vectors.cli._common import (
     NO_BATCH_OPTION,
@@ -428,7 +429,7 @@ def _suggest(store, pages: Path, question, limit: int = 5) -> list:
     for hit in store.query(question.question, top_k=limit):
         page = hit.chunk.locator
         if page not in bodies:
-            bodies[page] = normalize(page_body(pages / page))
+            bodies[page] = normalize(page_body(pages / locators.local_path(page)))
         quote, _ = best_quote(hit.chunk.text, question.answer, bodies[page])
         if quote and quote not in seen and normalize(quote) in bodies[page]:
             seen.add(quote)
@@ -626,7 +627,8 @@ def _append_generated(file: Path, items: list, chunks: list, pages: Path) -> dic
             if chunk is None:
                 continue
             if chunk.locator not in bodies:
-                bodies[chunk.locator] = page_body(pages / chunk.locator)
+                page_path = locators.local_path(chunk.locator)
+                bodies[chunk.locator] = page_body(pages / page_path)
             quote, _ = best_quote(chunk.text, item.answer, bodies[chunk.locator])
             if quote and all(e.quote != quote for e in evidence):
                 evidence.append(r.Evidence(page=chunk.locator, quote=quote))

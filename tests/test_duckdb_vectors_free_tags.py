@@ -103,7 +103,8 @@ def test_a_tag_field_projects_the_reserved_keys(tmp_path):
     store = VectorStore(settings=settings)
     index_folder(store, TREE, recursive=True)
     rows = store._con.execute(
-        "SELECT tags FROM chunks WHERE locator = 'team/handbook.md' ORDER BY position"
+        "SELECT tags FROM chunks WHERE locator = 'file://team/handbook.md' "
+        "ORDER BY position"
     ).fetchall()
     store.close()
     assert rows[0][0] == "title: Team handbook\nwhere: team/handbook"

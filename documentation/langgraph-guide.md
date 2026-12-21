@@ -68,7 +68,7 @@ class State(TypedDict):
 def retrieve(state: State) -> dict:
     hits = store.query(state["question"], top_k=5)
     context = "\n\n".join(
-        f"[{hit.chunk.source}] {hit.chunk.text}" for hit in hits
+        f"[{hit.chunk.locator}] {hit.chunk.text}" for hit in hits
     )
     return {"context": context}
 ```

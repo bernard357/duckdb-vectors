@@ -85,7 +85,7 @@ MODEL_ID = "anthropic.claude-3-5-sonnet-20240620-v1:0"
 def lambda_handler(event, context):
     question = event.get("question", "")
     hits = store.query(question, top_k=5)
-    grounding = "\n\n".join(f"[{h.chunk.source}] {h.chunk.text}" for h in hits)
+    grounding = "\n\n".join(f"[{h.chunk.locator}] {h.chunk.text}" for h in hits)
 
     body = {
         "anthropic_version": "bedrock-2023-05-31",
@@ -103,7 +103,7 @@ def lambda_handler(event, context):
     response = bedrock.invoke_model(modelId=MODEL_ID, body=json.dumps(body))
     payload = json.loads(response["body"].read())
     answer = payload["content"][0]["text"]
-    return {"answer": answer, "sources": [h.chunk.source for h in hits]}
+    return {"answer": answer, "sources": [h.chunk.locator for h in hits]}
 ```
 
 The store is created at module scope so the index is opened once per execution

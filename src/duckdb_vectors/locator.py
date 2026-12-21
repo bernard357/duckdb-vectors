@@ -83,6 +83,56 @@ def path_of(value: str) -> str:
     return parse(value).path
 
 
+def local_path(value: str) -> str:
+    """The path of a locator, or the value itself when it carries no scheme.
+
+    Evaluation references and rows written before the locator can still hold
+    a bare path.
+    """
+    try:
+        return parse(value).path
+    except LocatorError:
+        return value
+
+
+def as_locator(value: str) -> str:
+    """Return ``value`` as a locator, reading a legacy bare path as ``file://``.
+
+    A value that already carries a scheme is validated and returned in its
+    canonical form. An empty value stays empty, and a bare path that the file
+    grammar refuses is returned unchanged, to be rejected by the caller.
+    """
+    if not value:
+        return ""
+    try:
+        return str(parse(value))
+    except LocatorError:
+        try:
+            return str(for_path(value))
+        except LocatorError:
+            return value
+
+
+def for_path(path: str) -> Locator:
+    """The file locator of a root-relative path.
+
+    Raises:
+        LocatorError: the path is absolute or has an empty, ``.`` or ``..``
+            segment.
+    """
+    return parse(f"{FILE_SCHEME}{SEPARATOR}{path}")
+
+
+def is_file(value: str) -> bool:
+    """True when the locator names a file-backed document."""
+    return parse(value).scheme == FILE_SCHEME
+
+
+def is_memory(value: str) -> bool:
+    """True when the locator names content injected by software."""
+    return parse(value).scheme == MEMORY_SCHEME
+
+
 def _check_path(path: str, value: str) -> None:
     if not path:
         raise LocatorError(f"{value!r} has an empty path")

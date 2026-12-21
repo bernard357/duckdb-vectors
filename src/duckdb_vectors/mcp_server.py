@@ -45,6 +45,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_TABLE,
     STATS_KEY,
@@ -80,8 +81,8 @@ _SERVER_INSTRUCTIONS = (
     "`find` with filters when you need every matching chunk, paged with an "
     "opaque cursor, and `count` with the same filters to get a number or a "
     "grouping. `find` orders by `stamp` (most recent change first) by default, "
-    "or by `source`, `title` or `chunk_id` when you ask; a cursor must be "
-    "reused with the same order. Use `get` with a source path, a slug, a "
+    "or by `locator`, `title` or `chunk_id` when you ask; a cursor must be "
+    "reused with the same order. Use `get` with a locator, a slug, a "
     "fragment or a chunk id to read a whole document, numbered by line and "
     "capped by bytes and lines. `search` returns one "
     "ranked set and may return fewer chunks than requested under a selective "
@@ -505,28 +506,30 @@ def build_server(
         it is an array of objects with these fields:
 
         - ``chunk_id`` (str): stable identifier of the chunk, derived from its
-          source and position at index time. Re-indexing the same position
+          locator and position at index time. Re-indexing the same position
           reuses the same id, so it is safe to use for de-duplication or to
           refer back to a passage.
         - ``fragment`` (str): readable alias of the chunk,
           ``document-slug#N``, where N is the 1-based rank of the chunk in
           its document. It is easy to quote in a chat or an issue comment,
-          but a re-chunked document or a renamed source changes it: keep
+          but a re-chunked document or a renamed document changes it: keep
           ``chunk_id`` for a durable key.
         - ``text`` (str): the chunk's text — the passage itself, to read or
           quote as grounding. This is the only field carrying the retrieved
           content.
-        - ``source`` (str): where the chunk came from — the folder-relative
-          file path the indexer assigns to every chunk it ingests. Populated by
+        - ``locator`` (str): where the chunk came from, a scheme-prefixed
+          string: ``file://`` plus the folder-relative file path, or
+          ``memory://`` for content injected by software. Populated by
           indexing, so a served knowledge base always carries it; use it to
-          cite or group hits by document. (Empty only for a chunk written
-          directly through the SDK without a source.)
+          cite or group hits by document.
+        - ``source`` (str): deprecated name of ``locator``, with the path
+          only; kept for one release.
         - ``title`` (str): a human-readable title the indexer derives from the
           document's structure — the Markdown section heading, or ``Page N``
           for a PDF page. Populated by indexing; empty only for a chunk written
           directly through the SDK without a title.
         - ``metadata`` (object): attributes the indexer attaches to the chunk —
-          the source document's frontmatter (for example ``audience``,
+          the document's frontmatter (for example ``audience``,
           ``kind``, ``date``, ``tags``) plus the ``section_path`` of the
           heading the chunk sits under for Markdown. An empty object when the
           document carried no such attributes. Use it to filter or prioritise
@@ -556,7 +559,7 @@ def build_server(
                 "fragment": result.fragment,
                 "text": result.chunk.text,
                 "locator": result.chunk.locator,
-                "source": result.chunk.locator,
+                "source": locators.local_path(result.chunk.locator),
                 "title": result.chunk.title,
                 "metadata": result.chunk.metadata,
                 "score": result.score,
@@ -604,15 +607,17 @@ def build_server(
         - ``chunks`` (int): the total number of chunks (indexed passages)
           currently stored. Zero means an empty index — nothing to search.
         - ``documents`` (int): the number of documents, one per distinct
-          ``source``.
+          ``locator``.
         - ``topics`` (int): the number of distinct topics of the chunks. Call
           ``stat`` with ``topics`` to see them.
         - ``subjects`` (int): the number of distinct SKOS subjects of the
           chunks. Call ``vocabulary`` to see them with counts and hierarchy.
-        - ``sources`` (array of str): the sorted, de-duplicated list of distinct
-          ``source`` values across all chunks (the documents or files indexed).
-          Scan it to judge whether the corpus covers the topic at hand before
-          spending a ``search`` call.
+        - ``document_locators`` (array of str): the sorted, de-duplicated list
+          of distinct ``locator`` values across all chunks (the documents or
+          files indexed). Scan it to judge whether the corpus covers the topic
+          at hand before spending a ``search`` call.
+        - ``sources`` (array of str): deprecated name of ``document_locators``,
+          with the path only; kept for one release.
         - ``indexing`` (object): the indexing job that ``--index`` or the
           ``index`` tool starts.
           ``state`` is ``running`` while the folder is being indexed (results
@@ -648,7 +653,7 @@ def build_server(
                 "topics": topics,
                 "subjects": subjects,
                 "document_locators": sources,
-                "sources": sources,
+                "sources": [locators.local_path(value) for value in sources],
                 "indexing": indexing,
             }
         finally:
@@ -742,7 +747,7 @@ def build_server(
             "fragment": fragment_of(slugs[locator], numbers[chunk_id]),
             "text": text,
             "locator": locator,
-            "source": locator,
+            "source": locators.local_path(locator),
             "position": position,
             "title": title,
             "metadata": json.loads(metadata) if metadata else {},
@@ -982,7 +987,7 @@ def build_server(
         finally:
             store.close()
         payload = text.model_dump()
-        payload["source"] = payload["locator"]  # deprecated, kept for one release
+        payload["source"] = locators.local_path(payload["locator"])  # deprecated
         return CallToolResult(
             content=[
                 TextContent(

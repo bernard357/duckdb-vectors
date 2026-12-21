@@ -35,7 +35,7 @@ Each hit carries the `source` of its page, the `title` of its section, the `text
 
 For each question, answer these checks, in this order:
 
-1. Is the expected document in the `sources` of `status --sources`? If the answer is 'No', then the content is not indexed. Go to [when tags are not the answer](#when-tags-are-not-the-answer).
+1. Is the expected document in the `sources` of `status --documents`? If the answer is 'No', then the content is not indexed. Go to [when tags are not the answer](#when-tags-are-not-the-answer).
 2. Does the expected text exist in some chunk? Search for a sentence that you copy from the page. If you do not get that chunk at rank 1, then the index does not hold what you think.
 3. Where is the expected chunk in the 20 hits? Note its rank, or "absent".
 
@@ -58,7 +58,7 @@ Results that change after a rebuild have an explanation that you can check with 
 
 A tag moves chunks that exist and are already near the top. It cannot do more than that. Check these causes first, because each of them looks like a tagging problem:
 
-- __The content is missing.__ The page was not transcoded, it sits outside the folder that you indexed, or its text is in an image. Compare the `sources` of `status --sources` with your list of pages. The [inspection procedure](inspect-knowledge-base-procedure#step-1-check-the-content) does this check. A scanned PDF page needs the OCR fallback of the PDF chunker.
+- __The content is missing.__ The page was not transcoded, it sits outside the folder that you indexed, or its text is in an image. Compare the `sources` of `status --documents` with your list of pages. The [inspection procedure](inspect-knowledge-base-procedure#step-1-check-the-content) does this check. A scanned PDF page needs the OCR fallback of the PDF chunker.
 - __The top-K is too small.__ If the expected chunk is at rank 12 and your agent reads 5 hits, then the search works and the client cuts too early. Raise `top_k` for this client, and accept the cost in prompt tokens.
 - __The chunk does not fit the input window.__ Embedding models cut their input, with fastembed 0.9.0, 128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion, paraphrase-multilingual-mpnet-base-v2, multilingual-e5-large and the bge models, and 2,048 for embeddinggemma-300m. A very long chunk, or a long tag prefix, pushes the end of the text out of the window. The `tags` report warns about the prefix, as the [projection procedure](project-tags-in-embeddings-procedure#how-to-read-the-tags-report) explains.
 - __The question needs a reranker.__ If the right chunk is in the 20 hits but never at the top, and no tag separates it from its neighbours, then a model that reads the question and each hit together may do better. `duckdb-vectors` has no reranker. This is a decision for your client, and we have not measured it.

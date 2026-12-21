@@ -30,7 +30,7 @@ There are two kinds. Three methods read only the pages, and need nothing prepare
 | SKOS concepts | Collection-derived | No | `skos.subject`, resolved into `skos` | `concepts: $.skos.labels[*]` | [SKOS concepts](skos-concepts-workbook) |
 | Topics | Collection-derived | No | `topics` | `topics: $.topics[*]` | [Topics](topics-workbook) |
 
-Two other keys, `document.title` and `document.path`, are added by every chunker. They are not annotations, and the [tags reference](tags-reference#which-keys-are-reserved) covers them; the measurements of the title are on the [breadcrumbs page](breadcrumbs-workbook#what-gain-can-you-expect).
+Two other keys, `document.title` and `document.locator` (with the deprecated `document.path`), are added by every chunker. They are not annotations, and the [tags reference](tags-reference#which-keys-are-reserved) covers them; the measurements of the title are on the [breadcrumbs page](breadcrumbs-workbook#what-gain-can-you-expect).
 
 ## Which annotation for which symptom?
 

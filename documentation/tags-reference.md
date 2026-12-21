@@ -140,7 +140,8 @@ These keys mean something to the chunkers and the scripts; use them for nothing 
 | `retrieval` | Front matter or sidematter | Values derived by a model or a script, such as a product; contexts sit at `context`. They stay apart from the tags that people wrote. |
 | `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
 | `document.title` | Added by the Markdown and PDF chunkers | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. |
-| `document.path` | Added by every chunker | The path of the file relative to the indexed folder, without extension, with its separators. |
+| `document.locator` | Added by every chunker | The scheme-prefixed locator of the file, such as `file://faq/billing.md`; `memory://` names content injected by software. |
+| `document.path` | Added by every chunker, deprecated | The path of the file relative to the indexed folder, without extension, with its separators. Prefer `document.locator`. |
 | `element_path` | Added by the XML chunker | The path of a section element from the document root, such as `article/body/sec[2]`; `[n]` is the position among same-named siblings, written when greater than 1. |
 | `tag` | Added by the XML chunker | The local name of the section element, such as `sec`. |
 | `breadcrumbs` | Entry of `sections`, written by `annotate` | The titles of the headings above the section and of its own heading, one per line, from the top. |

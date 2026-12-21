@@ -305,5 +305,5 @@ def test_the_cli_get_can_emit_json(db):
     )
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
-    assert payload["locator"] == "guide/intro.md"
+    assert payload["locator"] == "file://guide/intro.md"
     assert payload["total_lines"] == 5

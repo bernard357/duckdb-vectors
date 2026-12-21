@@ -36,7 +36,7 @@ $ duckdb-vectors sql --list
 $ duckdb-vectors sql annotation-coverage
 | path | chunks | percent | distinct_values |
 | --- | --- | --- | --- |
-| $.document.path | 4 | 100.0 | 2 |
+| $.document.locator | 4 | 100.0 | 2 |
 | $.document.title | 4 | 100.0 | 2 |
 | $.section_path | 4 | 100.0 | 4 |
 | $.title | 2 | 50.0 | 1 |

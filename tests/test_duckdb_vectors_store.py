@@ -29,6 +29,61 @@ def _store(db_path):
     return VectorStore(db_path=db_path, backend="hashing")
 
 
+def test_a_chunk_with_an_invalid_locator_is_rejected(db_path):
+    store = _store(db_path)
+    with pytest.raises(ValueError, match="invalid locator"):
+        store.put_vectors([Chunk(chunk_id="a:0", text="x", locator="../escape.md")])
+    store.close()
+
+
+def test_a_legacy_source_column_migrates_to_locators(tmp_path):
+    from duckdb_vectors.embedders.registry import resolve_embedder
+    from duckdb_vectors.manifest import Manifest
+
+    path = str(tmp_path / "legacy.duckdb")
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "kept.md").write_text("# Kept\n\ntext\n", encoding="utf-8")
+    embedder = resolve_embedder("hashing")
+    legacy = duckdb.connect(path)
+    legacy.execute(
+        f"""
+        CREATE TABLE chunks (
+            chunk_id TEXT NOT NULL, text TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,
+            title TEXT NOT NULL DEFAULT '', metadata TEXT NOT NULL DEFAULT '{{}}',
+            etag TEXT NOT NULL DEFAULT '', stamped_at TIMESTAMP,
+            embedding FLOAT[{embedder.dimensions}], tags TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    legacy.execute(
+        "INSERT INTO chunks (chunk_id, text, source, position) VALUES "
+        "('kept.md:0', 'kept words', 'kept.md', 0), "
+        "('gone.md:0', 'gone words', 'gone.md', 0), "
+        "('anon:0', 'anon words', '', 0)"
+    )
+    legacy.close()
+    store = VectorStore(
+        db_path=path,
+        backend="hashing",
+        manifest=Manifest(pages=str(pages)),
+    )
+    rows = store._con.execute(
+        "SELECT chunk_id, locator FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+    assert rows == [
+        ("anon:0", "memory://legacy/anon:0"),
+        ("gone.md:0", "memory://legacy/gone.md"),
+        ("kept.md:0", "file://kept.md"),
+    ]
+    assert store.count() == 3
+    document = store.get_document("kept.md")
+    assert document.locator == "file://kept.md"
+    assert document.text.startswith("     1  # Kept")
+    store.close()
+
+
 def test_put_get_list_delete_roundtrip(db_path):
     store = _store(db_path)
     store.add_texts(

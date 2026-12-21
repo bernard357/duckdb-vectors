@@ -74,7 +74,7 @@ store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-mu
 def invoke(payload):
     question = payload.get("prompt", "")
     hits = store.query(question, top_k=5)
-    context = "\n\n".join(f"[{h.chunk.source}] {h.chunk.text}" for h in hits)
+    context = "\n\n".join(f"[{h.chunk.locator}] {h.chunk.text}" for h in hits)
     result = agent(
         f"Answer using only this context:\n\n{context}\n\nQuestion: {question}"
     )

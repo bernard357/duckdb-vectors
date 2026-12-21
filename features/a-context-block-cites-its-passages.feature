@@ -12,10 +12,10 @@ Feature: A context block cites its passages
     Given a hit with the id "faq:0", the file "O'Brien.md" and the title "A | B"
     When the hit is formatted as context
     Then the block shows "id: faq:0"
-    And the block shows "file: O'Brien.md"
+    And the block shows "locator: file://O'Brien.md"
     And the block shows "title: A \| B"
     And the block shows the hit text
-    And the citation escapes the source as "O\'Brien.md"
+    And the citation escapes the source as "file://O\'Brien.md"
 
   @FR-003
   Scenario: The objective explains the citation grammar

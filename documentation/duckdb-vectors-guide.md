@@ -119,7 +119,7 @@ similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
 ```python
 store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 for hit in store.query("how do retries work?", top_k=5):
-    print(f"{hit.score:.4f}  {hit.chunk.source}  {hit.chunk.title}")
+    print(f"{hit.score:.4f}  {hit.chunk.locator}  {hit.chunk.title}")
 ```
 
 ```python

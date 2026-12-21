@@ -66,7 +66,7 @@ Write each scenario as a small manifest next to the main one, with the same keys
 | --- | --- | --- | --- |
 | `title.yaml` | `title: $.document.title` | none | nothing |
 | `breadcrumbs.yaml` | `breadcrumbs: $.breadcrumbs` | `notes: $.notes` | `duckdb-vectors annotate` |
-| `path.yaml` | `path: $.document.path` | none | nothing |
+| `path.yaml` | `path: $.document.path` (deprecated: `document.locator`) | none | nothing |
 
 All three set `bm25: true`. For example, `breadcrumbs.yaml` reads:
 

@@ -93,7 +93,7 @@ def test_snippet_with_an_empty_query_shows_the_first_words():
 
 def test_block_shows_fragment_title_source_score_and_text():
     out = formatting.render_results([_result()], "beta")
-    assert out.startswith("doc#1  Doc  doc.md  score 0.500")
+    assert out.startswith("doc#1  Doc  file://doc.md  score 0.500")
     assert "alpha beta gamma" in out
 
 

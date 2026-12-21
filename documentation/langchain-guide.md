@@ -64,13 +64,13 @@ def search(query: str, top_k: int = 5) -> str:
     """Search the duckdb-vectors documentation and return ranked chunks."""
     hits = store.query(query, top_k=top_k)
     return "\n\n".join(
-        f"[{hit.chunk.source}] {hit.chunk.title}\n{hit.chunk.text}"
+        f"[{hit.chunk.locator}] {hit.chunk.title}\n{hit.chunk.text}"
         for hit in hits
     )
 ```
 
 Each `hit` is a `SearchResult`: `hit.score` is the fused rank and `hit.chunk`
-carries `source`, `title`, and `text`.
+carries `locator` (and the deprecated `source`), `title`, and `text`.
 
 ## Step 3: give the tool to an agent
 
@@ -145,7 +145,7 @@ from duckdb_vectors.integrations.langchain import DuckDBVectorsStore
 store = VectorStore(db_path="vectors.duckdb")
 vectorstore = DuckDBVectorsStore(store=store)
 
-vectorstore.add_texts(["the agent searches its own documents"], ids=["a"], source="notes.md")
+vectorstore.add_texts(["the agent searches its own documents"], ids=["a"], locator="memory://notes.md")
 documents = vectorstore.similarity_search("documents", k=3)
 ```
 

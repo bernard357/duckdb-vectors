@@ -10,6 +10,7 @@ from duckdb_vectors.cli import app
 from duckdb_vectors.clustering import NOISE, ClusteringError, run
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.store import VectorStore
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "clusters" / "pages"
@@ -39,7 +40,10 @@ def add(store, documents: dict[str, str], metadata: dict[str, dict] | None = Non
     store.add_texts(
         [f"{source}#0" for source in documents],
         list(documents.values()),
-        metadatas=[{"source": source, **extra.get(source, {})} for source in documents],
+        metadatas=[
+            {"locator": f"file://{source}", **extra.get(source, {})}
+            for source in documents
+        ],
     )
 
 
@@ -48,7 +52,7 @@ def stored(store, source: str) -> tuple:
         "SELECT json_extract_string(metadata, '$.cluster'), "
         "json_extract_string(metadata, '$.cluster_label') "
         "FROM chunks WHERE locator = ?",
-        [source],
+        [f"file://{source}"],
     ).fetchone()
 
 
@@ -62,7 +66,7 @@ def test_similar_documents_form_one_group_each(store):
         "eta, theta, zeta",
     }
     assert all(group.id.startswith("c-") for group in report.clusters)
-    assert all(group.medoid in GROUPS for group in report.clusters)
+    assert all(local_path(group.medoid) in GROUPS for group in report.clusters)
 
 
 def test_versions_of_one_document_form_one_group(store):
@@ -181,7 +185,7 @@ def test_a_manual_cluster_is_skipped_unless_forced(store):
         metadata={"m1": {"cluster": "manual"}},
     )
     report = run(store)
-    assert report.skipped == ["m1"]
+    assert [local_path(value) for value in report.skipped] == ["m1"]
     assert stored(store, "m1") == ("manual", None)
     forced = run(store, force=True)
     assert forced.skipped == []
@@ -220,9 +224,9 @@ def test_the_fixture_groups_versions_and_leaves_the_orphan(store):
         "release-notes-v1.md",
         "release-notes-v2.md",
         "release-notes-v3.md",
-    } <= members
+    } <= {local_path(value) for value in members}
     assert stored(store, "orphan.md") == (NOISE, None)
-    assert "pinned.md" in report.skipped
+    assert "pinned.md" in {local_path(value) for value in report.skipped}
     assert stored(store, "pinned.md") == ("manual", None)
     assert report.documents == 11
 
