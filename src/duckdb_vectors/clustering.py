@@ -42,21 +42,21 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 # fixed-size ARRAY, not the LIST that array_agg returns.
 _EDGES = """
     WITH dims AS (
-        SELECT source, unnest(embedding) AS x,
+        SELECT locator, unnest(embedding) AS x,
                generate_subscripts(embedding, 1) AS i
         FROM chunks
     ), means AS (
-        SELECT source, i, avg(x) AS x FROM dims GROUP BY source, i
+        SELECT locator, i, avg(x) AS x FROM dims GROUP BY locator, i
     ), centroids AS (
-        SELECT source, array_agg(x ORDER BY i)::FLOAT[{dimensions}] AS centroid
-        FROM means GROUP BY source
+        SELECT locator, array_agg(x ORDER BY i)::FLOAT[{dimensions}] AS centroid
+        FROM means GROUP BY locator
     )
-    SELECT a.source, b.source,
+    SELECT a.locator, b.locator,
            array_cosine_distance(a.centroid, b.centroid) AS distance
     FROM centroids AS a
-    JOIN centroids AS b ON a.source < b.source
+    JOIN centroids AS b ON a.locator < b.locator
     WHERE array_cosine_distance(a.centroid, b.centroid) <= ?
-    ORDER BY distance, a.source, b.source
+    ORDER BY distance, a.locator, b.locator
 """
 
 
@@ -94,34 +94,38 @@ class ClusterReport(_Strict):
 
 
 def _documents(con: Any) -> list[str]:
-    rows = con.execute("SELECT DISTINCT source FROM chunks ORDER BY source").fetchall()
+    rows = con.execute(
+        "SELECT DISTINCT locator FROM chunks ORDER BY locator"
+    ).fetchall()
     return [row[0] for row in rows]
 
 
 def _chunk_counts(con: Any) -> dict[str, int]:
-    rows = con.execute("SELECT source, count(*) FROM chunks GROUP BY source").fetchall()
-    return {source: count for source, count in rows}
+    rows = con.execute(
+        "SELECT locator, count(*) FROM chunks GROUP BY locator"
+    ).fetchall()
+    return {locator: count for locator, count in rows}
 
 
 def _texts(con: Any) -> dict[str, str]:
     rows = con.execute(
-        "SELECT source, string_agg(text, chr(10) ORDER BY position) "
-        "FROM chunks GROUP BY source"
+        "SELECT locator, string_agg(text, chr(10) ORDER BY position) "
+        "FROM chunks GROUP BY locator"
     ).fetchall()
-    return {source: text for source, text in rows}
+    return {locator: text for locator, text in rows}
 
 
 def _chunk_ids(con: Any) -> list[tuple[str, str]]:
-    rows = con.execute("SELECT chunk_id, source FROM chunks").fetchall()
-    return [(chunk_id, source) for chunk_id, source in rows]
+    rows = con.execute("SELECT chunk_id, locator FROM chunks").fetchall()
+    return [(chunk_id, locator) for chunk_id, locator in rows]
 
 
 def _stored_clusters(con: Any) -> dict[str, str | None]:
     rows = con.execute(
-        "SELECT source, any_value(json_extract_string(metadata, '$.cluster')) "
-        "FROM chunks GROUP BY source"
+        "SELECT locator, any_value(json_extract_string(metadata, '$.cluster')) "
+        "FROM chunks GROUP BY locator"
     ).fetchall()
-    return {source: value for source, value in rows}
+    return {locator: value for locator, value in rows}
 
 
 def _previous(store: VectorStore) -> dict[str, str]:
@@ -139,10 +143,10 @@ def _previous(store: VectorStore) -> dict[str, str]:
 
 
 def _components(
-    sources: list[str], edges: list[tuple[str, str, float]]
+    locators: list[str], edges: list[tuple[str, str, float]]
 ) -> list[list[str]]:
     """The connected components of the threshold graph, singletons included."""
-    parent = {source: source for source in sources}
+    parent = {locator: locator for locator in locators}
 
     def find(node: str) -> str:
         while parent[node] != node:
@@ -158,8 +162,8 @@ def _components(
         parent[high] = low
 
     groups: dict[str, list[str]] = defaultdict(list)
-    for source in sorted(sources):
-        groups[find(source)].append(source)
+    for locator in sorted(locators):
+        groups[find(locator)].append(locator)
     return sorted(groups.values(), key=lambda group: (-len(group), group[0]))
 
 
@@ -235,31 +239,31 @@ def run(
     if min_size < 1:
         raise ClusteringError(f"min-size {min_size} must be at least 1")
     con = store._con
-    sources = _documents(con)
+    locators = _documents(con)
     counts = _chunk_counts(con)
     report = ClusterReport(
         threshold=threshold,
         min_size=min_size,
-        documents=len(sources),
+        documents=len(locators),
         chunks=sum(counts.values()),
         clustered_documents=0,
         noise_documents=0,
         noise_chunks=0,
     )
-    if not sources:
+    if not locators:
         return report
 
     stored = _stored_clusters(con)
     previous = _previous(store)
     skipped = {
-        source
-        for source in sources
+        locator
+        for locator in locators
         if not force
-        and stored.get(source) is not None
-        and stored[source] != previous.get(source)
+        and stored.get(locator) is not None
+        and stored[locator] != previous.get(locator)
     }
     report.skipped = sorted(skipped)
-    active = [source for source in sources if source not in skipped]
+    active = [locator for locator in locators if locator not in skipped]
 
     edges = con.execute(
         _EDGES.format(dimensions=int(store.dimensions)), [threshold]
@@ -267,16 +271,16 @@ def run(
     groups = _components(active, edges)
 
     texts = _texts(con)
-    tokens = {source: _tokens(text) for source, text in texts.items()}
+    tokens = {locator: _tokens(text) for locator, text in texts.items()}
     big = [group for group in groups if len(group) >= min_size]
     labels = iter(_labels(big, tokens, len(active)))
     assignments: dict[str, tuple[str, str | None]] = {}
     for group in groups:
         if len(group) < min_size:
-            for source in group:
-                assignments[source] = (NOISE, None)
+            for locator in group:
+                assignments[locator] = (NOISE, None)
                 report.noise_documents += 1
-                report.noise_chunks += counts[source]
+                report.noise_chunks += counts[locator]
             continue
         medoid = _medoid(group, edges)
         group_id = _cluster_id(medoid)
@@ -287,12 +291,12 @@ def run(
                 label=label,
                 medoid=medoid,
                 documents=len(group),
-                chunks=sum(counts[source] for source in group),
+                chunks=sum(counts[locator] for locator in group),
             )
         )
         report.clustered_documents += len(group)
-        for source in group:
-            assignments[source] = (group_id, label)
+        for locator in group:
+            assignments[locator] = (group_id, label)
 
     report.clusters.sort(key=lambda cluster: (-cluster.documents, cluster.id))
 
@@ -301,11 +305,11 @@ def run(
 
     updates = {
         chunk_id: {
-            CLUSTER_KEY: assignments[source][0],
-            LABEL_KEY: assignments[source][1],
+            CLUSTER_KEY: assignments[locator][0],
+            LABEL_KEY: assignments[locator][1],
         }
-        for chunk_id, source in _chunk_ids(con)
-        if source in assignments and source not in skipped
+        for chunk_id, locator in _chunk_ids(con)
+        if locator in assignments and locator not in skipped
     }
     store.merge_metadata(updates)
     rebuild(store, scheme)
@@ -317,9 +321,9 @@ def run(
                 "threshold": threshold,
                 "min_size": min_size,
                 "assignments": {
-                    source: value[0]
-                    for source, value in sorted(assignments.items())
-                    if source not in skipped
+                    locator: value[0]
+                    for locator, value in sorted(assignments.items())
+                    if locator not in skipped
                 },
             }
         ),

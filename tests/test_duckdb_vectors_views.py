@@ -84,7 +84,7 @@ def test_kb_chunks_reads_the_section_the_title_and_the_size(con):
 
 def test_kb_documents_has_one_row_per_source(con):
     rows = con.execute(
-        "SELECT source, chunks, words FROM kb_documents ORDER BY source"
+        "SELECT locator, chunks, words FROM kb_documents ORDER BY locator"
     ).fetchall()
     assert rows == [("faq.md", 1, 0), ("guide.md", 2, 10)]
 
@@ -125,13 +125,13 @@ def test_an_older_file_gets_temporary_views_when_read_only(tmp_path):
     path = str(tmp_path / "old.duckdb")
     con = duckdb.connect(path)
     con.execute(
-        "CREATE TABLE chunks (chunk_id TEXT, text TEXT, source TEXT, "
+        "CREATE TABLE chunks (chunk_id TEXT, text TEXT, locator TEXT, "
         "position INTEGER, title TEXT, metadata TEXT, etag TEXT, "
         "stamped_at TIMESTAMP, tags TEXT)"
     )
     con.execute("CREATE TABLE index_state (key TEXT PRIMARY KEY, value TEXT)")
     con.execute(
-        "INSERT INTO chunks VALUES ('a', 'one two', 'a.md', 0, '', "
+        "INSERT INTO chunks VALUES ('a', 'one two', 'file://a.md', 0, '', "
         "'{\"topics\": [\"x\"]}', '', NULL, '')"
     )
     con.close()

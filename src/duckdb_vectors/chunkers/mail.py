@@ -607,7 +607,7 @@ class MailChunker(FilesystemChunker):
                 Chunk(
                     chunk_id="",
                     text=subject or "(no content)",
-                    source=run.source,
+                    locator=run.source,
                 )
             ]
         for local, piece in enumerate(pieces):
@@ -621,7 +621,7 @@ class MailChunker(FilesystemChunker):
             chunk = Chunk(
                 chunk_id="",
                 text=piece.text,
-                source=run.source,
+                locator=run.source,
                 position=0,
                 title=subject,
                 metadata=metadata,
@@ -679,7 +679,7 @@ class MailChunker(FilesystemChunker):
                 chunk = Chunk(
                     chunk_id="",
                     text=sub.text,
-                    source=run.source,
+                    locator=run.source,
                     position=0,
                     title=title,
                     metadata=metadata,

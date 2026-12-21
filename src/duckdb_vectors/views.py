@@ -12,7 +12,7 @@ older file, opened read-only, gets the same views as temporary views.
 import duckdb
 
 # Bump when a view changes, so that writers replace the stored definitions.
-VIEWS_VERSION = "2"
+VIEWS_VERSION = "3"
 VIEWS_KEY = "views"
 PROJECTION_KEY = "projection"
 
@@ -22,7 +22,7 @@ _PATH = r"regexp_replace(t.fullkey, '\[[0-9]+\]', '[*]', 'g')"
 
 VIEWS: dict[str, str] = {
     "kb_chunks": """
-        SELECT chunk_id, source, position, title,
+        SELECT chunk_id, locator, position, title,
                json_extract_string(metadata, '$.section_path') AS section_path,
                json_extract_string(metadata, '$.document.title') AS document_title,
                CASE WHEN trim(text) = '' THEN 0
@@ -32,13 +32,13 @@ VIEWS: dict[str, str] = {
         FROM chunks
     """,
     "kb_documents": """
-        SELECT source,
+        SELECT locator,
                max(document_title) AS document_title,
                count(*) AS chunks,
                sum(words) AS words,
                max(stamped_at) AS stamped_at
         FROM kb_chunks
-        GROUP BY source
+        GROUP BY locator
     """,
     "kb_annotations": f"""
         SELECT c.chunk_id, {_PATH} AS path,
@@ -59,7 +59,7 @@ VIEWS: dict[str, str] = {
     "kb_clusters": """
         SELECT a.value AS cluster,
                any_value(l.value) AS label,
-               count(DISTINCT c.source) AS documents,
+               count(DISTINCT c.locator) AS documents,
                count(DISTINCT a.chunk_id) AS chunks
         FROM kb_annotations AS a
         JOIN kb_chunks AS c USING (chunk_id)
@@ -85,6 +85,12 @@ def install_views(con: duckdb.DuckDBPyConnection, temporary: bool = False) -> No
     kind = "TEMPORARY VIEW" if temporary else "VIEW"
     for name, body in VIEWS.items():
         con.execute(f"CREATE OR REPLACE {kind} {name} AS {body}")
+
+
+def remove_views(con: duckdb.DuckDBPyConnection) -> None:
+    """Drop every ``kb_*`` view, in reverse dependency order."""
+    for name in reversed(list(VIEWS)):
+        con.execute(f"DROP VIEW IF EXISTS {name}")
 
 
 def has_views(con: duckdb.DuckDBPyConnection) -> bool:

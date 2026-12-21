@@ -1,5 +1,5 @@
 -- Chunks whose text is repeated elsewhere: they crowd the results with one passage.
-SELECT chunk_id, source, left(text, 80) AS text
+SELECT chunk_id, locator, left(text, 80) AS text
 FROM kb_chunks
 WHERE words > 0
   AND md5(text) IN (

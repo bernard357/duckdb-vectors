@@ -304,7 +304,7 @@ def index_folder(
     def flush() -> bool:
         _write_batch(store, pending, scheme, stamp, report)
         written.extend(pending)
-        done.update(chunk.source for chunk in pending)
+        done.update(chunk.locator for chunk in pending)
         pending.clear()
         status.files_done = len(done)
         status.chunks = report.chunks
@@ -325,12 +325,12 @@ def index_folder(
             else:
                 stream = chunker.chunk_folder(folder, recursive=recursive)
             for chunk in stream:
-                if _is_excluded(folder, chunk.source, skipped):
+                if _is_excluded(folder, chunk.locator, skipped):
                     continue
                 if (
                     pending
                     and len(pending) >= size
-                    and chunk.source != pending[-1].source
+                    and chunk.locator != pending[-1].locator
                 ):
                     if not flush():
                         break
@@ -477,7 +477,7 @@ def resolve_concepts(chunks: list[Chunk], scheme: Scheme) -> None:
             continue
         mapping, missing = scheme.resolve(subjects)
         reserve(chunk.metadata, SKOS_KEY, mapping)
-        unknown.setdefault(chunk.source, set()).update(missing)
+        unknown.setdefault(chunk.locator, set()).update(missing)
     for source, names in sorted(unknown.items()):
         if names:
             logger.warning(
@@ -489,7 +489,7 @@ def resolve_concepts(chunks: list[Chunk], scheme: Scheme) -> None:
 
 def _signature(chunk: Chunk) -> tuple:
     """The stored fields that decide whether a chunk's row must be rewritten."""
-    return (chunk.etag, chunk.source, chunk.position, chunk.title, chunk.metadata)
+    return (chunk.etag, chunk.locator, chunk.position, chunk.title, chunk.metadata)
 
 
 def _stored_signatures(store: VectorStore, chunk_ids: list[str]) -> dict[str, tuple]:
@@ -498,7 +498,7 @@ def _stored_signatures(store: VectorStore, chunk_ids: list[str]) -> dict[str, tu
     Vectors are not loaded.
     """
     rows = store._con.execute(
-        "SELECT chunk_id, etag, source, position, title, metadata FROM chunks "
+        "SELECT chunk_id, etag, locator, position, title, metadata FROM chunks "
         "WHERE chunk_id IN (SELECT unnest(?))",
         [chunk_ids],
     ).fetchall()

@@ -67,8 +67,8 @@
       "description": "Count chunks matching filters, optionally grouped by one attribute."
     },
     {
-      "name": "files",
-      "description": "List the indexed files with their chunk counts, optionally filtered by path prefix."
+      "name": "documents",
+      "description": "List the indexed documents with their chunk counts, optionally filtered by locator prefix."
     },
     {
       "name": "vocabulary",

@@ -86,7 +86,7 @@ class TextChunker(FilesystemChunker):
                     Chunk(
                         chunk_id=f"{source}:{position}",
                         text=window,
-                        source=source,
+                        locator=source,
                         position=position,
                     )
                 )

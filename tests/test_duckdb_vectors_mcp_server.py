@@ -113,6 +113,7 @@ def test_search_tool_returns_ranked_hits(indexed_db):
         "chunk_id",
         "fragment",
         "text",
+        "locator",
         "source",
         "title",
         "metadata",
@@ -513,7 +514,7 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         "find",
         "get",
         "count",
-        "files",
+        "documents",
         "vocabulary",
     }
     assert names(build_server(settings)) == expected
@@ -523,18 +524,18 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
     assert _report(paged)["indexing"]["state"] == "idle"
 
 
-def test_files_lists_indexed_paths_with_chunk_counts(tmp_path):
+def test_documents_lists_indexed_locators_with_chunk_counts(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "a.md").write_text("# A\n\nFirst passage.\n", encoding="utf-8")
     (docs / "b.md").write_text("# B\n\nSecond passage.\n", encoding="utf-8")
     settings = Settings(db_path=str(tmp_path / "files.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(docs), foreground=True)
-    result = asyncio.run(server.call_tool("files", {}))
+    result = asyncio.run(server.call_tool("documents", {}))
     payload = json.loads(result.content[0].text)
-    assert payload["files"] == [
-        {"path": "a.md", "chunks": 1},
-        {"path": "b.md", "chunks": 1},
+    assert payload["documents"] == [
+        {"locator": "a.md", "chunks": 1},
+        {"locator": "b.md", "chunks": 1},
     ]
     assert payload["returned"] == 2
     assert payload["has_more"] is False
@@ -785,14 +786,14 @@ def test_find_defaults_to_stamp_order(typed_server):
     ]
 
 
-def test_find_orders_by_source_with_stable_tiebreaker(typed_server):
+def test_find_orders_by_locator_with_stable_tiebreaker(typed_server):
     filters = {"document.title": {"eq": "Incident runbook"}}
     chunks = _all_find_chunks(
-        typed_server, {"filters": filters, "limit": 1, "order": "source"}
+        typed_server, {"filters": filters, "limit": 1, "order": "locator"}
     )
     assert chunks
     tuples = [
-        (chunk["source"], chunk["position"], chunk["chunk_id"]) for chunk in chunks
+        (chunk["locator"], chunk["position"], chunk["chunk_id"]) for chunk in chunks
     ]
     assert tuples == sorted(tuples)
     assert len({chunk["chunk_id"] for chunk in chunks}) == len(chunks)
@@ -809,7 +810,7 @@ def test_find_orders_by_title_with_tiebreaker(typed_server):
     )
     assert chunks
     tuples = [
-        (chunk["title"], chunk["source"], chunk["position"], chunk["chunk_id"])
+        (chunk["title"], chunk["locator"], chunk["position"], chunk["chunk_id"])
         for chunk in chunks
     ]
     assert tuples == sorted(tuples)
@@ -835,7 +836,7 @@ def test_find_rejects_cursor_from_another_order(typed_server):
     with pytest.raises(ToolError, match="stale cursor"):
         asyncio.run(
             typed_server.call_tool(
-                "find", {**args, "order": "source", "cursor": first["next_cursor"]}
+                "find", {**args, "order": "locator", "cursor": first["next_cursor"]}
             )
         )
 

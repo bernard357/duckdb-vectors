@@ -56,7 +56,7 @@ from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
-from duckdb_vectors.fragments import chunk_ordinals, fragment_of, source_slugs
+from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.statements import connect_locked
@@ -119,10 +119,10 @@ _GROUP_ORDER: tuple[tuple[str, str], ...] = (
 # tuple is the cursor's tiebreaker chain.
 _FIND_ORDERS: dict[str, tuple[tuple[str, str], ...]] = {
     "stamp": (("stamped_at", "DESC"), ("chunk_id", "ASC")),
-    "source": (("source", "ASC"), ("position", "ASC"), ("chunk_id", "ASC")),
+    "locator": (("locator", "ASC"), ("position", "ASC"), ("chunk_id", "ASC")),
     "title": (
         ("title", "ASC"),
-        ("source", "ASC"),
+        ("locator", "ASC"),
         ("position", "ASC"),
         ("chunk_id", "ASC"),
     ),
@@ -130,7 +130,7 @@ _FIND_ORDERS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 _FIND_ROW_INDEX = {
     "chunk_id": 0,
-    "source": 2,
+    "locator": 2,
     "position": 3,
     "title": 4,
     "stamped_at": 6,
@@ -555,7 +555,8 @@ def build_server(
                 "chunk_id": result.chunk.chunk_id,
                 "fragment": result.fragment,
                 "text": result.chunk.text,
-                "source": result.chunk.source,
+                "locator": result.chunk.locator,
+                "source": result.chunk.locator,
                 "title": result.chunk.title,
                 "metadata": result.chunk.metadata,
                 "score": result.score,
@@ -629,7 +630,7 @@ def build_server(
         try:
             last_job = settle_index_job(store)
             chunks = store.list_vectors()
-            sources = sorted({chunk.source for chunk in chunks if chunk.source})
+            sources = sorted({chunk.locator for chunk in chunks if chunk.locator})
             row = store._con.execute(
                 "SELECT (SELECT count(*) FROM kb_documents), "
                 "(SELECT count(DISTINCT topic) FROM kb_topics), "
@@ -646,6 +647,7 @@ def build_server(
                 "documents": documents,
                 "topics": topics,
                 "subjects": subjects,
+                "document_locators": sources,
                 "sources": sources,
                 "indexing": indexing,
             }
@@ -734,12 +736,13 @@ def build_server(
         return last
 
     def _hit(row: tuple, slugs: dict[str, str], numbers: dict[str, int]) -> dict:
-        chunk_id, text, source, position, title, metadata = row[:6]
+        chunk_id, text, locator, position, title, metadata = row[:6]
         return {
             "chunk_id": chunk_id,
-            "fragment": fragment_of(slugs[source], numbers[chunk_id]),
+            "fragment": fragment_of(slugs[locator], numbers[chunk_id]),
             "text": text,
-            "source": source,
+            "locator": locator,
+            "source": locator,
             "position": position,
             "title": title,
             "metadata": json.loads(metadata) if metadata else {},
@@ -850,13 +853,13 @@ def build_server(
         filters: dict,
         limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = 20,
         cursor: str | None = None,
-        order: Literal["stamp", "source", "title", "chunk_id"] = "stamp",
+        order: Literal["stamp", "locator", "title", "chunk_id"] = "stamp",
     ) -> dict:
         """Enumerate every chunk matching filters, paged and in stable order.
 
         Unlike ``search`` this tool does not rank by relevance: it returns full
         chunks in one of four stable orders. ``stamp`` (the default) is most
-        recent change first with ``chunk_id`` as a tiebreaker; ``source`` reads
+        recent change first with ``chunk_id`` as a tiebreaker; ``locator`` reads
         a document in section order, ``title`` groups chunks under their
         heading, and ``chunk_id`` sorts by stable identity. The other orders
         sort forward with ``chunk_id`` as the final tiebreaker where needed.
@@ -867,7 +870,7 @@ def build_server(
             limit: chunks per page (default 20, maximum 100).
             cursor: opaque token from a previous page, to continue where it
                 stopped. It must carry the same ``order`` as the request.
-            order: ``stamp`` (default), ``source``, ``title`` or ``chunk_id``.
+            order: ``stamp`` (default), ``locator``, ``title`` or ``chunk_id``.
 
         Returns ``chunks`` with full content, each carrying its ``fragment``
         alias next to ``chunk_id``, then ``returned``, ``has_more`` and a
@@ -894,12 +897,12 @@ def build_server(
                 for index in range(len(last)):
                     params.extend([*last[:index], last[index]])
             rows = con.execute(
-                "SELECT chunk_id, text, source, position, title, metadata, "
+                "SELECT chunk_id, text, locator, position, title, metadata, "
                 "stamped_at FROM chunks" + where + f" ORDER BY {order_by} LIMIT ?",
                 [*params, limit + 1],
             ).fetchall()
             kept = rows[:limit]
-            slugs = source_slugs(con)
+            slugs = locator_slugs(con)
             numbers = chunk_ordinals(con, {row[2] for row in kept})
         finally:
             con.close()
@@ -926,44 +929,49 @@ def build_server(
 
     @server.tool()
     def get(
-        document: str,
+        locator: str = "",
         from_line: int | None = None,
         max_lines: int | None = None,
         max_bytes: int | None = None,
         line_numbers: bool = True,
+        document: str = "",
     ) -> Annotated[CallToolResult, dict]:
         """Read a whole document by reference, with line numbers and a cap.
 
         Use it when `search` or `find` surfaced a passage and you need the
         document around it, or when you must quote a document faithfully
-        instead of reconstructing it from chunks. A reference is a source path
-        (`faq/billing.md`), a slug (`faq-billing`), a fragment
+        instead of reconstructing it from chunks. A reference is a locator
+        (`file://faq/billing.md`), a slug (`faq-billing`), a fragment
         (`faq-billing#3`) or a chunk id (`faq/billing.md:2`); a fragment or a
         chunk id starts the text at that chunk, and `from_line` overrides it.
-        The text comes from the source file while it exists, and from the
-        stored chunks otherwise.
+        The text comes from the file behind a `file://` locator while it
+        exists, and from the stored chunks otherwise.
 
         Args:
-            document: The reference: source path, slug, fragment or chunk id.
+            locator: The reference: locator, slug, fragment or chunk id.
             from_line: First line to return, 1-based. Defaults to the start of
                 the referenced chunk, or line 1.
             max_lines: Maximum lines to return.
             max_bytes: Maximum bytes of text. Defaults to the server's
                 `get_max_bytes`, clamped to `get_hard_max_bytes`.
             line_numbers: Prefix each line with its number (default true).
+            document: Deprecated name of `locator`, kept for one release.
 
-        Returns `source`, `slug`, `fragment` (of the first chunk at or before
+        Returns `locator`, `slug`, `fragment` (of the first chunk at or before
         the start), `text`, `lines_returned`, `total_lines`, `truncated`,
         `truncation_reason` (`max_bytes`, `max_lines` or empty),
         `next_from_line` (continue paging from it after a truncation),
-        `reassembled` (true when the source file was gone and the chunks were
-        joined) and `stale` (true when the source file is newer than the index,
+        `reassembled` (true when the file was gone and the chunks were
+        joined) and `stale` (true when the file is newer than the index,
         null when that cannot be decided).
         """
+        reference = locator or document
+        if not reference:
+            raise ToolError("pass a locator: a locator, slug, fragment or chunk id")
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
             text = store.get_document(
-                document,
+                reference,
                 from_line=from_line,
                 max_lines=max_lines,
                 max_bytes=max_bytes,
@@ -974,6 +982,7 @@ def build_server(
         finally:
             store.close()
         payload = text.model_dump()
+        payload["source"] = payload["locator"]  # deprecated, kept for one release
         return CallToolResult(
             content=[
                 TextContent(
@@ -1109,41 +1118,43 @@ def build_server(
         }
 
     @server.tool()
-    def files(
+    def documents(
         prefix: str = "",
         limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = _MAX_FIND,
     ) -> dict:
-        """List the files of the index with their chunk counts.
+        """List the documents of the index with their chunk counts.
 
         Use it to see what was indexed, and where, before narrowing a search:
-        one entry per indexed file, sorted by path.
+        one entry per document, sorted by locator.
 
         Args:
-            prefix: Keep only the paths that start with this text, such as
-                ``src/`` or ``documentation/chunkers``. Empty keeps every path.
-            limit: The maximum number of files to return, 100 at most.
+            prefix: Keep only the locators that start with this text, such as
+                ``file://src/`` or ``memory://skills``. Empty keeps every one.
+            limit: The maximum number of documents to return, 100 at most.
 
-        Returns an object with ``files`` (each entry has ``path`` and
+        Returns an object with ``documents`` (each entry has ``locator`` and
         ``chunks``), ``returned`` and ``has_more``.
         """
         con = _locked()
         try:
-            where = " WHERE source <> ''"
+            where = " WHERE locator <> ''"
             params: list = []
             if prefix:
-                where += " AND source LIKE ?"
+                where += " AND locator LIKE ?"
                 params.append(f"{prefix}%")
             rows = con.execute(
-                "SELECT source, count(*) FROM chunks"
+                "SELECT locator, count(*) FROM chunks"
                 + where
-                + " GROUP BY source ORDER BY source LIMIT ?",
+                + " GROUP BY locator ORDER BY locator LIMIT ?",
                 [*params, limit + 1],
             ).fetchall()
         finally:
             con.close()
         kept = rows[:limit]
         return {
-            "files": [{"path": source, "chunks": count} for source, count in kept],
+            "documents": [
+                {"locator": locator, "chunks": count} for locator, count in kept
+            ],
             "returned": len(kept),
             "has_more": len(rows) > limit,
         }

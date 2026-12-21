@@ -33,7 +33,7 @@ def _label(value: str) -> str:
     return _inline(value).replace("|", "\\|")
 
 
-def _citation_source(value: str) -> str:
+def _citation_locator(value: str) -> str:
     """The source as a single-quoted Markdown link title."""
     return _inline(value).replace("\\", "\\\\").replace("'", "\\'")
 
@@ -41,7 +41,7 @@ def _citation_source(value: str) -> str:
 def _instruction(results: list[SearchResult]) -> str:
     """Explain the citation marker, with one concrete example from the hits."""
     chunk = results[0].chunk
-    example = f"[(1)](citation#{chunk.chunk_id} '{_citation_source(chunk.source)}')"
+    example = f"[(1)](citation#{chunk.chunk_id} '{_citation_locator(chunk.locator)}')"
     return (
         "When you use a passage, cite it as "
         f"[(<seqNo>)](citation#<chunk_id> '<source>'), for example {example}."
@@ -64,7 +64,7 @@ def format_context(results: list[SearchResult], *, instruction: bool = True) -> 
         fragment = f" | fragment: {_label(result.fragment)}" if result.fragment else ""
         lines.append(
             f"{number}. id: {_label(chunk.chunk_id)}{fragment} | "
-            f"file: {_label(chunk.source)} | title: {_label(chunk.title)}"
+            f"file: {_label(chunk.locator)} | title: {_label(chunk.title)}"
         )
         lines.append(chunk.text)
         lines.append("")
@@ -120,8 +120,8 @@ def _header(result: SearchResult, color: bool) -> str:
     parts = [name]
     if chunk.title:
         parts.append(_inline(chunk.title))
-    if chunk.source:
-        parts.append(_inline(chunk.source))
+    if chunk.locator:
+        parts.append(_inline(chunk.locator))
     parts.append(score)
     return "  ".join(parts)
 

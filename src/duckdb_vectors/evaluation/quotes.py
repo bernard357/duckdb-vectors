@@ -118,7 +118,7 @@ def resolve(
     valid questions that are unreachable."""
     by_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
-        by_page.setdefault(chunk.source, []).append(chunk)
+        by_page.setdefault(chunk.locator, []).append(chunk)
     every = [chunk for group in by_page.values() for chunk in group]
     items: list[Item] = []
     unreachable: list[str] = []

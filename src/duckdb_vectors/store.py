@@ -23,6 +23,7 @@ from pathlib import Path
 import duckdb
 
 from duckdb_vectors import extensions, fragments
+from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_DDL,
     VOCABULARY_DDL,
@@ -46,6 +47,7 @@ from duckdb_vectors.views import (
     VIEWS_KEY,
     VIEWS_VERSION,
     install_views,
+    remove_views,
 )
 
 RRF_K = 60
@@ -88,6 +90,8 @@ GRAPH_TABLES = {
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
+_SCHEMA_KEY = "schema_version"
+_SCHEMA_VERSION = "2"
 _KEYWORD_LOCKS: dict[str, threading.RLock] = {}
 _KEYWORD_LOCKS_GUARD = threading.Lock()
 
@@ -208,7 +212,7 @@ class VectorStore:
         self._vector_sql = self.settings.vector_sql
         self._text_sql = self.settings.text_sql
         self._connection: duckdb.DuckDBPyConnection | None = None
-        # The source → fragment slug registry, cached until the next write.
+        # The locator → fragment slug registry, cached until the next write.
         self._slugs: dict[str, str] | None = None
         # True once this store marked keyword indexing stale and has not yet
         # rebuilt it; close() then rebuilds before releasing the file.
@@ -264,7 +268,7 @@ class VectorStore:
             CREATE TABLE IF NOT EXISTS chunks (
                 chunk_id    TEXT NOT NULL,
                 text        TEXT NOT NULL,
-                source      TEXT NOT NULL DEFAULT '',
+                locator      TEXT NOT NULL DEFAULT '',
                 position    INTEGER NOT NULL DEFAULT 0,
                 title       TEXT NOT NULL DEFAULT '',
                 metadata    JSON NOT NULL DEFAULT '{{}}',
@@ -279,6 +283,13 @@ class VectorStore:
         self._con.execute(
             "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''"
         )
+        self._con.execute(
+            "CREATE TABLE IF NOT EXISTS index_state "
+            "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        # Before the indexes: DuckDB refuses to rename a column of a table
+        # that indexes depend on.
+        self._locator_column()
         self._metadata_as_json()
         self._con.execute(
             "CREATE INDEX IF NOT EXISTS idx_chunks_chunk_id ON chunks (chunk_id)"
@@ -304,10 +315,6 @@ class VectorStore:
         )
         self._con.execute(ATTRIBUTES_DDL)
         self._con.execute(VOCABULARY_DDL)
-        self._con.execute(
-            "CREATE TABLE IF NOT EXISTS index_state "
-            "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-        )
         if self._state(VIEWS_KEY) != VIEWS_VERSION:
             install_views(self._con)
             self._con.execute(
@@ -339,6 +346,70 @@ class VectorStore:
         except BaseException:
             self._con.execute("ROLLBACK")
             raise
+
+    def _locator_column(self) -> None:
+        """Migrate a legacy ``source`` column to a scheme-prefixed ``locator``.
+
+        Databases written before the locator change name the document column
+        ``source`` and hold a bare path. A path that is still a file under the
+        pages folder becomes ``file://``; anything else becomes
+        ``memory://legacy/``, so a folder run cannot prune content it never
+        wrote. Chunk ids are left untouched: they are durable keys that
+        cursors and fragments reference.
+        """
+        columns = {
+            row[0]
+            for row in self._con.execute(
+                "SELECT column_name FROM duckdb_columns() "
+                "WHERE schema_name = 'main' AND table_name = 'chunks'"
+            ).fetchall()
+        }
+        if "source" not in columns:
+            return
+        if "locator" in columns:
+            raise ValueError(
+                "the database has both a source and a locator column; "
+                "rebuild the index with `duckdb-vectors index`"
+            )
+        try:
+            # Indexes depend on the table and block a column rename; the
+            # caller creates them again after the migrations.
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_chunk_id")
+            self._con.execute("DROP INDEX IF EXISTS idx_chunks_etag")
+            remove_views(self._con)
+            self._con.execute("ALTER TABLE chunks RENAME COLUMN source TO locator")
+            rows = self._con.execute("SELECT chunk_id, locator FROM chunks").fetchall()
+            root = self.settings.pages
+            updates = [
+                [self._legacy_locator(value, chunk_id, root), chunk_id]
+                for chunk_id, value in rows
+            ]
+            self._con.executemany(
+                "UPDATE chunks SET locator = ? WHERE chunk_id = ?", updates
+            )
+        except duckdb.Error as error:
+            raise ValueError(
+                "cannot migrate the legacy source column to locator; make the "
+                "database writable, or rebuild the index"
+            ) from error
+        self.write_state(_SCHEMA_KEY, _SCHEMA_VERSION)
+
+    @staticmethod
+    def _legacy_locator(value: str, chunk_id: str, root: Path) -> str:
+        """The locator of a pre-locator row, from its bare source path."""
+        if value and not Path(value).is_absolute() and (root / value).is_file():
+            return f"{locators.FILE_SCHEME}://{value}"
+        for candidate in (value, chunk_id):
+            try:
+                return str(
+                    locators.parse(
+                        f"{locators.MEMORY_SCHEME}://legacy/{candidate.lstrip('/')}"
+                    )
+                )
+            except locators.LocatorError:
+                continue
+        digest = hashlib.sha256(chunk_id.encode()).hexdigest()[:16]
+        return f"{locators.MEMORY_SCHEME}://legacy/{digest}"
 
     def _mark_stale(self) -> None:
         """Record in the file that keyword indexing is out of date.
@@ -473,7 +544,7 @@ class VectorStore:
         return Chunk(
             chunk_id=row[0],
             text=row[1],
-            source=row[2],
+            locator=row[2],
             position=row[3],
             title=row[4],
             metadata=json.loads(row[5]) if row[5] else {},
@@ -481,20 +552,21 @@ class VectorStore:
         )
 
     @staticmethod
-    def _require_sources(chunks: list[Chunk]) -> None:
-        """Reject chunks without a source, naming the first offender.
+    def _require_locators(chunks: list[Chunk]) -> None:
+        """Reject chunks without a locator, naming the first offender.
 
-        The source is the document identity behind the fragment alias, so every
+        The locator is the document identity behind the fragment alias, so every
         written chunk must carry one. ``Chunk`` keeps its default so rows
         written before this rule stay readable.
 
         Raises:
-            ValueError: a chunk has an empty source.
+            ValueError: a chunk has an empty locator.
         """
-        missing = next((chunk.chunk_id for chunk in chunks if not chunk.source), None)
+        missing = next((chunk.chunk_id for chunk in chunks if not chunk.locator), None)
         if missing is not None:
             raise ValueError(
-                f"chunk {missing!r} has no source; set the document path of every chunk"
+                f"chunk {missing!r} has no locator; set the document locator "
+                "of every chunk"
             )
 
     def put_vectors(self, chunks: list[Chunk]) -> None:
@@ -502,14 +574,14 @@ class VectorStore:
 
         Each chunk's etag is computed from its text and the embedder identity.
         Existing rows with the same ``chunk_id`` are replaced. Every chunk must
-        carry a ``source``, the document identity. The full-text index is not
+        carry a ``locator``, the document identity. The full-text index is not
         rebuilt here: it is marked stale and rebuilt once, at ``close()`` or
         before the next keyword search, so many small batches cost one rebuild
         instead of one each.
         """
         if not chunks:
             return
-        self._require_sources(chunks)
+        self._require_locators(chunks)
         texts = self.embedded_texts(chunks)
         vectors = self.embedder.embed(texts)
         rows = [
@@ -587,7 +659,7 @@ class VectorStore:
         unique = list(latest.values())
         if not unique:
             return
-        self._require_sources([row[0] for row in unique])
+        self._require_locators([row[0] for row in unique])
         prefixes = self.tag_blocks([row[0] for row in unique])
         with self.writing():
             self._mark_stale()  # committed before the transaction, see _mark_stale
@@ -633,9 +705,9 @@ class VectorStore:
         self._con.execute(
             f"""
             INSERT INTO chunks
-                (chunk_id, text, source, position, title, metadata,
+                (chunk_id, text, locator, position, title, metadata,
                  etag, stamped_at, embedding, tags)
-            SELECT unnest($ids), unnest($texts), unnest($sources),
+            SELECT unnest($ids), unnest($texts), unnest($locators),
                    unnest($positions), unnest($titles), unnest($metadatas),
                    unnest($etags), unnest($stamps),
                    unnest($embeddings)::FLOAT[{self._dimensions}],
@@ -644,7 +716,7 @@ class VectorStore:
             {
                 "ids": ids,
                 "texts": [chunk.text for chunk, _, _ in rows],
-                "sources": [chunk.source for chunk, _, _ in rows],
+                "locators": [chunk.locator for chunk, _, _ in rows],
                 "positions": [chunk.position for chunk, _, _ in rows],
                 "titles": [chunk.title for chunk, _, _ in rows],
                 "metadatas": [json.dumps(chunk.metadata) for chunk, _, _ in rows],
@@ -735,21 +807,27 @@ class VectorStore:
         texts: list[str],
         metadatas: list[dict] | None = None,
         titles: list[str] | None = None,
+        locator: str | None = None,
         source: str | None = None,
     ) -> None:
         """Chunk-first convenience: upsert raw texts with ids and metadata.
 
-        ``source`` names the document of the batch. When it is omitted, each
-        item falls back to the ``source`` key of its metadata, and a chunk
-        with neither is rejected by :meth:`put_vectors`.
+        ``locator`` names the document of the batch. When it is omitted, each
+        item falls back to the ``locator`` key of its metadata, then to the
+        deprecated ``source`` key. ``source`` is the deprecated name of
+        ``locator``, kept for one release. A chunk with no locator is
+        rejected by :meth:`put_vectors`.
         """
+        locator = locator or source
         metadatas = metadatas or [{} for _ in texts]
         titles = titles or ["" for _ in texts]
         chunks = [
             Chunk(
                 chunk_id=chunk_id,
                 text=text,
-                source=source or metadata.get("source", ""),
+                locator=(
+                    locator or metadata.get("locator") or metadata.get("source", "")
+                ),
                 title=title,
                 metadata=metadata,
             )
@@ -766,7 +844,7 @@ class VectorStore:
         placeholders = ", ".join(["?"] * len(chunk_ids))
         rows = self._con.execute(
             f"""
-            SELECT chunk_id, text, source, position, title, metadata, etag
+            SELECT chunk_id, text, locator, position, title, metadata, etag
             FROM chunks WHERE chunk_id IN ({placeholders})
             """,
             chunk_ids,
@@ -775,10 +853,10 @@ class VectorStore:
         return [by_id[cid] for cid in chunk_ids if cid in by_id]
 
     def list_vectors(self, limit: int | None = None) -> list[Chunk]:
-        """List stored chunks, ordered by source then position."""
+        """List stored chunks, ordered by locator then position."""
         sql = (
-            "SELECT chunk_id, text, source, position, title, metadata, etag "
-            "FROM chunks ORDER BY source, position"
+            "SELECT chunk_id, text, locator, position, title, metadata, etag "
+            "FROM chunks ORDER BY locator, position"
         )
         params: list = []
         if limit is not None:
@@ -787,35 +865,43 @@ class VectorStore:
         rows = self._con.execute(sql, params).fetchall()
         return [self._row_to_chunk(row) for row in rows]
 
-    def source_slugs(self) -> dict[str, str]:
-        """The fragment slug of every document source, cached until a write.
+    def locator_slugs(self) -> dict[str, str]:
+        """The fragment slug of every document locator, cached until a write.
 
-        Two sources that normalize to the same slug are disambiguated by a
-        short hash of the source.
+        Two locators that normalize to the same slug are disambiguated by a
+        short hash of the locator.
         """
         if self._slugs is None:
-            self._slugs = fragments.source_slugs(self._con)
+            self._slugs = fragments.locator_slugs(self._con)
         return self._slugs
 
-    def chunks_of_source(self, source: str) -> list[Chunk]:
+    def chunks_of_locator(self, locator: str) -> list[Chunk]:
         """The chunks of one document, in fragment order (position, then id)."""
         rows = self._con.execute(
-            "SELECT chunk_id, text, source, position, title, metadata, etag "
-            "FROM chunks WHERE source = ? ORDER BY position, chunk_id",
-            [source],
+            "SELECT chunk_id, text, locator, position, title, metadata, etag "
+            "FROM chunks WHERE locator = ? ORDER BY position, chunk_id",
+            [locator],
         ).fetchall()
         return [self._row_to_chunk(row) for row in rows]
+
+    def source_slugs(self) -> dict[str, str]:
+        """Deprecated name of :meth:`locator_slugs`, kept for one release."""
+        return self.locator_slugs()
+
+    def chunks_of_source(self, source: str) -> list[Chunk]:
+        """Deprecated name of :meth:`chunks_of_locator`, kept for one release."""
+        return self.chunks_of_locator(source)
 
     def _assign_fragments(self, results: list[SearchResult]) -> None:
         """Fill ``fragment`` on each hit from the index's slugs and ordinals."""
         if not results:
             return
-        slugs = self.source_slugs()
+        slugs = self.locator_slugs()
         numbers = fragments.chunk_ordinals(
-            self._con, {result.chunk.source for result in results}
+            self._con, {result.chunk.locator for result in results}
         )
         for result in results:
-            slug = slugs[result.chunk.source]
+            slug = slugs[result.chunk.locator]
             result.fragment = fragments.fragment_of(
                 slug, numbers[result.chunk.chunk_id]
             )
@@ -830,8 +916,8 @@ class VectorStore:
     ) -> DocumentText:
         """Read one document by reference, with line numbers and a cap.
 
-        ``reference`` is a source path, a slug, a fragment (``slug#N``) or an
-        exact chunk id (``source:position``, or the PDF ``source#pN:M``), as
+        ``reference`` is a locator path, a slug, a fragment (``slug#N``) or an
+        exact chunk id (``locator:position``, or the PDF ``locator#pN:M``), as
         :func:`duckdb_vectors.fragments.resolve_reference` parses them. A
         fragment or chunk id sets the first line to that chunk's first line;
         ``from_line`` overrides it. The text is read from the file under the
@@ -848,7 +934,7 @@ class VectorStore:
         Raises:
             ValueError: a line bound is below 1.
             duckdb_vectors.fragments.ReferenceError: the reference does not
-                resolve to one document, or the source is binary or outside
+                resolve to one document, or the locator is binary or outside
                 the pages folder.
         """
         for name, value in (
@@ -858,13 +944,13 @@ class VectorStore:
         ):
             if value is not None and value < 1:
                 raise ValueError(f"{name} must be at least 1, got {value}")
-        slugs = self.source_slugs()
+        slugs = self.locator_slugs()
         resolved = fragments.resolve_reference(reference, slugs, slugs)
-        chunks = self.chunks_of_source(resolved.source)
+        chunks = self.chunks_of_locator(resolved.locator)
         if not chunks:
-            raise fragments.ReferenceError(f"no chunks for {resolved.source!r}")
+            raise fragments.ReferenceError(f"no chunks for {resolved.locator!r}")
         start_chunk = self._start_chunk(chunks, resolved, slugs)
-        text, reassembled, stale = self._document_text(resolved.source, chunks)
+        text, reassembled, stale = self._document_text(resolved.locator, chunks)
         lines = text.splitlines()
         start = (
             from_line
@@ -883,9 +969,9 @@ class VectorStore:
             else start_chunk + 1
         )
         return DocumentText(
-            source=resolved.source,
-            slug=slugs[resolved.source],
-            fragment=fragments.fragment_of(slugs[resolved.source], number),
+            locator=resolved.locator,
+            slug=slugs[resolved.locator],
+            fragment=fragments.fragment_of(slugs[resolved.locator], number),
             text=rendered,
             total_lines=len(lines),
             lines_returned=len(chosen),
@@ -904,13 +990,13 @@ class VectorStore:
             ids = [chunk.chunk_id for chunk in chunks]
             if resolved.chunk_id not in ids:
                 raise fragments.ReferenceError(
-                    f"no chunk {resolved.chunk_id!r} in {resolved.source!r}"
+                    f"no chunk {resolved.chunk_id!r} in {resolved.locator!r}"
                 )
             return ids.index(resolved.chunk_id)
         if resolved.number is not None:
             if resolved.number > len(chunks):
                 raise fragments.ReferenceError(
-                    f"no chunk {slugs[resolved.source]}#{resolved.number}; "
+                    f"no chunk {slugs[resolved.locator]}#{resolved.number}; "
                     f"the document has {len(chunks)} chunks "
                     f"(1-{len(chunks)})"
                 )
@@ -918,7 +1004,7 @@ class VectorStore:
         return 0
 
     def _document_text(
-        self, source: str, chunks: list[Chunk]
+        self, locator: str, chunks: list[Chunk]
     ) -> tuple[str, bool, bool | None]:
         """The full text of a document, its reassembled flag and its staleness.
 
@@ -931,17 +1017,17 @@ class VectorStore:
         reference documents.
         """
         root = self.settings.pages
-        path = root / source
+        path = root / locator
         try:
             path.resolve().relative_to(root.resolve())
         except ValueError:
             raise fragments.ReferenceError(
-                f"{source!r} is outside the pages folder {str(root)!r}"
+                f"{locator!r} is outside the pages folder {str(root)!r}"
             ) from None
         if path.is_file():
             data = path.read_bytes()
             if b"\x00" in data:
-                raise fragments.ReferenceError(f"{source!r} is not a text document")
+                raise fragments.ReferenceError(f"{locator!r} is not a text document")
             database = Path(self.settings.db_path)
             stale: bool | None = None
             if database.exists() and path.stat().st_mtime > database.stat().st_mtime:

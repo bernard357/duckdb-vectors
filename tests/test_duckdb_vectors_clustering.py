@@ -47,7 +47,7 @@ def stored(store, source: str) -> tuple:
     return store._con.execute(
         "SELECT json_extract_string(metadata, '$.cluster'), "
         "json_extract_string(metadata, '$.cluster_label') "
-        "FROM chunks WHERE source = ?",
+        "FROM chunks WHERE locator = ?",
         [source],
     ).fetchone()
 
@@ -211,7 +211,7 @@ def test_the_fixture_groups_versions_and_leaves_the_orphan(store):
     members = {
         row[0]
         for row in store._con.execute(
-            "SELECT DISTINCT source FROM chunks "
+            "SELECT DISTINCT locator FROM chunks "
             "WHERE json_extract_string(metadata, '$.cluster') = ?",
             [cluster],
         ).fetchall()

@@ -93,7 +93,7 @@ def parse_anthropic(
                 Chunk(
                     chunk_id=_chunk_id(uuid, index),
                     text=chunk["content"],
-                    source=native["relative_path"],
+                    locator=native["relative_path"],
                     position=index,
                     title=path.name,
                     metadata=tags,
@@ -212,7 +212,7 @@ def _ragmate_chunks(forms: dict[str, list[dict]]) -> list[Chunk]:
                     Chunk(
                         chunk_id=f"{filename}_sec_{digest}_chunk_{number}",
                         text=piece,
-                        source=filename,
+                        locator=filename,
                         position=number,
                         title=title,
                         metadata=tags,
@@ -362,7 +362,7 @@ def parse_multihop(
                 Chunk(
                     chunk_id=chunk_id,
                     text=window,
-                    source=article["url"],
+                    locator=article["url"],
                     position=number,
                     title=article["title"],
                     metadata=tags,

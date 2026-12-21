@@ -426,7 +426,7 @@ def _suggest(store, pages: Path, question, limit: int = 5) -> list:
     found = []
     seen = set()
     for hit in store.query(question.question, top_k=limit):
-        page = hit.chunk.source
+        page = hit.chunk.locator
         if page not in bodies:
             bodies[page] = normalize(page_body(pages / page))
         quote, _ = best_quote(hit.chunk.text, question.answer, bodies[page])
@@ -625,11 +625,11 @@ def _append_generated(file: Path, items: list, chunks: list, pages: Path) -> dic
             chunk = by_id.get(chunk_id)
             if chunk is None:
                 continue
-            if chunk.source not in bodies:
-                bodies[chunk.source] = page_body(pages / chunk.source)
-            quote, _ = best_quote(chunk.text, item.answer, bodies[chunk.source])
+            if chunk.locator not in bodies:
+                bodies[chunk.locator] = page_body(pages / chunk.locator)
+            quote, _ = best_quote(chunk.text, item.answer, bodies[chunk.locator])
             if quote and all(e.quote != quote for e in evidence):
-                evidence.append(r.Evidence(page=chunk.source, quote=quote))
+                evidence.append(r.Evidence(page=chunk.locator, quote=quote))
         question = r.ReferenceQuestion(
             id=item.id,
             question=item.text,

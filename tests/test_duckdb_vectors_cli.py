@@ -59,7 +59,7 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     assert searched.exit_code == 0, searched.output
     hits = json.loads(searched.output)
     # search emits full SearchResult dumps: the chunk is nested under "chunk".
-    assert hits and hits[0]["chunk"]["source"] == "intro.md"
+    assert hits and hits[0]["chunk"]["locator"] == "intro.md"
     assert hits[0]["fragment"] == "intro#1"
 
     fetched = runner.invoke(app, ["get", "intro#1", "--db", db, "--backend", "hashing"])
@@ -72,7 +72,7 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     )
     payload = json.loads(structured.output)
     assert payload["fragment"] == "intro#1"
-    assert payload["source"] == "intro.md"
+    assert payload["locator"] == "intro.md"
 
     missing = runner.invoke(
         app, ["get", "intro#99", "--db", db, "--backend", "hashing"]
@@ -318,14 +318,14 @@ def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
         app, ["index", str(docs), "--database", db, "--embeddings", "hashing"]
     )
     args = ["--database", db, "--embeddings", "hashing"]
-    status = json.loads(runner.invoke(app, ["status", "--sources", *args]).output)
+    status = json.loads(runner.invoke(app, ["status", "--documents", *args]).output)
     old = json.loads(runner.invoke(app, ["report", *args]).output)
     block = status["database"]
     assert block["path"] == old["db_path"] and block["embeddings"] == old["backend"]
     assert block["dimensions"] == old["dimensions"] and block["chunks"] == old["chunks"]
     assert (
         block["prefix_fields"] == old["prefix_fields"]
-        and block["sources"] == old["sources"]
+        and block["documents"] == old["documents"]
     )
     assert status["next"] == "duckdb-vectors search QUERY"
 
@@ -338,7 +338,7 @@ def test_index_and_search_use_the_manifest_found_by_walking_up(tmp_path, monkeyp
     assert json.loads(indexed.output)["chunks"] >= 1
     assert (base / "vectors.duckdb").exists()
     hits = json.loads(runner.invoke(app, ["search", "analytical database"]).output)
-    assert hits and hits[0]["chunk"]["source"] == "intro.md"
+    assert hits and hits[0]["chunk"]["locator"] == "intro.md"
 
 
 def test_index_without_folder_or_manifest_is_a_usage_error(tmp_path, monkeypatch):

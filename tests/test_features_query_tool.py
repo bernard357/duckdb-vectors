@@ -272,8 +272,8 @@ def next_chunk_differs(context):
 def next_chunk_has_higher_position(context):
     previous = context["previous_chunk"]
     chunk = context["find"]["chunks"][0]
-    assert (chunk["source"], chunk["position"]) > (
-        previous["source"],
+    assert (chunk["locator"], chunk["position"]) > (
+        previous["locator"],
         previous["position"],
     )
 
@@ -283,7 +283,7 @@ def next_chunk_follows_in_title_order(context):
     def key(chunk):
         return (
             chunk["title"],
-            chunk["source"],
+            chunk["locator"],
             chunk["position"],
             chunk["chunk_id"],
         )
@@ -294,7 +294,7 @@ def next_chunk_follows_in_title_order(context):
 @then("find reports a stale cursor")
 def find_reports_stale_cursor(context):
     assert "stale cursor" in context["error"]
-    assert "source" in context["error"]
+    assert "locator" in context["error"]
 
 
 @then("the count is positive")

@@ -29,9 +29,9 @@ Feature: The agent queries the knowledge base
 
   @FR-004
   Scenario: The agent reads a document in source order
-    When the agent calls find with audience "staff" and limit 1 in "source" order
+    When the agent calls find with audience "staff" and limit 1 in "locator" order
     Then find returns 1 chunk and more chunks remain
-    When the agent follows the cursor in "source" order
+    When the agent follows the cursor in "locator" order
     Then the next chunk has a higher source position
 
   @FR-005
@@ -44,7 +44,7 @@ Feature: The agent queries the knowledge base
   @FR-006
   Scenario: The agent rejects a cursor from another order
     When the agent calls find with audience "staff" and limit 1
-    And the agent follows the cursor in "source" order
+    And the agent follows the cursor in "locator" order
     Then find reports a stale cursor
 
   @FR-017

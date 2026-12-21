@@ -54,9 +54,9 @@ def run(*args):
 
 
 def test_a_query_string_prints_a_table(kb):
-    result = run("SELECT source, chunks FROM kb_documents ORDER BY source")
+    result = run("SELECT locator, chunks FROM kb_documents ORDER BY locator")
     assert result.exit_code == 0, result.output
-    assert "| source | chunks |" in result.stdout
+    assert "| locator | chunks |" in result.stdout
     assert "| a.md | 1 |" in result.stdout
 
 
@@ -72,7 +72,7 @@ def test_json_and_csv_formats(kb):
 def test_a_reference_statement_runs_by_name(kb):
     result = run("documents", "--format", "json")
     assert result.exit_code == 0, result.output
-    assert {row["source"] for row in json.loads(result.stdout)} == {"a.md", "b.md"}
+    assert {row["locator"] for row in json.loads(result.stdout)} == {"a.md", "b.md"}
 
 
 def test_a_local_statement_wins_over_the_reference(kb):
@@ -109,7 +109,7 @@ def test_check_passes_and_fails_by_exit_code(kb):
     (folder / "check-pass.sql").write_text("-- Never.\nSELECT 1 WHERE false;\n")
     assert run("--check").exit_code == 0
     (folder / "check-fail.sql").write_text(
-        "-- Every document.\nSELECT source FROM kb_documents;\n"
+        "-- Every document.\nSELECT locator FROM kb_documents;\n"
     )
     result = run("--check", "--format", "json")
     assert result.exit_code == 1

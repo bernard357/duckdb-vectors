@@ -233,7 +233,7 @@ def generate_local(
                     text=question,
                     stratum="local",
                     answer=str(entry.get("answer") or ""),
-                    source=chunk.source,
+                    source=chunk.locator,
                     origin=[chunk.chunk_id],
                 )
             )
@@ -275,7 +275,7 @@ def mine_pairs(
         for chunk in seeds:
             for hit in store.query(chunk.text, top_k=neighbours, hybrid=True):
                 other = by_id.get(hit.chunk.chunk_id)
-                if other is None or other.source == chunk.source:
+                if other is None or other.locator == chunk.locator:
                     continue
                 if len(other.text.split()) < MIN_WORDS:
                     continue
@@ -287,9 +287,9 @@ def mine_pairs(
     kept: list[tuple[Chunk, Chunk, float]] = []
     used: set[str] = set()
     for pair in pairs:
-        if pair[0].source in used:
+        if pair[0].locator in used:
             continue
-        used.add(pair[0].source)
+        used.add(pair[0].locator)
         kept.append(pair)
         if len(kept) == size:
             break
@@ -325,15 +325,15 @@ def generate_contextual(
         return openings[source]
 
     for chunk, other, _ in pairs:
-        page_opening(chunk.source)
-        page_opening(other.source)
+        page_opening(chunk.locator)
+        page_opening(other.locator)
 
     def one(pair: tuple[Chunk, Chunk, float]) -> dict:
         chunk, other, _ = pair
         values = {
-            "page": openings[chunk.source],
+            "page": openings[chunk.locator],
             "passage": chunk.text,
-            "confuser_page": openings[other.source],
+            "confuser_page": openings[other.locator],
             "confuser": other.text,
         }
         key = cache.key(*prompt.cache_parts(), model.model_id, *values.values())
@@ -360,7 +360,7 @@ def generate_contextual(
                 text=question,
                 stratum="contextual",
                 answer=str(entry.get("answer") or ""),
-                source=chunk.source,
+                source=chunk.locator,
                 origin=[chunk.chunk_id],
                 confuser=other.chunk_id,
             )
@@ -394,7 +394,7 @@ def footnote_calls(
     """
     by_source: dict[str, list[Chunk]] = {}
     for chunk in chunks:
-        by_source.setdefault(chunk.source, []).append(chunk)
+        by_source.setdefault(chunk.locator, []).append(chunk)
     found = []
     for source, page_chunks in sorted(by_source.items()):
         path = folder / source
@@ -440,13 +440,13 @@ def generate_footnote(
     sample = random.Random(seed).sample(calls, min(size, len(calls)))
     openings: dict[str, str] = {}
     for chunk, _, _, _ in sample:
-        if chunk.source not in openings:
-            openings[chunk.source] = opening(folder, chunk.source)
+        if chunk.locator not in openings:
+            openings[chunk.locator] = opening(folder, chunk.locator)
 
     def one(call: tuple[Chunk, Chunk, str, str]) -> dict:
         chunk, _, label, note = call
         values = {
-            "page": openings[chunk.source],
+            "page": openings[chunk.locator],
             "passage": chunk.text,
             "label": label,
             "note": note,
@@ -475,7 +475,7 @@ def generate_footnote(
                 text=question,
                 stratum="footnote",
                 answer=str(entry.get("answer") or ""),
-                source=chunk.source,
+                source=chunk.locator,
                 origin=list(dict.fromkeys([chunk.chunk_id, where.chunk_id])),
                 note=f"[^{label}]: {note}",
             )
@@ -715,14 +715,14 @@ def judge(
     def one(task: tuple[Item, str]) -> int | None:
         item, chunk_id = task
         chunk = by_id[chunk_id]
-        return grade(item, chunk.source, chunk.text)
+        return grade(item, chunk.locator, chunk.text)
 
     def together(item: Item) -> int | None:
         call = by_id[item.origin[0]]
         texts = [by_id[c].text for c in item.origin]
         if item.note:
             texts = [call.text, item.note]
-        return grade(item, call.source, "\n\n".join(texts))
+        return grade(item, call.locator, "\n\n".join(texts))
 
     pairs = [
         item
@@ -830,7 +830,7 @@ def audit_rows(
                     "question": item.text,
                     "reference_answer": item.answer,
                     "chunk": chunk_id,
-                    "page": chunk.source,
+                    "page": chunk.locator,
                     "passage": chunk.text,
                     "judge_grade": item.grades.get(chunk_id, ""),
                     "human_grade": "",

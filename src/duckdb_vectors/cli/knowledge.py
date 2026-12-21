@@ -40,7 +40,7 @@ from duckdb_vectors.formatting import color_enabled, render_results
 DOCUMENT_SUFFIXES = (".md", ".pdf")
 
 
-def _database_status(settings: Settings, with_sources: bool) -> dict:
+def _database_status(settings: Settings, with_documents: bool) -> dict:
     """The database block of ``status``; the file is never created."""
     path = Path(settings.db_path)
     block: dict = {
@@ -55,7 +55,7 @@ def _database_status(settings: Settings, with_sources: bool) -> dict:
     store = VectorStore(settings=settings)
     try:
         chunks = store.list_vectors()
-        sources = sorted({chunk.source for chunk in chunks if chunk.source})
+        locators = sorted({chunk.locator for chunk in chunks if chunk.locator})
         block.update(
             {
                 "dimensions": store.dimensions,
@@ -65,10 +65,10 @@ def _database_status(settings: Settings, with_sources: bool) -> dict:
                 "bm25": settings.bm25,
             }
         )
-        block["indexed_pages"] = len(sources)
-        if with_sources:
-            block["sources"] = sources
-        block["_sources"] = sources
+        block["indexed_documents"] = len(locators)
+        if with_documents:
+            block["documents"] = locators
+        block["_documents"] = locators
     finally:
         store.close()
     return block
@@ -172,7 +172,9 @@ def status(
     ctx: typer.Context,
     database: str | None = DATABASE_OPTION,
     embeddings: str | None = EMBEDDINGS_OPTION,
-    sources: bool = typer.Option(False, "--sources", help="List the indexed sources."),
+    documents: bool = typer.Option(
+        False, "--documents", "--sources", help="List the indexed documents."
+    ),
     skos_scheme: str | None = SKOS_SCHEME_OPTION,
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -189,8 +191,8 @@ def status(
     )
     manifest = state_of(ctx).manifest()
     with usage_errors():
-        block = _database_status(settings, sources)
-        indexed = set(block.pop("_sources", []))
+        block = _database_status(settings, documents)
+        indexed = set(block.pop("_documents", []))
         pages = _pages_status(ctx, settings, indexed) if manifest else None
         work = work_of(ctx)
         questions = _questions_status(work)
@@ -612,7 +614,7 @@ def graph(
             "SELECT from_iri, to_iri, kind FROM concept_edges ORDER BY ALL"
         ).fetchall()
         links = con.execute(
-            "SELECT DISTINCT c.source, s.iri FROM chunk_subjects s "
+            "SELECT DISTINCT c.locator, s.iri FROM chunk_subjects s "
             "JOIN chunks c USING (chunk_id) ORDER BY ALL"
         ).fetchall()
     finally:
@@ -744,7 +746,7 @@ def report(
     store = VectorStore(db_path=first(database, db), backend=first(embeddings, backend))
     try:
         chunks = store.list_vectors()
-        sources = sorted({chunk.source for chunk in chunks if chunk.source})
+        locators = sorted({chunk.locator for chunk in chunks if chunk.locator})
         payload = {
             "db_path": store.settings.db_path,
             "backend": store.settings.backend,
@@ -752,7 +754,7 @@ def report(
             "chunks": len(chunks),
             "prefix_fields": store.settings.prefix_fields,
             "suffix_fields": store.settings.suffix_fields,
-            "sources": sources,
+            "documents": locators,
         }
     finally:
         store.close()

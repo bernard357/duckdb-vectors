@@ -157,7 +157,7 @@ def files_counted(context, done, total):
 def search_finds(context, query, source):
     result = _call(context, "search", {"query": query})
     assert result.is_error is False
-    assert result.structured_content["result"][0]["source"] == source
+    assert result.structured_content["result"][0]["locator"] == source
 
 
 @then("the folder was indexed once")

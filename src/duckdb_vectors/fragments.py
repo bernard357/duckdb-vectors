@@ -1,10 +1,10 @@
 """Human-readable fragment references to chunks.
 
 A fragment is ``document-slug#N``: the slug identifies a document, derived
-from its source path, and N is the 1-based rank of the chunk within that
+from its locator path, and N is the 1-based rank of the chunk within that
 document, in position order. The fragment is a display and lookup alias:
 ``chunk_id`` stays the durable storage key, and a re-chunked document or a
-renamed source can change a fragment.
+renamed locator can change a fragment.
 """
 
 from __future__ import annotations
@@ -23,20 +23,20 @@ if TYPE_CHECKING:
 _SLUG_SEPARATORS = re.compile(r"[^a-z0-9]+")
 _HASH_LENGTHS = (4, 6, 8, 12, 16, 32, 64)
 FALLBACK_SLUG = "chunk"
-# The tail of a chunk id after its source: ":position", or "#p<page>:<pos>".
+# The tail of a chunk id after its locator: ":position", or "#p<page>:<pos>".
 _CHUNK_SUFFIX = re.compile(r"^(?::\d+|#p\d+:\d+)$")
 _FRAGMENT = re.compile(r"^(?P<slug>.+)#(?P<number>\d+)$")
 
 
 class Reference(NamedTuple):
-    """What a reference resolved to: a source, and an optional start chunk.
+    """What a reference resolved to: a locator, and an optional start chunk.
 
     ``chunk_id`` is the exact storage key when the reference was a chunk id,
     and ``number`` is the 1-based fragment number when it was a fragment.
     Both are ``None`` for a whole-document reference.
     """
 
-    source: str
+    locator: str
     chunk_id: str | None = None
     number: int | None = None
 
@@ -44,7 +44,7 @@ class Reference(NamedTuple):
 class ReferenceError(ValueError):
     """A reference that does not resolve to exactly one document.
 
-    ``candidates`` holds the sources that matched when the reference was
+    ``candidates`` holds the locators that matched when the reference was
     ambiguous, so a caller can list them.
     """
 
@@ -54,12 +54,12 @@ class ReferenceError(ValueError):
 
 
 def resolve_reference(
-    reference: str, sources: Iterable[str], slugs: dict[str, str]
+    reference: str, locators: Iterable[str], slugs: dict[str, str]
 ) -> Reference:
     """Resolve a reference to one document and an optional start chunk.
 
     The forms, in precedence order: an exact chunk id (``path:position`` or
-    the PDF ``path#pN:M``), a fragment (``slug#N``), an exact source path, and
+    the PDF ``path#pN:M``), a fragment (``slug#N``), an exact locator path, and
     a slug. A reference that names two different documents through different
     forms is ambiguous and raises instead of silently picking one.
 
@@ -69,21 +69,21 @@ def resolve_reference(
     value = reference.strip()
     if not value:
         raise ReferenceError("empty reference")
-    known = sorted(set(sources))
-    by_slug = {slug: source for source, slug in slugs.items()}
+    known = sorted(set(locators))
+    by_slug = {slug: locator for locator, slug in slugs.items()}
 
-    # An exact chunk id: the longest source that prefixes it, plus its suffix.
-    # Longest first, so a source that is a prefix of another one still wins.
-    for source in sorted(known, key=len, reverse=True):
-        if value.startswith(source) and _CHUNK_SUFFIX.fullmatch(value[len(source) :]):
-            return Reference(source, chunk_id=value)
+    # An exact chunk id: the longest locator that prefixes it, plus its suffix.
+    # Longest first, so a locator that is a prefix of another one still wins.
+    for locator in sorted(known, key=len, reverse=True):
+        if value.startswith(locator) and _CHUNK_SUFFIX.fullmatch(value[len(locator) :]):
+            return Reference(locator, chunk_id=value)
 
     matched: dict[str, str] = {}
     fragment = _FRAGMENT.fullmatch(value)
     if fragment and fragment.group("slug") in by_slug:
         matched["fragment"] = by_slug[fragment.group("slug")]
     if value in known:
-        matched["source"] = value
+        matched["locator"] = value
     if value in by_slug:
         matched["slug"] = by_slug[value]
     distinct = set(matched.values())
@@ -104,53 +104,55 @@ def resolve_reference(
     if close:
         hint = f"; nearest slugs: {', '.join(close)}"
     else:
-        close_sources = difflib.get_close_matches(value, known, n=5, cutoff=0.5)
-        hint = f"; nearest sources: {', '.join(close_sources)}" if close_sources else ""
+        close_locators = difflib.get_close_matches(value, known, n=5, cutoff=0.5)
+        hint = (
+            f"; nearest locators: {', '.join(close_locators)}" if close_locators else ""
+        )
     raise ReferenceError(f"no document or chunk {value!r}{hint}")
 
 
-def slugify(source: str) -> str:
-    """The base slug of ``source``: lowercase, suffix dropped, ``-``-joined.
+def slugify(locator: str) -> str:
+    """The base slug of ``locator``: lowercase, suffix dropped, ``-``-joined.
 
     Every run of characters outside ``[a-z0-9]`` becomes one ``-``, so the
     separator of a fragment (``#``) never appears in a slug, and path
     separators, spaces and dots fold together. An empty result falls back to
     ``chunk``.
     """
-    stem = PurePosixPath(source).with_suffix("").as_posix() if source else ""
+    stem = PurePosixPath(locator).with_suffix("").as_posix() if locator else ""
     return _SLUG_SEPARATORS.sub("-", stem.lower()).strip("-") or FALLBACK_SLUG
 
 
-def _digest(source: str, length: int) -> str:
-    """The first ``length`` hex digits of the SHA-256 of ``source``."""
-    return hashlib.sha256(source.encode("utf-8")).hexdigest()[:length]
+def _digest(locator: str, length: int) -> str:
+    """The first ``length`` hex digits of the SHA-256 of ``locator``."""
+    return hashlib.sha256(locator.encode("utf-8")).hexdigest()[:length]
 
 
-def slug_registry(sources: Iterable[str]) -> dict[str, str]:
-    """Map every source to a unique, readable slug.
+def slug_registry(locators: Iterable[str]) -> dict[str, str]:
+    """Map every locator to a unique, readable slug.
 
-    A source whose base slug is unique keeps it. Sources that normalize to
-    the same slug get a short hash of the source appended
+    A locator whose base slug is unique keeps it. Sources that normalize to
+    the same slug get a short hash of the locator appended
     (``faq-billing-3f9a``), which stays stable when an unrelated document
     joins the index, unlike an ordinal. The hash grows if a shortened one
     ever collides.
     """
-    unique = sorted(set(sources))
-    base = {source: slugify(source) for source in unique}
+    unique = sorted(set(locators))
+    base = {locator: slugify(locator) for locator in unique}
     counts = Counter(base.values())
     for length in _HASH_LENGTHS:
         registry = {
-            source: (
-                base[source]
-                if counts[base[source]] == 1
-                else f"{base[source]}-{_digest(source, length)}"
+            locator: (
+                base[locator]
+                if counts[base[locator]] == 1
+                else f"{base[locator]}-{_digest(locator, length)}"
             )
-            for source in unique
+            for locator in unique
         }
         if len(set(registry.values())) == len(registry):
             return registry
     # Unreachable with SHA-256; keeps the function total.
-    return {source: f"{base[source]}-{index}" for index, source in enumerate(unique)}
+    return {locator: f"{base[locator]}-{index}" for index, locator in enumerate(unique)}
 
 
 def fragment_of(slug: str, number: int) -> str:
@@ -187,37 +189,37 @@ def nearest_slugs(slug: str, slugs: Iterable[str], limit: int = 3) -> list[str]:
 def ordinals(rows: Iterable[tuple[str, str]]) -> dict[str, int]:
     """Map each chunk id to its 1-based rank within its document.
 
-    ``rows`` are ``(source, chunk_id)`` pairs grouped by source and ordered
+    ``rows`` are ``(locator, chunk_id)`` pairs grouped by locator and ordered
     by position, as a document's chunks are read.
     """
     numbers: dict[str, int] = {}
     current: str | None = None
     count = 0
-    for source, chunk_id in rows:
-        if source != current:
-            current, count = source, 0
+    for locator, chunk_id in rows:
+        if locator != current:
+            current, count = locator, 0
         count += 1
         numbers[chunk_id] = count
     return numbers
 
 
-def source_slugs(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
-    """The fragment slug of every source stored in the ``chunks`` table."""
-    rows = con.execute("SELECT DISTINCT source FROM chunks").fetchall()
+def locator_slugs(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
+    """The fragment slug of every locator stored in the ``chunks`` table."""
+    rows = con.execute("SELECT DISTINCT locator FROM chunks").fetchall()
     return slug_registry(row[0] for row in rows)
 
 
 def chunk_ordinals(
-    con: duckdb.DuckDBPyConnection, sources: Iterable[str]
+    con: duckdb.DuckDBPyConnection, locators: Iterable[str]
 ) -> dict[str, int]:
-    """The 1-based fragment number of every chunk of ``sources``."""
-    wanted = sorted(set(sources))
+    """The 1-based fragment number of every chunk of ``locators``."""
+    wanted = sorted(set(locators))
     if not wanted:
         return {}
     placeholders = ", ".join(["?"] * len(wanted))
     rows = con.execute(
-        f"SELECT source, chunk_id FROM chunks WHERE source IN ({placeholders}) "
-        "ORDER BY source, position, chunk_id",
+        f"SELECT locator, chunk_id FROM chunks WHERE locator IN ({placeholders}) "
+        "ORDER BY locator, position, chunk_id",
         wanted,
     ).fetchall()
     return ordinals(rows)

@@ -196,7 +196,7 @@ class XmlChunker(FilesystemChunker):
                         Chunk(
                             chunk_id="",
                             text=window,
-                            source=source,
+                            locator=source,
                             metadata={
                                 "element_path": section.path,
                                 "tag": section.tag,

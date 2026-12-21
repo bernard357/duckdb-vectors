@@ -119,9 +119,9 @@ def test_metadata_filter(db_path):
     store.close()
 
 
-def test_a_chunk_without_a_source_is_rejected(db_path):
+def test_a_chunk_without_a_locator_is_rejected(db_path):
     store = _store(db_path)
-    with pytest.raises(ValueError, match="'a' has no source"):
+    with pytest.raises(ValueError, match="'a' has no locator"):
         store.add_texts(ids=["a"], texts=["alpha"])
     assert store.count() == 0
     store.close()
@@ -134,7 +134,7 @@ def test_add_texts_reads_the_source_from_the_metadata(db_path):
     store.close()
 
 
-def test_a_legacy_row_without_a_source_still_reads(db_path):
+def test_a_legacy_row_without_a_locator_still_reads(db_path):
     store = _store(db_path)
     vector = store.embedder.embed(["legacy"])[0]
     store._con.execute(
@@ -580,7 +580,7 @@ def test_two_threads_rebuild_a_stale_index_once(db_path, monkeypatch):
 
 def _rows(store):
     return store._con.execute(
-        "SELECT chunk_id, text, source, position, title, metadata FROM chunks "
+        "SELECT chunk_id, text, locator, position, title, metadata FROM chunks "
         "ORDER BY chunk_id"
     ).fetchall()
 

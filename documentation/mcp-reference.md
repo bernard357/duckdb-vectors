@@ -1,5 +1,5 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, files, report and index results."
+description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, report and index results."
 budget: 2900
 ---
 # MCP
@@ -30,7 +30,7 @@ usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `schema` | The attributes available as filters, with their type, coverage, origin and operators |
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
-| `files` | The indexed files with their chunk counts, filtered by a path prefix and capped |
+| `documents` | The indexed documents with their chunk counts, filtered by a path prefix and capped |
 | `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
 | `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |
 
@@ -296,7 +296,7 @@ current index are reported as unavailable rather than returned as empty.
 
 `find` requires a non-empty `filters` object, and accepts `limit` (default 20,
 maximum 100), an opaque `cursor` and an `order`. `order` is a closed enum of
-`stamp` (the default), `source`, `title` and `chunk_id`; any other value is
+`stamp` (the default), `locator`, `title` and `chunk_id`; any other value is
 rejected with the four valid values named. It returns full chunks with
 `returned`, `has_more` and a `next_cursor` when more remain. Every chunk
 satisfies the filters.
@@ -307,11 +307,11 @@ not an offset:
 | `order` | Sort expression |
 | --- | --- |
 | `stamp` (default) | `stamped_at DESC, chunk_id ASC` |
-| `source` | `source ASC, position ASC, chunk_id ASC` |
-| `title` | `title ASC, source ASC, position ASC, chunk_id ASC` |
+| `locator` | `locator ASC, position ASC, chunk_id ASC` |
+| `title` | `title ASC, locator ASC, position ASC, chunk_id ASC` |
 | `chunk_id` | `chunk_id ASC` |
 
-Use `source` to read a document in section order, `title` to group chunks under
+Use `locator` to read a document in section order, `title` to group chunks under
 their heading, and `chunk_id` for stable identity order. Chunks that share the
 named value are separated by the remaining tuple, so paging produces every
 matching chunk exactly once on an unchanged index.
@@ -342,12 +342,12 @@ a chunk count, plus `roots`, `validation` findings, `source` identity,
 `returned` and `truncated`, all as JSON. With no configured scheme it returns
 `available: false` and leaves the other tools working.
 
-## The shape of a `files` result
+## The shape of a `documents` result
 
-`files` takes an optional `prefix` and `limit` (default and maximum 100). It
-returns indexed files by path as `files` (each with `path` and
-`chunks`), `returned` and `has_more`. Use it to scope a search by
-`document.path`.
+`documents` takes an optional `prefix` and `limit` (default and maximum 100).
+It returns indexed documents by locator as `documents` (each with `locator`
+and `chunks`), `returned` and `has_more`. Use it to scope a search by
+`document.locator`.
 
 ## The shape of an `index` result
 

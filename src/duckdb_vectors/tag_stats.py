@@ -155,7 +155,7 @@ def _document_values(
 ) -> tuple[list[str], list[list[tuple[str, str]]]]:
     """Return each chunk's document id and its projected tags."""
     tags = project_many([chunk.metadata for chunk in chunks], fields)
-    return [chunk.source or chunk.chunk_id for chunk in chunks], tags
+    return [chunk.locator or chunk.chunk_id for chunk in chunks], tags
 
 
 def _per_document(

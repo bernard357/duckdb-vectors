@@ -64,7 +64,7 @@ def _index(context) -> None:
         store.close()
     con = duckdb.connect(str(context["db"]), read_only=True)
     try:
-        rows = con.execute("SELECT DISTINCT source FROM chunks").fetchall()
+        rows = con.execute("SELECT DISTINCT locator FROM chunks").fetchall()
     finally:
         con.close()
     context["sources"] = {row[0] for row in rows}
@@ -251,8 +251,8 @@ def the_agent_refreshes_the_index(context):
 
 @when("the agent lists the files")
 def the_agent_lists_the_files(context):
-    result = asyncio.run(context["server"].call_tool("files", {}))
-    context["files"] = json.loads(result.content[0].text)
+    result = asyncio.run(context["server"].call_tool("documents", {}))
+    context["documents"] = json.loads(result.content[0].text)
 
 
 @when(parsers.parse('the agent searches with a path filter on "{prefix}"'))
@@ -351,7 +351,9 @@ def the_job_walks_recursively(context):
 
 @then("each indexed path is listed with its chunk count")
 def each_path_is_listed(context):
-    entries = {item["path"]: item["chunks"] for item in context["files"]["files"]}
+    entries = {
+        item["locator"]: item["chunks"] for item in context["documents"]["documents"]
+    }
     assert set(entries) == {"src/alpha.py", "docs/beta.md"}
     assert all(count >= 1 for count in entries.values())
 
@@ -359,4 +361,4 @@ def each_path_is_listed(context):
 @then(parsers.parse('every hit is under "{prefix}"'))
 def every_hit_is_under(context, prefix):
     assert context["hits"]
-    assert all(hit["source"].startswith(prefix) for hit in context["hits"])
+    assert all(hit["locator"].startswith(prefix) for hit in context["hits"])

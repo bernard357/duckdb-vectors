@@ -322,7 +322,7 @@ class PdfChunker(FilesystemChunker):
                     yield Chunk(
                         chunk_id=f"{source}#p{page}:{local_pos}",
                         text=window,
-                        source=source,
+                        locator=source,
                         position=position,
                         title=f"Page {page}",
                         metadata=metadata,

@@ -207,7 +207,9 @@ def test_the_manifest_the_work_folder_and_the_database_are_not_indexed(base):
     (base / ".duckdb-vectors").mkdir()
     (base / ".duckdb-vectors" / "notes.md").write_text("# Work\n\nNever indexed.\n")
     run(base, "index")
-    sources = json.loads(run(base, "status", "--sources").stdout)["database"]["sources"]
+    sources = json.loads(run(base, "status", "--sources").stdout)["database"][
+        "documents"
+    ]
     assert not any(name.startswith(".duckdb-vectors") for name in sources)
     assert "notes.md" not in sources
 
@@ -226,7 +228,7 @@ def test_a_concept_scheme_runs_from_init_to_graph(skos_kb):
     hierarchy = str(skos_kb / "skos-hierarchy.yaml")
     runner.invoke(app, ["--manifest", hierarchy, "index"])
     result = runner.invoke(app, ["--manifest", hierarchy, "search", "database"])
-    sources = [hit["chunk"]["source"] for hit in json.loads(result.stdout)]
+    sources = [hit["chunk"]["locator"] for hit in json.loads(result.stdout)]
     assert "extensions.md" in sources
     graph = runner.invoke(app, ["--manifest", hierarchy, "graph"])
     assert graph.exit_code == 0 and graph.stdout.startswith("flowchart TD")

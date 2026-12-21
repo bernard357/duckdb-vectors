@@ -197,7 +197,7 @@ def test_deleted_file_is_pruned(tmp_path):
 
 def _stored_rows(store):
     return store._con.execute(
-        "SELECT chunk_id, source, position, title FROM chunks ORDER BY chunk_id"
+        "SELECT chunk_id, locator, position, title FROM chunks ORDER BY chunk_id"
     ).fetchall()
 
 
@@ -900,7 +900,7 @@ def test_worker_count_does_not_change_the_index(tmp_path):
         try:
             index_folder(store, folder, chunker=TextChunker(), workers=workers)
             results[workers] = store._con.execute(
-                "SELECT chunk_id, etag, source, position, title, metadata "
+                "SELECT chunk_id, etag, locator, position, title, metadata "
                 "FROM chunks ORDER BY chunk_id"
             ).fetchall()
         finally:

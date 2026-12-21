@@ -285,7 +285,7 @@ class FilesystemChunker:
                     source = path.relative_to(folder).as_posix()
                     try:
                         for chunk in self.chunk_file(path):
-                            chunk.source = source
+                            chunk.locator = source
                             reserve(
                                 chunk.metadata,
                                 DOCUMENT_KEY,
@@ -363,7 +363,7 @@ class FilesystemChunker:
         else:
             source = path.relative_to(folder).as_posix()
             for chunk in chunks:
-                chunk.source = source
+                chunk.locator = source
                 reserve(
                     chunk.metadata,
                     DOCUMENT_KEY,

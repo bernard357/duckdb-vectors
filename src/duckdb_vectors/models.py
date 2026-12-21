@@ -4,7 +4,7 @@ import datetime
 import json
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 def _jsonable(value: Any) -> Any:
@@ -26,18 +26,33 @@ def _string_keys(value: Any) -> Any:
 class Chunk(BaseModel):
     """A unit of text with metadata, stored and retrieved as one row.
 
-    The ``chunk_id`` is the stable key: re-indexing the same source position
+    The ``chunk_id`` is the stable key: re-indexing the same locator position
     upserts the same id. ``etag`` fingerprints the embedded text so unchanged
     chunks skip re-embedding.
     """
 
     chunk_id: str
     text: str
-    source: str = ""
+    locator: str = ""
     position: int = 0
     title: str = ""
     metadata: dict = Field(default_factory=dict)
     etag: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_source(cls, data: Any) -> Any:
+        """Accept the old ``source`` keyword during the rename (transitional)."""
+        if isinstance(data, dict) and "source" in data:
+            data = {**data}
+            value = data.pop("source")
+            data.setdefault("locator", value)
+        return data
+
+    @property
+    def source(self) -> str:
+        """Deprecated alias of ``locator``, kept during the rename."""
+        return self.locator
 
     @field_validator("metadata", mode="after")
     @classmethod
@@ -60,12 +75,12 @@ class DocumentText(BaseModel):
     the first chunk at or before the start, so a caller can page on from it.
     ``total_lines`` counts the whole document, ``next_from_line`` is the
     ``from_line`` that continues after a truncation, and ``reassembled`` is
-    true when the text was rebuilt from stored chunks because the source file
-    is gone. ``stale`` is true when the source file is newer than the index,
-    and ``None`` when that cannot be decided.
+    true when the text was rebuilt from stored chunks because the file behind
+    the locator is gone. ``stale`` is true when that file is newer than the
+    index, and ``None`` when that cannot be decided.
     """
 
-    source: str
+    locator: str
     slug: str
     fragment: str
     text: str
@@ -76,6 +91,11 @@ class DocumentText(BaseModel):
     truncation_reason: str = ""
     reassembled: bool = False
     stale: bool | None = None
+
+    @property
+    def source(self) -> str:
+        """Deprecated alias of ``locator``, kept during the rename."""
+        return self.locator
 
 
 class SearchResult(BaseModel):

@@ -23,7 +23,8 @@ def _metadata(chunk: Chunk) -> dict[str, Any]:
     return {
         **chunk.metadata,
         "chunk_id": chunk.chunk_id,
-        "source": chunk.source,
+        "locator": chunk.locator,
+        "source": chunk.locator,
         "title": chunk.title,
         "position": chunk.position,
     }
@@ -63,17 +64,21 @@ class DuckDBVectorsStore(LangChainVectorStore):
         metadatas: list[dict[str, Any]] | None = None,
         *,
         ids: list[str] | None = None,
+        locator: str | None = None,
         source: str | None = None,
         **kwargs: Any,
     ) -> list[str]:
         """Upsert texts and return their ids, generated when omitted.
 
-        ``source`` names the document of the batch, or each metadata's
-        ``source`` key is used.
+        ``locator`` names the document of the batch, or each metadata's
+        ``locator`` key is used. ``source`` is the deprecated name, kept for
+        one release.
         """
         texts = list(texts)
         ids = ids or [uuid4().hex for _ in texts]
-        self._store.add_texts(ids=ids, texts=texts, metadatas=metadatas, source=source)
+        self._store.add_texts(
+            ids=ids, texts=texts, metadatas=metadatas, locator=locator or source
+        )
         return ids
 
     def similarity_search(
@@ -126,6 +131,7 @@ class DuckDBVectorsStore(LangChainVectorStore):
         metadatas: list[dict[str, Any]] | None = None,
         *,
         ids: list[str] | None = None,
+        locator: str | None = None,
         source: str | None = None,
         store: VectorStore | None = None,
         **kwargs: Any,
@@ -135,8 +141,11 @@ class DuckDBVectorsStore(LangChainVectorStore):
         Pass ``store`` to reuse an open index, or the keyword arguments of
         :class:`duckdb_vectors.VectorStore` (``db_path``, ``backend``, ...)
         to open one. ``embedding`` is accepted for interface compatibility
-        and ignored: the store embeds with its own backend.
+        and ignored: the store embeds with its own backend. ``source`` is the
+        deprecated name of ``locator``, kept for one release.
         """
         adapter = cls(store=store or VectorStore(**kwargs), embedding=embedding)
-        adapter.add_texts(texts, metadatas=metadatas, ids=ids, source=source)
+        adapter.add_texts(
+            texts, metadatas=metadatas, ids=ids, locator=locator or source
+        )
         return adapter
