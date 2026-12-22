@@ -88,6 +88,7 @@ class FilesystemChunker:
     _files_seen: int = 0
     _skipped: dict[SkipReason, int] = {}
     _skipped_files: list[SkippedFile] = []
+    _unread: list[str] | None = None
     _walked: tuple[Path, bool, list[Path]] | None = None
     rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
@@ -118,17 +119,45 @@ class FilesystemChunker:
         """Files the last walk skipped, named with size and reason, bounded.
 
         At most :data:`~duckdb_vectors.indexing.MAX_REPORTED_SKIPS` entries are
-        kept, in walk order; the ``skipped`` counts stay complete.
+        kept, in walk order; the ``skipped`` counts stay complete. An unreadable
+        file takes the place of one that a rule skipped when the list is full.
         """
         return list(self._skipped_files)
+
+    @property
+    def unread(self) -> list[str]:
+        """Files and folders the last walk could not read, all of them.
+
+        The paths are relative to the walked folder, in ``/`` form; ``.`` is the
+        folder itself. The indexer keeps the stored chunks at or under them.
+        """
+        return list(self._unread or [])
+
+    def _record_unread(self, folder: Path, path: Path) -> None:
+        """Count and name one file or folder that could not be read."""
+        logger.warning("%s: could not be read and is skipped", path)
+        if self._unread is None:
+            self._unread = []
+        self._unread.append(path.relative_to(folder).as_posix())
+        self._skipped[SkipReason.UNREADABLE] = (
+            self._skipped.get(SkipReason.UNREADABLE, 0) + 1
+        )
+        self._record_skip(folder, path, SkipReason.UNREADABLE)
 
     def _record_skip(self, folder: Path, path: Path, reason: SkipReason) -> None:
         """Name one skipped file in :attr:`skipped_files`, within the bound."""
         if len(self._skipped_files) >= MAX_REPORTED_SKIPS:
-            return
+            if reason is not SkipReason.UNREADABLE:
+                return
+            for index in reversed(range(len(self._skipped_files))):
+                if self._skipped_files[index].reason is not SkipReason.UNREADABLE:
+                    del self._skipped_files[index]
+                    break
+            else:
+                return
         try:
             size = path.stat().st_size
-        except OSError:  # pragma: no cover - a race on a removed file
+        except OSError:
             size = 0
         self._skipped_files.append(
             SkippedFile(
@@ -205,14 +234,21 @@ class FilesystemChunker:
         ``.gitignore`` files of the tree exclude first, silently, then the
         secret, include and ignore patterns, then the size cap and the binary
         sniff. The skips are counted per reason for :attr:`skipped` and named
-        for :attr:`skipped_files`.
+        for :attr:`skipped_files`. A folder that cannot be listed is reported as
+        unreadable, unless a pattern skips it anyway.
         """
         folder = Path(folder)
-        entries = list_files(folder, recursive)
+        missed: list[Path] = []
+        entries = list_files(folder, recursive, unread=missed)
         self._walked = (folder, recursive, entries)
         walk = RepositoryWalk(folder, self.rules, entries=entries)
         skipped: dict[SkipReason, int] = {}
+        self._skipped = skipped
         self._skipped_files = []
+        self._unread = []
+        for path in missed:
+            if path == folder or walk.reason(path, is_dir=True) is None:
+                self._record_unread(folder, path)
         kept: list[Path] = []
         for path in entries:
             if not self.handles(path):
@@ -225,7 +261,6 @@ class FilesystemChunker:
             else:
                 skipped[reason] = skipped.get(reason, 0) + 1
                 self._record_skip(folder, path, reason)
-        self._skipped = skipped
         return kept
 
     def chunk_folder(
@@ -301,7 +336,7 @@ class FilesystemChunker:
                     except Exception:
                         # One unreadable file (a corrupt PDF, a vanished file)
                         # must not abort the whole repository walk.
-                        self._unreadable(folder, path)
+                        self._record_unread(folder, path)
                     self.end_file(path)
                 self.end_folder(parent)
         entries = (
@@ -364,7 +399,7 @@ class FilesystemChunker:
         try:
             chunks = list(owner.chunk_file(path)) if future is None else future.result()
         except Exception:
-            self._unreadable(folder, path)
+            self._record_unread(folder, path)
         else:
             source = path.relative_to(folder).as_posix()
             locator = str(locators.for_path(source))
@@ -382,11 +417,3 @@ class FilesystemChunker:
                 yield chunk
         finally:
             self.end_file(path)
-
-    def _unreadable(self, folder: Path, path: Path) -> None:
-        """Count and name one unreadable file, as the serial walk does."""
-        logger.warning("%s: could not be read and is skipped", path)
-        self._skipped[SkipReason.UNREADABLE] = (
-            self._skipped.get(SkipReason.UNREADABLE, 0) + 1
-        )
-        self._record_skip(folder, path, SkipReason.UNREADABLE)

@@ -80,6 +80,8 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 
 With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
 
+A file or a sub-folder that `index` cannot read keeps its chunks. The exit status stays 0; `skipped.unreadable` counts them.
+
 ### search
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. `--output snippet|json|yaml` selects the format, JSON by default off a terminal. Options: `--database`, `--embeddings`, `--top-k` (default 20), `--output`, `--full`.
 ### get

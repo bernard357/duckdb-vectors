@@ -185,9 +185,10 @@ class SkipReason(StrEnum):
 class SkippedFile(BaseModel):
     """One file the walk refused, as named in the index report.
 
-    ``path`` is relative to the indexed folder, in ``/`` form on every system,
-    like the ``source`` of a chunk. ``size`` is the file size in bytes when it
-    was known, else ``0``.
+    A sub-folder that could not be listed is named too, as ``unreadable``, and
+    ``.`` is the indexed folder itself. ``path`` is relative to the indexed
+    folder, in ``/`` form on every system, like the ``source`` of a chunk.
+    ``size`` is the file size in bytes when it was known, else ``0``.
     """
 
     path: str
@@ -195,7 +196,9 @@ class SkippedFile(BaseModel):
     reason: SkipReason
 
 
-def list_files(root: Path, recursive: bool = True) -> list[Path]:
+def list_files(
+    root: Path, recursive: bool = True, unread: list[Path] | None = None
+) -> list[Path]:
     """Every file under ``root``, sorted, in one directory scan.
 
     One ``os.scandir`` pass per directory: the entry type and its attributes
@@ -203,8 +206,13 @@ def list_files(root: Path, recursive: bool = True) -> list[Path]:
     which is what a network share charges for. A symlinked directory is not
     followed (as ``Path.glob("**/*")`` does not), while a symlink to a file is
     kept (as ``Path.is_file()`` follows it).
+
+    A folder that cannot be listed, or an entry whose type cannot be read, is
+    left out of the listing and added to ``unread`` when it is given, so the
+    caller can tell files it did not see from files that were deleted.
     """
     root = Path(root)
+    missed = unread if unread is not None else []
     found: list[Path] = []
     stack = [root]
     while stack:
@@ -218,10 +226,10 @@ def list_files(root: Path, recursive: bool = True) -> list[Path]:
                                 stack.append(Path(entry.path))
                         elif entry.is_file():
                             found.append(Path(entry.path))
-                    except OSError:  # pragma: no cover - a race on one entry
-                        continue
-        except OSError:  # pragma: no cover - a race on a removed directory
-            continue
+                    except OSError:
+                        missed.append(Path(entry.path))
+        except OSError:
+            missed.append(directory)
     return sorted(found)
 
 

@@ -167,6 +167,22 @@ def test_list_files_scans_each_directory_once(tmp_path, monkeypatch):
     assert sorted(scanned) == sorted([tmp_path, tmp_path / "one", tmp_path / "two"])
 
 
+def test_list_files_names_the_folders_it_could_not_list(tmp_path, monkeypatch):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "a.md").write_text("a", encoding="utf-8")
+    original = os.scandir
+
+    def refuse(path):
+        if Path(path) == tmp_path / "sub":
+            raise PermissionError(13, "Permission denied", str(path))
+        return original(path)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    unread = []
+    assert list_files(tmp_path, unread=unread) == [tmp_path / "a.md"]
+    assert unread == [tmp_path / "sub"]
+
+
 def test_list_files_stays_in_the_root_when_not_recursive(tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "a.md").write_text("a", encoding="utf-8")
