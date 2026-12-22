@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
+from itertools import groupby
 from typing import Any, Literal
 
 import duckdb
@@ -25,6 +26,7 @@ from duckdb_vectors.attribute_stats import (
 )
 from duckdb_vectors.clustering import STATE_KEY, parse_state
 from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
+from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.skos import Scheme
 from duckdb_vectors.store import GRAPH_PREFIXES_KEY
 from duckdb_vectors.views import PROJECTION_KEY
@@ -35,6 +37,11 @@ _DOCUMENT_ORDERS: dict[str, str] = {
     "title": "lower(title), locator",
     "indexed_at": "indexed_at DESC NULLS LAST, locator",
 }
+ChunkOrder = Literal["reading", "indexed_at"]
+_CHUNK_ORDERS: dict[str, str] = {
+    "reading": "locator, position, chunk_id",
+    "indexed_at": "indexed_at DESC NULLS LAST, locator, position, chunk_id",
+}
 _CURSOR_VERSION = 3
 _OVERVIEW_ITEMS = 10
 _TITLE_CHARACTERS = 60
@@ -42,6 +49,10 @@ _ATTRIBUTES_PER_PAGE = 100
 # A longer value is a text to read, not a category to choose from.
 _CATEGORY_CHARACTERS = 100
 _VALUE_CHARACTERS = 200
+_VALUES_PER_ATTRIBUTE = 20
+# Per document, and shared between the documents of one answer.
+_OUTLINE_SECTIONS = 100
+_OUTLINE_SECTIONS_IN_ALL = 400
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -325,39 +336,47 @@ def _typed(kind: str, number: float, flag: bool, text: str) -> Any:
 
 
 def _attribute_values(
-    con: duckdb.DuckDBPyConnection, paths: Mapping[str, str], locators_: list[str]
+    con: duckdb.DuckDBPyConnection,
+    paths: Mapping[str, str],
+    owners: list[str],
+    key: Literal["locator", "chunk_id"] = "locator",
 ) -> dict[str, dict[str, Any]]:
-    """The typed values of the requested attributes, by document.
+    """The typed values of the requested attributes, by document or by chunk.
 
     A list attribute is always a list. Another one is a list only when the
     chunks of the document disagree.
     """
     rows = con.execute(
-        """
-        SELECT c.locator, a.path, a.type, a.num, a.flag, a.value
+        f"""
+        SELECT c.{key}, a.path, a.type, a.num, a.flag, a.value
         FROM chunk_attributes AS a JOIN chunks AS c USING (chunk_id)
-        WHERE a.path IN (SELECT unnest(?)) AND c.locator IN (SELECT unnest(?))
+        WHERE a.path IN (SELECT unnest(?)) AND c.{key} IN (SELECT unnest(?))
         GROUP BY ALL
-        ORDER BY c.locator, a.path, a.type, a.num, a.flag, a.value
+        ORDER BY c.{key}, a.path, a.type, a.num, a.flag, a.value
         """,
-        [list(paths), locators_],
+        [list(paths), owners],
     ).fetchall()
-    found: dict[str, dict[str, Any]] = {name: {} for name in locators_}
-    single: set[tuple[str, str]] = set()
-    for locator, path, kind, number, flag, text in rows:
-        value = _typed(kind, number, flag, text)
-        name = paths[path]
-        found[locator].setdefault(name, []).append(value)
-        if not path.endswith("[*]"):
-            single.add((locator, name))
-    for locator, name in single:
-        if len(found[locator][name]) == 1:
-            found[locator][name] = found[locator][name][0]
-    # The order of the request, not of the storage.
-    return {
-        locator: {name: values[name] for name in paths.values() if name in values}
-        for locator, values in found.items()
+    # Keyed by type and text: one value may be stored alone and in a list.
+    held: dict[str, dict[str, dict[tuple[str, str], Any]]] = {
+        owner: {} for owner in owners
     }
+    listed: set[tuple[str, str]] = set()
+    for owner, path, kind, number, flag, text in rows:
+        name = paths[path]
+        value = _typed(kind, number, flag, text)
+        held[owner].setdefault(name, {})[kind, text] = value
+        if path.endswith("[*]"):
+            listed.add((owner, name))
+    found: dict[str, dict[str, Any]] = {}
+    for owner, attributes in held.items():
+        found[owner] = {}
+        # The order of the request, not of the storage.
+        for name in paths.values():
+            if name in attributes:
+                values = list(attributes[name].values())
+                several = len(values) > 1 or (owner, name) in listed
+                found[owner][name] = values if several else values[0]
+    return found
 
 
 def count_documents(
@@ -594,3 +613,148 @@ def describe_attributes(
         for bare, kinds, listed, documents in rows
     ]
     return {"attributes": attributes, **answer}
+
+
+def _shortened(value: Any) -> Any:
+    """``value`` within the bounds of an answer about several documents.
+
+    A list keeps its first values, up to the length of one text: an attribute
+    that changes with every section would fill the answer.
+    """
+    if isinstance(value, list):
+        kept: list[Any] = []
+        room = _VALUE_CHARACTERS
+        for item in value[:_VALUES_PER_ATTRIBUTE]:
+            short = _shortened(item)
+            room -= len(str(short))
+            if kept and room < 0:
+                break
+            kept.append(short)
+        return kept
+    return value[:_VALUE_CHARACTERS] if isinstance(value, str) else value
+
+
+def _outline(rows: list[tuple]) -> list[dict[str, Any]]:
+    """The sections of a document: consecutive chunks under one heading."""
+    sections = []
+    for (title, _), group in groupby(rows, key=lambda row: (row[1], row[2])):
+        chunks = list(group)
+        sections.append(
+            {
+                "title": _shortened(title),
+                "position": chunks[0][0],
+                "chunks": len(chunks),
+            }
+        )
+    return sections
+
+
+def describe_documents(
+    con: duckdb.DuckDBPyConnection, locators_: Iterable[str]
+) -> dict[str, Any]:
+    """The attributes, size and outline of the named documents, without text.
+
+    Raises:
+        CatalogError: a locator that is not in the index.
+    """
+    asked = list(dict.fromkeys(locators_))
+    figures = {
+        row[0]: row[1:]
+        for row in con.execute(
+            "SELECT locator, count(*), sum(length(text)), max(stamped_at) "
+            "FROM chunks WHERE locator IN (SELECT unnest(?)) GROUP BY locator",
+            [asked],
+        ).fetchall()
+    }
+    for locator in asked:
+        if locator not in figures:
+            rows = con.execute("SELECT DISTINCT locator FROM chunks").fetchall()
+            raise CatalogError(
+                f"unknown locator {locator!r}; valid locators: "
+                + closest(locator, (row[0] for row in rows))
+            )
+    titles = dict(
+        con.execute(
+            "SELECT c.locator, any_value(a.value) FROM chunk_attributes AS a "
+            "JOIN chunks AS c USING (chunk_id) WHERE a.path = '$.document.title' "
+            "AND c.locator IN (SELECT unnest(?)) GROUP BY c.locator",
+            [asked],
+        ).fetchall()
+    )
+    names = {
+        path: _name(path.removeprefix("$.").removesuffix("[*]")) for path in _paths(con)
+    }
+    attributes = _attribute_values(con, names, asked)
+    sections = min(_OUTLINE_SECTIONS, _OUTLINE_SECTIONS_IN_ALL // max(len(asked), 1))
+    documents = []
+    for locator in asked:
+        chunks, characters, stamp = figures[locator]
+        outline = _outline(
+            con.execute(
+                "SELECT position, title, "
+                "json_extract_string(metadata, '$.section_path') "
+                "FROM chunks WHERE locator = ? ORDER BY position, chunk_id",
+                [locator],
+            ).fetchall()
+        )
+        values = attributes[locator]
+        short = {name: _shortened(value) for name, value in values.items()}
+        cut = [name for name, value in values.items() if short[name] != value]
+        item = {
+            "locator": locator,
+            "title": titles.get(locator, locator.rpartition("/")[2]),
+            "chunks": chunks,
+            "characters": characters,
+            "indexed_at": utc_text(stamp),
+            "attributes": short,
+            "outline": outline[:sections],
+            "outline_truncated": len(outline) > sections,
+        }
+        if cut:
+            item["attributes_truncated"] = cut
+        documents.append(item)
+    return {"documents": documents}
+
+
+def list_chunks(
+    con: duckdb.DuckDBPyConnection,
+    filters: Mapping[str, Any] | None = None,
+    attributes: Iterable[str] = (),
+    order: ChunkOrder = "reading",
+    limit: int = 20,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """One page of the matching chunks, with their text."""
+    names = list(attributes)
+    paths = _attribute_paths(_paths(con), names) if names else {}
+    rows, answer = page(
+        con,
+        "SELECT chunk_id, locator, position, title, text, stamped_at AS indexed_at "
+        "FROM chunks" + _where(con, filters, "chunk"),
+        _CHUNK_ORDERS[order],
+        tool="list_chunks",
+        order=order,
+        arguments={"filters": filters, "attributes": names},
+        limit=limit,
+        cursor=cursor,
+    )
+    slugs = locator_slugs(con)
+    numbers = chunk_ordinals(con, {row[1] for row in rows})
+    chunks: list[dict[str, Any]] = [
+        {
+            "chunk_id": chunk_id,
+            "fragment": fragment_of(slugs[locator], numbers[chunk_id]),
+            "locator": locator,
+            "position": position,
+            "title": title,
+            "text": text,
+        }
+        for chunk_id, locator, position, title, text, _ in rows
+    ]
+    if names:
+        values = _attribute_values(
+            con, paths, [item["chunk_id"] for item in chunks], "chunk_id"
+        )
+        for item in chunks:
+            item["attributes"] = values[item["chunk_id"]]
+    return {"chunks": chunks, **answer}

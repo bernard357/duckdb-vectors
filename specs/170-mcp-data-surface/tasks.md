@@ -103,10 +103,10 @@
 
 **Independent Test**: on one long document, get the outline, read all chunks, then a passage of the source.
 
-- [ ] T027 [US4] Bind `features/the-agent-reads-documents.feature` in `tests/test_features_data_surface.py` and write its steps
-- [ ] T028 [US4] Add the description of documents, with a bounded outline, and the listing of chunks in two orders to `src/duckdb_vectors/catalog.py` (FR-013, FR-016)
-- [ ] T029 [US4] Add `describe_documents` and `list_chunks` to `src/duckdb_vectors/mcp_server.py` (FR-005)
-- [ ] T030 [US4] Add `read_document` to `src/duckdb_vectors/mcp_server.py` with the code of `get`, and run the cases of `tests/test_duckdb_vectors_get.py` on it (FR-021)
+- [X] T027 [US4] Bind `features/the-agent-reads-documents.feature` in `tests/test_features_data_surface.py` and write its steps
+- [X] T028 [US4] Add the description of documents, with a bounded outline, and the listing of chunks in two orders to `src/duckdb_vectors/catalog.py` (FR-013, FR-016)
+- [X] T029 [US4] Add `describe_documents` and `list_chunks` to `src/duckdb_vectors/mcp_server.py` (FR-005)
+- [X] T030 [US4] Add `read_document` to `src/duckdb_vectors/mcp_server.py` with the code of `get`, and run the cases of `tests/test_duckdb_vectors_get.py` on it (FR-021)
 
 **Checkpoint**: scenarios of story 4 pass.
 

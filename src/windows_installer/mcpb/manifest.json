@@ -63,6 +63,18 @@
       "description": "List the values of an attribute, with their numbers of documents and chunks."
     },
     {
+      "name": "describe_documents",
+      "description": "Describe chosen documents: attributes, size and outline, without their text."
+    },
+    {
+      "name": "list_chunks",
+      "description": "Read every passage that matches a filter, page by page."
+    },
+    {
+      "name": "read_document",
+      "description": "Read the original text of a document, with line numbers."
+    },
+    {
       "name": "report",
       "description": "Describe what the index contains, and the progress of indexing."
     },

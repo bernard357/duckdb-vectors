@@ -7,6 +7,7 @@ story binds its feature file here when its tools exist.
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -379,7 +380,8 @@ def list_by_page(context, topic, limit):
 
 @when("the agent follows the cursor to the end")
 def follow_to_the_end(context):
-    context["pages"] = follow(context, "list_documents", **context["request"])
+    tool = context.get("tool", "list_documents")
+    context["pages"] = follow(context, tool, **context["request"])
 
 
 @then(parsers.parse('the documents are "{one}" and "{two}", each returned once'))
@@ -670,3 +672,151 @@ def is_found(context):
 @then("the document is not found")
 def is_not_found(context):
     assert context["answer"]["total"] == 0
+
+
+# Story 4: the agent reads documents.
+scenarios(str(FEATURES / "the-agent-reads-documents.feature"))
+
+LONG = "file://guides/long.md"
+SECTIONS = 60
+
+
+@given("an indexed knowledge base with a document longer than one answer")
+def long_document(context):
+    folder = context["tmp_path"]
+    write_pages(folder, 3)
+    parts = "".join(
+        f"## Part {n} {'odd' if n % 2 else 'even'}\n\nThe words of part {n}.\n\n"
+        for n in range(SECTIONS)
+    )
+    path = folder / "guides" / "long.md"
+    path.write_text(f"---\ntitle: Long\ntopics: [reading, sql]\n---\n{parts}")
+    context["source"] = path
+    serve(context, write_manifest(folder))
+
+
+@when("the agent calls describe_documents with 2 locators")
+def describe_two(context):
+    context["asked"] = [LONG, "file://notes/page-000.md"]
+    call(context, "describe_documents", locators=context["asked"])
+
+
+@then("each document has all its attributes and its size")
+def attributes_and_size(context):
+    documents = context["answer"]["documents"]
+    assert [item["locator"] for item in documents] == context["asked"]
+    long, short = documents
+    assert (long["title"], long["chunks"]) == ("Long", SECTIONS)
+    assert long["characters"] > short["characters"] > 0
+    assert long["indexed_at"].endswith("Z")
+    assert long["attributes"]["topics"] == ["reading", "sql"]
+    assert long["attributes"]["$.title"] == "Long"
+    assert short["attributes"]["topics"] == ["topic-0"]
+
+
+@then("each document has its outline with the position of each section")
+def outlines(context):
+    long, short = context["answer"]["documents"]
+    assert len(long["outline"]) == SECTIONS
+    assert long["outline_truncated"] is False
+    assert long["outline"][1]["title"] == "Part 1 odd"
+    positions = [section["position"] for section in long["outline"]]
+    assert positions == sorted(set(positions))
+    assert [section["title"] for section in short["outline"]] == ["Page 0"]
+
+
+@then("the answer has no text of the documents")
+def no_text(context):
+    assert "The words of part" not in context["text"]
+    assert "What page 0 is about" not in context["text"]
+
+
+def ask_chunks(context, **request) -> None:
+    context["tool"], context["request"] = "list_chunks", request
+
+
+@when("the agent calls list_chunks with the locator of the document as a filter")
+def chunks_of_document(context):
+    ask_chunks(context, filters={"locator": {"eq": LONG}})
+
+
+@then("every chunk of the document is returned once, in reading order")
+def all_chunks_in_order(context):
+    assert len(context["pages"]) > 1
+    chunks = [item for page in context["pages"] for item in page["chunks"]]
+    assert len({item["chunk_id"] for item in chunks}) == len(chunks) == SECTIONS
+    for number, item in enumerate(chunks):
+        assert f"The words of part {number}." in item["text"]
+        assert item["fragment"] == f"guides-long#{number + 1}"
+        assert item["locator"] == LONG
+        assert "attributes" not in item
+
+
+@when(parsers.parse('the agent calls list_chunks with a filter in "{order}" order'))
+def chunks_in_order(context, order):
+    ask_chunks(context, filters={"title": {"contains": "odd"}}, order=order, limit=7)
+
+
+@then("every chunk of every page matches the filter")
+def every_chunk_matches(context):
+    chunks = [item for page in context["pages"] for item in page["chunks"]]
+    assert len(context["pages"]) > 1
+    assert len(chunks) == SECTIONS // 2
+    assert all(item["title"].endswith("odd") for item in chunks)
+
+
+@when(parsers.re("the agent calls read_document with (?P<reference>a .+)"))
+def read_by_reference(context, reference):
+    references = {
+        "a locator": LONG,
+        "a slug": "guides-long",
+        "a fragment": "guides-long#1",
+        "a chunk id": "guides/long.md:0",
+    }
+    call(context, "read_document", reference=references[reference], max_lines=9)
+
+
+@then("the answer is the source text with line numbers")
+def source_with_numbers(context):
+    answer = context["answer"]
+    lines = context["source"].read_text().splitlines()
+    shown = [line.strip().partition("  ") for line in answer["text"].splitlines()]
+    assert len(shown) == 9
+    for number, _, text in shown:
+        assert lines[int(number) - 1] == text.strip()
+
+
+@then("the answer is bounded and says where to continue")
+def bounded(context):
+    answer = context["answer"]
+    assert (answer["truncated"], answer["truncation_reason"]) == (True, "max_lines")
+    first = int(answer["text"].split()[0])
+    assert answer["next_from_line"] == first + 9
+
+
+@given(parsers.re("the source file is (?P<state>gone|newer than the index)"))
+def source_state(context, state):
+    if state == "gone":
+        context["source"].unlink()
+    else:
+        later = Path(context["settings"].db_path).stat().st_mtime + 3600
+        os.utime(context["source"], (later, later))
+
+
+@then(parsers.re("the answer says that the source file is (?P<state>gone|newer.+)"))
+def says_state(context, state):
+    answer = context["answer"]
+    assert "The words of part 0." in answer["text"]
+    assert answer["reassembled"] is (state == "gone")
+    assert answer["stale"] is (None if state == "gone" else True)
+
+
+@when("the agent calls describe_documents with an unknown locator")
+def describe_unknown(context):
+    call(context, "describe_documents", locators=[LONG, "file://guides/lung.md"])
+
+
+@then("the error names the locator")
+def names_locator(context):
+    assert "'file://guides/lung.md'" in context["error"]
+    assert LONG in context["error"], "the closest valid locator is given"

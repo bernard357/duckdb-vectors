@@ -681,6 +681,29 @@ def build_server(
             answer.meta = {"indexing": "running"}
         return answer
 
+    def read_text(
+        reference: str,
+        from_line: int | None,
+        max_lines: int | None,
+        max_bytes: int | None,
+        line_numbers: bool,
+    ) -> dict[str, Any]:
+        """The text of one document, for ``read_document`` and ``get``."""
+        store = VectorStore(settings=resolved, embedder=shared.for_query())
+        try:
+            text = store.get_document(
+                reference,
+                from_line=from_line,
+                max_lines=max_lines,
+                max_bytes=max_bytes,
+                line_numbers=line_numbers,
+            )
+        except (ValueError, ReadOnlyDatabaseError) as error:
+            raise ToolError(str(error)) from error
+        finally:
+            store.close()
+        return text.model_dump()
+
     @server.tool(annotations=READ_ONLY)
     def describe_database() -> dict[str, Any]:
         """Tell what this knowledge base covers, to decide whether to use it.
@@ -800,6 +823,90 @@ def build_server(
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             answer = catalog.list_values(con, attribute, filters, prefix, limit, cursor)
+        return flagged(answer, job.running)
+
+    @server.tool(annotations=READ_ONLY)
+    def describe_documents(
+        locators: Annotated[list[str], Field(min_length=1, max_length=20)],
+    ) -> dict[str, Any]:
+        """Look at chosen documents before reading them, without their text.
+
+        Each one has its attributes, its size in chunks and characters, and its
+        outline: title, position and number of chunks of each section. To read
+        a section, call ``list_chunks`` with ``{"locator": {"eq": ...},
+        "position": {"gte": ...}}``. Long answers are cut:
+        ``attributes_truncated`` names the attributes cut to 200 characters,
+        and ``outline_truncated`` is true when sections are missing. An outline
+        has up to 100 sections, or 400 for all the documents together.
+
+        Args:
+            locators: 1 to 20 locators, as ``list_documents`` returns them.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.describe_documents(con, locators)
+        return flagged(answer, job.running)
+
+    @server.tool(annotations=READ_ONLY)
+    def list_chunks(
+        filters: dict[str, Any] | None = None,
+        attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
+        order: catalog.ChunkOrder = "reading",
+        limit: Annotated[int, Field(ge=1, le=100)] = 20,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        """Read every passage that matches, page by page, with its text.
+
+        Use it to read whole documents for analysis, with a filter on
+        ``locator``, or every passage about a subject. Unlike in
+        ``list_documents``, each chunk must match on its own. To quote the
+        original file with line numbers, use ``read_document``.
+
+        Args:
+            filters: ``{attribute: {operator: value}}``, as in
+                ``count_documents``.
+            attributes: names of attributes to return with each chunk.
+            order: ``reading`` (by document, then position), or ``indexed_at``,
+                latest first.
+            limit: chunks per page.
+            cursor: ``next_cursor`` of the previous page, with the same request.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.list_chunks(
+                con, filters, attributes or (), order, limit, cursor
+            )
+        return flagged(answer, job.running)
+
+    @server.tool(annotations=READ_ONLY)
+    def read_document(
+        reference: str,
+        from_line: int | None = None,
+        max_lines: int | None = None,
+        max_bytes: int | None = None,
+        line_numbers: bool = True,
+    ) -> dict[str, Any]:
+        """Read the original text of a document, to quote it exactly.
+
+        The text comes from the source file while it exists, else from the
+        stored chunks (``reassembled`` is true). ``stale`` is true when the file
+        is newer than the index. After a cut, ``truncated`` is true: continue
+        with ``from_line`` set to ``next_from_line``.
+
+        Args:
+            reference: a locator (``file://faq/billing.md``), a slug
+                (``faq-billing``), a fragment (``faq-billing#3``) or a chunk id.
+                The last two start at that chunk.
+            from_line: first line to return, from 1, whatever the reference.
+            max_lines: maximum lines to return.
+            max_bytes: maximum bytes of text, within the limit of the server.
+            line_numbers: start each line with its number.
+        """
+        if not reference:
+            raise ToolError("pass a reference: a locator, slug, fragment or chunk id")
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+        answer = read_text(reference, from_line, max_lines, max_bytes, line_numbers)
         return flagged(answer, job.running)
 
     @server.tool()
@@ -1194,20 +1301,7 @@ def build_server(
         reference = locator or document
         if not reference:
             raise ToolError("pass a locator: a locator, slug, fragment or chunk id")
-        store = VectorStore(settings=resolved, embedder=shared.for_query())
-        try:
-            text = store.get_document(
-                reference,
-                from_line=from_line,
-                max_lines=max_lines,
-                max_bytes=max_bytes,
-                line_numbers=line_numbers,
-            )
-        except (ValueError, ReadOnlyDatabaseError) as error:
-            raise ToolError(str(error)) from error
-        finally:
-            store.close()
-        payload = text.model_dump()
+        payload = read_text(reference, from_line, max_lines, max_bytes, line_numbers)
         payload["source"] = locators.local_path(payload["locator"])  # deprecated
         return CallToolResult(
             content=[

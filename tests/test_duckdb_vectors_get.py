@@ -6,6 +6,7 @@ import os
 import time
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from typer.testing import CliRunner
 
 from duckdb_vectors import fragments
@@ -279,6 +280,42 @@ def test_the_mcp_get_tool_returns_structured_content(db, pages):
     assert payload["source"] == "guide/intro.md"
     assert payload["lines_returned"] == 2
     assert payload["truncated"] is True
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"reference": "file://guide/intro.md"},
+        {"reference": "guide/intro.md", "max_lines": 2},
+        {"reference": "guide-intro#2"},
+        {"reference": "guide/intro.md:1", "line_numbers": False},
+        {"reference": "guide-intro", "from_line": 3, "max_bytes": 12},
+        {"reference": "guide-intro", "from_line": 99},
+        {"reference": "guide-intro", "from_line": 0},
+        {"reference": "guide-intro#99"},
+        {"reference": "guide-intra"},
+        {"reference": ""},
+    ],
+)
+def test_read_document_answers_as_get(db, pages, arguments):
+    server = build_server(
+        Settings(db_path=db, backend="hashing", manifest=Manifest(pages=str(pages)))
+    )
+
+    def answer(tool, **values):
+        try:
+            found = asyncio.run(server.call_tool(tool, values)).structured_content
+        except ToolError as error:
+            return str(error).partition(": ")[2] or str(error)
+        found.pop("source", None)
+        return found
+
+    reference = arguments.pop("reference")
+    read = answer("read_document", reference=reference, **arguments)
+    if reference:
+        assert read == answer("get", locator=reference, **arguments)
+    else:
+        assert "reference" in read
 
 
 def test_the_cli_get_prints_text_by_default(db):

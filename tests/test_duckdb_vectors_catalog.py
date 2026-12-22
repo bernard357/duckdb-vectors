@@ -364,3 +364,107 @@ def test_an_unknown_attribute_has_no_values(irregular):
     ):
         with pytest.raises(FilterError, match="unknown attribute 'topik'.*topics"):
             call()
+
+
+def test_a_value_written_two_ways_is_listed_once(tmp_path):
+    with VectorStore(db_path=str(tmp_path / "w.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{n}",
+                    text="passage",
+                    locator="file://a.md",
+                    position=n,
+                    metadata={"topics": topics},
+                )
+                for n, topics in enumerate(["sql", ["sql", "etl"]])
+            ]
+        )
+        (item,) = catalog.list_documents(opened._con, attributes=["topics"])[
+            "documents"
+        ]
+    assert sorted(item["attributes"]["topics"]) == ["etl", "sql"]
+
+
+@pytest.fixture
+def sections(tmp_path):
+    """One document of 120 sections, the first one in three chunks."""
+    titles = ["Part 0", "Part 0", *[f"Part {n}" for n in range(120)]]
+    with VectorStore(db_path=str(tmp_path / "s.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"a.md:{n}",
+                    text="12345",
+                    locator="file://a.md",
+                    position=n,
+                    title=title,
+                    metadata={"step": n, "note": "n" * 500, "kind": "guide"},
+                )
+                for n, title in enumerate(titles)
+            ]
+        )
+        yield opened._con
+
+
+def test_a_described_document_is_bounded(sections):
+    (item,) = catalog.describe_documents(sections, ["file://a.md"])["documents"]
+    assert (item["title"], item["chunks"]) == ("a.md", 122)
+    assert item["characters"] == 610
+    assert item["outline"][:2] == [
+        {"title": "Part 0", "position": 0, "chunks": 3},
+        {"title": "Part 1", "position": 3, "chunks": 1},
+    ]
+    assert (len(item["outline"]), item["outline_truncated"]) == (100, True)
+    assert item["attributes"]["kind"] == "guide"
+    assert item["attributes"]["step"] == list(range(20))
+    assert item["attributes"]["note"] == "n" * 200
+    assert item["attributes_truncated"] == ["note", "step"]
+
+
+def test_a_document_is_described_once(sections):
+    answer = catalog.describe_documents(sections, ["file://a.md"] * 2)
+    assert len(answer["documents"]) == 1
+
+
+def test_chunks_carry_the_attributes_that_are_asked(irregular):
+    chunks = catalog.list_chunks(irregular, attributes=["topics", "my key"])["chunks"]
+    assert [item["attributes"] for item in chunks] == [
+        {"topics": "sql"},
+        {"topics": ["etl", "sql"]},
+        {"topics": ["etl"], "my key": 3},
+    ]
+
+
+def test_chunks_match_one_by_one(irregular):
+    filters = {"topics": {"eq": "sql"}, "position": {"eq": 0}}
+    answer = catalog.list_chunks(irregular, filters, order="indexed_at", limit=1)
+    assert (answer["returned"], answer["total"]) == (1, 2)
+    assert answer["next_cursor"]
+
+
+def test_describing_many_documents_stays_small(tmp_path):
+    """An attribute that changes with every section must not fill the answer."""
+    with VectorStore(db_path=str(tmp_path / "m.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{name}:{n}",
+                    text="passage",
+                    locator=f"file://{name}.md",
+                    position=n,
+                    title=f"Part {n}",
+                    metadata={"context": f"{n:03} " + "about this section " * 9},
+                )
+                for name in range(20)
+                for n in range(30)
+            ]
+        )
+        locators = [f"file://{name}.md" for name in range(20)]
+        documents = catalog.describe_documents(opened._con, locators)["documents"]
+        (alone,) = catalog.describe_documents(opened._con, locators[:1])["documents"]
+    for item in documents:
+        assert len(item["attributes"]["context"]) == 1
+        assert item["attributes_truncated"] == ["context"]
+        assert (len(item["outline"]), item["outline_truncated"]) == (20, True)
+    assert (len(alone["outline"]), alone["outline_truncated"]) == (30, False)

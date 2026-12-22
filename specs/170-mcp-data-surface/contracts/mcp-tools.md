@@ -45,7 +45,7 @@ An empty or missing index gives zero documents, and never an error.
 
 ### `describe_documents(locators)`
 
-1 to 20 locators. `{documents: [{locator, title, chunks, characters, indexed_at, attributes, outline, outline_truncated}]}`, in the order asked. The outline holds at most 100 sections: `{title, position, chunks}`. An unknown locator is an error that names it.
+1 to 20 locators. `{documents: [{locator, title, chunks, characters, indexed_at, attributes, outline, outline_truncated}]}`, in the order asked. The outline holds `{title, position, chunks}` for at most 100 sections, and an equal share of 400 when more than four documents are asked. An unknown locator is an error that names it. An attribute keeps at most 20 values and 200 characters in all; `attributes_truncated` names those that were cut, and is absent otherwise.
 
 ## List and count
 

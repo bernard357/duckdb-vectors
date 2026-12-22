@@ -16,7 +16,7 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes fifteen read-only tools, plus `cluster` to regroup the documents
+The server exposes eighteen read-only tools, plus `cluster` to regroup the documents
 and `index` to refresh the index when a folder is configured. They are backed
 by a `VectorStore` resolved from the usual configuration (`--manifest`,
 `--database` / `--embeddings` or the `DUCKDB_VECTORS_*` environment variables):
@@ -25,19 +25,22 @@ by a `VectorStore` resolved from the usual configuration (`--manifest`,
 | --- | --- |
 | `describe_database` | What the knowledge base covers: title, description, counts, folders, topics, sample titles |
 | `count_documents` | Number of documents matching filters, and of their chunks |
-| `list_documents` | Every document matching filters, in three orders, with chosen attributes, paged |
+| `list_documents` | Every document matching filters, with chosen attributes, paged |
 | `describe_attributes` | The attributes in use; for named ones, coverage, values, operators and an example filter |
 | `list_values` | Every value of an attribute, with its documents and chunks, paged |
+| `describe_documents` | Attributes, size and outline of up to 20 documents, without text |
+| `list_chunks` | Every passage matching filters, paged |
+| `read_document` | The original text, with line numbers |
 | `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
-| `find` | Every chunk matching filters, in one of four stable orders (default most recent change), paged with an opaque cursor |
+| `find` | Every chunk matching filters, in one of four orders, paged |
 | `get` | A whole document by reference, with line numbers and caps |
 | `count` | Number of chunks matching filters, optionally grouped by one attribute |
-| `schema` | The attributes available as filters, with their type, coverage, origin and operators |
+| `schema` | The attributes available as filters, with their operators |
 | `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
-| `documents` | The indexed documents with their chunk counts, filtered by a path prefix and capped |
+| `documents` | The indexed documents, filtered by a path prefix |
 | `clusters` | The document groups with their state, the latest parameters and a pinned flag; the members of one group |
-| `report` | Meta-information: database path, backend, dimensions, counts of chunks, documents, topics and subjects, sources, and the state of the indexing job |
+| `report` | Database path, backend, dimensions, counts, sources, and the state of the indexing job |
 | `cluster` | Regroup the documents by embedding similarity, replacing the previous groups |
 | `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |
 
