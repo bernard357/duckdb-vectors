@@ -20,7 +20,7 @@ from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk
-from duckdb_vectors.store import VectorStore
+from duckdb_vectors.store import GRAPH_PREFIXES_KEY, VectorStore
 
 FEATURES = Path(__file__).resolve().parent.parent / "features"
 
@@ -85,7 +85,6 @@ def follow(context, tool: str, **arguments) -> list[dict]:
 
 
 # Story 1: the agent decides whether a knowledge base fits the question.
-# The last scenario calls a tool of story 6: bind it there.
 FITS = str(FEATURES / "the-agent-decides-whether-a-knowledge-base-fits.feature")
 
 
@@ -199,8 +198,9 @@ def has_title(context):
 
 @then("the answer has the numbers of documents and chunks")
 def has_numbers(context):
-    assert context["answer"]["documents"] == 12
-    assert context["answer"]["chunks"] >= 12
+    expected = context.get("documents", 12)
+    assert context["answer"]["documents"] == expected
+    assert context["answer"]["chunks"] >= expected
 
 
 @then("the answer has the time of the last indexing and the state of the indexing job")
@@ -899,3 +899,219 @@ def context_block(context):
     assert context["answer"]["result"] == context["text"]
     assert "page-003" in context["text"]
     assert "citation#" in context["text"]
+
+
+# Story 6: the agent navigates the concepts.
+scenarios(str(FEATURES / "the-agent-navigates-the-concepts.feature"))
+
+# Each concept with its parents, and each page with its subjects.
+CONCEPTS = {
+    "data": [],
+    "database": ["data"],
+    "format": ["data"],
+    "duckdb": ["database"],
+    "practice": [],
+}
+SUBJECTS = {
+    "both": ["database", "duckdb"],
+    "data": ["data"],
+    "duck": ["duckdb"],
+    "format": ["format"],
+    "practice": ["practice"],
+    "none": [],
+}
+
+
+def serve_concepts(context, concepts: dict, subjects: dict) -> None:
+    """Index one page per item of ``subjects``, with a scheme of ``concepts``."""
+    folder = context["tmp_path"] / f"kb-{len(list(context['tmp_path'].iterdir()))}"
+    folder.mkdir()
+    lines = [
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .",
+        "@prefix kb: <urn:local:steps:> .",
+        "kb:scheme a skos:ConceptScheme .",
+    ]
+    for name, parents in concepts.items():
+        broader = "".join(f" ;\n  skos:broader kb:{parent}" for parent in parents)
+        lines.append(
+            f"kb:{name} a skos:Concept ;\n  skos:inScheme kb:scheme ;\n"
+            f'  skos:prefLabel "{name.upper()}"@en{broader} .'
+        )
+    (folder / "concepts.ttl").write_text("\n".join(lines) + "\n")
+    for page, names in subjects.items():
+        front = {"title": page, "skos": {"subject": [f"kb:{name}" for name in names]}}
+        (folder / f"{page}.md").write_text(
+            f"---\n{yaml.safe_dump(front)}---\n# {page}\n\nAbout {page}.\n"
+        )
+    serve(context, write_manifest(folder, skos={"scheme": "concepts.ttl"}))
+
+
+def concepts_by_id(context) -> dict[str, dict]:
+    return {item["id"]: item for item in context["answer"]["concepts"]}
+
+
+@given("an indexed knowledge base with a scheme of three levels")
+def three_levels(context):
+    serve_concepts(context, CONCEPTS, SUBJECTS)
+
+
+@when(parsers.parse("the agent calls list_concepts with a root at level {level:d}"))
+def branch_at_level(context, level):
+    context["level"] = level
+    root = {1: "kb:data", 2: "kb:database", 3: "kb:duckdb"}[level]
+    call(context, "list_concepts", root=root, depth=2)
+
+
+@then("the answer has the root and its descendants down to the requested depth")
+def branch_content(context):
+    expected = {
+        1: [("kb:data", 1), ("kb:database", 2), ("kb:format", 2)],
+        2: [("kb:database", 2), ("kb:duckdb", 3)],
+        3: [("kb:duckdb", 3)],
+    }[context["level"]]
+    answer = context["answer"]
+    assert answer["available"] is True
+    listed = [(item["id"], item["level"]) for item in answer["concepts"]]
+    assert listed == expected
+    assert answer["returned"] == answer["total"] == len(expected)
+
+
+@then("the answer has neither its parents nor its siblings")
+def no_relatives(context):
+    names = set(concepts_by_id(context))
+    assert "kb:practice" not in names
+    if context["level"] > 1:
+        assert not {"kb:data", "kb:format"} & names
+
+
+@given("a document that has both a concept and a narrower one")
+def both_concepts(context):
+    assert SUBJECTS["both"] == ["database", "duckdb"]
+
+
+@when("the agent calls list_concepts")
+def all_concepts(context):
+    call(context, "list_concepts", depth=10)
+
+
+@then("the concept has its own number of documents")
+def own_documents(context):
+    found = {name: item["documents"] for name, item in concepts_by_id(context).items()}
+    assert found == {
+        "kb:data": 1,
+        "kb:database": 1,
+        "kb:duckdb": 2,
+        "kb:format": 1,
+        "kb:practice": 1,
+    }
+
+
+@then("the concept has the number of documents of its subtree")
+def subtree_documents(context):
+    concepts = concepts_by_id(context)
+    assert concepts["kb:data"]["documents_under"] == 4
+    assert concepts["kb:duckdb"]["documents_under"] == 2
+
+
+@then("the document is counted once in the subtree")
+def once_in_subtree(context):
+    assert concepts_by_id(context)["kb:database"]["documents_under"] == 2
+
+
+def list_under(context, name: str) -> None:
+    list_documents(context, {"skos.subject": {"under": name}})
+
+
+@when("the agent lists the documents under a returned concept id")
+def documents_under(context):
+    context["concept"] = concepts_by_id(context)["kb:data"]
+    list_under(context, context["concept"]["id"])
+
+
+@then("the documents are those of the concept and of everything narrower")
+def documents_of_branch(context):
+    names = names_of(context["answer"]["documents"])
+    assert names == ["both.md", "data.md", "duck.md", "format.md"]
+    assert context["concept"]["documents_under"] == len(names)
+
+
+@given("an indexed knowledge base without scheme")
+def no_scheme(context):
+    folder = context["tmp_path"] / "plain"
+    write_pages(folder, 2)
+    serve(context, write_manifest(folder))
+
+
+@then("the answer says that no scheme is available")
+def scheme_unavailable(context):
+    assert context["answer"]["available"] is False
+    assert "no SKOS scheme" in context["answer"]["reason"]
+
+
+@then("the other tools answer as usual")
+def others_answer(context):
+    call(context, "count_documents")
+    assert context["answer"]["documents"] == 2
+
+
+@given(parsers.re("a scheme with (?P<irregularity>a cycle|a concept with two parents)"))
+def irregular_scheme(context, irregularity):
+    if irregularity == "a cycle":
+        concepts = {"one": ["two"], "two": ["one"]}
+    else:
+        concepts = {"one": [], "two": [], "child": ["one", "two"]}
+    pages = {name: [name] for name in concepts} | {"every": list(concepts)}
+    serve_concepts(context, concepts, pages)
+    context["concepts"] = concepts
+
+
+@then("the answer is finite")
+def finite(context):
+    listed = [item["id"] for item in context["answer"]["concepts"]]
+    assert sorted(listed) == sorted(f"kb:{name}" for name in context["concepts"])
+
+
+@then("each document is counted once in a subtree")
+def counted_once(context):
+    concepts = concepts_by_id(context)
+    assert concepts["kb:one"]["documents_under"] == 3
+    assert concepts["kb:two"]["documents_under"] == 3
+
+
+@when("the agent lists the documents under an unknown concept id")
+def under_unknown(context):
+    list_under(context, "kb:databse")
+
+
+@then("the error names the concept id")
+def names_concept(context):
+    assert "'kb:databse'" in context["error"]
+
+
+@then("the error gives valid concepts")
+def gives_concepts(context):
+    assert "kb:database" in context["error"]
+
+
+@scenario(
+    FITS,
+    "A database of an earlier release needs a new indexing for its concepts",
+)
+def test_a_database_of_an_earlier_release():
+    pass
+
+
+@given("an indexed knowledge base with a scheme, written by an earlier release")
+def earlier_release(context):
+    serve_concepts(context, CONCEPTS, SUBJECTS)
+    context["documents"] = len(SUBJECTS)
+    with VectorStore(settings=context["settings"]) as store:
+        store._con.execute(
+            "DELETE FROM index_state WHERE key = ?", [GRAPH_PREFIXES_KEY]
+        )
+
+
+@then("the answer says to index the knowledge base again")
+def index_again(context):
+    assert context["answer"]["available"] is False
+    assert "index the knowledge base again" in context["answer"]["reason"]

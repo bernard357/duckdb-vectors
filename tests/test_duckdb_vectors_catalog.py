@@ -1,13 +1,16 @@
 """Tests for the read-only queries of the MCP data surface (issue #170)."""
 
 import datetime
+from pathlib import Path
 
 import duckdb
 import pytest
 
 from duckdb_vectors import catalog
 from duckdb_vectors.attribute_stats import rebuild
+from duckdb_vectors.config import Settings
 from duckdb_vectors.filters import FilterError
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
@@ -151,7 +154,9 @@ def test_concepts_have_the_name_that_chunks_store(store):
         "chunk_subjects": [("a.md:0", "urn:kb:database")],
     }
     store.refresh_graph(rows, "urn:kb:")
-    assert catalog.concept_iris(store._con) is None, "no prefix: an earlier release"
+    assert catalog.concept_iris(store._con) == {"urn:kb:database": "urn:kb:database"}
+    store._con.execute("DELETE FROM index_state WHERE key = 'graph_prefixes'")
+    assert catalog.concept_iris(store._con) is None, "an earlier release"
     store.refresh_graph(rows, "urn:kb:", {"kb": "urn:kb:"})
     assert catalog.concept_iris(store._con) == {"kb:database": "urn:kb:database"}
 
@@ -468,3 +473,90 @@ def test_describing_many_documents_stays_small(tmp_path):
         assert item["attributes_truncated"] == ["context"]
         assert (len(item["outline"]), item["outline_truncated"]) == (20, True)
     assert (len(alone["outline"]), alone["outline_truncated"]) == (30, False)
+
+
+@pytest.fixture
+def scheme_store(tmp_path):
+    """``fixtures/skos`` indexed with its scheme."""
+    pages = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
+    settings = Settings(
+        manifest=pages / "skos-hierarchy.yaml",
+        db_path=str(tmp_path / "skos.duckdb"),
+        backend="hashing",
+    )
+    with VectorStore(settings=settings) as opened:
+        index_folder(opened, str(pages))
+        yield opened._con
+
+
+def test_every_listed_concept_counts_what_its_filter_finds(scheme_store):
+    """SC-006: the figures and the filter agree, for every concept."""
+    answer = catalog.list_concepts(scheme_store, depth=20, limit=200)
+    stored = scheme_store.execute("SELECT count(*) FROM concepts").fetchone()
+    assert answer["returned"] == answer["total"] == stored[0]
+    assert max(item["level"] for item in answer["concepts"]) == 3
+    assert any(item["documents_under"] for item in answer["concepts"])
+    carried = {
+        item["value"]
+        for item in catalog.list_values(scheme_store, "skos.subject")["values"]
+    }
+    for item in answer["concepts"]:
+        under = {"skos.subject": {"under": item["id"]}}
+        found = catalog.count_documents(scheme_store, under)["documents"]
+        assert found == item["documents_under"], item
+        if item["id"] in carried:
+            own = {"skos.subject": {"eq": item["id"]}}
+            assert (
+                catalog.count_documents(scheme_store, own)["documents"]
+                == item["documents"]
+            )
+        else:
+            assert item["documents"] == 0
+
+
+def test_concepts_come_in_tree_order_and_are_bounded(scheme_store):
+    everything = catalog.list_concepts(scheme_store, depth=20, limit=200)
+    names = [item["id"] for item in everything["concepts"]]
+    start = names.index("kb:database")
+    assert names[start : start + 4] == [
+        "kb:database",
+        "kb:duckdb",
+        "kb:extension",
+        "kb:postgresql",
+    ]
+    first = catalog.list_concepts(scheme_store, depth=20, limit=2)
+    assert (first["returned"], first["total"]) == (2, len(names))
+    assert [item["id"] for item in first["concepts"]] == names[:2]
+    tops = catalog.list_concepts(scheme_store, depth=1)["concepts"]
+    assert {item["level"] for item in tops} == {1}
+
+
+def test_a_root_is_an_id_or_an_iri(scheme_store):
+    by_id = catalog.list_concepts(scheme_store, "kb:database")
+    assert by_id == catalog.list_concepts(scheme_store, "urn:local:fixture:database")
+    with pytest.raises(catalog.CatalogError, match="'kb:databse'.*kb:database"):
+        catalog.list_concepts(scheme_store, "kb:databse")
+
+
+def test_a_concept_keeps_its_shortest_level(tmp_path):
+    """``leaf`` is under ``top`` directly, and through ``middle``."""
+    broader = [("middle", "top"), ("leaf", "top"), ("leaf", "middle")]
+    with VectorStore(db_path=str(tmp_path / "g.duckdb"), backend="hashing") as opened:
+        opened.refresh_graph(
+            {
+                "concepts": [
+                    (f"urn:{n}", n, "", "") for n in ("leaf", "middle", "top")
+                ],
+                "concept_edges": [
+                    (f"urn:{a}", f"urn:{b}", "broader") for a, b in broader
+                ],
+                "chunk_subjects": [],
+            },
+            "urn:",
+            {"k": "urn:"},
+        )
+        answer = catalog.list_concepts(opened._con, depth=2)
+    levels = {item["id"]: item["level"] for item in answer["concepts"]}
+    assert levels == {"k:top": 1, "k:leaf": 2, "k:middle": 2}
+    (leaf,) = [item for item in answer["concepts"] if item["id"] == "k:leaf"]
+    assert leaf["broader"] == ["k:middle", "k:top"]

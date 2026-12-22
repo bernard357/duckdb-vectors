@@ -16,7 +16,7 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes eighteen read-only tools, plus `cluster` to regroup the documents
+The server exposes nineteen read-only tools, plus `cluster` to regroup the documents
 and `index` to refresh the index when a folder is configured. They are backed
 by a `VectorStore` resolved from the usual configuration (`--manifest`,
 `--database` / `--embeddings` or the `DUCKDB_VECTORS_*` environment variables):
@@ -31,15 +31,16 @@ by a `VectorStore` resolved from the usual configuration (`--manifest`,
 | `describe_documents` | Attributes, size and outline of up to 20 documents, without text |
 | `list_chunks` | Every passage matching filters, paged |
 | `read_document` | The original text, with line numbers |
-| `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
+| `list_concepts` | The SKOS concepts as a tree, with their documents |
+| `search` | Hybrid semantic + keyword search, with optional filters; one ranked set of chunks |
 | `find` | Every chunk matching filters, in one of four orders, paged |
 | `get` | A whole document by reference, with line numbers and caps |
 | `count` | Number of chunks matching filters, optionally grouped by one attribute |
 | `schema` | The attributes available as filters, with their operators |
-| `stat` | KB-wide values, distributions and a valid example filter for selected attributes |
+| `stat` | Values and an example filter for selected attributes |
 | `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
 | `documents` | The indexed documents, filtered by a path prefix |
-| `clusters` | The document groups with their state, the latest parameters and a pinned flag; the members of one group |
+| `clusters` | The document groups with their state and latest parameters; the members of one group |
 | `report` | Database path, backend, dimensions, counts, sources, and the state of the indexing job |
 | `cluster` | Regroup the documents by embedding similarity, replacing the previous groups |
 | `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |

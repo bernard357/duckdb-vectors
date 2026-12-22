@@ -67,7 +67,7 @@ An empty or missing index gives zero documents, and never an error.
 
 ### `list_concepts(root?, depth?, limit?)`
 
-`{available, concepts: [{id, label, level, broader, documents, documents_under}], returned, total, findings}`. Without `root`, it starts from the top concepts. `depth` counts from the root, 2 by default. Concepts come in tree order, and a concept with two parents is listed once. No cursor: a larger tree is read by branch.
+`{available, concepts: [{id, label, level, broader, documents, documents_under}], returned, total, findings, findings_total}`. Without `root`, it starts from the top concepts. `depth` is the number of levels, the root included, 2 by default. Concepts come in tree order, and a concept with two parents is listed once. No cursor: a larger tree is read by branch. `findings` holds the first 20 of `findings_total`. A cycle without a top concept is listed from one of its concepts.
 
 Without a scheme: `{available: false, reason}`.
 

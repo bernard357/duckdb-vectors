@@ -85,6 +85,7 @@ def test_the_server_indexes_searches_and_reindexes(
         "get",
         "index",
         "list_chunks",
+        "list_concepts",
         "list_documents",
         "list_values",
         "read_document",

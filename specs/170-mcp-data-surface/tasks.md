@@ -133,9 +133,9 @@
 
 **Independent Test**: on a scheme of three levels, `documents_under` equals the total of a filter `under` the same id, for every concept.
 
-- [ ] T035 [US6] Bind `features/the-agent-navigates-the-concepts.feature` in `tests/test_features_data_surface.py` and write its steps, with SC-006 checked on every concept of `fixtures/skos`. Bind the edge case of story 1 that calls `list_concepts`
-- [ ] T036 [US6] Add the concept tree with compact ids, own and subtree counts to `src/duckdb_vectors/catalog.py`, and the answer for a database without `graph_prefixes` (FR-018)
-- [ ] T037 [US6] Add `list_concepts` to `src/duckdb_vectors/mcp_server.py`
+- [X] T035 [US6] Bind `features/the-agent-navigates-the-concepts.feature` in `tests/test_features_data_surface.py` and write its steps, with SC-006 checked on every concept of `fixtures/skos`. Bind the edge case of story 1 that calls `list_concepts`
+- [X] T036 [US6] Add the concept tree with compact ids, own and subtree counts to `src/duckdb_vectors/catalog.py`, and the answer for a database without `graph_prefixes` (FR-018)
+- [X] T037 [US6] Add `list_concepts` to `src/duckdb_vectors/mcp_server.py`
 
 **Checkpoint**: scenarios of story 6 pass.
 

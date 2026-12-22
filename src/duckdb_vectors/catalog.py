@@ -11,7 +11,8 @@ import datetime
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections import deque
+from collections.abc import Container, Iterable, Mapping
 from itertools import groupby
 from typing import Any, Literal
 
@@ -22,6 +23,7 @@ from duckdb_vectors import provenance
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_TABLE,
     STATS_KEY,
+    VOCABULARY_TABLE,
     operators_for,
 )
 from duckdb_vectors.clustering import STATE_KEY, parse_state
@@ -52,6 +54,7 @@ _VALUE_CHARACTERS = 200
 _VALUES_PER_ATTRIBUTE = 20
 # Per document, and shared between the documents of one answer.
 _OUTLINE_SECTIONS = 100
+_FINDINGS = 20
 _OUTLINE_SECTIONS_IN_ALL = 400
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -98,10 +101,10 @@ def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
     ``None`` when the index has no scheme, or when an earlier release wrote it:
     the prefixes of the scheme come with the next indexing.
     """
-    prefixes = json.loads(read_state(con, GRAPH_PREFIXES_KEY) or "{}")
-    if not prefixes or not _has_table(con, "concepts"):
+    prefixes = read_state(con, GRAPH_PREFIXES_KEY)
+    if prefixes is None or not _has_table(con, "concepts"):
         return None
-    scheme = Scheme(path="", prefixes=prefixes)
+    scheme = Scheme(path="", prefixes=json.loads(prefixes))
     rows = con.execute("SELECT iri FROM concepts ORDER BY iri").fetchall()
     return {scheme.compact(iri): iri for (iri,) in rows}
 
@@ -769,3 +772,156 @@ def list_chunks(
         for item in chunks:
             item["attributes"] = values[item["chunk_id"]]
     return {"chunks": chunks, **answer}
+
+
+def _levels(starts: Iterable[str], narrower: Mapping[str, list[str]]) -> dict[str, int]:
+    """The shortest distance to each concept under ``starts``, which are at 1."""
+    levels = dict.fromkeys(starts, 1)
+    pending = deque(levels)
+    while pending:
+        concept = pending.popleft()
+        for child in narrower.get(concept, ()):
+            if child not in levels:
+                levels[child] = levels[concept] + 1
+                pending.append(child)
+    return levels
+
+
+def _top_concepts(
+    concepts: list[str],
+    broader: Mapping[str, list[str]],
+    narrower: Mapping[str, list[str]],
+) -> list[str]:
+    """The concepts without a parent, and one for each cycle that has none."""
+    tops = [concept for concept in concepts if concept not in broader]
+    reached = set(_levels(tops, narrower))
+    for concept in concepts:
+        if concept not in reached:
+            tops.append(concept)
+            reached |= set(_levels([concept], narrower))
+    return tops
+
+
+def _in_tree_order(
+    starts: Iterable[str], narrower: Mapping[str, list[str]], kept: Container[str]
+) -> list[str]:
+    """The ``kept`` concepts, each one before those under it, and once."""
+    ordered: dict[str, None] = {}
+    pending = list(starts)[::-1]
+    while pending:
+        concept = pending.pop()
+        if concept in kept and concept not in ordered:
+            ordered[concept] = None
+            pending.extend(reversed(narrower.get(concept, ())))
+    return list(ordered)
+
+
+def _documents_of_concepts(
+    con: duckdb.DuckDBPyConnection, iris: list[str]
+) -> dict[str, tuple[int, int]]:
+    """The documents of each concept, alone and with everything narrower.
+
+    ``UNION`` drops the pairs already seen, so a cycle ends.
+    """
+    rows = con.execute(
+        """
+        WITH RECURSIVE branch(root, iri) AS (
+            SELECT unnest(?) AS root, root
+            UNION
+            SELECT branch.root, e.from_iri FROM concept_edges AS e
+            JOIN branch ON e.to_iri = branch.iri WHERE e.kind = 'broader'
+        )
+        SELECT branch.root,
+               count(DISTINCT c.locator) FILTER (branch.iri = branch.root),
+               count(DISTINCT c.locator)
+        FROM branch JOIN chunk_subjects AS s ON s.iri = branch.iri
+        JOIN chunks AS c USING (chunk_id)
+        GROUP BY branch.root
+        """,
+        [iris],
+    ).fetchall()
+    return {root: (own, under) for root, own, under in rows}
+
+
+def list_concepts(
+    con: duckdb.DuckDBPyConnection,
+    root: str | None = None,
+    depth: int = 2,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """The concepts under ``root``, or under the top ones, in tree order.
+
+    ``depth`` counts the levels from the root, which is the first one. The
+    level of a concept is its shortest path from a top concept.
+
+    Raises:
+        CatalogError: ``root`` is not a concept of the scheme.
+    """
+    known = concept_iris(con)
+    labels: dict[str, str] = {}
+    if _has_table(con, "concepts"):
+        labels = dict(con.execute("SELECT iri, label FROM concepts").fetchall())
+    if not labels:
+        reason = "this knowledge base has no SKOS scheme"
+        return {"available": False, "reason": reason}
+    if known is None:
+        reason = (
+            "an earlier release wrote the concepts of this index: "
+            "index the knowledge base again to read them"
+        )
+        return {"available": False, "reason": reason}
+    ids = {iri: name for name, iri in known.items()}
+    broader: dict[str, list[str]] = {}
+    narrower: dict[str, list[str]] = {}
+    edges = con.execute(
+        "SELECT from_iri, to_iri FROM concept_edges WHERE kind = 'broader' "
+        "ORDER BY from_iri, to_iri"
+    ).fetchall()
+    for child, parent in edges:
+        broader.setdefault(child, []).append(parent)
+        narrower.setdefault(parent, []).append(child)
+    tops = _top_concepts(sorted(ids), broader, narrower)
+    starts = tops
+    if root is not None:
+        iri = known.get(root, root if root in ids else None)
+        if iri is None:
+            raise CatalogError(
+                f"unknown concept {root!r}; valid concepts: {closest(root, known)}"
+            )
+        starts = [iri]
+    distances = _levels(starts, narrower)
+    kept = {iri for iri, distance in distances.items() if distance <= depth}
+    branch = _in_tree_order(starts, narrower, kept)
+    shown = branch[:limit]
+    levels = _levels(tops, narrower)
+    counts = _documents_of_concepts(con, shown)
+    concepts = []
+    for iri in shown:
+        own, under = counts.get(iri, (0, 0))
+        concepts.append(
+            {
+                "id": ids[iri],
+                "label": labels[iri],
+                "level": levels[iri],
+                "broader": [ids[parent] for parent in broader.get(iri, ())],
+                "documents": own,
+                "documents_under": under,
+            }
+        )
+    findings = _findings(con)
+    return {
+        "available": True,
+        "concepts": concepts,
+        "returned": len(shown),
+        "total": len(branch),
+        "findings": findings[:_FINDINGS],
+        "findings_total": len(findings),
+    }
+
+
+def _findings(con: duckdb.DuckDBPyConnection) -> list[dict[str, str]]:
+    """What the policy check found in the scheme at the last indexing."""
+    if not _has_table(con, VOCABULARY_TABLE):
+        return []
+    row = con.execute(f"SELECT validation FROM {VOCABULARY_TABLE} LIMIT 1").fetchone()
+    return json.loads(row[0]) if row else []

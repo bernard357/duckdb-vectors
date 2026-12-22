@@ -877,6 +877,30 @@ def build_server(
         answer = read_text(reference, from_line, max_lines, max_bytes, line_numbers)
         return flagged(answer, job.running)
 
+    @server.tool(annotations=READ_ONLY)
+    def list_concepts(
+        root: str | None = None,
+        depth: Annotated[int, Field(ge=1, le=20)] = 2,
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
+    ) -> dict[str, Any]:
+        """Walk the concepts of the knowledge base, from broad to narrow.
+
+        Each one has its ``id``, label, level, parents (``broader``) and number
+        of documents: ``documents`` for the concept alone, ``documents_under``
+        with everything narrower. To select them, filter with
+        ``{"skos.subject": {"under": id}}``. When ``returned`` is less than
+        ``total``, read the tree branch by branch.
+
+        Args:
+            root: the concept to start from; the top concepts by default.
+            depth: number of levels, the root included.
+            limit: maximum number of concepts.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.list_concepts(con, root, depth, limit)
+        return flagged(answer, job.running)
+
     @server.tool()
     def report() -> dict:
         """Describe the knowledge base itself, to judge what it contains.

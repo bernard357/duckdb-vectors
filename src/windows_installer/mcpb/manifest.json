@@ -75,6 +75,10 @@
       "description": "Read the original text of a document, with line numbers."
     },
     {
+      "name": "list_concepts",
+      "description": "Walk the concepts of the knowledge base, with their numbers of documents."
+    },
+    {
       "name": "report",
       "description": "Describe what the index contains, and the progress of indexing."
     },
