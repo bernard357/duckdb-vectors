@@ -142,10 +142,9 @@ def _type_guard(value: Any, case_insensitive: bool) -> str:
 
 
 def _compare(operator: str, value: Any, column: str) -> str:
-    if operator == "eq":
+    # ``ne`` selects the equal values too: the caller excludes their chunks.
+    if operator in {"eq", "ne"}:
         return f"{column} = {_literal(value)}"
-    if operator == "ne":
-        return f"{column} <> {_literal(value)}"
     if operator in _ORDER_OPERATORS:
         return f"{column} {_SQL_OPERATORS[operator]} {_literal(value)}"
     if operator == "prefix":
@@ -215,10 +214,8 @@ def _predicate(
         for value in values
     ]
     quoted = [_literal(value) for value in lowered]
-    if operator == "in":
+    if operator in {"in", "nin"}:
         condition = f"{column} IN ({', '.join(quoted)})"
-    elif operator == "nin":
-        condition = f"{column} NOT IN ({', '.join(quoted)})"
     else:
         condition = _compare(operator, lowered[0], column)
         if len(quoted) != 1:
@@ -229,7 +226,8 @@ def _predicate(
     )
     present = f"chunk_id IN (SELECT chunk_id FROM chunk_attributes AS a WHERE {base})"
     if operator in {"ne", "nin"}:
-        # Missing keys never match a negative condition.
+        # The subquery selects the chunks to exclude, so that one matching
+        # element excludes a list. Missing keys never match a negative condition.
         return f"{present} AND chunk_id NOT IN ({subquery})"
     return f"chunk_id IN ({subquery})"
 
