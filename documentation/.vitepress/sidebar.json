@@ -208,12 +208,24 @@
         "link": "/mcp-reference"
       },
       {
-        "text": "Configuration",
-        "link": "/configuration-reference"
+        "text": "Settings",
+        "link": "/settings-reference"
       },
       {
-        "text": "Manifest",
-        "link": "/manifest-reference"
+        "text": "Filters",
+        "link": "/filters-reference"
+      },
+      {
+        "text": "Upgrade notes",
+        "link": "/upgrade-reference"
+      },
+      {
+        "text": "SQL",
+        "link": "/sql-reference"
+      },
+      {
+        "text": "Ranking SQL",
+        "link": "/ranking-sql-reference"
       },
       {
         "text": "Embedders",
@@ -222,14 +234,6 @@
       {
         "text": "Chunkers",
         "link": "/chunkers-reference"
-      },
-      {
-        "text": "Ranking SQL",
-        "link": "/ranking-sql-reference"
-      },
-      {
-        "text": "SQL",
-        "link": "/sql-reference"
       },
       {
         "text": "Tags",

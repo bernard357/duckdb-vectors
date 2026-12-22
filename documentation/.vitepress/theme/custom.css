@@ -275,3 +275,8 @@
   opacity: 1;
   visibility: visible;
 }
+
+/* Option names in the CLI tables stay on one line. */
+.option-tables .vp-doc td:first-child code {
+  white-space: nowrap;
+}

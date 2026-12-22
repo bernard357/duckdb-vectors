@@ -8,7 +8,7 @@ This sub-procedure details [step 5 of the build procedure](build-knowledge-base-
 ## What do you need?
 
 - A knowledge base built with the [build procedure](build-knowledge-base-procedure), here `knowledge.duckdb`.
-- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](manifest-reference), or pass the same `--embeddings` each time. A search with a different model is refused.
+- The same embeddings model as the one used for indexing, for every verb below. Set it once as `embeddings` in the [manifest](settings-reference), or pass the same `--embeddings` each time. A search with a different model is refused.
 - For the SQL steps, the `duckdb-vectors sql` command, which opens the file read-only and needs no `duckdb` binary. Do not run it while another process is indexing the file. The [SQL reference](sql-reference) lists the views and the reference statements.
 - A file of real questions, one per line, for steps 4 and 6. Questions taken from a log or from your users are the best. Do not write them after looking at the tags.
 

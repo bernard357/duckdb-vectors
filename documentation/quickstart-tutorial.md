@@ -120,7 +120,7 @@ You should see:
 }
 ```
 
-The output of `status` has a few more lines, which you can ignore for now. Add `--documents` to list the indexed pages. No manifest exists yet. To write the settings once, run `duckdb-vectors init kb` and see the [manifest reference](manifest-reference).
+The output of `status` has a few more lines, which you can ignore for now. Add `--documents` to list the indexed pages. No manifest exists yet. To write the settings once, run `duckdb-vectors init kb` and see the [settings reference](settings-reference).
 
 ## Step 4: search by meaning, then by exact token
 

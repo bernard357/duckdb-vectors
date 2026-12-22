@@ -3,7 +3,7 @@ description: "The embeddings prefixes and models, the prefix:model grammar and h
 ---
 # Embedders
 
-The embedder turns text into vectors. You pick it with the `embeddings` setting, as a string, in the [manifest](manifest-reference), with `--embeddings` or with `DUCKDB_VECTORS_EMBEDDINGS`. This page lists the models, the grammar of the string and the way to add your own.
+The embedder turns text into vectors. You pick it with the `embeddings` setting, as a string, in the [manifest](settings-reference), with `--embeddings` or with `DUCKDB_VECTORS_EMBEDDINGS`. This page lists the models, the grammar of the string and the way to add your own.
 
 ## Prefixes
 Each prefix selects a back-end. In a manifest, the attributes named `<prefix>_<attribute>` in the same section configure it.
@@ -119,6 +119,6 @@ $ pip install "duckdb-vectors[bedrock]"
 
 ## See also
 
-- [Manifest reference](manifest-reference): the `embeddings` section.
-- [Configuration reference](configuration-reference): the `embeddings` setting.
+- [Settings](settings-reference): the `embeddings` section.
+- [Settings](settings-reference): the `embeddings` setting.
 - [Performance workbook](performance-workbook): the measured cost of each model.

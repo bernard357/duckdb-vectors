@@ -19,7 +19,7 @@ How `duckdb-vectors` is built, and why. Each choice comes with its evidence, and
 | Overlap | 0 words | A document can be put together again from its passages | Exact [reassembly](chunkers-reference#reassembling-chunks); effect on relevance not measured | An answer often falls across a cut: set `chunking.overlap_words` |
 | Default model | `potion-multilingual-128M`, 256 dimensions | Small vectors, 0.3 ms per question, many languages, no account | [Model comparison](embedders-reference#which-model-and-dimension-should-i-choose), on a small set of questions | Long passages and subtle questions: take a larger model |
 
-The settings that you can change are in the [configuration reference](configuration-reference). The fusion constant and the 300 words are not settings.
+The settings that you can change are in the [settings reference](settings-reference). The fusion constant and the 300 words are not settings.
 
 ## How is a search answered?
 

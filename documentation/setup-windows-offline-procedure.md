@@ -64,7 +64,7 @@ Both give vectors of 256 values, so their databases have the same size. To use E
 duckdb-vectors index C:\Users\you\Documents\policies --database C:\Users\you\long.duckdb --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
 ```
 
-The database records the model that built it. `search` and `mcp` refuse another one and name both, so pass the same `--embeddings` to them, set `DUCKDB_VECTORS_EMBEDDINGS`, or put `embeddings.model` in a [manifest](manifest-reference).
+The database records the model that built it. `search` and `mcp` refuse another one and name both, so pass the same `--embeddings` to them, set `DUCKDB_VECTORS_EMBEDDINGS`, or put `embeddings.model` in a [manifest](settings-reference).
 
 ## Where are the models? {#models}
 
@@ -98,7 +98,7 @@ On a machine with a network connection, turn offline mode off to let the command
 setx DUCKDB_VECTORS_OFFLINE false
 ```
 
-Downloads then go to the model folder. The [configuration reference](configuration-reference) has both settings.
+Downloads then go to the model folder. The [settings reference](settings-reference) has both settings.
 
 ## Which releases have a known problem? {#known-problems}
 

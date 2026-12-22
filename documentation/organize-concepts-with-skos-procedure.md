@@ -129,7 +129,7 @@ Mermaid draws a broader concept above its narrower ones, a related pair with a d
 
 ## Step 5: filter by concept
 
-After `index`, each chunk carries its concepts in its metadata, under `skos`. `labels` holds the names of the concepts of the chunk, and `broader` the concepts one level up. With the MCP tools, the [filter](mcp-reference#the-shared-filters-object) is:
+After `index`, each chunk carries its concepts in its metadata, under `skos`. `labels` holds the names of the concepts of the chunk, and `broader` the concepts one level up. With the MCP tools, the [filter](filters-reference) is:
 
 ```json
 {"skos.broader[*]": {"in": ["database"]}}

@@ -58,7 +58,7 @@ When the same document exists in several languages, limit the search to one, or 
 hits = store.query("combien de jours de congés", filter={"lang": "fr"})
 ```
 
-With the MCP tools, the [filter](mcp-reference#the-shared-filters-object) is `{"lang": {"eq": "fr"}}`, or `{"document.locator": {"prefix": "file://fr/"}}` for a folder.
+With the MCP tools, the [filter](filters-reference) is `{"lang": {"eq": "fr"}}`, or `{"document.locator": {"prefix": "file://fr/"}}` for a folder.
 
 When a document exists in one language only, __let the agent translate the question__, and search in the language of the documents. A language model does it well, and the search is then within one language, by meaning and by keyword. Write it in the instructions of the agent:
 

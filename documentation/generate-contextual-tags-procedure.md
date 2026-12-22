@@ -32,7 +32,7 @@ The context goes under the key `context` of each section, so the projection read
 - The credentials of that provider. Pages are sent to the model. If they are private, check that the provider and its region fit your obligations.
 - A copy of the pages to work on. The command writes a sidematter file next to each page, or with `--write-to frontmatter` rewrites the front matter in place, so run it on a working copy or a branch.
 - To try the path first with no provider, set `annotation.model: fake`. A deterministic stand-in answers in the expected shape, and its contexts are not meaningful. On the eight pages of `fixtures/tagged/`, it completes in seconds.
-Every model answer is cached on disk by content, in the `work` folder of the [manifest](manifest-reference), so a re-run costs nothing and an edited page costs only that page.
+Every model answer is cached on disk by content, in the `work` folder of the [manifest](settings-reference), so a re-run costs nothing and an edited page costs only that page.
 ## Step 1: choose the generation model
 Run `duckdb-vectors init` in the folder of your pages, then uncomment the `annotation` block of `.duckdb-vectors.yaml` and set `model`. The prefix selects the provider, and the attributes with the same prefix configure it:
 
@@ -43,7 +43,7 @@ Run `duckdb-vectors init` in the folder of your pages, then uncomment the `annot
 | `openai:<model>` | OpenAI Chat Completions | With `openai_base_url`, any OpenAI-compatible server, local ones included. |
 | `fake` | none | Tests only. |
 
-The [manifest reference](manifest-reference#models-and-provider-attributes) lists the attributes. A key is never written in the file, only as a `${VAR}` reference. Without `annotation.model`, `annotate` writes only the annotations that need no model, and says that it skipped the contexts.
+The [settings reference](settings-reference#models-and-providers) lists the attributes. A key is never written in the file, only as a `${VAR}` reference. Without `annotation.model`, `annotate` writes only the annotations that need no model, and says that it skipped the contexts.
 
 ## Step 2: write the section contexts
 Start with a dry run. It writes the contexts to `work/contexts.json` only, so that you can read them and count the calls:
@@ -181,4 +181,4 @@ For each page, the three keys go into its sidematter file and leave the front ma
 - [Improve retrieval step by step](improve-retrieval-workbook): the gains and the other methods.
 - [Context prompt results](context-prompt-results-workbook): the prompts that we compared.
 - [What tagging costs](tagged-retrieval-background-workbook#what-does-tagging-cost): time and file size per collection.
-- [Manifest reference](manifest-reference): the `annotation`, `prompts` and `batch` sections.
+- [Settings](settings-reference): the `annotation`, `prompts` and `batch` sections.

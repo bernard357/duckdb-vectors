@@ -54,7 +54,7 @@ The known inverse is exact where the grouping is known. With an overlap of `N` w
 
 The source text of the matrix is the raw Markdown file for `markdown`, the decoded file text for `text`, and the extracted page text before windowing for `pdf` (never the PDF bytes). Frontmatter and headings are not discarded, they move to the metadata; a consumer that needs them reads the chunk metadata rather than the text.
 
-Lossless reassembly is the default for text and Markdown, and documented as lossy for PDF. The `chunking.overlap_words` key of the [manifest](manifest-reference) defaults to 0, which makes the windows disjoint; a positive value trades exact reassembly for shared context between windows:
+Lossless reassembly is the default for text and Markdown, and documented as lossy for PDF. The `chunking.overlap_words` key of the [manifest](settings-reference) defaults to 0, which makes the windows disjoint; a positive value trades exact reassembly for shared context between windows:
 
 ```yaml
 chunking:
@@ -65,7 +65,7 @@ chunking:
 
 ## Heading depth
 
-The markdown chunker opens a section at each heading of level 1 to `max_depth`, 3 by default. The text under a deeper heading goes into its nearest enclosing section. A book with long chapters and many `####` and `#####` headings gets few, very long sections at the default depth, and a contextual tag written for each section has to situate a whole chapter. Set a deeper level in the `chunking` section of the [manifest](manifest-reference):
+The markdown chunker opens a section at each heading of level 1 to `max_depth`, 3 by default. The text under a deeper heading goes into its nearest enclosing section. A book with long chapters and many `####` and `#####` headings gets few, very long sections at the default depth, and a contextual tag written for each section has to situate a whole chapter. Set a deeper level in the `chunking` section of the [manifest](settings-reference):
 
 ```yaml
 chunking:
@@ -76,7 +76,7 @@ Rebuild the index and generate the contextual tags again after a change: section
 
 ## Footnotes
 
-The markdown chunker indexes a GFM footnote where it is written: calls and definitions stay in the text of their chunks. A note is often defined far from the sentence that calls it, so `duckdb-vectors annotate` copies the notes that each section calls into the `notes` attribute of that section, in its sidematter. Declare `suffix.fields: ["notes: $.notes"]` in the [manifest](manifest-reference) to embed them after the text of every window of the section. The [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) gives the rules.
+The markdown chunker indexes a GFM footnote where it is written: calls and definitions stay in the text of their chunks. A note is often defined far from the sentence that calls it, so `duckdb-vectors annotate` copies the notes that each section calls into the `notes` attribute of that section, in its sidematter. Declare `suffix.fields: ["notes: $.notes"]` in the [manifest](settings-reference) to embed them after the text of every window of the section. The [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) gives the rules.
 
 The options `footnotes` and `note_words` were removed. A chunker spec or a manifest that still sets one fails with a message that names `suffix.fields`. The [footnotes results](footnotes-results-workbook) measured the old trailer, which appended the notes to the chunk text.
 
@@ -108,7 +108,7 @@ chunker = resolve_chunker("text:target_words=200,overlap_words=20")
 | `target_words` | 300 | Soft upper bound of a chunk, in words. |
 | `overlap_words` | 0 | Words shared by two consecutive windows of a long block. |
 
-The chunker claims `text/plain` and `text/csv`, plus the suffixes and filenames of the `indexing` section of the manifest: by default the code and configuration list of the [manifest reference](manifest-reference), MATLAB `.m` included, and the classic extensionless names `Dockerfile`, `Makefile`, `LICENSE` and `.gitignore`. HTML and XHTML are claimed by the HTML chunker below, XML by the XML chunker below, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them); add `.json` to `indexing.text_extensions` to index it.
+The chunker claims `text/plain` and `text/csv`, plus the suffixes and filenames of the `indexing` section of the manifest: by default the code and configuration list of the [settings reference](settings-reference), MATLAB `.m` included, and the classic extensionless names `Dockerfile`, `Makefile`, `LICENSE` and `.gitignore`. HTML and XHTML are claimed by the HTML chunker below, XML by the XML chunker below, and JSON stays out because knowledge-base folders are full of JSON state files (the `.duckdb-vectors` cache among them); add `.json` to `indexing.text_extensions` to index it.
 
 ## HTML ingestion
 
@@ -151,7 +151,7 @@ A collection that wants the raw XML markup indexed as text adds `.xml` back to `
 
 ## Code ingestion
 
-Code files are cut on their AST symbols: the `code` chunker claims the suffixes below and the composite tries it before the text chunker. A file whose language has no grammar stays on the `text` chunker, which claims the suffixes of `indexing.text_extensions` and cuts on blank lines and into word windows, without language awareness, so a function can span two chunks. `index_folder` also skips what the walk rules exclude: the paths of the repository's `.gitignore`, the shipped ignore list (vendored trees, lockfiles, minified bundles), secrets, files over `indexing.max_file_bytes` and binaries. The [manifest reference](manifest-reference) lists the keys.
+Code files are cut on their AST symbols: the `code` chunker claims the suffixes below and the composite tries it before the text chunker. A file whose language has no grammar stays on the `text` chunker, which claims the suffixes of `indexing.text_extensions` and cuts on blank lines and into word windows, without language awareness, so a function can span two chunks. `index_folder` also skips what the walk rules exclude: the paths of the repository's `.gitignore`, the shipped ignore list (vendored trees, lockfiles, minified bundles), secrets, files over `indexing.max_file_bytes` and binaries. The [settings reference](settings-reference) lists the keys.
 
 The `code` chunker parses a file with tree-sitter, emits one chunk per function, method or class, keeps the largest symbol under `max_words` whole, splits a bigger one on its children, and windows a symbol that has no symbol children. Leading comments, attributes and annotations travel with the symbol that follows them, and the symbol path and node kind are recorded in the chunk metadata. Only suffixes whose grammar is installed are claimed, so a language without a grammar keeps the text chunker.
 
@@ -234,7 +234,7 @@ The `annotate` command reads the pages of a PDF as `index` does, so its topics, 
 
 - the flag `--keep-repeated-lines` of `index` and `annotate`, and `--drop-repeated-lines` to drop them again for one run;
 - the environment variable `DUCKDB_VECTORS_DROP_REPEATED_LINES=false`, which takes `true` or `false`;
-- the `chunking` section of the [manifest](manifest-reference):
+- the `chunking` section of the [manifest](settings-reference):
 
 ```yaml
 chunking:
