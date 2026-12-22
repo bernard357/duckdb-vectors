@@ -1,5 +1,6 @@
 """Tests for the shared filter grammar (issue #129)."""
 
+import duckdb
 import pytest
 
 from duckdb_vectors.filters import (
@@ -34,11 +35,74 @@ def test_in_and_all_use_set_semantics():
     assert all_sql.count("chunk_id IN") == 2
 
 
-def test_negative_operators_exclude_missing_keys():
-    sql = compile_filters({"audience": {"ne": "staff"}})
-    assert "chunk_id IN (" in sql
-    assert "chunk_id NOT IN (" in sql
-    assert "NOT IN" in compile_filters({"topics": {"nin": ["sql"]}})
+CHUNKS = {
+    "staff": {"audience": "staff", "topics": ["sql", "duckdb"], "priority": 3},
+    "public": {"audience": "public", "topics": ["python"], "priority": 1},
+    "flagged": {"reviewed": True, "code": "3"},
+    "unflagged": {"reviewed": False, "code": 3},
+}
+
+
+def matching(filters):
+    """The ids in ``CHUNKS`` that the compiled predicate selects."""
+    rows = {chunk_id: attribute_rows(item) for chunk_id, item in CHUNKS.items()}
+    known = {row[0] for items in rows.values() for row in items}
+    with duckdb.connect() as con:
+        con.execute("CREATE TABLE chunks (chunk_id TEXT)")
+        con.execute(
+            "CREATE TABLE chunk_attributes (chunk_id TEXT, path TEXT, value TEXT, "
+            "num DOUBLE, flag BOOLEAN, type TEXT)"
+        )
+        for chunk_id, items in rows.items():
+            con.execute("INSERT INTO chunks VALUES (?)", [chunk_id])
+            for row in items:
+                con.execute(
+                    "INSERT INTO chunk_attributes VALUES (?, ?, ?, ?, ?, ?)",
+                    [chunk_id, *row],
+                )
+        predicate = compile_filters(filters, known=known)
+        found = con.execute(f"SELECT chunk_id FROM chunks WHERE {predicate}")
+        return {chunk_id for (chunk_id,) in found.fetchall()}
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        pytest.param({"audience": {"ne": "staff"}}, {"public"}, id="ne-text"),
+        pytest.param({"audience": {"nin": ["staff"]}}, {"public"}, id="nin-text"),
+        pytest.param(
+            {"audience": {"nin": ["staff", "public"]}}, set(), id="nin-every-value"
+        ),
+        pytest.param(
+            {"audience": {"ne": "other"}}, {"staff", "public"}, id="ne-unused-value"
+        ),
+        # One matching element is enough to exclude a chunk.
+        pytest.param({"topics": {"ne": "sql"}}, {"public"}, id="ne-list"),
+        pytest.param({"topics": {"nin": ["sql", "go"]}}, {"public"}, id="nin-list"),
+        pytest.param({"priority": {"ne": 3}}, {"public"}, id="ne-number"),
+        pytest.param({"priority": {"nin": [3, 4]}}, {"public"}, id="nin-number"),
+        pytest.param({"reviewed": {"ne": True}}, {"unflagged"}, id="ne-boolean"),
+        pytest.param({"reviewed": {"nin": [True]}}, {"unflagged"}, id="nin-boolean"),
+        pytest.param(
+            {"audience": {"ne": "STAFF", "caseInsensitive": True}},
+            {"public"},
+            id="ne-case-insensitive",
+        ),
+        pytest.param(
+            {"audience": {"nin": ["STAFF"], "caseInsensitive": True}},
+            {"public"},
+            id="nin-case-insensitive",
+        ),
+        pytest.param(
+            {"audience": {"ne": "STAFF"}}, {"staff", "public"}, id="ne-case-sensitive"
+        ),
+        # The number 3 is not the string "3", so it differs from it.
+        pytest.param({"code": {"ne": "3"}}, {"unflagged"}, id="ne-other-type"),
+        pytest.param({"code": {"nin": [3]}}, {"flagged"}, id="nin-other-type"),
+    ],
+)
+def test_negative_operators_exclude_matches_and_missing_keys(filters, expected):
+    assert matching(filters) == expected
 
 
 def test_exists_and_absence():
