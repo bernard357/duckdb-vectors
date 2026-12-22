@@ -5,6 +5,8 @@ import json
 import os
 import shutil
 import threading
+import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -1323,3 +1325,24 @@ def test_settling_reads_the_record_once(tmp_path):
         assert store.reads == 1
     finally:
         indexer._ACTIVE_RUNS.discard("live")
+
+
+def test_the_record_starts_with_the_time_of_the_chunks(tmp_path, monkeypatch):
+    """A slow listing of the folder must not put the start after the chunks."""
+    from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+    from duckdb_vectors.indexer import read_index_job
+
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text("# A\n\ntext\n")
+    listed = FilesystemChunker.files
+
+    def slowly(self, *arguments, **options):
+        time.sleep(1.1)
+        return listed(self, *arguments, **options)
+
+    monkeypatch.setattr(FilesystemChunker, "files", slowly)
+    with VectorStore(db_path=str(tmp_path / "s.duckdb"), backend="hashing") as store:
+        index_folder(store, tmp_path / "docs")
+        started = datetime.fromisoformat(read_index_job(store).started_at)
+        (stamp,) = store._con.execute("SELECT max(stamped_at) FROM chunks").fetchone()
+    assert started.replace(tzinfo=None) <= stamp

@@ -1441,3 +1441,18 @@ def test_search_ranks_as_before_the_data_surface(ranked_server, query, extra):
     hits = result.structured_content["result"]
     ranking = [(hit["chunk_id"], round(hit["score"], 6)) for hit in hits]
     assert ranking == REFERENCE_RANKING[query]
+
+
+def test_index_says_that_it_writes_without_destroying(tmp_path):
+    server = build_server(
+        Settings(db_path=str(tmp_path / "i.duckdb"), backend="hashing"),
+        pages=str(tmp_path),
+    )
+    tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+    hints = tools["index"].annotations
+    assert hints.read_only_hint is False
+    assert hints.destructive_hint is False
+    assert hints.idempotent_hint is True
+    assert hints.open_world_hint is False
+    assert "describe_database" in tools["index"].description
+    assert "indexed_at" in tools["index"].description

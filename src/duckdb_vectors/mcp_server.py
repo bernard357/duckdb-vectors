@@ -221,6 +221,12 @@ _BUILDING_NOTICE = (
 # What the tools of the data surface declare: they only read, and they reach
 # nothing but the knowledge base.
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+REFRESH = ToolAnnotations(
+    read_only_hint=False,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
 
 
 class NoIndexError(ToolError):
@@ -354,7 +360,9 @@ class IndexingState(BaseModel):
 
 
 def _now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    """The current time, exact: a filter from the start of a job must not match
+    what another one wrote earlier in the same second."""
+    return datetime.datetime.now(datetime.UTC).isoformat()
 
 
 class _IndexingJob:
@@ -1684,34 +1692,24 @@ def build_server(
     if folder is not None:
         configured = folder
 
-        @server.tool()
-        def index(cancel: bool = False, workers: int = 16) -> dict:
-            """Refresh the index from the folder of documents the server serves.
+        @server.tool(annotations=REFRESH)
+        def index(cancel: bool = False, workers: int = 16) -> dict[str, Any]:
+            """Refresh the index after documents were added, changed or removed.
 
-            Call it when the user says documents were added to the folder or
-            changed, so that ``search`` finds the new content. It re-indexes
-            only the folder the server was started with. Indexing is
-            incremental, so only new or changed files are embedded, and files
-            that disappeared leave the index. It never changes the documents
-            themselves. A successful index invalidates every derived cluster,
-            keeping the values set by hand: read ``clusters`` to see the
-            state, then call ``cluster`` to regroup.
+            It reads again the folder that the server serves, embeds only what
+            is new or changed, and never changes the documents. It returns at
+            once with the state of the job; one job runs at a time.
 
-            It returns at once, while the job runs in the background. The
-            result is the ``indexing`` object of ``report``: the job it
-            started, or the job that was already running, since one job runs
-            at a time. Call ``report`` until ``indexing.state`` is ``idle``
-            (done) or ``failed`` (see ``error``); while it is ``running``,
-            searches return what is indexed so far.
+            Follow it with ``describe_database``, until ``indexing.state`` is
+            ``idle`` (done) or ``failed`` (see ``error``). Then, to see what was
+            indexed again, call ``list_documents`` with
+            ``{"indexed_at": {"gte": started_at}}``. The groups of documents
+            become out of date: call ``cluster`` to renew them.
 
             Args:
-                cancel: Ask the running job to stop at its next batch
-                    boundary. The batches already written stay in the index,
-                    and a later ``index`` resumes cheaply through etag reuse.
-                    The final status of the run is in
-                    ``report().indexing.last_job.status``.
-                workers: Files read ahead of chunking, for a network share
-                    (default 16, minimum 1).
+                cancel: stop the running job. What it wrote stays, and the next
+                    ``index`` continues from there.
+                workers: files read at the same time, for a network share.
             """
             if cancel:
                 job.cancel()

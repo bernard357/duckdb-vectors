@@ -147,8 +147,8 @@
 
 **Independent Test**: change one file out of two, index, and list the documents indexed since the start of the job.
 
-- [ ] T038 [US7] Bind `features/the-agent-refreshes-and-sees-what-changed.feature` in `tests/test_features_data_surface.py` and write its steps, reusing those of `tests/test_features_index_tool.py`
-- [ ] T039 [US7] Point the description of `index` to `describe_database` and to the filter on `indexed_at`, and declare its annotations, in `src/duckdb_vectors/mcp_server.py` (FR-023, FR-027)
+- [X] T038 [US7] Bind `features/the-agent-refreshes-and-sees-what-changed.feature` in `tests/test_features_index_tool.py`, whose steps it reuses, and write the others
+- [X] T039 [US7] Point the description of `index` to `describe_database` and to the filter on `indexed_at`, and declare its annotations, in `src/duckdb_vectors/mcp_server.py` (FR-023, FR-027)
 
 **Checkpoint**: the eleven tools work beside the old ones.
 

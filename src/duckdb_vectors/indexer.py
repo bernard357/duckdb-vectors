@@ -127,7 +127,7 @@ class IndexJob(BaseModel):
 
 
 def _now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.UTC).isoformat()
 
 
 def read_index_job(store: "StateReader") -> IndexJob | None:
@@ -341,7 +341,8 @@ def index_folder(
         status="running",
         folder=str(folder),
         recursive=recursive,
-        started_at=_now(),
+        # The time of the chunks: a filter from it finds what this run wrote.
+        started_at=stamp.isoformat(),
         updated_at=_now(),
         files_total=status.files_total,
     )

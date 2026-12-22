@@ -1,4 +1,4 @@
-"""Steps of the ``index`` tool scenarios in ``features/`` (issue #113).
+"""Steps of the ``index`` tool scenarios in ``features/`` (issues #113, #170).
 
 The server is built in-process with the ``hashing`` embedder, wrapped so that
 indexing can wait after the first document. Tools are called through the
@@ -22,6 +22,7 @@ from tests.test_features_background_indexing import _HeldEmbedder
 FEATURES = Path(__file__).resolve().parent.parent / "features"
 
 scenarios(str(FEATURES / "the-agent-refreshes-the-index.feature"))
+scenarios(str(FEATURES / "the-agent-refreshes-and-sees-what-changed.feature"))
 
 
 @pytest.fixture
@@ -179,3 +180,83 @@ def no_path_argument(context):
     result = _call(context, "index", {"folder": "/etc"})
     assert result.is_error is False
     assert json.loads(result.content[0].text)["folder"] == str(context["docs"])
+
+
+def _answer(context, tool: str, **arguments) -> dict:
+    result = _call(context, tool, arguments)
+    assert result.is_error is False
+    return result.structured_content
+
+
+@then("describe_database shows the progress of the job")
+def progress_described(context):
+    indexing = _answer(context, "describe_database")["indexing"]
+    assert indexing["folder"] == str(context["docs"])
+    assert indexing["started_at"] == context["index"]["started_at"]
+    assert {"files_done", "files_total"} <= set(indexing)
+
+
+@then("describe_database shows the result of the job")
+def result_described(context):
+    answer = _answer(context, "describe_database")
+    assert answer["documents"] == 2
+    indexing = answer["indexing"]
+    assert (indexing["state"], indexing["files_done"]) == ("idle", 2)
+    assert indexing["last_job"]["status"] == "succeeded"
+
+
+@given("a folder of 2 documents that is indexed")
+def indexed_folder(context):
+    _documents(context)
+    start_with_pages(context)
+    call_index(context)
+    indexing_ended(context)
+
+
+@when("one document is changed")
+def one_changed(context):
+    (context["docs"] / "b.md").write_text("# Beta\n\nParquet is a file format.\n")
+
+
+@when("the agent lists the documents indexed since the start of the job")
+def list_since(context):
+    # The two times that an agent can read: from the job, and from its record.
+    record = _answer(context, "describe_database")["indexing"]["last_job"]
+    context["since"] = [
+        _answer(context, "list_documents", filters={"indexed_at": {"gte": started_at}})[
+            "documents"
+        ]
+        for started_at in (context["index"]["started_at"], record["started_at"])
+    ]
+
+
+@then("only the changed document is listed")
+def only_changed(context):
+    for documents in context["since"]:
+        assert [local_path(item["locator"]) for item in documents] == ["b.md"]
+
+
+@when("the first document is indexed")
+def first_document(context):
+    deadline = time.monotonic() + 30
+    while _answer(context, "describe_database")["documents"] < 1:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+@when(parsers.re(r"the agent calls (?P<tool>(?!index$)\w+)"))
+def call_during_the_job(context, tool):
+    arguments = {
+        "describe_documents": {"locators": ["file://a.md"]},
+        "list_values": {"attribute": "document.path"},
+        "search": {"query": "fox"},
+        "read_document": {"reference": "a.md"},
+    }
+    context["answer"] = _answer(context, tool, **arguments.get(tool, {}))
+
+
+@then("the answer says that it may be incomplete")
+def may_be_incomplete(context):
+    indexing = context["answer"]["indexing"]
+    state = indexing["state"] if isinstance(indexing, dict) else indexing
+    assert state == "running"
