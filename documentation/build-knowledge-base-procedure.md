@@ -70,17 +70,7 @@ FROM kb_chunks
 WHERE json_extract_string(metadata, '$.kind') = 'policy';
 ```
 
-Do not start with the most expensive way to tag. Go through the layers in the order of their cost, and stop at the first one that gives the answers that your users need. The [troubleshooting procedure](troubleshoot-retrieval-procedure) helps to decide.
-
-1. __Project the metadata that you already have__, such as a title, a product or a company, in front of each chunk. No model is called, and it takes minutes. The [projection procedure](project-tags-in-embeddings-procedure) does it.
-2. __Measure on your own questions__, before and after, so that a tag is kept on evidence. The [evaluation procedure](evaluate-retrieval-procedure) does it.
-3. __Generate contextual tags with a model__ where the metadata is thin. A language model writes a short context for each section, once and offline, into a sidematter file next to each page. The [generation procedure](generate-contextual-tags-procedure) does it, for Markdown pages and for PDF files.
-4. __Add a vocabulary of the collection__ when queries use words that the pages do not. `assess-skos` and `assess-topics` read the pages and propose a bounded list, in `.skos.ttl` or `.topics.yaml` at the root of the pages, for a person to review before `annotate` runs. Freeze the questions of step 2 first, so the vocabulary cannot shape the test. The [SKOS concepts](skos-concepts-workbook) and [topics](topics-workbook) pages explain both.
-5. __Keep the tags fresh__ when pages change, with a check in continuous integration. The [generation procedure](generate-contextual-tags-procedure#how-to-keep-tags-fresh) covers it.
-
-The [annotations hub](annotations-workbook) compares the methods, by symptom, cost and measured gain.
-
-The [tagged retrieval workbook](tags-reference) answers the questions about the concepts: what a tag is, how a sidematter file is merged, and which keys are reserved.
+Do not start here. Index first, ask your questions, and add tags only if the wrong passages come back. [Improve retrieval step by step](improve-retrieval-workbook) then says what to try, in the order of the measured gain and of the cost. The [tags reference](tags-reference) defines what a tag is, how a sidematter file is merged, and which keys are reserved.
 
 ## Step 4: prefix chunks with tags before embedding
 
@@ -142,20 +132,14 @@ Query the knowledge base in SQL, and run the reference checks: pages with no tit
 $ duckdb-vectors sql --check --database knowledge.duckdb
 ```
 
-## How to keep the index fresh?
+## What about a wiki written by a model?
 
-Run the same `index` command after a change. It embeds only the chunks that changed, and removes the chunks of the files that disappeared, so a run on an unchanged folder [takes about a second](performance-workbook#what-does-a-restart-cost). If the folder is missing, or holds nothing to index, for example because a network drive is not mounted, `index` stops with an error and keeps the index. To remove the last document on purpose, add `--allow-empty`.
-
-- __The index is baked in an image:__ index again when you build the image.
-- __An agent searches a folder on your machine:__ start the server with `duckdb-vectors mcp --index FOLDER`. It indexes at start-up, in the background, and the agent can [refresh the index](mcp-reference#refresh-the-index-from-the-agent) by itself.
-- __Content arrives from your code:__ [add texts](python-api-reference#index-a-folder-and-add-texts) without a folder.
-- __The folder is on a network share:__ files are read 16 at a time. Lower `--workers` if the file server is slow to answer the others.
+In the [LLM wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), a language model reads the sources once and keeps a wiki of Markdown pages up to date. As the wiki grows, it needs a real search. Index the folder of the wiki, and not the raw sources, and add `duckdb-vectors index` as the last step of its maintenance. The headings of the pages give good passages with no other work. A page written by a model can be wrong, so keep the links to the sources in the pages.
 
 ## Next steps
 
-- [Transcode office documents](transcode-to-markdown-procedure): convert Word and PowerPoint files to Markdown, step 2.
-- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): pick the cheapest layer of tagging, step 3.
-- [Project tags in embeddings](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure): the layers of step 3.
-- [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results, step 5.
-- [Tagged retrieval workbook](tags-reference): questions and answers on tags and the evidence behind them.
-- [CLI reference](cli-reference): every option of `index` and `search`.
+- [Refresh and retire documents](refresh-documents-procedure): keep the index up to date, by hand or on a schedule.
+- [Share a knowledge base safely](confidential-content-procedure): before you give the file to others.
+- [Connect to your agent or editor](connect-guide): give the knowledge base to an agent.
+- [Troubleshoot wrong passages](troubleshoot-retrieval-procedure): when the answers are not good enough.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): review the content and the tags.

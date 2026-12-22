@@ -61,6 +61,8 @@ The settings table, with the environment variables and defaults, is in the [conf
 
 `index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. A folder that is missing raises `FileNotFoundError`, a path that is not a folder raises `NotADirectoryError`, and a folder that cannot be listed raises another `OSError`, such as `PermissionError`. In the three cases the index is unchanged. A run that would remove every file raises [`EmptyFolderError`](#errors).
 
+A file that cannot be read or parsed, or a sub-folder that cannot be listed, keeps its stored chunks until a later run reads it or finds it deleted. The report counts it under `skipped["unreadable"]` and names it in `skipped_files`, where the path `.` is the indexed folder itself.
+
 To add content from code instead of a folder, for example skills registered as they arrive, call `add_texts` (or `put_vectors` with `Chunk` objects) as often as you like, then close the store:
 
 ```python
@@ -124,7 +126,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
 | `SearchResult` | this page, a hit of `query` |
 | `Settings` | [Configuration reference](configuration-reference) |
-| `SkippedFile` | this page, one file the walk refused |
+| `SkippedFile` | this page, one file or sub-folder the walk refused |
 | `TextChunker` | [Chunkers reference](chunkers-reference) |
 | `VectorStore` | this page |
 | `build_server` | [MCP reference](mcp-reference) |

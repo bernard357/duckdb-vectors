@@ -122,6 +122,25 @@ To apply the same measurement to your own pages, follow the [evaluation procedur
 - Section tags, questions, page tags and judgements: `eu.anthropic.claude-haiku-4-5-20251001-v1:0` on Amazon Bedrock, temperature 0.
 - Prompts, versioned in `fixtures/prompts/`: `contextual-header.v1`, Anthropic's prompt; `query-local.v1`; `query-contextual.v1`; `relevance-judge.v1`. The prompts that discovered the schema and wrote the tags were removed by #98.
 
+## How to replay a campaign with the current commands?
+
+The steps above use the scripts of release v261127. Anyone can also replay the [campaign on the code set](evaluation-workbook#how-does-a-campaign-run) with the current commands, from a clone of the main branch, with no account and no model call, in about a minute:
+
+```shell
+$ make setup-python
+$ uv run python -m scripts.benchmark_kb_datasets anthropic \
+    --folder tmp/kb/anthropic/pages --work tmp/kb/anthropic
+$ printf 'version: 1\npages: pages\nwork: .\nembeddings: fastembed:minishlab/potion-multilingual-128M\n' \
+    > tmp/kb/anthropic/baseline.yaml
+$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
+    annotate --from-pack fixtures/benchmarks/anthropic-contexts.json.gz
+$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
+    evaluate-campaign --file .questions-and-answers.yaml \
+    --scenarios tmp/kb/anthropic/scenarios --split test --k 20
+```
+
+The first command downloads the code set from Anthropic's cookbook, pinned to one commit. The pack writes the contexts that Claude Haiku 4.5 wrote for our run, so the replay calls no model. The reference set must have the digest `949d4693607e5286`, else your pages differ from ours. Keep the `context` scenario alone in its folder: the SKOS scenarios of `fixtures/scenarios/` need a concept scheme, which the code set does not have, and the campaign refuses them. You should get [the table of the campaign](evaluation-workbook#how-does-a-campaign-run) within the margin of ties: failure@20 0.129, gain +0.062 [+0.018, +0.108].
+
 ## Next steps
 
 - [Tagged retrieval results](tagged-retrieval-results-workbook): the numbers to compare with.

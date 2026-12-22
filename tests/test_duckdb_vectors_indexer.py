@@ -1,5 +1,6 @@
 """Folder indexer: all-embed, zero-reembed, single-change, prune."""
 
+import errno
 import json
 import os
 import shutil
@@ -24,7 +25,12 @@ from duckdb_vectors.indexer import (
     settle_index_job,
     write_index_job,
 )
-from duckdb_vectors.indexing import RepositoryWalk, WalkRules
+from duckdb_vectors.indexing import (
+    MAX_REPORTED_SKIPS,
+    RepositoryWalk,
+    WalkRules,
+    list_files,
+)
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
@@ -282,6 +288,197 @@ def test_deleted_file_is_pruned(tmp_path):
     report = index_folder(store, docs)
     assert report.pruned >= 1
     assert store.count() < before
+    store.close()
+
+
+def _refuse(monkeypatch, *paths: Path) -> None:
+    """Make ``paths`` fail to list or to read, as on a drive that dropped."""
+
+    def guard(path) -> None:
+        if Path(path) in paths:
+            raise OSError(errno.EIO, "Input/output error", str(path))
+
+    def refuse(original):
+        def call(path, *args, **kwargs):
+            guard(path)
+            return original(path, *args, **kwargs)
+
+        return call
+
+    monkeypatch.setattr(os, "scandir", refuse(os.scandir))
+    for name in ("open", "read_text", "read_bytes"):
+        monkeypatch.setattr(Path, name, refuse(getattr(Path, name)))
+
+
+@pytest.fixture
+def tree(tmp_path):
+    """A store that indexed ``a.md``, ``gone.md`` and ``sub/deep/b.md``."""
+    docs = tmp_path / "docs"
+    (docs / "sub" / "deep").mkdir(parents=True)
+    (docs / "a.md").write_text(DOC_A)
+    (docs / "gone.md").write_text("# Gone\n\nSoon deleted.\n")
+    (docs / "sub" / "deep" / "b.md").write_text(DOC_B)
+    store = _store(tmp_path)
+    index_folder(store, docs)
+    yield store, docs
+    store.close()
+
+
+def _documents(store) -> set[str]:
+    return {local_path(chunk.locator) for chunk in store.list_vectors()}
+
+
+@pytest.mark.parametrize("folder", ["sub", "sub/deep"])
+def test_a_sub_folder_that_cannot_be_listed_keeps_its_chunks(tree, monkeypatch, folder):
+    store, docs = tree
+    (docs / "gone.md").unlink()
+    _refuse(monkeypatch, docs / folder)
+    report = index_folder(store, docs)
+    assert _documents(store) == {"a.md", "sub/deep/b.md"}
+    assert report.pruned == 1
+    assert report.skipped == {"unreadable": 1}
+    assert [(item.path, item.reason) for item in report.skipped_files] == [
+        (folder, "unreadable")
+    ]
+
+
+@pytest.mark.parametrize("workers", [1, 16])
+def test_a_file_that_cannot_be_read_keeps_its_chunks(tree, monkeypatch, workers):
+    store, docs = tree
+    before = [c.chunk_id for c in store.list_vectors() if "a.md" in c.locator]
+    (docs / "gone.md").unlink()
+    _refuse(monkeypatch, docs / "a.md")
+    report = index_folder(store, docs, workers=workers)
+    assert _documents(store) == {"a.md", "sub/deep/b.md"}
+    assert [c.chunk_id for c in store.list_vectors() if "a.md" in c.locator] == before
+    assert report.pruned == 1
+    assert [(item.path, item.reason) for item in report.skipped_files] == [
+        ("a.md", "unreadable")
+    ]
+
+
+def test_a_drive_that_drops_during_the_run_keeps_the_index(tree, monkeypatch):
+    """The folder is there when the run starts, then nothing can be listed."""
+    store, docs = tree
+    before = store.list_vectors()
+
+    def dropped(*args, **kwargs):
+        with monkeypatch.context() as patch:
+            _refuse(patch, docs)
+            return list_files(*args, **kwargs)
+
+    monkeypatch.setattr("duckdb_vectors.chunkers.filesystem.list_files", dropped)
+    report = index_folder(store, docs)
+    assert store.list_vectors() == before
+    assert report.pruned == 0
+    assert [item.path for item in report.skipped_files] == ["."]
+
+
+def test_every_file_unreadable_keeps_the_index_and_the_search(tree, monkeypatch):
+    store, docs = tree
+    before = _documents(store)
+    _refuse(monkeypatch, *docs.rglob("*.md"))
+    report = index_folder(store, docs)
+    assert _documents(store) == before
+    assert report.skipped == {"unreadable": 3}
+    assert store.query("Beta body", top_k=1)
+
+
+def test_a_file_deleted_after_a_failed_read_is_pruned_by_the_next_run(
+    tree, monkeypatch
+):
+    store, docs = tree
+    with monkeypatch.context() as patch:
+        _refuse(patch, docs / "sub")
+        index_folder(store, docs)
+    (docs / "sub" / "deep" / "b.md").unlink()
+    report = index_folder(store, docs)
+    assert _documents(store) == {"a.md", "gone.md"}
+    assert report.skipped == {}
+
+
+@pytest.mark.parametrize("workers", [1, 16])
+def test_a_corrupt_file_keeps_its_chunks_until_it_is_deleted(tmp_path, workers):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    pdf = _write_born_digital(
+        docs / "paper.pdf", [f"Body of page {n} talks about cedar." for n in (1, 2)]
+    )
+    store = _store(tmp_path)
+    chunker = PdfChunker()
+    chunker._engine = _StubEngine()
+    index_folder(store, docs, chunker=chunker, workers=workers)
+    before = store.list_vectors()
+    pdf.write_bytes(b"%PDF-1.4 truncated")
+    report = index_folder(store, docs, chunker=chunker, workers=workers)
+    assert store.list_vectors() == before != []
+    assert [item.path for item in report.skipped_files] == ["paper.pdf"]
+    pdf.unlink()
+    report = index_folder(store, docs, chunker=chunker, allow_empty=True)
+    assert report.pruned == len(before)
+    assert store.count() == 0
+    store.close()
+
+
+def test_an_excluded_file_is_pruned_even_in_an_unreadable_folder(tree, monkeypatch):
+    store, docs = tree
+    _refuse(monkeypatch, docs / "sub")
+    index_folder(store, docs, exclude=[docs / "sub" / "deep"])
+    assert _documents(store) == {"a.md", "gone.md"}
+
+
+def test_an_ignored_folder_that_cannot_be_listed_is_not_reported(tree, monkeypatch):
+    store, docs = tree
+    (docs / "node_modules").mkdir()
+    _refuse(monkeypatch, docs / "node_modules")
+    assert index_folder(store, docs).skipped == {}
+
+
+def test_an_unreadable_file_is_named_when_the_report_is_full(tree, monkeypatch):
+    store, docs = tree
+    for number in range(MAX_REPORTED_SKIPS + 5):
+        (docs / f"b{number}.txt").write_bytes(b"\x00")
+    _refuse(monkeypatch, docs / "sub", docs / "gone.md")
+    report = index_folder(store, docs)
+    assert len(report.skipped_files) == MAX_REPORTED_SKIPS
+    unreadable = [i.path for i in report.skipped_files if i.reason == "unreadable"]
+    assert unreadable == ["sub", "gone.md"]
+    assert report.skipped == {"binary": MAX_REPORTED_SKIPS + 5, "unreadable": 2}
+
+
+def test_kept_chunks_follow_a_change_of_embedding_model(tmp_path, monkeypatch):
+    """No vector of the previous model may stay under the new model's record."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text(DOC_A)
+    (docs / "b.md").write_text(DOC_B)
+    store = _store(tmp_path)
+    index_folder(store, docs)
+    before = {chunk.chunk_id: chunk.etag for chunk in store.list_vectors()}
+    monkeypatch.setattr(
+        type(store.embedder), "model_identifier", "hashing-next", raising=False
+    )
+    _refuse(monkeypatch, docs / "b.md")
+    index_folder(store, docs)
+    after = {chunk.chunk_id: chunk.etag for chunk in store.list_vectors()}
+    assert after.keys() == before.keys()
+    assert all(after[key] != before[key] for key in before)
+    assert not store.changing_embedding_model()
+    store.close()
+
+
+def test_kept_chunks_stay_in_the_concept_graph(skos_kb, monkeypatch):
+    from duckdb_vectors.annotation.skos import apply_subjects
+    from duckdb_vectors.skos import load_scheme
+
+    apply_subjects(skos_kb, load_scheme(skos_kb / ".skos.ttl"))
+    store, _ = _skos_index(skos_kb)
+    query = "SELECT * FROM chunk_subjects ORDER BY ALL"
+    before = store._con.execute(query).fetchall()
+    store.close()
+    _refuse(monkeypatch, *skos_kb.rglob("*.md"))
+    store, _ = _skos_index(skos_kb)
+    assert store._con.execute(query).fetchall() == before != []
     store.close()
 
 

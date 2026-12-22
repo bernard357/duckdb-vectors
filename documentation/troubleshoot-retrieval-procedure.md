@@ -41,10 +41,10 @@ For each question, answer these checks, in this order:
 
 ## Step 3: name the symptom
 
-| Symptom | What you see in the hits | Layer that fixes it |
+| Symptom | What you see in the hits | What fixes it |
 | --- | --- | --- |
-| Wrong document | Hits are the right kind of passage, from another product, year or contract. The expected page is lower, or absent. | [Project the metadata you already have](project-tags-in-embeddings-procedure) |
-| Right document, wrong section | The expected `locator` is in the hits, but the chunk is another section of the page. | [Project the headings](project-tags-in-embeddings-procedure#where-do-the-values-come-from), then [generate contextual tags](generate-contextual-tags-procedure) |
+| Wrong document | Hits are the right kind of passage, from another product, year or contract. The expected page is lower, or absent. | [Add the metadata you have](project-tags-in-embeddings-procedure) |
+| Right document, wrong section | The expected `locator` is in the hits, but the chunk is another section of the page. | [Add the headings](project-tags-in-embeddings-procedure#where-do-the-values-come-from), then [contexts written by a model](generate-contextual-tags-procedure) |
 | Nothing relevant | No hit is close to the question, whatever the document. | Not a tag problem. See below |
 | Results change after a rebuild | The same question gives other hits after indexing again. | Not a tag problem. See below |
 
@@ -63,22 +63,13 @@ A tag moves chunks that exist and are already near the top. It cannot do more th
 - __The chunk does not fit the input window.__ Embedding models cut their input, with fastembed 0.9.0, 128 tokens for paraphrase-multilingual-MiniLM-L12-v2, 512 for potion, paraphrase-multilingual-mpnet-base-v2, multilingual-e5-large and the bge models, and 2,048 for embeddinggemma-300m. A very long chunk, or a long tag prefix, pushes the end of the text out of the window. The `tags` report warns about the prefix, as the [projection procedure](project-tags-in-embeddings-procedure#how-to-read-the-tags-report) explains.
 - __The question needs a reranker.__ If the right chunk is in the 20 hits but never at the top, and no tag separates it from its neighbours, then a model that reads the question and each hit together may do better. `duckdb-vectors` has no reranker. This is a decision for your client, and we have not measured it.
 
-## Which layer comes next?
+## What should I try next?
 
-Go in the order of the cost of adoption. Stop at the first layer that fixes your questions.
-
-1. [Project the metadata you already have](project-tags-in-embeddings-procedure): a title, a product, a company or a contract, put in front of each chunk. No model is called, and it takes minutes.
-2. [Measure on your own queries](evaluate-retrieval-procedure), before and after, so that a tag is kept on evidence. Do this at each layer, and not only at the end.
-3. [Generate contextual tags with a model](generate-contextual-tags-procedure) where the metadata is thin. This is written once, offline, in sidematter files.
-4. [Keep the tags fresh](generate-contextual-tags-procedure#how-to-keep-tags-fresh) in continuous integration.
-
-The [annotations hub](annotations-workbook) maps each symptom to a method, from free breadcrumbs to a reviewed vocabulary, with what each one was measured to give.
+Go in the order of the cost, and stop at the first step that fixes your questions. [Improve retrieval step by step](improve-retrieval-workbook) is that order, with what each step was measured to give.
 
 ## Next steps
 
-- [Retrieval annotations](annotations-workbook): which method for which symptom.
-- [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
-- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the measure.
-- [Inspect a knowledge base](inspect-knowledge-base-procedure): check the content, the tags and the prefix.
-- [Tagged retrieval workbook](tags-reference): the concepts.
-- [Performance workbook](performance-workbook): the measured results.
+- [Improve retrieval step by step](improve-retrieval-workbook): from the free metadata to contexts written by a model.
+- [Measure a change](evaluate-retrieval-procedure): keep a change on evidence.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): check the content and the tags.
+- [Handle several languages](multilingual-content-procedure): when the question and the document do not share a language.

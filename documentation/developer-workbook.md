@@ -119,8 +119,8 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   | --- | --- | --- |
   | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started with duckdb-vectors |
   | `-guide` | Teach by example for one platform or framework | Connect your tool, Deploy your agent |
-  | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Search your data, Build your knowledge base |
-  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Decide if it fits, Explore the research, Join the community |
+  | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Build your knowledge base, Find the right passages |
+  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Decide if it fits, Build your knowledge base, Find the right passages, Explore the research, Join the community |
   | `-reference` | Facts to look up, written once | Look up the reference |
 
 - __Each genre has one heading sequence.__ A step reads `Step N: <verb> <object>`,

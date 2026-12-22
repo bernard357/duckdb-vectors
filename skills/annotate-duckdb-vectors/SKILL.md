@@ -21,7 +21,7 @@ Help a user put back, next to each chunk, what it loses when it is cut from its
 page: a context, its headings, its footnotes, its topics or its concepts. The
 method pages are the reference; this skill runs their commands and never
 replaces a person's review. Start from the
-[annotations hub](https://bernard357.github.io/duckdb-vectors/annotations-workbook),
+[retrieval ladder](https://bernard357.github.io/duckdb-vectors/improve-retrieval-workbook),
 and read [references/annotation-methods.md](references/annotation-methods.md)
 to pick a method and
 [references/projection-recipes.md](references/projection-recipes.md) to project
@@ -81,7 +81,7 @@ it.
 
 ## Links
 
-- [Annotations hub](https://bernard357.github.io/duckdb-vectors/annotations-workbook)
-- [Topics](https://bernard357.github.io/duckdb-vectors/topics-workbook) and
-  [SKOS concepts](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook)
+- [Improve retrieval step by step](https://bernard357.github.io/duckdb-vectors/improve-retrieval-workbook)
+- [Topics](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure#what-about-a-list-of-topics) and
+  [SKOS concepts](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure)
 - [Tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference)

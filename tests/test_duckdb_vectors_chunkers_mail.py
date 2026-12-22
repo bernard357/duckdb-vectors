@@ -176,6 +176,34 @@ def test_malformed_message_does_not_abort_the_archive(monkeypatch):
     ]
 
 
+def test_an_archive_that_cannot_be_opened_is_reported_unreadable(tmp_path, monkeypatch):
+    """An archive without a suffix is recognised by its first line."""
+    path = _mbox_with(tmp_path / "inbox", [_message("one", "body", "<one@a.example>")])
+    original = Path.open
+
+    def refuse(self, *args, **kwargs):
+        if self == path:
+            raise OSError(5, "Input/output error", str(self))
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", refuse)
+    chunker = MailChunker()
+    assert list(chunker.chunk_folder(tmp_path)) == []
+    assert chunker.unread == ["inbox"]
+
+
+def test_a_read_error_inside_an_archive_makes_it_unreadable(tmp_path, monkeypatch):
+    _mbox_with(tmp_path / "box.mbox", [_message("one", "body", "<one@a.example>")])
+
+    def refuse(self, key, from_=False):
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(mailbox.mbox, "get_bytes", refuse)
+    chunker = MailChunker()
+    assert list(chunker.chunk_folder(tmp_path)) == []
+    assert chunker.unread == ["box.mbox"]
+
+
 def test_large_mail_file_is_not_subject_to_the_text_cap(tmp_path):
     path = _mbox_with(
         tmp_path / "box.mbox", [_message("one", "body", "<one@example.com>")]

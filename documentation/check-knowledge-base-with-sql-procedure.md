@@ -130,5 +130,5 @@ The pages, the sidematter files and the vocabulary are what people write and rev
 
 - [SQL reference](sql-reference): the views, the statement files, the reference statements and the options of `sql`.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review the coverage and the values of each tag, and try searches.
-- [Retrieval annotations](annotations-workbook): which annotation to try for which symptom.
+- [Improve retrieval step by step](improve-retrieval-workbook): what to try for wrong passages.
 - [Organize concepts with SKOS](organize-concepts-with-skos-procedure): the concepts behind `kb_subjects`.

@@ -1,10 +1,10 @@
 ---
-sidebar_label: Evaluation standard
+sidebar_label: How gains are measured
 description: "The standard way to measure a retrieval annotation: a portable reference set, a frozen split, a judged pool, paired intervals, one correction per campaign, and the provenance to report."
 ---
-# Evaluation standard
+# How gains are measured
 
-An annotation that looks better on three questions has not been measured. This page states the evaluation method that `duckdb-vectors` supports, from the first question to the decision to keep a projection, and the mistakes that invalidated our first benchmark. The [evaluation procedure](evaluate-retrieval-procedure) is the runbook for its commands; this page is the method behind it.
+An annotation that looks better on three questions has not been measured. This page explains the method that `duckdb-vectors` supports, what its numbers mean, and the mistakes to avoid. To run it, follow [Measure a change](evaluate-retrieval-procedure).
 
 ## What is the standard process?
 
@@ -111,7 +111,7 @@ context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   
 1 tests, Holm at 0.05; reference set 949d4693607e5286
 ```
 
-This run is real. It scores the `context` scenario of [`fixtures/scenarios/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/scenarios), alone in its folder, on the 162 test questions of Anthropic's code set, whose pages already carry the contexts that `annotate` wrote with Claude Haiku 4.5, so it calls no model; it took 22 seconds with potion-256 at commit `7856681`. The questions came from the set's `validation.json`, and the run wrote `context.json` and `campaign.json`. Failure@20 falls from 0.191 to 0.129, a cut of 32%, against the 33% that [the results workbook](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result) reports for the same embedder: the campaign reproduces the published gain. The campaign:
+This is a real run, on the 162 test questions of Anthropic's code set, with contexts written by Claude Haiku 4.5. The missed questions fall from 0.191 to 0.129, a cut of 32%, close to the [33% that we published](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result). [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure) has the commands. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
 - refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;
@@ -125,29 +125,6 @@ The scenarios of the annotation family are in [`fixtures/scenarios/`](https://gi
 To score the whole annotation matrix, every method before and after the text, with and without the keyword index, on several embedders, run [`scripts/benchmark_annotations.py`](https://github.com/bernard357/duckdb-vectors/blob/main/scripts/benchmark_annotations.py) from a clone of the repository. It writes the scenarios, runs one campaign per model with the same functions as `evaluate-campaign`, each model with its own Holm correction, and prints one table; `--dry-run` lists the matrix and runs nothing.
 
 A campaign is a family of tests. Run the dev campaign as often as you like. Run the test campaign once, with the scenarios chosen on dev, and do not add a scenario to it afterwards: a second test campaign on the same questions is a new family, and its results must say so.
-
-## How do you replay the code set campaign?
-
-Anyone can replay the run above from a clone of the repository, with no account and no model call, in about a minute:
-
-```shell
-$ make setup-python
-$ uv run python -m scripts.benchmark_kb_datasets anthropic \
-    --folder tmp/kb/anthropic/pages --work tmp/kb/anthropic
-$ printf 'version: 1\npages: pages\nwork: .\nembeddings: fastembed:minishlab/potion-multilingual-128M\n' \
-    > tmp/kb/anthropic/baseline.yaml
-$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
-    annotate --from-pack fixtures/benchmarks/anthropic-contexts.json.gz
-$ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
-    evaluate-campaign --file .questions-and-answers.yaml \
-    --scenarios tmp/kb/anthropic/scenarios --split test --k 20
-```
-
-The first command downloads the code set from Anthropic's cookbook, pinned to one commit. The pack writes the contexts that Claude Haiku 4.5 wrote for our run, so the replay calls no model. The reference set must have the digest `949d4693607e5286`, else your pages differ from ours. Keep the `context` scenario alone in its folder: the SKOS scenarios of `fixtures/scenarios/` need a concept scheme, which the code set does not have, and the campaign refuses them. You should get the table above within the margin of ties: failure@20 0.129, gain +0.062 [+0.018, +0.108].
-
-Before that, check the commands with the smoke test of [`fixtures/evaluation/tagged/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/evaluation/tagged), which runs in seconds with the offline embedder.
-
-__Replayed at release v261211.__ On December 11, 2026, Claude Code, the agent that maintains this repository with its author, cloned tag `v261211` from GitHub into an empty folder, with empty caches for uv and the embedding model, and ran the smoke test and the commands above as printed. The smoke test scored its nine scenarios on 14 questions in 18 seconds, and the campaign gave reference set `949d4693607e5286`, failure@20 0.129 and gain +0.062 [+0.018, +0.108], p 0.0083, the published figures exactly, in 37 seconds with the download of the model. This replay ran on the author's machine and was not done by a second person, so it shows that the tag and its documentation reproduce the result, not that a newcomer can follow them. A rehearsal before the tag found two broken steps, both fixed in this release: a context pack that no longer matched the section ids of the pages, and a smoke test that refused its SKOS scenarios.
 
 ## What must a report carry?
 
@@ -196,5 +173,5 @@ Two more, which a campaign now refuses: scenarios that silently read other pages
 ## Next steps
 
 - Run the commands with the [evaluation procedure](evaluate-retrieval-procedure).
-- Choose what to measure with the [annotations hub](annotations-workbook).
+- Choose what to measure with [the ladder](improve-retrieval-workbook).
 - Read the measured results in the [results workbook](tagged-retrieval-results-workbook).

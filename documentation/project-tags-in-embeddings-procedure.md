@@ -1,15 +1,16 @@
 ---
-description: "Put the metadata you already have in front of each chunk before it is embedded."
+sidebar_label: Add the metadata you have
+description: "Put titles, headings, products, footnotes or topics next to each chunk before it is embedded, with no model."
 ---
-# Project tags in embeddings
+# Add the metadata you have
 
-Your search returns the right kind of passage from the wrong document, and your pages already say which document is which: a title, a product, a company, a contract. This procedure puts that metadata in front of each chunk before it is embedded, with no model call. It takes minutes, and it is the first layer to try. The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you when this is the layer that you need.
+Your search returns the right kind of passage from the wrong document, and your pages already say which document is which: a title, a product, a company, a contract. This procedure puts that metadata in front of each chunk before it is embedded, with no model call. It takes minutes, and these are the first steps of [the ladder](improve-retrieval-workbook). The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you when this is what you need.
 
 ## What do you need?
 
 - Markdown pages or PDF files, and the `duckdb-vectors` package.
 - The file of failing questions of the [troubleshooting procedure](troubleshoot-retrieval-procedure#step-1-collect-the-failing-questions). You need it for the check at the end, and for the `tags` report.
-- The definitions of tag, prefix and sidematter are in the [tagged retrieval workbook](tags-reference). This page does not repeat them.
+- The definitions of tag, prefix and sidematter are in the [tags reference](tags-reference). This page does not repeat them.
 
 ## Step 1: declare the tags
 
@@ -45,9 +46,9 @@ store.close()
 
 The order of the list is the order of the lines in the prefix. A tag whose path finds nothing in a page is left out of the prefix of that page. When you index again after a change of tags or of a value, only the chunks whose prefix changed are embedded again.
 
-Without `--bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--bm25`: in our runs the keyword index carried a large share of the gain, as the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
+Without `--bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--bm25`: in our runs the keyword index carried a large share of the gain, as the [results](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
 
-The [workbook](tags-reference#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
+The [reference](tags-reference#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
 
 ## Where do the values come from?
 
@@ -55,14 +56,13 @@ There are four sources, from the most to the least effort. Try them in this orde
 
 __Front matter that people write.__ The values are right and they use the words of your searchers. Use them first. Where they are sparse, ask the authors to fill them in for the few pages that matter.
 
-__Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.locator` and the deprecated `document.path`. `duckdb-vectors annotate` adds two more to the sidematter of every Markdown page, without a model: `breadcrumbs`, the titles of the headings above each section, one per line, and `notes`, the footnotes that each section calls. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section. Put the breadcrumbs before the text and the notes after it. Run `annotate` before `index`, and again after a page or `chunking.max_depth` changes, since `index` only reads what the sidematter holds:
+__Metadata that every page has.__ The chunkers add three reserved keys to every chunk, with no work on your side: `document.title`, `document.locator` and the deprecated `document.path`. `duckdb-vectors annotate` adds two more to the sidematter of every Markdown page, without a model: `breadcrumbs`, the titles of the headings above each section, one per line, and `notes`, the footnotes that each section calls. They are the answer when your pages have no front matter at all, and they help with the second symptom of the troubleshooting procedure, the right document and the wrong section. Put the breadcrumbs before the text. The notes showed no gain, so [leave them out at first](#what-about-footnotes). Run `annotate` before `index`, and again after a page or `chunking.max_depth` changes, since `index` only reads what the sidematter holds:
 
 ```shell
 $ duckdb-vectors annotate
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
     --prefix-field "title: $.document.title" \
     --prefix-field "breadcrumbs: $.breadcrumbs" \
-    --suffix-field "notes: $.notes" \
     --bm25
 ```
 
@@ -74,7 +74,7 @@ product: Cedar
 exported_from: confluence
 ```
 
-A few lines of shell or Python are enough to generate one file per page. The merge rules and the collisions are described once, in the [workbook](tags-reference#where-can-tags-live-besides-the-front-matter).
+A few lines of shell or Python are enough to generate one file per page. The merge rules and the collisions are described once, in the [reference](tags-reference#where-can-tags-live-besides-the-front-matter).
 
 __The document information of a PDF file.__ A PDF file has no front matter, but it exposes its `title`, `author`, `subject` and `keywords` when the file declares them. The paths `$.title` and `$.author` work on PDF and Markdown files alike. Check them before you rely on them: many PDF files carry the name of a template, or nothing.
 
@@ -82,7 +82,7 @@ __The document information of a PDF file.__ A PDF file has no front matter, but 
 
 Ask one question for each candidate: do people name this value in their questions?
 
-If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [performance workbook](tagged-retrieval-results-workbook#what-else-do-the-runs-show).
+If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [results](tagged-retrieval-results-workbook#what-else-do-the-runs-show).
 
 Three more rules, from the same runs:
 
@@ -130,29 +130,51 @@ LIMIT 5;
 
 Then replay your failing questions with `duckdb-vectors search`, and compare the rank of the expected chunk with the ranks that you noted before. Five questions show a problem, but they do not measure a gain. For a measure, go to the [evaluation procedure](evaluate-retrieval-procedure). Keep a tag on evidence, and drop it otherwise.
 
-## What gain can you expect?
+## What about footnotes?
 
-Two measurements, both with no model call at indexing time. The headings were measured as one line joined with `>`, the projection that `breadcrumbs` replaced. Pass@20 is the share of questions whose right passage is in the top 20. The figures below are for the embedder bge-small-384, hybrid search, on the test split of each corpus. A star marks a gain that survives the multiple-test correction of the evaluation. Every number links to its source: the [performance workbook](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help) for the table, and the [reproduction procedure](reproduce-tagged-retrieval-procedure) for the commands.
+`annotate` writes, for each section, the footnotes that it calls, under `notes`. Put them after the text, so that the chunk still opens with its own words:
 
-| Corpus (test questions) | Baseline Pass@20 | Title | Headings |
-| --- | --- | --- | --- |
-| Engineering pages, private (180) | 0.746 | +0.045 * | +0.056 * |
-| Contracts and policies, LegalBench-RAG (374) | 0.714 | +0.142 * | +0.140 * |
-| SEC filings, FinanceBench (110) | 0.380 | +0.132 * | +0.155 * |
-| Code, Anthropic cookbook (162) | 0.898 | +0.017 | +0.010 |
+```yaml
+suffix:
+  fields:
+    - "notes: $.notes"
+bm25: true
+```
 
-Native page tags written by people did better when they named what the questions ask for. On contracts, the collection and the document name gained +0.055 with the default static model and +0.141 with bge-small-384. On SEC filings, the company, the type, the period and the sector gained +0.127 with bge-small-384, and nothing with the default static model.
+__No gain shown.__ On a French book of 268,000 words and 665 footnotes, Pass@10 moved by -0.011 [-0.025, +0.003] with the default model and by +0.009 [-0.012, +0.031] with mpnet, as the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book) report. Try them only if the answers of your pages are in the notes. Only footnotes written as `[^1]` are recognized.
 
-Title and headings are positive for both embedders on every corpus, and none of their intervals lies below zero. On the two small sets, the intervals are too wide for most gains to count. At the end of the day, no tag set is good enough to become a default, and `prefix_fields` stays empty until you set it. We recommend title and headings as a cheap first try when a corpus has no other metadata, and the metadata that people name in their questions as the better one.
+## What about a list of topics?
 
-Embedding the texts takes at most 12% longer with the default static model for these tag sets. A sentence written by a model takes 17% to 21% longer, as the next layer shows.
+A theme such as "billing" can run through many pages that never write the word. A topic list names up to 50 themes with their other names, and `annotate` finds them in each section, with no model.
+
+```shell
+$ duckdb-vectors assess-topics pages
+$ duckdb-vectors assess-topics --check
+$ duckdb-vectors annotate
+```
+
+The first command reads the pages and proposes 20 topics in `.topics.yaml`, at the root of the pages. It never replaces an existing file without `--force`:
+
+```yaml
+version: 1
+topics:
+  - id: returns
+    label: Returns
+    aliases: [return, refund]
+    description: Taking an item back and giving the money back.
+```
+
+A person then reviews the list: drop what is layout rather than subject, merge near-duplicates, add the words that searchers use, and rewrite each description. Count about an hour for 20 topics. Freeze your [test questions](evaluate-retrieval-procedure) before, so that the list is not made for them. A `topics` list in the front matter of a page wins over the list found by `annotate`. Project it with `topics: $.topics[*]`: the `[*]` joins the labels with commas.
+
+__No gain shown.__ On the same book, with 26 reviewed topics, Pass@10 moved by -0.006 [-0.016, +0.004] and -0.003 [-0.023, +0.018]. Topics remain useful as a [filter](mcp-reference#the-shared-filters-object), written `{"topics[*]": {"in": ["Returns"]}}`, and to see what a collection is about. When the hierarchy matters, use a [concept scheme](organize-concepts-with-skos-procedure).
+
+## How much slower is indexing?
+
+Title and headings take at most 12% longer to embed with the default model. The [ladder](improve-retrieval-workbook) gives the measured gains.
 
 ## Next steps
 
-- [Retrieval annotations](annotations-workbook): which annotation to try first, and how they compare.
-- [Breadcrumbs](breadcrumbs-workbook) and [notes](notes-workbook): when the free annotations help, and what they were measured to give.
-- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): the next layer, to keep a tag on evidence.
-- [Generate contextual tags](generate-contextual-tags-procedure): where the metadata is thin.
-- [Tagged retrieval workbook](tags-reference): tags, prefix, JSONPath, sidematter.
-- [Free tags experiment](metainformation-evaluation-procedure): the record of the measure of title, headings and path.
-- [Performance workbook](performance-workbook): the measured results.
+- [Measure a change](evaluate-retrieval-procedure): keep a tag on evidence.
+- [Add contexts written by a model](generate-contextual-tags-procedure): the next step, where the metadata is thin.
+- [Tags reference](tags-reference): tags, prefix, JSONPath, sidematter.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure): review the values of each tag.

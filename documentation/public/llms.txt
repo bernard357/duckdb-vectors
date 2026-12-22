@@ -29,35 +29,29 @@
 - [Pydantic AI](https://bernard357.github.io/duckdb-vectors/pydantic-ai-guide): Wire a Pydantic AI agent to duckdb-vectors as a tool.
 - [Strands Agents](https://bernard357.github.io/duckdb-vectors/strands-agent-guide): Wire a Strands Agents agent to duckdb-vectors as a tool.
 - [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
-
-## Search your data
-
-- [Add a local knowledge base to your agent](https://bernard357.github.io/duckdb-vectors/setup-rag-procedure): Add a local knowledge base to your agent by indexing a Markdown folder with duckdb-vectors.
-- [Chat with an LLM wiki](https://bernard357.github.io/duckdb-vectors/setup-llm-wiki-to-rag-procedure): Turn a wiki maintained by an LLM into an answering machine with duckdb-vectors.
 - [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
 
 ## Build your knowledge base
 
 - [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
+- [Bring content from SharePoint or Confluence](https://bernard357.github.io/duckdb-vectors/import-wiki-content-procedure): Export a SharePoint library or a Confluence space to a folder, clean it, index it, and keep it up to date.
 - [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
+- [Refresh and retire documents](https://bernard357.github.io/duckdb-vectors/refresh-documents-procedure): Replace, correct, retire and erase documents, schedule the refresh, and avoid the mistakes that empty an index or leave old text in it.
+- [Share a knowledge base safely](https://bernard357.github.io/duckdb-vectors/confidential-content-procedure): Keep confidential documents apart, with one database per audience, then share a knowledge base with a team and check what you share.
+- [Handle several languages](https://bernard357.github.io/duckdb-vectors/multilingual-content-procedure): Search documents in several languages: which model to use, how to mark the language, and what to do when the question and the document do not share one.
 - [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
 - [Check with SQL](https://bernard357.github.io/duckdb-vectors/check-knowledge-base-with-sql-procedure): Query a knowledge base in SQL, keep checks next to the pages, and run them as quality gates in a CI pipeline.
-- [Document clustering](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB.
-- [Troubleshoot wrong passages <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
-- [Project tags in embeddings <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put the metadata you already have in front of each chunk before it is embedded.
-- [Evaluate retrieval <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
-- [Generate contextual tags <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
-- [Organize concepts with SKOS <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a SKOS concept scheme with the pages, put the synonyms and the broader and narrower concepts of each chunk in its embedding, and draw the knowledge base as a graph.
+- [Group similar documents](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB.
+- [Browse by concept (SKOS) <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a reviewed concept scheme with your pages, to browse them as a graph and filter them by concept. It does not improve the ranking.
 
-## Prepare retrieval annotations
+## Find the right passages
 
-- [Retrieval annotations](https://bernard357.github.io/duckdb-vectors/annotations-workbook): Which retrieval annotation to try for which symptom, what it costs, what it was measured to give, and the path from a vocabulary to a measured decision.
-- [Model contexts](https://bernard357.github.io/duckdb-vectors/model-context-workbook): A short context written by a model for each section: when it helps, what it costs, and what it was measured to give.
-- [Breadcrumbs](https://bernard357.github.io/duckdb-vectors/breadcrumbs-workbook): The headings above each section, put back in front of its chunk at no cost: when they help and what they were measured to give.
-- [Notes](https://bernard357.github.io/duckdb-vectors/notes-workbook): The footnotes that a section calls, put after its chunk: when they help, and what was measured and what was not.
-- [SKOS concepts](https://bernard357.github.io/duckdb-vectors/skos-concepts-workbook): A reviewed concept scheme of the collection, with synonyms and broader concepts put next to each chunk: when to use it, how to assess it, and what is known of its effect.
-- [Topics](https://bernard357.github.io/duckdb-vectors/topics-workbook): A short, reviewed list of the themes of a collection, put in front of each chunk: when to use it, how to assess it, and what is known of its effect.
-- [Evaluation standard](https://bernard357.github.io/duckdb-vectors/evaluation-workbook): The standard way to measure a retrieval annotation: a portable reference set, a frozen split, a judged pool, paired intervals, one correction per campaign, and the provenance to report.
+- [Troubleshoot wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
+- [Improve retrieval step by step](https://bernard357.github.io/duckdb-vectors/improve-retrieval-workbook): What to try, in which order, when a search returns the wrong passages: each method with its measured gain, its cost and its limits.
+- [Add the metadata you have](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): Put titles, headings, products, footnotes or topics next to each chunk before it is embedded, with no model.
+- [Add contexts written by a model <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): Have a language model write contextual tags for pages that carry too little metadata.
+- [Measure a change <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
+- [How gains are measured <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluation-workbook): The standard way to measure a retrieval annotation: a portable reference set, a frozen split, a judged pool, paired intervals, one correction per campaign, and the provenance to report.
 
 ## Deploy your agent
 

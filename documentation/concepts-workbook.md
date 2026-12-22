@@ -49,7 +49,7 @@ Each method ranks the chunks. The two rankings are fused by rank, with Reciproca
 
 There are two ways to fill an index.
 
-- __Build then freeze.__ Index a folder when you build, then only query it when the agent runs. A file that the process cannot write is opened read-only, with no setting. This suits a corpus that changes at each release. See [Set up a RAG agent](setup-rag-procedure).
+- __Build then freeze.__ Index a folder when you build, then only query it when the agent runs. A file that the process cannot write is opened read-only, with no setting. This suits a corpus that changes at each release. See [Set up a RAG agent](build-knowledge-base-procedure).
 - __Runtime append.__ Open the store for writing when the agent starts, and add items, for example a registry of tools or skills. See [Search over skills](setup-skills-search-procedure).
 
 A DuckDB file has a single writer, so keep writes to one process. While a file can be written, processes take turns to open it. A read-only file is read by all of them at the same time. See [Can I run several replicas?](production-workbook#can-i-run-several-replicas)
@@ -70,7 +70,7 @@ The same index answers through three doors.
 | Choose, prepare and index documents | [Build a knowledge base](build-knowledge-base-procedure) |
 | Know which files are read, and how they are cut | [Chunkers](chunkers-reference) |
 | Choose a model | [Embedders](embedders-reference) |
-| Keep the index up to date | [Refresh the index](build-knowledge-base-procedure#how-to-keep-the-index-fresh) |
+| Keep the index up to date | [Refresh the index](refresh-documents-procedure) |
 | Search from Python, with filters | [Python API](python-api-reference#query) |
 | Rank with your own SQL | [Ranking SQL](ranking-sql-reference) |
 | Connect an agent or an editor | [Connect to your agent or editor](connect-guide) |

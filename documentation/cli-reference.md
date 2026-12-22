@@ -64,7 +64,7 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 ### doctor
 `duckdb-vectors doctor` checks the installation and the knowledge base, and prints a `check`, `status` (`ok`, `warn` or `fail`), `detail` and `fix` table. It probes the Python (3.12+) and DuckDB versions, the `fts` and `markdown` extensions, the embedder and its offline model files, the database file, schema, embedding model, dimensions and lock, the manifest and its paths, the work folder, the last index job, the missing or stale annotations, and the `duckdb-vectors` command on `PATH` used by `duckdb-vectors mcp`. `check` is a stable identifier for agents; `--output json` or `yaml` returns `{check, status, detail, fix}` objects, with the exact next command or `null` as `fix`. It exits 1 on a failing check, and it is read-only: it never creates the database, loads a model or changes the knowledge base.
 ### index
-`duckdb-vectors index [FOLDER]` chunks every file of the pages that a [chunker](chunkers-reference) reads, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, or everything when the embedding model changed, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first: it writes them to the sidematter, and `index` only reads them. A successful index invalidates the derived clusters (a value set by hand in front matter survives): regroup with `cluster`.
+`duckdb-vectors index [FOLDER]` chunks every file of the pages that a [chunker](chunkers-reference) reads, embeds the chunks and writes them to the database. `FOLDER` is optional when the manifest names `pages`. It embeds only what changed since the last run, or everything when the embedding model changed, and never indexes the manifest, the work folder or the database file. With `skos.scheme`, it resolves the concepts of each chunk into the reserved `skos` key, and writes the graph tables; a scheme that does not parse stops it. When `prefix.fields` or `suffix.fields` projects `$.breadcrumbs` or `$.notes`, run `annotate` first to write them. A successful index invalidates the derived clusters (a value set by hand in front matter survives): regroup with `cluster`.
 
 | Option | Meaning |
 | --- | --- |
@@ -73,13 +73,13 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 | `--workers` | Files read ahead on a network share (default 16). |
 | `--allow-empty` | Empty the index when nothing is left; else exit 1. |
 | `--prefix-field` | Field to embed before each chunk, as `label: $.path`, read from the front matter or the sidematter file. Repeat for several fields. |
-| `--suffix-field` | Field to embed after each chunk, in the same form. Repeat for several fields. |
+| `--suffix-field` | Field to embed after each chunk, in the same form. |
 | `--bm25` / `--no-bm25` | Also match the projected fields in keyword search. |
 | `--skos-scheme` | The SKOS concept scheme, a Turtle file. |
 | `--keep-repeated-lines` | Keep the running headers and footers of PDF pages. |
 | `--no-batch` | Embed online for one run, even with a `batch` section. |
 
-With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run. A missing or unreadable folder exits 2, changing nothing.
+With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run. A missing or unreadable folder exits 2. An unreadable file or sub-folder keeps its chunks and exits 0; `skipped.unreadable` counts it.
 
 ### search
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. `--output snippet|json|yaml` selects the format, JSON by default off a terminal. Options: `--database`, `--embeddings`, `--top-k` (default 20), `--output`, `--full`.

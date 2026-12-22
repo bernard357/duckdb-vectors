@@ -8,10 +8,11 @@ vector instead of paying for a fresh embedding.
 
 Only rows that are new or differ from what is stored (etag, source, position,
 title, or metadata) are written, and rows whose ``chunk_id`` no longer appears
-in the folder are pruned. Re-indexing an unchanged folder therefore writes
-nothing and skips the full-text rebuild. Chunking runs before the store touches
-the database, so the file lock covers only the lookups and the writes. A row's
-``stamped_at`` records when it was last written.
+in the folder are pruned, except those of a file or a sub-folder that could not
+be read. Re-indexing an unchanged folder therefore writes nothing and skips the
+full-text rebuild. Chunking runs before the store touches the database, so the
+file lock covers only the lookups and the writes. A row's ``stamped_at`` records
+when it was last written.
 """
 
 import datetime
@@ -21,7 +22,7 @@ import os
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ValidationError
@@ -62,7 +63,9 @@ class IndexReport(BaseModel):
     """Outcome of an :func:`index_folder` run.
 
     ``written`` counts rows actually inserted or replaced: zero when re-indexing
-    an unchanged folder, which then leaves the database untouched.
+    an unchanged folder, which then leaves the database untouched. The chunks
+    kept for what could not be read are in no count; ``skipped`` counts these
+    files and folders as ``unreadable``, and ``skipped_files`` names them.
     """
 
     files: int = 0
@@ -249,7 +252,9 @@ def index_folder(
 
     Only chunks whose etag is new or changed are embedded; unchanged chunks
     reuse their stored vector, and unchanged rows are not rewritten. Chunks for
-    files that disappeared are pruned.
+    files that disappeared are pruned. A file or a sub-folder that could not be
+    read, or a file that does not parse, did not disappear: its chunks stay as
+    they are, and the report names it as ``unreadable``.
 
     An explicit ``chunker`` instance wins. With no explicit ``chunker``,
     indexing uses the composite chunker, which dispatches each file to the
@@ -289,6 +294,7 @@ def index_folder(
     the index keeps its documents. A walk that finds nothing to index, while
     the database holds files, raises too: an unmounted drive can leave an empty
     mount point. ``allow_empty`` accepts it, and empties the index of its files.
+    A walk that could not read its files keeps their chunks and does not raise.
 
     Raises:
         FileNotFoundError: the folder does not exist.
@@ -425,29 +431,35 @@ def index_folder(
             finish("cancelled")
             return report
 
-        if not written and not allow_empty:
-            _refuse_to_empty(store, folder)
-
         report.files = getattr(chunker, "_files_seen", len(done))
-        graph = graph_rows(scheme, written) if scheme is not None else None
+        current = {chunk.chunk_id for chunk in written}
+        unread = {path.strip() for path in getattr(chunker, "unread", ())}
+        kept = _kept_chunks(store, folder, current, unread, skipped)
+        if not written and not kept and not allow_empty:
+            _refuse_to_empty(store, folder)
         namespace = scheme.namespace if scheme is not None else ""
-        if not written:
+        graph = None
+        if scheme is not None:
+            stored = (
+                [c for c in store.list_vectors() if c.chunk_id in kept] if kept else []
+            )
+            graph = graph_rows(scheme, [*written, *stored])
+        if not written and not kept:
             report.pruned = _purge_all(store)
         else:
-            current = {chunk.chunk_id for chunk in written}
             rows = store._con.execute(
                 "SELECT chunk_id FROM chunks WHERE starts_with(locator, ?)",
                 [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
             ).fetchall()
-            stored = [row[0] for row in rows]
+            seen = current | kept
             report.pruned = _delete_chunks(
-                store, [chunk_id for chunk_id in stored if chunk_id not in current]
+                store, [row[0] for row in rows if row[0] not in seen]
             )
         changing = store.changing_embedding_model()
         if changing:
-            _embed_other_documents(store, scheme, stamp, report)
+            _embed_other_documents(store, scheme, stamp, report, kept)
         if changing or (
-            written
+            (written or kept)
             and (report.written or report.pruned or store.keyword_fields_changed())
         ):
             store._rebuild_fts()
@@ -475,6 +487,43 @@ def index_folder(
     finally:
         with _ACTIVE_LOCK:
             _ACTIVE_RUNS.discard(job.run_id)
+
+
+def _is_unread(locator: str, unread: set[str]) -> bool:
+    """Whether the file of ``locator`` is at or under one of the ``unread`` paths.
+
+    A locator drops the spaces around a path, so ``unread`` holds stripped paths.
+    """
+    path = PurePosixPath(locators.local_path(locator))
+    return any(str(item).strip() in unread for item in (path, *path.parents))
+
+
+def _kept_chunks(
+    store: VectorStore,
+    folder: Path,
+    current: set[str],
+    unread: set[str],
+    skipped: list[Path],
+) -> set[str]:
+    """The stored chunks this run did not see because their file was not read.
+
+    ``current`` holds the chunks the run wrote. A file excluded from the index
+    is not kept, wherever it is.
+    """
+    if not unread:
+        return set()
+    rows = store._con.execute(
+        "SELECT locator, list(chunk_id) FROM chunks "
+        "WHERE starts_with(locator, ?) GROUP BY locator",
+        [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
+    ).fetchall()
+    return {
+        chunk_id
+        for locator, chunk_ids in rows
+        if _is_unread(locator, unread) and not _is_excluded(folder, locator, skipped)
+        for chunk_id in chunk_ids
+        if chunk_id not in current
+    }
 
 
 def _walk_skips(chunker: Chunker) -> dict[str, int]:
@@ -551,15 +600,19 @@ def _embed_other_documents(
     scheme: Scheme | None,
     stamp: datetime.datetime,
     report: IndexReport,
+    kept: set[str],
 ) -> None:
-    """Embed the documents that no file backs with the model of the run.
+    """Embed the chunks that the walk did not read with the model of the run.
 
     The walk embeds the files again when the model changes; the documents that
-    software added would keep vectors of the previous model.
+    software added, and the ``kept`` chunks of files that could not be read,
+    would keep vectors of the previous model.
     """
     prefix = f"{locators.FILE_SCHEME}{locators.SEPARATOR}"
     others = [
-        chunk for chunk in store.list_vectors() if not chunk.locator.startswith(prefix)
+        chunk
+        for chunk in store.list_vectors()
+        if chunk.chunk_id in kept or not chunk.locator.startswith(prefix)
     ]
     seen = report.chunks
     for start in range(0, len(others), BATCH_CHUNKS):

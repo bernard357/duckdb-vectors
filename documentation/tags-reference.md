@@ -159,7 +159,7 @@ A language model can write section contexts when pages have little front matter:
 
 ## How to control the tag vocabulary?
 
-Tags only group documents when the same thing is always written the same way. `Enterprise`, `enterprise plan` and `Ent.` count as three values and split a group that should be one. Agree on a list of allowed values for each tag, check the front matter against it in review, and prefer a short fixed list, as [topics](topics-workbook) do.
+Tags only group documents when the same thing is always written the same way. `Enterprise`, `enterprise plan` and `Ent.` count as three values and split a group that should be one. Agree on a list of allowed values for each tag, check the front matter against it in review, and prefer a short fixed list, as [topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) do.
 
 If a language model proposes tags, compare them with the native tags before you trust them, and discard answers such as "Other" or "None": a tag that says nothing tells a search nothing. The [inspection procedure](inspect-knowledge-base-procedure#step-3-review-the-values-of-each-tag) lists the values of each tag, so you can spot variants.
 
@@ -183,7 +183,7 @@ The [ranking SQL reference](ranking-sql-reference) shows how to inject such a fi
 
 ## See also
 
-- [Retrieval annotations](annotations-workbook): the methods, by symptom.
+- [Improve retrieval step by step](improve-retrieval-workbook): the methods, by measured gain.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags and read the tags report.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts.
 - [Configuration reference](configuration-reference): the settings that control tags.

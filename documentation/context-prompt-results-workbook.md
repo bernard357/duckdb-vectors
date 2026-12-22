@@ -4,7 +4,7 @@ description: "Shorter prompts for section contexts, measured against Anthropic's
 # Context prompt results
 
 ::: info
-This page records measurements. It is not required reading: the [model-context workbook](model-context-workbook) tells how to write and tune the contexts.
+This page records measurements. It is not required reading: [Add contexts written by a model](generate-contextual-tags-procedure) tells how to write and tune them.
 :::
 
 The contexts of `annotate` follow Anthropic's prompt, and the [tagged retrieval results](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) measure their gain. This page measures whether a shorter context keeps that gain.
@@ -69,6 +69,6 @@ __v1 stays the default.__ Under the registered rule, a candidate matches v1 on t
 
 ## Next steps
 
-- [Model contexts](model-context-workbook): how to write the contexts and tune their prompt.
+- [Add contexts written by a model](generate-contextual-tags-procedure): how to write the contexts and tune their prompt.
 - [Tagged retrieval results](tagged-retrieval-results-workbook): the gain of Anthropic's prompt on the same corpora.
-- [Evaluation workbook](evaluation-workbook): how a campaign scores a scenario.
+- [How gains are measured](evaluation-workbook): how a campaign scores a scenario.

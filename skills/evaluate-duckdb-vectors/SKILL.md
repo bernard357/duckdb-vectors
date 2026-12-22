@@ -74,6 +74,6 @@ before the report.
 
 ## Links
 
-- [Evaluation standard](https://bernard357.github.io/duckdb-vectors/evaluation-workbook)
-- [Evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure)
-- [Annotations hub](https://bernard357.github.io/duckdb-vectors/annotations-workbook)
+- [How gains are measured](https://bernard357.github.io/duckdb-vectors/evaluation-workbook)
+- [Measure a change](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure)
+- [Improve retrieval step by step](https://bernard357.github.io/duckdb-vectors/improve-retrieval-workbook)
