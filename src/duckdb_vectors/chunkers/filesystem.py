@@ -89,6 +89,7 @@ class FilesystemChunker:
     _skipped: dict[SkipReason, int] = {}
     _skipped_files: list[SkippedFile] = []
     _unread: list[str] | None = None
+    _unread_ids: list[str] | None = None
     _walked: tuple[Path, bool, list[Path]] | None = None
     rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
@@ -133,12 +134,49 @@ class FilesystemChunker:
         """
         return list(self._unread or [])
 
+    @property
+    def unread_ids(self) -> list[str]:
+        """Chunk id prefixes of the damaged parts of files that were read.
+
+        A mail archive is the case in point: one message can be damaged while
+        the others are indexed. The indexer keeps the stored chunks whose id
+        starts with one of these.
+        """
+        return list(self._unread_ids or [])
+
+    def _take_damaged(self, path: Path) -> set[str]:
+        """The parts of ``path`` its last read missed, then forget them.
+
+        Each is the start of a chunk id after the source; the empty string
+        stands for a part that cannot be identified. A format that skips a
+        damaged part instead of raising overrides this.
+        """
+        return set()
+
+    def _record_damaged(self, folder: Path, path: Path) -> None:
+        """Count and name a file that was read without its damaged parts."""
+        owner = self.owner(path)
+        parts = owner._take_damaged(path) if owner is not None else set()
+        if not parts:
+            return
+        source = path.relative_to(folder).as_posix()
+        if "" in parts:
+            self._unread = [*(self._unread or []), source]
+        else:
+            ids = [f"{source}{part}" for part in sorted(parts)]
+            self._unread_ids = [*(self._unread_ids or []), *ids]
+        self._count_unreadable(folder, path)
+
     def _record_unread(self, folder: Path, path: Path) -> None:
         """Count and name one file or folder that could not be read."""
         logger.warning("%s: could not be read and is skipped", path)
         if self._unread is None:
             self._unread = []
         self._unread.append(path.relative_to(folder).as_posix())
+        self._count_unreadable(folder, path)
+
+    def _count_unreadable(self, folder: Path, path: Path) -> None:
+        """Add ``path`` to the report with the reason ``unreadable``."""
         self._skipped[SkipReason.UNREADABLE] = (
             self._skipped.get(SkipReason.UNREADABLE, 0) + 1
         )
@@ -246,6 +284,7 @@ class FilesystemChunker:
         self._skipped = skipped
         self._skipped_files = []
         self._unread = []
+        self._unread_ids = []
         for path in missed:
             if path == folder or walk.reason(path, is_dir=True) is None:
                 self._record_unread(folder, path)
@@ -337,6 +376,8 @@ class FilesystemChunker:
                         # One unreadable file (a corrupt PDF, a vanished file)
                         # must not abort the whole repository walk.
                         self._record_unread(folder, path)
+                    else:
+                        self._record_damaged(folder, path)
                     self.end_file(path)
                 self.end_folder(parent)
         entries = (
@@ -401,6 +442,7 @@ class FilesystemChunker:
         except Exception:
             self._record_unread(folder, path)
         else:
+            self._record_damaged(folder, path)
             source = path.relative_to(folder).as_posix()
             locator = str(locators.for_path(source))
             for chunk in chunks:

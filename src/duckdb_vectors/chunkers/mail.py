@@ -49,6 +49,7 @@ class _MailRun(BaseModel):
     source: str
     position: int = 0
     keys: set[str] = Field(default_factory=set)
+    repeated: set[str] = Field(default_factory=set)
 
 
 mimetypes.add_type("application/mbox", ".mbx")
@@ -278,6 +279,7 @@ class MailChunker(FilesystemChunker):
         self._maildir: dict[Path, bool] = {}
         self._members: list[FilesystemChunker] | None = None
         self.messages_skipped = 0
+        self._damaged: dict[Path, set[str]] = {}
         self._counter_lock = threading.Lock()
 
     @classmethod
@@ -328,21 +330,41 @@ class MailChunker(FilesystemChunker):
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
         """Yield the chunks of every message of `path`."""
         run = _MailRun(source=path.name)
+        self._take_damaged(path)
         for number, message in enumerate(self._messages(path)):
+            if message is None:
+                self._skip_message(path, number, "")
+                continue
+            key = ""
             try:
                 key = self._message_key(run, message, number)
                 yield from self._message_chunks(run, message, key)
             except MailSupportError:
                 raise
             except Exception:  # noqa: BLE001 - one bad message must not stop the walk
-                with self._counter_lock:
-                    self.messages_skipped += 1
-                logger.warning(
-                    "%s: message %d could not be read and is skipped", path, number
-                )
+                # The key of a repeated id depends on the content, so it does
+                # not tell which stored message this one was.
+                known = key and key not in run.repeated
+                self._skip_message(path, number, f"#{key}:" if known else "")
 
-    def _messages(self, path: Path) -> Iterator[Message]:
-        """The messages of one mail file, parsed with the default policy."""
+    def _skip_message(self, path: Path, number: int, part: str) -> None:
+        """Count a damaged message; ``part`` starts its ids, or is empty."""
+        with self._counter_lock:
+            self.messages_skipped += 1
+            self._damaged.setdefault(path, set()).add(part)
+        logger.warning("%s: message %d could not be read and is skipped", path, number)
+
+    def _take_damaged(self, path: Path) -> set[str]:
+        """The id prefixes of the messages of ``path`` that were skipped."""
+        with self._counter_lock:
+            return self._damaged.pop(path, set())
+
+    def _messages(self, path: Path) -> Iterator[Message | None]:
+        """The messages of one mail file, parsed with the default policy.
+
+        A message of an archive that cannot be extracted is ``None``, so that
+        the messages after it keep their number.
+        """
         if path.suffix.lower() == ".msg":
             yield self._from_msg(path)
             return
@@ -355,12 +377,7 @@ class MailChunker(FilesystemChunker):
                     except OSError:
                         raise  # the archive is away, not one bad message
                     except Exception:  # noqa: BLE001 - one bad message, keep the rest
-                        self.messages_skipped += 1
-                        logger.warning(
-                            "%s: message %s could not be read and is skipped",
-                            path,
-                            key,
-                        )
+                        yield None
                         continue
                     yield email.message_from_bytes(raw, policy=email.policy.default)
             finally:
@@ -450,6 +467,7 @@ class MailChunker(FilesystemChunker):
         if key in run.keys:
             digest = hashlib.sha256(message.as_bytes()).hexdigest()[:8]
             key = f"{key}-{digest}"
+            run.repeated.add(key)
         run.keys.add(key)
         return key
 

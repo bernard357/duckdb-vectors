@@ -434,7 +434,8 @@ def index_folder(
         report.files = getattr(chunker, "_files_seen", len(done))
         current = {chunk.chunk_id for chunk in written}
         unread = {path.strip() for path in getattr(chunker, "unread", ())}
-        kept = _kept_chunks(store, folder, current, unread, skipped)
+        unread_ids = tuple(getattr(chunker, "unread_ids", ()))
+        kept = _kept_chunks(store, folder, current, unread, unread_ids, skipped)
         if not written and not kept and not allow_empty:
             _refuse_to_empty(store, folder)
         namespace = scheme.namespace if scheme is not None else ""
@@ -503,14 +504,16 @@ def _kept_chunks(
     folder: Path,
     current: set[str],
     unread: set[str],
+    unread_ids: tuple[str, ...],
     skipped: list[Path],
 ) -> set[str]:
     """The stored chunks this run did not see because their file was not read.
 
-    ``current`` holds the chunks the run wrote. A file excluded from the index
-    is not kept, wherever it is.
+    ``current`` holds the chunks the run wrote. ``unread_ids`` are the chunk id
+    prefixes of the damaged parts of files that were read otherwise. A file
+    excluded from the index is not kept, wherever it is.
     """
-    if not unread:
+    if not unread and not unread_ids:
         return set()
     rows = store._con.execute(
         "SELECT locator, list(chunk_id) FROM chunks "
@@ -520,9 +523,10 @@ def _kept_chunks(
     return {
         chunk_id
         for locator, chunk_ids in rows
-        if _is_unread(locator, unread) and not _is_excluded(folder, locator, skipped)
+        if not _is_excluded(folder, locator, skipped)
+        for whole in (_is_unread(locator, unread),)
         for chunk_id in chunk_ids
-        if chunk_id not in current
+        if chunk_id not in current and (whole or chunk_id.startswith(unread_ids))
     }
 
 

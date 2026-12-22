@@ -1,5 +1,8 @@
 """The mail chunker turns mailboxes into one document per message."""
 
+import base64
+import email
+import email.policy
 import mailbox
 import sys
 import threading
@@ -9,13 +12,16 @@ from pathlib import Path
 
 import pytest
 
+from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.mail import (
     MailChunker,
     MailSupportError,
     _html_to_text,
 )
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.locator import local_path
+from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "mail"
 
@@ -220,6 +226,128 @@ def test_a_read_error_inside_an_archive_makes_it_unreadable(tmp_path, monkeypatc
     chunker = MailChunker()
     assert list(chunker.chunk_folder(tmp_path)) == []
     assert chunker.unread == ["box.mbox"]
+
+
+def _damaged(subject: str, message_id: str | None = None) -> EmailMessage:
+    """A message whose body names a charset that does not exist."""
+    message = _message(subject, "unreadable now", message_id)
+    message.replace_header("Content-Type", 'text/plain; charset="no-such-charset"')
+    return message
+
+
+@pytest.fixture
+def archive(tmp_path):
+    """A store that indexed the messages one, two and three of ``box.mbox``."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    _rewrite(docs, [_message(n, f"{n} body", f"<{n}@a.example>") for n in _NAMES])
+    store = VectorStore(db_path=str(tmp_path / "idx.duckdb"), backend="hashing")
+    index_folder(store, docs, chunker=MailChunker())
+    yield store, docs
+    store.close()
+
+
+_NAMES = ("one", "two", "three")
+
+
+def _rewrite(docs: Path, messages: list[EmailMessage]) -> None:
+    (docs / "box.mbox").unlink(missing_ok=True)
+    _mbox_with(docs / "box.mbox", messages)
+
+
+def _texts(store: VectorStore) -> set[str]:
+    return {chunk.text.strip() for chunk in store.list_vectors()}
+
+
+@pytest.mark.parametrize("composite", [False, True])
+@pytest.mark.parametrize("workers", [1, 16])
+def test_a_damaged_message_keeps_its_chunks(archive, workers, composite):
+    """The other messages are still refreshed, and a deleted one is pruned."""
+    store, docs = archive
+    _rewrite(
+        docs,
+        [
+            _message("one", "one changed", "<one@a.example>"),
+            _damaged("two", "<two@a.example>"),
+        ],
+    )
+    chunker = MailChunker()
+    walker = CompositeChunker([chunker]) if composite else chunker
+    report = index_folder(store, docs, chunker=walker, workers=workers)
+    assert _texts(store) == {"one changed", "two body"}
+    assert report.pruned == 1
+    assert report.skipped == {"unreadable": 1}
+    assert [(item.path, item.reason) for item in report.skipped_files] == [
+        ("box.mbox", "unreadable")
+    ]
+    _rewrite(docs, [_message("one", "one changed", "<one@a.example>")])
+    report = index_folder(store, docs, chunker=walker, workers=workers)
+    assert _texts(store) == {"one changed"}
+    assert report.skipped == {}
+
+
+def test_a_damaged_attachment_keeps_its_chunks(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    original = (FIXTURES / "attachment.eml").read_bytes()
+    (docs / "a.eml").write_bytes(original)
+    store = VectorStore(db_path=str(tmp_path / "idx.duckdb"), backend="hashing")
+    index_folder(store, docs, chunker=MailChunker())
+    before = {chunk.chunk_id for chunk in store.list_vectors()}
+    assert any(":attachment:" in chunk_id for chunk_id in before)
+    message = email.message_from_bytes(original, policy=email.policy.default)
+    for part in message.walk():
+        if part.get_content_type() == "application/pdf":
+            part.set_payload(base64.b64encode(b"%PDF-1.4 truncated").decode())
+    (docs / "a.eml").write_bytes(message.as_bytes())
+    report = index_folder(store, docs, chunker=MailChunker())
+    assert {chunk.chunk_id for chunk in store.list_vectors()} == before
+    assert report.skipped == {"unreadable": 1}
+    store.close()
+
+
+def test_a_message_that_cannot_be_identified_keeps_the_archive(archive, monkeypatch):
+    """Nothing says which stored message is the damaged one."""
+    store, docs = archive
+    original = mailbox.mbox.get_bytes
+
+    def flaky(self, key, from_=False):
+        if key == 1:
+            raise ValueError("boom")
+        return original(self, key, from_)
+
+    monkeypatch.setattr(mailbox.mbox, "get_bytes", flaky)
+    report = index_folder(store, docs, chunker=MailChunker())
+    assert _texts(store) == {"one body", "two body", "three body"}
+    assert report.pruned == 0
+    assert [item.path for item in report.skipped_files] == ["box.mbox"]
+
+
+def test_a_damaged_message_with_a_repeated_id_keeps_the_archive(archive):
+    """The key of a repeated id depends on the content, which has changed."""
+    store, docs = archive
+    first = _message("one", "one body", "<one@a.example>")
+    _rewrite(docs, [first, _message("one", "copy body", "<one@a.example>")])
+    index_folder(store, docs, chunker=MailChunker())
+    assert _texts(store) == {"one body", "copy body"}
+    _rewrite(docs, [first, _damaged("one", "<one@a.example>")])
+    index_folder(store, docs, chunker=MailChunker())
+    assert _texts(store) == {"one body", "copy body"}
+
+
+def test_a_damaged_message_does_not_renumber_the_next_ones(tmp_path, monkeypatch):
+    """A message without an id is keyed on its place in the archive."""
+    path = _mbox_with(tmp_path / "box.mbox", [_message(n, n) for n in _NAMES])
+    before = _keys(_chunks(path))
+    original = mailbox.mbox.get_bytes
+
+    def flaky(self, key, from_=False):
+        if key == 0:
+            raise ValueError("boom")
+        return original(self, key, from_)
+
+    monkeypatch.setattr(mailbox.mbox, "get_bytes", flaky)
+    assert _keys(_chunks(path)) == before[1:]
 
 
 def test_large_mail_file_is_not_subject_to_the_text_cap(tmp_path):

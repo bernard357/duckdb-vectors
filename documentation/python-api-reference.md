@@ -211,7 +211,7 @@ It returns an `IndexReport`:
 | `skipped_files` | The first ones, as `SkippedFile` objects with `path`, `size` and `reason`. The path `.` is the folder itself. |
 | `pinned_clusters` | Groups set by hand in the front matter, which `cluster` keeps. |
 
-A file or a sub-folder that cannot be read keeps its passages in the index until a later run reads it, or finds it deleted. The report names it with the reason `unreadable`.
+A file or a sub-folder that cannot be read keeps its passages in the index until a later run reads it, or finds it deleted. The report names it with the reason `unreadable`. A mail archive with a damaged message is named too, and the passages of that message stay.
 
 ## Add and remove texts
 

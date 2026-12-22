@@ -40,7 +40,7 @@ indexing:
 
 `status` still lists the ignored files under `not_indexed`. The report of `index` gives the reason, under `skipped_files`.
 
-A document that `index` cannot read, because it is damaged or because its sub-folder is not accessible, is not retired: its passages stay in the index as they were. The report names it under `skipped_files`, with the reason `unreadable`.
+A document that `index` cannot read, because it is damaged or because its sub-folder is not accessible, is not retired: its passages stay in the index as they were. The report names it under `skipped_files`, with the reason `unreadable`. The same holds for one damaged message in a mail archive: the other messages are refreshed, and the report names the archive.
 
 __Keep it, and mark it.__ When people still ask what the rule was in 2019, keep the page and say so in its front matter:
 

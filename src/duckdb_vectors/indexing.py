@@ -186,7 +186,8 @@ class SkippedFile(BaseModel):
     """One file the walk refused, as named in the index report.
 
     A sub-folder that could not be listed is named too, as ``unreadable``, and
-    ``.`` is the indexed folder itself. ``path`` is relative to the indexed
+    ``.`` is the indexed folder itself. So is a mail archive that was read without
+    one of its messages. ``path`` is relative to the indexed
     folder, in ``/`` form on every system, like the ``source`` of a chunk.
     ``size`` is the file size in bytes when it was known, else ``0``.
     """
