@@ -57,11 +57,29 @@ def test_mail_formats_are_claimed():
     chunker = MailChunker()
     assert chunker.handles(FIXTURES / "plain.eml")
     assert chunker.handles(FIXTURES / "mailbox.mbox")
-    assert chunker.handles(FIXTURES / "Maildir" / "cur" / "1702000002.M2P2.example:2,S")
+    assert chunker.handles(FIXTURES / "Maildir" / "cur" / "1702000002.M2P2.example")
     assert chunker.handles(FIXTURES / "Maildir" / "new" / "1702000001.M1P1.example")
     assert not chunker.handles(FIXTURES / "Maildir" / "dovecot-uidlist")
     assert not chunker.handles(FIXTURES / "Maildir" / "subscriptions")
     assert not chunker.handles(FIXTURES / "README.md")
+
+
+def test_fixture_names_are_valid_on_windows():
+    """Git cannot check out the repository on Windows with any other name."""
+    names = [path.name for path in FIXTURES.parent.rglob("*")]
+    assert [name for name in names if set(name) & set('<>:"|?*\\')] == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="':' is refused in file names")
+def test_maildir_message_with_flags_is_claimed(tmp_path):
+    for folder in ("cur", "new", "tmp"):
+        (tmp_path / folder).mkdir()
+    path = tmp_path / "cur" / "1702000002.M2P2.example:2,S"
+    source = FIXTURES / "Maildir" / "cur" / "1702000002.M2P2.example"
+    path.write_bytes(source.read_bytes())
+    assert MailChunker().handles(path)
+    chunks = _chunks(path)
+    assert [chunk.metadata["mail"]["subject"] for chunk in chunks] == ["Maildir reply"]
 
 
 def test_extensionless_mbox_is_sniffed(tmp_path):

@@ -7,7 +7,8 @@ Anonymized mailbox samples for the mail chunker tests. Every address uses
 - `plain.eml`, `alternative.eml` (plain + HTML), `html-only.eml` and
   `attachment.eml` (HTML body, a one-page PDF and an unsupported `.bin`).
 - `Maildir/`: two messages in `new/` and `cur/`, plus the bookkeeping files a
-  Maildir carries.
+  Maildir carries. The message in `cur/` has no `:2,S` flags in its name, because
+  Windows refuses `:`; a test adds them in a temporary folder.
 - `mailbox.mbox`: three messages, one without a `Message-ID`.
 - `samples/outlook.msg`: `no-attachments.msg` from the test data of
   [python-oxmsg](https://github.com/scanny/python-oxmsg) (MIT), whose content is
