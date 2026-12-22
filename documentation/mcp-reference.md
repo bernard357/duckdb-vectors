@@ -283,9 +283,10 @@ operators accept `caseInsensitive: true`. Values are typed and never coerced.
 A list can mix types: `{"in": ["staff", 3]}` matches the string `staff` or the
 number `3`. An empty list returns a corrective error.
 Array attributes match on any element, except `all`, which requires every
-value. Missing attributes never match `ne` or `nin`. Call `schema` and `stat`
-for valid paths and values; an unknown attribute or operator returns a
-corrective error.
+value; write their path with or without the final `[*]`: `topics` and
+`topics[*]` are the same filter. Missing attributes never match `ne` or `nin`.
+Call `schema` and `stat` for valid paths and values; an unknown attribute or
+operator returns a corrective error.
 
 ```json
 {"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}

@@ -240,12 +240,16 @@ def _predicate(
 def compile_filters(
     filters: Mapping[str, Any] | Filters | None,
     known: Iterable[str] | None = None,
+    strict: bool = True,
 ) -> str:
     """Return a SQL predicate over ``chunk_id``, or ``''`` for no filter.
 
-    ``known`` is the set of attribute paths the index actually carries. An
-    unknown path raises a corrective error naming close alternatives. When
-    ``known`` is omitted, any syntactically valid dotted path is accepted.
+    ``known`` is the set of attribute paths the index actually carries: it
+    tells that ``topics`` is a list, stored as ``topics[*]``. An unknown path
+    raises a corrective error naming the valid ones, unless ``strict`` is
+    false: it then matches as an absent attribute. When ``known`` is omitted,
+    any syntactically valid dotted path is accepted, and a list attribute
+    matches only when written with ``[*]``.
     """
     if filters is None:
         return ""
@@ -268,7 +272,7 @@ def compile_filters(
             "filters cannot be empty; omit filters for an unfiltered search or count"
         )
     available = set(known) if known is not None else None
-    if available is not None:
+    if available is not None and strict:
         normalized = {item.removeprefix("$.").removesuffix("[*]") for item in available}
         for path in model.root:
             if path.removeprefix("$.").removesuffix("[*]") not in normalized:

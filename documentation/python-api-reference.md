@@ -91,6 +91,8 @@ from duckdb_vectors import format_context
 print(format_context(store.query("refund window", filter={"kind": "faq"})))
 ```
 
+A list attribute matches on any of its items, so `filter={"topics": "sql"}` keeps the chunks that have `sql` among their topics. The [operators of the MCP tools](mcp-reference#the-shared-filters-object) work too, for example `filter={"topics": {"in": ["sql", "duckdb"]}}`. An attribute that no chunk carries matches nothing, without an error.
+
 ## Metadata types
 
 Metadata is stored as JSON, so frontmatter values are normalized on the way in. An unquoted YAML date such as `started: 2026-05-30` is stored as the ISO 8601 text `2026-05-30`, and a datetime as `2026-05-30T10:00:00`. Any other value that JSON cannot hold, such as a set, is stored as its `str()`. Mapping keys become strings. Pages that already use plain strings, numbers, booleans or lists are unchanged. ISO text sorts correctly and works in a filter:

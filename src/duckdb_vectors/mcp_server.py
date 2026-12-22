@@ -562,6 +562,10 @@ def build_server(
         building = job.running
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
+            # The store accepts an attribute that no chunk carries; an agent
+            # needs the valid names instead. An empty index has none to give.
+            if filters is not None and (paths := store.attribute_paths()):
+                compile_filters(filters, paths)
             results = store.query(query, top_k=top_k, filter=filters)
         except (FilterError, EmbeddingMismatchError, ReadOnlyDatabaseError) as error:
             raise ToolError(str(error)) from error
