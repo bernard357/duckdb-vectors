@@ -10,8 +10,8 @@ import base64
 import datetime
 import hashlib
 import json
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Iterable, Mapping
+from typing import Any, Literal
 
 import duckdb
 
@@ -19,10 +19,17 @@ from duckdb_vectors import locator as locators
 from duckdb_vectors import provenance
 from duckdb_vectors.attribute_stats import ATTRIBUTES_TABLE, STATS_KEY
 from duckdb_vectors.clustering import STATE_KEY, parse_state
+from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
 from duckdb_vectors.skos import Scheme
 from duckdb_vectors.store import GRAPH_PREFIXES_KEY
 from duckdb_vectors.views import PROJECTION_KEY
 
+DocumentOrder = Literal["locator", "title", "indexed_at"]
+_DOCUMENT_ORDERS: dict[str, str] = {
+    "locator": "locator",
+    "title": "lower(title), locator",
+    "indexed_at": "indexed_at DESC NULLS LAST, locator",
+}
 _CURSOR_VERSION = 3
 _OVERVIEW_ITEMS = 10
 _TITLE_CHARACTERS = 60
@@ -247,3 +254,149 @@ def page(
         raw = json.dumps([*request, end]).encode()
         following = base64.urlsafe_b64encode(raw).decode()
     return rows, {"returned": len(rows), "total": total, "next_cursor": following}
+
+
+def _paths(con: duckdb.DuckDBPyConnection) -> list[str]:
+    """The attribute paths that the chunks carry now."""
+    rows = con.execute("SELECT DISTINCT path FROM chunk_attributes ORDER BY path")
+    return [path for (path,) in rows.fetchall()]
+
+
+def _where(
+    con: duckdb.DuckDBPyConnection,
+    filters: Mapping[str, Any] | None,
+    unit: Literal["chunk", "document"],
+) -> str:
+    """The ``WHERE`` clause of ``filters`` on ``chunks``, or an empty string."""
+    if filters is None:
+        return ""
+    predicate = compile_filters(
+        filters, _paths(con), unit=unit, fields=True, concepts=concept_iris(con)
+    )
+    return f" WHERE {predicate}"
+
+
+def _attribute_paths(known: Iterable[str], names: Iterable[str]) -> dict[str, str]:
+    """Map the path of each requested attribute to the name that was asked.
+
+    Raises:
+        FilterError: a name that no chunk carries, or a built-in field.
+    """
+    stored: dict[str, list[str]] = {}
+    for path in known:
+        stored.setdefault(path.removeprefix("$.").removesuffix("[*]"), []).append(path)
+    paths: dict[str, str] = {}
+    for name in names:
+        if name in FIELDS:
+            raise FilterError(
+                f"{name!r} is a built-in field, not an attribute; "
+                f"write '$.{name}' for an attribute of that name"
+            )
+        bare = name.removeprefix("$.").removesuffix("[*]")
+        if bare not in stored:
+            raise FilterError(
+                f"unknown attribute {name!r}; valid attributes: {closest(bare, stored)}"
+            )
+        paths |= dict.fromkeys(stored[bare], name)
+    return paths
+
+
+def _attribute_values(
+    con: duckdb.DuckDBPyConnection, paths: Mapping[str, str], locators_: list[str]
+) -> dict[str, dict[str, Any]]:
+    """The typed values of the requested attributes, by document.
+
+    A list attribute is always a list. Another one is a list only when the
+    chunks of the document disagree.
+    """
+    rows = con.execute(
+        """
+        SELECT c.locator, a.path, a.type, a.num, a.flag, a.value
+        FROM chunk_attributes AS a JOIN chunks AS c USING (chunk_id)
+        WHERE a.path IN (SELECT unnest(?)) AND c.locator IN (SELECT unnest(?))
+        GROUP BY ALL
+        ORDER BY c.locator, a.path, a.type, a.num, a.flag, a.value
+        """,
+        [list(paths), locators_],
+    ).fetchall()
+    found: dict[str, dict[str, Any]] = {name: {} for name in locators_}
+    single: set[tuple[str, str]] = set()
+    for locator, path, kind, number, flag, text in rows:
+        value: Any = text
+        if kind == "number":
+            value = int(number) if number.is_integer() else number
+        elif kind == "boolean":
+            value = flag
+        name = paths[path]
+        found[locator].setdefault(name, []).append(value)
+        if not path.endswith("[*]"):
+            single.add((locator, name))
+    for locator, name in single:
+        if len(found[locator][name]) == 1:
+            found[locator][name] = found[locator][name][0]
+    # The order of the request, not of the storage.
+    return {
+        locator: {name: values[name] for name in paths.values() if name in values}
+        for locator, values in found.items()
+    }
+
+
+def count_documents(
+    con: duckdb.DuckDBPyConnection, filters: Mapping[str, Any] | None = None
+) -> dict[str, int]:
+    """The number of matching documents, and of all the chunks they hold."""
+    row = con.execute(
+        "SELECT count(DISTINCT locator), count(*) FROM chunks"
+        + _where(con, filters, "document")
+    ).fetchone()
+    documents, chunks = row if row else (0, 0)
+    return {"documents": documents, "chunks": chunks}
+
+
+def list_documents(
+    con: duckdb.DuckDBPyConnection,
+    filters: Mapping[str, Any] | None = None,
+    attributes: Iterable[str] = (),
+    order: DocumentOrder = "locator",
+    limit: int = 50,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """One page of the matching documents, with the requested attributes."""
+    names = list(attributes)
+    paths = _attribute_paths(_paths(con), names) if names else {}
+    sql = f"""
+        SELECT c.locator,
+               coalesce(any_value(t.value), regexp_extract(c.locator, '[^/]+$'))
+                   AS title,
+               count(DISTINCT c.chunk_id) AS chunks,
+               max(c.stamped_at) AS indexed_at
+        FROM (SELECT chunk_id, locator, stamped_at FROM chunks
+              {_where(con, filters, "document")}) AS c
+        LEFT JOIN chunk_attributes AS t
+          ON t.chunk_id = c.chunk_id AND t.path = '$.document.title'
+        GROUP BY c.locator
+    """
+    rows, answer = page(
+        con,
+        sql,
+        _DOCUMENT_ORDERS[order],
+        tool="list_documents",
+        order=order,
+        arguments={"filters": filters, "attributes": names},
+        limit=limit,
+        cursor=cursor,
+    )
+    documents: list[dict[str, Any]] = [
+        {
+            "locator": locator,
+            "title": title,
+            "chunks": chunks,
+            "indexed_at": utc_text(stamp),
+        }
+        for locator, title, chunks, stamp in rows
+    ]
+    if names:
+        values = _attribute_values(con, paths, [item["locator"] for item in documents])
+        for item in documents:
+            item["attributes"] = values[item["locator"]]
+    return {"documents": documents, **answer}

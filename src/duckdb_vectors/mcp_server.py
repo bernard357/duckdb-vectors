@@ -706,6 +706,51 @@ def build_server(
             figures = catalog.overview(None)
         return {"title": title, "description": about, **figures, "indexing": indexing}
 
+    @server.tool(annotations=READ_ONLY)
+    def count_documents(filters: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Count the documents that match, and all the chunks they hold.
+
+        A document matches as a whole: it has the values of all its sections,
+        and a negative condition means that no section has the value.
+
+        Args:
+            filters: ``{attribute: {operator: value}}``, combined with AND, for
+                example ``{"topics": {"all": ["sql", "etl"]}}`` or
+                ``{"owner": {"exists": false}}``. The built-in fields are
+                ``locator``, ``title`` (of a section), ``position`` and
+                ``indexed_at``. Omit it to count everything.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            return flagged(catalog.count_documents(con, filters), job.running)
+
+    @server.tool(annotations=READ_ONLY)
+    def list_documents(
+        filters: dict[str, Any] | None = None,
+        attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
+        order: catalog.DocumentOrder = "locator",
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        """List every document that matches, page by page.
+
+        Each one has its locator, title, number of chunks and ``indexed_at``.
+        Documents match as in ``count_documents``.
+
+        Args:
+            filters: as in ``count_documents``.
+            attributes: names of attributes to return with each document.
+            order: ``locator``, ``title``, or ``indexed_at``, latest first.
+            limit: documents per page.
+            cursor: ``next_cursor`` of the previous page, with the same request.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.list_documents(
+                con, filters, attributes or (), order, limit, cursor
+            )
+        return flagged(answer, job.running)
+
     @server.tool()
     def report() -> dict:
         """Describe the knowledge base itself, to judge what it contains.

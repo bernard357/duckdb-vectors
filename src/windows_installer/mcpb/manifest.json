@@ -47,6 +47,14 @@
       "description": "Tell what the knowledge base covers, and the progress of indexing."
     },
     {
+      "name": "count_documents",
+      "description": "Count the documents that match a filter."
+    },
+    {
+      "name": "list_documents",
+      "description": "List the documents that match a filter, page by page, with chosen attributes."
+    },
+    {
       "name": "report",
       "description": "Describe what the index contains, and the progress of indexing."
     },

@@ -7,6 +7,7 @@ import pytest
 
 from duckdb_vectors import catalog
 from duckdb_vectors.attribute_stats import rebuild
+from duckdb_vectors.filters import FilterError
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
@@ -195,3 +196,96 @@ def test_the_overview_counts_documents_and_keeps_to_ten(tmp_path):
         assert answer["concepts"] == 0
         assert answer["clustering"] is None
         assert catalog.overview(big._con) == answer
+
+
+@pytest.fixture
+def library(tmp_path):
+    """Three documents with titles, typed attributes and distinct times."""
+    documents = {
+        "z/one.md": [{"document": {"title": "Beta"}, "size": 3, "tags": ["b", "a"]}],
+        "a/two.md": [
+            {"document": {"title": "Alpha"}, "size": 3, "draft": True},
+            {"document": {"title": "Alpha"}, "size": 4, "tags": ["a", "c"]},
+        ],
+        "m/three.md": [{"title": "own title"}],
+    }
+    with VectorStore(db_path=str(tmp_path / "l.duckdb"), backend="hashing") as opened:
+        for day, (name, sections) in enumerate(documents.items(), start=1):
+            chunks = [
+                Chunk(
+                    chunk_id=f"{name}:{n}",
+                    text="passage",
+                    locator=f"file://{name}",
+                    position=n,
+                    metadata=metadata,
+                )
+                for n, metadata in enumerate(sections)
+            ]
+            vectors = opened.embedder.embed([chunk.text for chunk in chunks])
+            opened._write_rows(
+                [(c, c.chunk_id, v) for c, v in zip(chunks, vectors, strict=True)],
+                datetime.datetime(2026, 12, day, tzinfo=datetime.UTC),
+            )
+        rebuild(opened)
+        yield opened._con
+
+
+@pytest.mark.parametrize(
+    ("order", "expected"),
+    [
+        ("locator", ["a/two.md", "m/three.md", "z/one.md"]),
+        ("title", ["a/two.md", "z/one.md", "m/three.md"]),
+        ("indexed_at", ["m/three.md", "a/two.md", "z/one.md"]),
+    ],
+)
+def test_documents_come_in_three_orders(library, order, expected):
+    seen, cursor = [], None
+    while True:
+        answer = catalog.list_documents(library, order=order, limit=1, cursor=cursor)
+        seen += [
+            item["locator"].removeprefix("file://") for item in answer["documents"]
+        ]
+        cursor = answer["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == expected
+
+
+def test_a_listed_document_has_its_figures_and_typed_attributes(library):
+    answer = catalog.list_documents(
+        library, attributes=["size", "tags", "draft", "$.title", "document.title"]
+    )
+    two, three, one = answer["documents"]
+    assert two == {
+        "locator": "file://a/two.md",
+        "title": "Alpha",
+        "chunks": 2,
+        "indexed_at": "2026-12-02T00:00:00Z",
+        "attributes": {
+            "size": [3, 4],
+            "tags": ["a", "c"],
+            "draft": True,
+            "document.title": "Alpha",
+        },
+    }
+    assert three["title"] == "three.md"
+    assert three["attributes"] == {"$.title": "own title"}
+    assert one["attributes"] == {
+        "size": 3,
+        "tags": ["a", "b"],
+        "document.title": "Beta",
+    }
+    assert "attributes" not in catalog.list_documents(library)["documents"][0]
+
+
+def test_attributes_must_exist(library):
+    with pytest.raises(FilterError, match="unknown attribute 'sizes'.*size"):
+        catalog.list_documents(library, attributes=["sizes"])
+    with pytest.raises(FilterError, match="built-in field.*'\\$.title'"):
+        catalog.list_documents(library, attributes=["title"])
+
+
+def test_documents_are_counted_with_all_their_chunks(library):
+    assert catalog.count_documents(library) == {"documents": 3, "chunks": 4}
+    draft = {"draft": {"eq": True}}
+    assert catalog.count_documents(library, draft) == {"documents": 1, "chunks": 2}

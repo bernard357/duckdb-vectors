@@ -74,9 +74,9 @@
 
 **Independent Test**: on the three documents of the background, compare every count and list with the known answer.
 
-- [ ] T020 [US2] Bind `features/the-agent-counts-and-lists-documents.feature` in `tests/test_features_data_surface.py` and write its steps. Bind the edge case of story 1 that calls `count_documents`
-- [ ] T021 [US2] Add the counting and the listing of documents, with the requested attributes and three orders, to `src/duckdb_vectors/catalog.py` (FR-014, FR-015)
-- [ ] T022 [US2] Add `count_documents` and `list_documents` to `src/duckdb_vectors/mcp_server.py`, with one sentence on document matching in each description
+- [X] T020 [US2] Bind `features/the-agent-counts-and-lists-documents.feature` in `tests/test_features_data_surface.py` and write its steps. Bind the edge case of story 1 that calls `count_documents`
+- [X] T021 [US2] Add the counting and the listing of documents, with the requested attributes and three orders, to `src/duckdb_vectors/catalog.py` (FR-014, FR-015)
+- [X] T022 [US2] Add `count_documents` and `list_documents` to `src/duckdb_vectors/mcp_server.py`, with one sentence on document matching in each description
 
 **Checkpoint**: scenarios of story 2 pass.
 

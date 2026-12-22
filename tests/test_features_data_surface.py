@@ -12,11 +12,13 @@ from pathlib import Path
 import pytest
 import yaml
 from mcp.server.mcpserver.exceptions import ToolError
-from pytest_bdd import given, parsers, scenario, then, when
+from pytest_bdd import given, parsers, scenario, scenarios, then, when
 
+from duckdb_vectors.attribute_stats import rebuild
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.mcp_server import build_server
+from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
 FEATURES = Path(__file__).resolve().parent.parent / "features"
@@ -82,7 +84,7 @@ def follow(context, tool: str, **arguments) -> list[dict]:
 
 
 # Story 1: the agent decides whether a knowledge base fits the question.
-# The two other scenarios call the tools of stories 2 and 6: bind them there.
+# The last scenario calls a tool of story 6: bind it there.
 FITS = str(FEATURES / "the-agent-decides-whether-a-knowledge-base-fits.feature")
 
 
@@ -104,6 +106,32 @@ def test_the_description_stays_bounded():
 @scenario(FITS, "A manifest without title falls back to the folder")
 def test_a_manifest_without_title_falls_back_to_the_folder():
     pass
+
+
+@scenario(FITS, "A knowledge base that was never indexed")
+def test_a_knowledge_base_that_was_never_indexed():
+    pass
+
+
+@given("a knowledge base that was never indexed")
+def never_indexed(context):
+    write_pages(context["tmp_path"], 1)
+    serve(context, write_manifest(context["tmp_path"]), index=False)
+
+
+@then("the answer counts 0 documents")
+def counts_nothing(context):
+    assert context["answer"]["documents"] == 0
+
+
+@when("the agent calls count_documents")
+def count_all(context):
+    call(context, "count_documents")
+
+
+@then("the tool says that there is no index yet")
+def no_index_yet(context):
+    assert "no index yet" in context["error"]
 
 
 @given(
@@ -226,3 +254,233 @@ def title_is(context, title):
 @then("the description is empty")
 def no_description(context):
     assert context["answer"]["description"] is None
+
+
+# Story 2: the agent counts and lists documents.
+scenarios(str(FEATURES / "the-agent-counts-and-lists-documents.feature"))
+
+
+def store_sections(context, sections: list[tuple[str, str, dict]]) -> None:
+    """Write one chunk per (document, section title, metadata), then serve them."""
+    settings = context.get("settings") or Settings(
+        db_path=str(context["tmp_path"] / "sections.duckdb"), backend="hashing"
+    )
+    seen: dict[str, int] = {}
+    chunks = []
+    for name, title, metadata in sections:
+        position = seen[name] = seen.get(name, -1) + 1
+        chunks.append(
+            Chunk(
+                chunk_id=f"{name}:{position}",
+                text=f"section {title} of {name}",
+                locator=f"file://{name}",
+                position=position,
+                title=title,
+                metadata=metadata,
+            )
+        )
+    with VectorStore(settings=settings) as store:
+        store.put_vectors(chunks)
+        rebuild(store)
+    context["settings"] = settings
+    context["server"] = build_server(settings)
+
+
+def names_of(documents: list[dict]) -> list[str]:
+    return [item["locator"].removeprefix("file://") for item in documents]
+
+
+def list_documents(context, filters=None, **arguments) -> None:
+    if filters is not None:
+        arguments["filters"] = filters
+    call(context, "list_documents", **arguments)
+
+
+@given("an indexed knowledge base with these sections:")
+def sections_base(context, datatable):
+    store_sections(
+        context,
+        [
+            (name, title, {"topics": [topics]} if topics else {})
+            for name, title, topics in datatable[1:]
+        ],
+    )
+
+
+@when(parsers.parse('the agent counts the documents that have the {name} "{value}"'))
+def count_with(context, name, value):
+    name = {"topic": "topics"}.get(name, name)
+    call(context, "count_documents", filters={name: {"eq": value}})
+
+
+@when("the agent counts the documents with an empty filter")
+def count_with_nothing(context):
+    call(context, "count_documents", filters={})
+
+
+@then(parsers.parse("the answer is {documents:d} documents and {chunks:d} chunks"))
+def counted(context, documents, chunks):
+    assert context["answer"] == {"documents": documents, "chunks": chunks}
+
+
+@when(
+    parsers.parse(
+        'the agent lists the documents that have the topics "{one}" and "{two}"'
+    )
+)
+def list_with_both(context, one, two):
+    list_documents(context, {"topics": {"all": [one, two]}})
+
+
+@when("the agent lists the documents without any topic")
+def list_without_topic(context):
+    list_documents(context, {"topics": {"exists": False}})
+
+
+@when(parsers.parse('the agent lists the documents whose topic is not "{topic}"'))
+def list_excluding(context, topic):
+    list_documents(context, {"topics": {"ne": topic}})
+
+
+@when(
+    parsers.parse(
+        "the agent lists the documents that have both "
+        'the title "{title}" and the topic "{topic}"'
+    )
+)
+def list_with_title_and_topic(context, title, topic):
+    list_documents(context, {"title": {"eq": title}, "topics": {"eq": topic}})
+
+
+@when(
+    parsers.parse(
+        "the agent lists the documents with an effort "
+        "greater than {low:d} and less than {high:d}"
+    )
+)
+def list_in_range(context, low, high):
+    list_documents(context, {"effort": {"gt": low, "lt": high}})
+
+
+@when(parsers.parse('the agent lists the documents with the attribute "{name}"'))
+def list_with_attribute(context, name):
+    list_documents(context, attributes=[name])
+
+
+@when(
+    parsers.parse(
+        'the agent lists the documents that have the topic "{topic}", '
+        "{limit:d} per page"
+    )
+)
+def list_by_page(context, topic, limit):
+    context["request"] = {"filters": {"topics": {"eq": topic}}, "limit": limit}
+
+
+@when("the agent follows the cursor to the end")
+def follow_to_the_end(context):
+    context["pages"] = follow(context, "list_documents", **context["request"])
+
+
+@then(parsers.parse('the documents are "{one}" and "{two}", each returned once'))
+def each_once(context, one, two):
+    listed = [name for page in context["pages"] for name in names_of(page["documents"])]
+    assert listed == [one, two]
+
+
+@then(parsers.parse("the total is {total:d} on each page"))
+def same_total(context, total):
+    assert len(context["pages"]) > 1
+    assert {page["total"] for page in context["pages"]} == {total}
+
+
+@then(parsers.re(r'the documents are "(?P<name>[^"]+)"$'))
+def only_document(context, name):
+    assert names_of(context["answer"]["documents"]) == [name]
+
+
+@then(parsers.parse('"{name}" has the topics "{one}" and "{two}"'))
+def has_topics(context, name, one, two):
+    documents = {
+        item["locator"].removeprefix("file://"): item
+        for item in context["answer"]["documents"]
+    }
+    assert documents[name]["attributes"] == {"topics": [one, two]}
+
+
+@then(parsers.parse('the error names "{name}"'))
+def error_names(context, name):
+    assert name in context["error"]
+
+
+@then(parsers.parse('the error gives the valid attribute "{name}"'))
+def error_gives(context, name):
+    assert name in context["error"].partition("valid attributes:")[2]
+
+
+@then("the error says to omit the filter")
+def error_omit(context):
+    assert "omit" in context["error"]
+
+
+@then("the list is empty and the total is 0")
+def empty_list(context):
+    assert context["answer"] == {
+        "documents": [],
+        "returned": 0,
+        "total": 0,
+        "next_cursor": None,
+    }
+
+
+@given("the agent has the first page of documents and its cursor")
+def first_page(context):
+    list_documents(context, limit=1)
+    context["request"] = {"limit": 1, "cursor": context["answer"]["next_cursor"]}
+
+
+@when("the index changes")
+def index_changes(context):
+    store_sections(context, [("d.md", "One", {})])
+
+
+@when("the agent changes the filter")
+def filter_changes(context):
+    context["request"]["filters"] = {"topics": {"eq": "x"}}
+
+
+@when("the agent changes the order")
+def order_changes(context):
+    context["request"]["order"] = "title"
+
+
+@when("the agent follows the cursor")
+def follow_once(context):
+    call(context, "list_documents", **context["request"])
+
+
+@then("the error says to start again")
+def start_again(context):
+    assert "start again" in context["error"]
+
+
+@given(
+    parsers.parse(
+        "a document whose sections have the effort {low:d} and the effort {high:d}"
+    )
+)
+def two_efforts(context, low, high):
+    store_sections(
+        context,
+        [("range.md", "One", {"effort": low}), ("range.md", "Two", {"effort": high})],
+    )
+
+
+@given(parsers.parse("a document with one section that has the effort {effort:d}"))
+def one_effort(context, effort):
+    store_sections(context, [("single.md", "One", {"effort": effort})])
+
+
+@then(parsers.parse("only the document with the effort {effort:d} is listed"))
+def only_single(context, effort):
+    assert names_of(context["answer"]["documents"]) == ["single.md"]
