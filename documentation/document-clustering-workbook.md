@@ -1,8 +1,8 @@
 ---
-sidebar_label: Document clustering
+sidebar_label: Group similar documents
 description: "Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB."
 ---
-# Document clustering
+# Group similar documents
 
 A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent regroups the archive with the `cluster` MCP tool, reads the groups and their state with `clusters`, and filters them with `find`; a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
 
@@ -232,6 +232,6 @@ DuckDB computes the centroids and the distances from the stored `FLOAT[dim]` emb
 
 ## Next steps
 
-- Compare with the other ways of describing a collection: [topics](topics-workbook) and the [annotations hub](annotations-workbook).
+- Compare with the other ways of describing a collection: [topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) and a [concept scheme](organize-concepts-with-skos-procedure).
 - Look up the filter syntax in the [tags reference](tags-reference) and the tools in the [MCP reference](mcp-reference).
 - Write the SQL of your own reports from the [SQL reference](sql-reference).

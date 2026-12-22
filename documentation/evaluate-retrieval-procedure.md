@@ -1,9 +1,11 @@
 ---
-sidebar_label: Evaluate retrieval
+sidebar_label: Measure a change
 description: "Measure whether a change improves retrieval on questions you did not tune it on."
 ---
-# Evaluate retrieval on your own queries
-You changed something, such as a tag, a context or an embedding model, and the answers look better. This procedure tells you whether they are, on questions that you did not tune the change on. A knowledge manager builds a set of questions with the passages that answer them, then compares each variant of the index with a baseline, with a confidence interval. It is the second layer of the [troubleshooting procedure](troubleshoot-retrieval-procedure), and it applies to every other layer.
+# Measure a change on your own questions
+
+You changed something, such as a tag, a context or an embedding model, and the answers look better. This procedure tells you whether they are, on questions that you did not tune the change on. A knowledge manager builds a set of questions with the passages that answer them, then compares each variant of the index with a baseline, with a confidence interval. Do it between two steps of [the ladder](improve-retrieval-workbook).
+
 A few questions show a problem, and they do not measure a gain. Hence the need for a larger set, built before the change.
 ## What do you need?
 - `pip install "duckdb-vectors[anthropic]"`, or the extra of the provider that generates and judges the questions: `bedrock`, `anthropic` or `openai`.
@@ -16,8 +18,8 @@ Real questions come first. Take them from the log of your search or of your supp
 When you have no log, or too few queries, generate two strata of questions with the model:
 - __Local questions__ are written from one passage, and a passage alone can answer them. They are a control: page context should not matter for them.
 - __Contextual questions__ are written for one of two near-identical passages from different pages, so that only the page context tells them apart.
-- __Footnote questions__ are written from a passage that calls a footnote and from the text of that note, so that the answer needs both. Use them when your pages have footnotes, to measure the [notes](chunkers-reference#footnotes) projected after each chunk.
-Why two strata? A set of questions written from one passage cannot show the effect of a tag. The passage already holds the words of the question, so the baseline is at 0.87 to 0.96 and there is no room to gain. Our first benchmark made this mistake, and its figures should not be cited. The contextual stratum is the one where a tag can help, and it is where you read your result.
+- __Footnote questions__ are written from a passage that calls a footnote and from the text of that note, so that the answer needs both. Use them when your pages have footnotes, to measure the [notes](project-tags-in-embeddings-procedure#what-about-footnotes) projected after each chunk.
+Why two strata? A set of questions written from one passage cannot show the effect of a tag. The passage already holds the words of the question, so the baseline is at 0.87 to 0.96 and there is no room to gain.  The contextual stratum is the one where a tag can help, and it is where you read your result.
 Build the questions before you write any tag or context, so that the design of the tags cannot shape the test.
 ## Step 1: build the questions
 
@@ -121,14 +123,11 @@ $ duckdb-vectors evaluate-campaign --file .questions-and-answers.yaml \
     --scenarios scenarios/ --split dev
 ```
 
-The repository ships nine scenarios for the annotation family in `fixtures/scenarios/`, and the [evaluation standard](evaluation-workbook#how-does-a-campaign-run) explains the campaign, its report and the decision rule. When the knowledge base is in a git work tree, the results record its git state.
+The repository ships nine scenarios for the annotation family in `fixtures/scenarios/`, and the [method page](evaluation-workbook#how-does-a-campaign-run) explains the campaign, its report and the decision rule. When the knowledge base is in a git work tree, the results record its git state.
 ## How many questions are needed?
 There is no magic number, and the width of the interval is what to read. In our runs the test splits had 110 to 374 questions in the contextual stratum. With 110 and 162 questions, the intervals were too wide for most gains to count after the correction, even when every estimate was positive. With 180 and 374 questions, gains of 0.03 to 0.15 counted.
 As a rule of thumb, which is our judgement and not a measured threshold, start with 150 contextual questions, and add more if the interval of the gain that you care about still spans zero. A small gain needs more questions than a large one. If you cannot afford them, then say so in your report and treat the result as a hint. The measures and costs that we observed are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
 ## Next steps
-- [Evaluation standard](evaluation-workbook): the method behind these steps, the reference set and the decision rule.
-- [Generate contextual tags](generate-contextual-tags-procedure): the third layer, which `evaluate-retrieval` measures.
-- [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer.
-- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): the same measure on public corpora.
-- [Performance workbook](performance-workbook): the measured gains and costs.
-- [Issue #65](https://github.com/bernard357/duckdb-vectors/issues/65): the method and its pre-registration.
+- [How gains are measured](evaluation-workbook): the method, the questions file and the decision rule.
+- [Improve retrieval step by step](improve-retrieval-workbook): what to try next.
+- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): the same measure on public collections.

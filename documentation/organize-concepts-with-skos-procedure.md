@@ -1,11 +1,12 @@
 ---
-description: "Keep a SKOS concept scheme with the pages, put the synonyms and the broader and narrower concepts of each chunk in its embedding, and draw the knowledge base as a graph."
+sidebar_label: Browse by concept (SKOS)
+description: "Keep a reviewed concept scheme with your pages, to browse them as a graph and filter them by concept. It does not improve the ranking."
 ---
-# Organize concepts with SKOS
+# Browse and filter by concept with SKOS
 
-A chunk that says "DuckDB" does not say "database", so a question about databases misses it. A chunk that says "database" does not name the engines below it, so a question about DuckDB misses it too. A concept scheme closes both gaps: it lists the concepts of your domain, their synonyms, and which concept is broader than which. This procedure keeps such a scheme next to your pages, finds its concepts in each section with no model, puts their labels in front of and after each chunk, and draws the result as a graph.
+__A concept scheme did not improve the ranking when we measured it. It made it worse.__ On the one book where we tested it, Pass@10 [fell by 0.018 to 0.038](#what-does-a-scheme-do-to-the-ranking). To find better passages, follow [the ladder](improve-retrieval-workbook) instead.
 
-The scheme is written in [SKOS](https://www.w3.org/TR/skos-reference/), the W3C standard for thesauri and taxonomies, so other tools can read it. Measure each step on your own questions with the [evaluation procedure](evaluate-retrieval-procedure), because a label in the embedding helps only when searchers use it.
+A scheme remains useful for three things: to draw the collection as a graph of concepts and pages, to filter the pages by concept, and to find the pages that speak about none. This procedure drafts a scheme from your pages, has a person review it, and uses it that way. The scheme is written in [SKOS](https://www.w3.org/TR/skos-reference/), the W3C standard for thesauri, so other tools can read it.
 
 ## What do you need?
 
@@ -37,7 +38,7 @@ The proposal reads the front matter, the page titles, the headings, the bold ter
 
 The labels carry the language of the pages: the `lang` or `language` key of their front matter, else the language whose frequent words they use most, English, French, German or Spanish. Pass `--language fr` to set it. Concept ids keep plain letters, so `Maïs` becomes `kb:mais`.
 
-If you already [curated topics](topics-workbook#how-do-i-assess-the-pages) for these pages, `assess-skos` starts from them instead of the pages: each topic becomes a concept with its id, its aliases as alternative labels and its description as definition. Your review is then the hierarchy: add `skos:broader` where one concept is a kind or a part of another.
+If you already [curated topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) for these pages, `assess-skos` starts from them instead of the pages: each topic becomes a concept with its id, its aliases as alternative labels and its description as definition. Your review is then the hierarchy: add `skos:broader` where one concept is a kind or a part of another.
 
 Review the proposal before you go on: drop the candidates that name the furniture of the pages rather than their subject, merge the ones that mean the same thing, and rewrite every definition. A second run prints the new proposal and leaves your files alone; `--force` replaces them, and `--dry-run` only prints. The manifest gains the key that names the scheme, and keeps its comments:
 
@@ -115,7 +116,47 @@ Matching needs no model: labels are matched on whole words, with no regard to ca
 
 `annotate --check` lists the pages whose stored subjects differ from what the scheme and the page give now, so a renamed label shows up like a renamed heading. Run it in CI next to `assess-skos --check`, or `make lint-skos` in this repository.
 
-## Step 4: project the concepts
+## Step 4: draw the graph
+
+`index` also writes three tables to the database: `concepts`, `concept_edges` and `chunk_subjects`. `graph` reads them, and prints the concept tree with the pages linked to each concept:
+
+```shell
+$ duckdb-vectors graph > concepts.mmd
+$ duckdb-vectors graph --format turtle > concepts.ttl
+```
+
+Mermaid draws a broader concept above its narrower ones, a related pair with a dotted line, and each page linked to its concepts. Turtle exports the same graph with one `dct:subject` per page and concept, for an RDF store or a SPARQL query. The [inspection procedure](inspect-knowledge-base-procedure#step-7-walk-the-concept-graph) queries the tables with SQL. Look for two kinds of gap: a concept that no page uses, and a page that uses no concept.
+
+## Step 5: filter by concept
+
+After `index`, each chunk carries its concepts in its metadata, under `skos`. `labels` holds the names of the concepts of the chunk, and `broader` the concepts one level up. With the MCP tools, the [filter](mcp-reference#the-shared-filters-object) is:
+
+```json
+{"skos.broader[*]": {"in": ["database"]}}
+```
+
+Keep the `[*]`, which says that the value is a list. Without it, `find` still works, and `search` returns nothing.
+
+It finds the pages about DuckDB for someone who asks about databases, and leaves the ranking alone.
+
+## What does a scheme do to the ranking?
+
+We scored the two ways to project the concepts once on the test split of *Homo sapiens var. hortus*, a French book of 360 sections, each against the index without it. A person who knows the book curated the scheme first: 32 concepts in a hierarchy of depth 3, with six concepts that tag more than a quarter of the sections kept out of the embeddings. Pass@10, hybrid search, on the 337 test questions of the reference set `92a5108879726846`, with Holm over the two tests of each embedder:
+
+| Embedder | Scenario | Failure@10 of the baseline | Gain | 95% interval | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| potion-256 | `skos-labels` | 0.265 | -0.018 | [-0.038, +0.002] | No effect shown |
+| potion-256 | `skos-hierarchy` | 0.265 | -0.023 | [-0.043, -0.002] | Not shown after correction |
+| mpnet-768 | `skos-labels` | 0.393 | -0.032 | [-0.061, -0.003] | Counted loss |
+| mpnet-768 | `skos-hierarchy` | 0.393 | -0.038 | [-0.068, -0.009] | Counted loss |
+
+No interval reaches a gain of +0.003. The loss is largest on the 56 contextual questions with mpnet, -0.091 [-0.176, -0.010] for the hierarchy, where a concept label was meant to help. A label such as "Climat" or "Cycle du carbone" names what a section is about, but the questions of this book name what it says, and the label takes room in a chunk that an embedder of 128 or 256 tokens reads in part. The dev split, 174 questions, pointed the same way before the test run, with a scheme proposed by `assess-skos` and with the curated one: curation cut the loss with mpnet from -0.092 to -0.064, and did not turn it into a gain.
+
+These questions were scored on test before, by #103 and #110, so this run is one more family of tests on the same split. The result files are in the work folder of the book, under `annotations/results/skos/`. One book is not every corpus: a scheme may still help where queries use a synonym or a broader term that the pages lack, which these questions seldom do. Keep a SKOS projection only after a campaign on your own questions shows a gain.
+
+## How to test the concepts in the ranking anyway?
+
+When your searchers use words that your pages never write, your collection may differ from ours. Test it, and keep the result only if it wins.
 
 Each chunk gets the subjects of its page, then those of its section. With a scheme, `index` resolves them into the reserved `skos` key of its metadata: `labels` holds the preferred and alternative labels of its concepts, and `broader`, `narrower` and `related` hold the preferred labels one step away. Hidden labels help matching, and never reach the embedding. Project them like any other tag, in the manifest:
 
@@ -152,9 +193,7 @@ projection:
 
 An excluded concept stays in the sidematter and in the graph, and gives no label to `labels`, `broader`, `narrower` or `related`. The keyword index needs no such list, since BM25 already weighs a word that most chunks hold close to nothing.
 
-## Step 5: measure the gain
-
-Write each projection as a scenario manifest, next to the main one, and score it against the baseline, as the [evaluation procedure](evaluate-retrieval-procedure) explains:
+Then score the two variants against the baseline, as [Measure a change](evaluate-retrieval-procedure) explains. `fixtures/scenarios/` has both, `skos-labels.yaml` and `skos-hierarchy.yaml`:
 
 ```shell
 $ duckdb-vectors --manifest skos-labels.yaml evaluate-retrieval --split dev
@@ -163,26 +202,11 @@ $ duckdb-vectors compare-results .duckdb-vectors/results/skos-labels.json \
     .duckdb-vectors/results/skos-hierarchy.json
 ```
 
-The labels scenario puts only `$.skos.labels[*]` before the chunk; the hierarchy scenario adds the broader and narrower labels after it. Keep the scenario that wins on your questions, and copy its projection into the main manifest.
-
 To measure an exclusion, copy `.skos.ttl` to `.skos-pruned.ttl` and `.skos.yaml` to `.skos-pruned.yaml`, list the concepts under `projection.exclude` of the copy, and add a scenario that sets `skos.scheme` to the copy. The path is read from the folder of the scenario file. Both schemes share their ids, so one `annotate` serves both.
-
-## Step 6: draw the graph
-
-`index` also writes three tables to the database: `concepts`, `concept_edges` and `chunk_subjects`. `graph` reads them, and prints the concept tree with the pages linked to each concept:
-
-```shell
-$ duckdb-vectors graph > concepts.mmd
-$ duckdb-vectors graph --format turtle > concepts.ttl
-```
-
-Mermaid draws a broader concept above its narrower ones, a related pair with a dotted line, and each page linked to its concepts. Turtle exports the same graph with one `dct:subject` per page and concept, for an RDF store or a SPARQL query. The [inspection procedure](inspect-knowledge-base-procedure#step-7-walk-the-concept-graph) queries the tables with SQL. Look for two kinds of gap: a concept that no page uses, and a page that uses no concept.
 
 ## Next steps
 
-- [Retrieval annotations](annotations-workbook): which annotation to try first, and how they compare.
-- [SKOS concepts](skos-concepts-workbook): when a scheme helps, the review of the proposal, and the evidence.
-- [Inspect a knowledge base](inspect-knowledge-base-procedure): query the graph tables.
-- [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure each scenario.
-- [Tags reference](tags-reference#which-keys-are-reserved): the reserved keys, `skos` among them.
-- [CLI reference](cli-reference#assess-skos): every option of `assess-skos`, `annotate`, `index` and `graph`.
+- [Improve retrieval step by step](improve-retrieval-workbook): the methods that do improve the ranking.
+- [Inspect a knowledge base](inspect-knowledge-base-procedure#step-7-walk-the-concept-graph): query the graph tables.
+- [Add the metadata you have](project-tags-in-embeddings-procedure#what-about-a-list-of-topics): a flat list of topics, which is simpler to maintain.
+- [CLI reference](cli-reference#assess-skos): every option of `assess-skos`, `annotate` and `graph`.

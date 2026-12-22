@@ -90,20 +90,6 @@
       {
         "text": "Set up Windows machines",
         "link": "/setup-windows-offline-procedure"
-      }
-    ]
-  },
-  {
-    "text": "Search your data",
-    "collapsed": false,
-    "items": [
-      {
-        "text": "Add a local knowledge base to your agent",
-        "link": "/setup-rag-procedure"
-      },
-      {
-        "text": "Chat with an LLM wiki",
-        "link": "/setup-llm-wiki-to-rag-procedure"
       },
       {
         "text": "Let an agent pick its skills",
@@ -120,8 +106,24 @@
         "link": "/build-knowledge-base-procedure"
       },
       {
+        "text": "Bring content from SharePoint or Confluence",
+        "link": "/import-wiki-content-procedure"
+      },
+      {
         "text": "Index Word and PowerPoint files",
         "link": "/transcode-to-markdown-procedure"
+      },
+      {
+        "text": "Refresh and retire documents",
+        "link": "/refresh-documents-procedure"
+      },
+      {
+        "text": "Share a knowledge base safely",
+        "link": "/confidential-content-procedure"
+      },
+      {
+        "text": "Handle several languages",
+        "link": "/multilingual-content-procedure"
       },
       {
         "text": "Inspect a knowledge base",
@@ -132,61 +134,41 @@
         "link": "/check-knowledge-base-with-sql-procedure"
       },
       {
-        "text": "Document clustering",
+        "text": "Group similar documents",
         "link": "/document-clustering-workbook"
       },
       {
-        "text": "Troubleshoot wrong passages <span class=\"VPBadge tip\">Advanced</span>",
-        "link": "/troubleshoot-retrieval-procedure"
-      },
-      {
-        "text": "Project tags in embeddings <span class=\"VPBadge tip\">Advanced</span>",
-        "link": "/project-tags-in-embeddings-procedure"
-      },
-      {
-        "text": "Evaluate retrieval <span class=\"VPBadge tip\">Advanced</span>",
-        "link": "/evaluate-retrieval-procedure"
-      },
-      {
-        "text": "Generate contextual tags <span class=\"VPBadge tip\">Advanced</span>",
-        "link": "/generate-contextual-tags-procedure"
-      },
-      {
-        "text": "Organize concepts with SKOS <span class=\"VPBadge tip\">Advanced</span>",
+        "text": "Browse by concept (SKOS) <span class=\"VPBadge tip\">Advanced</span>",
         "link": "/organize-concepts-with-skos-procedure"
       }
     ]
   },
   {
-    "text": "Prepare retrieval annotations",
+    "text": "Find the right passages",
     "collapsed": false,
     "items": [
       {
-        "text": "Retrieval annotations",
-        "link": "/annotations-workbook"
+        "text": "Troubleshoot wrong passages",
+        "link": "/troubleshoot-retrieval-procedure"
       },
       {
-        "text": "Model contexts",
-        "link": "/model-context-workbook"
+        "text": "Improve retrieval step by step",
+        "link": "/improve-retrieval-workbook"
       },
       {
-        "text": "Breadcrumbs",
-        "link": "/breadcrumbs-workbook"
+        "text": "Add the metadata you have",
+        "link": "/project-tags-in-embeddings-procedure"
       },
       {
-        "text": "Notes",
-        "link": "/notes-workbook"
+        "text": "Add contexts written by a model <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/generate-contextual-tags-procedure"
       },
       {
-        "text": "SKOS concepts",
-        "link": "/skos-concepts-workbook"
+        "text": "Measure a change <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/evaluate-retrieval-procedure"
       },
       {
-        "text": "Topics",
-        "link": "/topics-workbook"
-      },
-      {
-        "text": "Evaluation standard",
+        "text": "How gains are measured <span class=\"VPBadge tip\">Advanced</span>",
         "link": "/evaluation-workbook"
       }
     ]
