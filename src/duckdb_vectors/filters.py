@@ -155,16 +155,12 @@ def _compare(operator: str, value: Any, column: str) -> str:
     raise FilterError(f"operator {operator!r} cannot compare values")
 
 
-def _membership(values: list[Any]) -> str:
-    if not values:
-        raise FilterError("a list operator needs at least one value")
-    return "(" + ", ".join(_literal(value) for value in values) + ")"
-
-
 def _values(operator: str, value: Any) -> list[Any]:
     if operator in _LIST_OPERATORS:
         if not isinstance(value, (list, tuple)):
             raise FilterError(f"operator {operator!r} takes a list of values")
+        if not value:
+            raise FilterError(f"operator {operator!r} needs at least one value")
         return list(value)
     return [value]
 
@@ -205,6 +201,15 @@ def _predicate(
         )
     if operator == "exists":  # pragma: no cover - handled above
         raise AssertionError
+    by_type: dict[str, list[Any]] = {}
+    for item in values:
+        by_type.setdefault(_column(item), []).append(item)
+    if len(by_type) > 1:
+        # Each type has its own column, so a mixed list is one predicate per type.
+        return (" AND " if operator == "nin" else " OR ").join(
+            _predicate(path, operator, group, case_insensitive, known)
+            for group in by_type.values()
+        )
 
     column = _column(values[0])
     guard = _type_guard(values[0], case_insensitive)
