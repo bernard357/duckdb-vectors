@@ -206,7 +206,7 @@ The index is protected when documents are out of reach:
 
 - a folder that is missing or cannot be read stops the command with status 2, and the index is unchanged;
 - a folder with nothing left to index stops it with status 1, unless you give `--allow-empty`;
-- a file or a sub-folder that cannot be read keeps its passages, and `skipped.unreadable` counts it. A missing or unreadable folder exits 2. An unreadable file or sub-folder keeps its chunks and exits 0; `skipped.unreadable` counts it.
+- a file or a sub-folder that cannot be read keeps its passages, and `skipped.unreadable` counts it. The exit status stays 0.
 
 <!-- options: index -->
 
