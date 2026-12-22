@@ -61,10 +61,13 @@ RRF_K = 60
 # tokens: {table}, {distance} (vector only), {bm25} (text only), {top_k}.
 # Bound named parameters available to templates: $embedding (query vector),
 # $q (search text), $top_k.
+# ``chunk_id`` breaks ties, so that a repeated query gives the same ranks. DuckDB
+# adds the BM25 term scores in no fixed order, which changes the last bits of the
+# sum: the score is rounded, or equal rows would not tie.
 DEFAULT_VECTOR_SQL = """
 SELECT chunk_id
 FROM {table}
-ORDER BY {distance}
+ORDER BY {distance}, chunk_id
 LIMIT {top_k}
 """
 
@@ -74,7 +77,7 @@ SELECT chunk_id FROM (
     FROM {table}
 )
 WHERE score IS NOT NULL
-ORDER BY score DESC
+ORDER BY round(score, 10) DESC, chunk_id
 LIMIT {top_k}
 """
 

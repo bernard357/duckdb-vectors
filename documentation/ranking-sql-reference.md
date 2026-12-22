@@ -24,6 +24,8 @@ by_keyword = (
 hits = store.query("refund window", vector_sql=by_meaning, text_sql=by_keyword)
 ```
 
+The default SQL ranks passages with equal scores by `chunk_id`, so a repeated query returns the same result. It also rounds the BM25 score to 10 decimals, because the last digits can change from one run to the next. Your own `SELECT` needs the same care: end its `ORDER BY` with `chunk_id`, and use `round(score, 10) DESC` for BM25.
+
 A mistake in your SQL raises an error. `{distance}` in `text_sql` is refused.
 
 An injected template uses these substituted tokens: `{table}`, `{distance}` (vector signal only), `{bm25}` (text signal only), and `{top_k}`. The search text is available as the bound parameter `$q`, and these columns are in scope: `metadata`, `locator`, `title`, `stamped_at`, `text`.
