@@ -52,7 +52,7 @@ Work a venue in three steps:
 
 Mechanics per kind of venue:
 
-- __Official MCP registry.__ The server manifest is authored at the repository root: [`server.json`](server.json), with name `io.github.bernard357/duckdb-vectors` and a PyPI package with the `mcp` stdio runtime. Re-validate it against the current `$schema`, because the schema version drifts. Publish it with the `mcp-publisher` CLI, authenticating the `io.github.bernard357` namespace via GitHub.
+- __Official MCP registry.__ The server manifest is authored at the repository root: [`server.json`](server.json), with name `io.github.bernard357/duckdb-vectors` and a PyPI package with the `mcp` stdio runtime. Re-validate it against the current `$schema`, because the schema version drifts. The `release-pypi` workflow publishes it each time a `v*` tag is pushed. To verify an entry, or to publish by hand when the workflow fails, follow the [release procedure](https://bernard357.github.io/duckdb-vectors/release-mcp-procedure).
 - __Docker MCP Catalog.__ Fork [docker/mcp-registry](https://github.com/docker/mcp-registry), add the server definition, and open a pull request. Every submission gets a Docker-team review before merge. On approval, Docker builds, signs and publishes the image.
 - __Awesome-lists and framework directories.__ Open a pull request that adds one annotated link.
 
@@ -65,7 +65,7 @@ Keep the table honest: mark a venue `complete` only once its public listing is l
 | [Docker MCP Catalog](https://github.com/docker/mcp-registry) | MCP server catalog | candidate |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Curated awesome-list | candidate |
 | [awesome-rag](https://github.com/coree/awesome-rag) | Curated awesome-list | candidate |
-| [LangChain integrations](https://python.langchain.com/docs/integrations/providers/) | Agent-framework tool directory | candidate |
+| [LangChain integrations](https://docs.langchain.com/oss/python/integrations/providers/overview) | Agent-framework tool directory | [complete](https://docs.langchain.com/oss/python/integrations/vectorstores) |
 | [LlamaIndex integrations](https://llamahub.ai/) | Agent-framework tool directory | candidate |
 
 Add any other venue you believe is worth the effort.
