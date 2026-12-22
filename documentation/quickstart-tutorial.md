@@ -1,16 +1,22 @@
 ---
-description: "Index three small pages, search them by meaning and by exact token, and see how an agent plugs in."
+description: "Index three small pages, search them by meaning and by exact token, and get a cited answer in a coding agent."
 ---
 # Try it in 5 minutes
 
-In five minutes you will index three small pages, run two searches, repeat one in Python, and see how an agent plugs in. You need Python 3.12 or later and a terminal. Nothing else is installed, and no account is needed.
+In five minutes you will index three small pages, run two searches, repeat one in Python, and get an answer with its source in a coding agent. You need Python 3.12 or later, a terminal, and a network connection for the install. Only the last step needs an agent.
+
+On a Windows machine with no Python or no network, take the [offline path](windows-offline-tutorial) instead.
 
 ## Step 1: install the package
 
 ::: code-group
 
-```shell [pip]
+```shell [Unix]
 $ pip install duckdb-vectors
+```
+
+```powershell [PowerShell]
+pip install duckdb-vectors
 ```
 
 ```shell [uv]
@@ -19,13 +25,17 @@ $ uv add duckdb-vectors
 
 :::
 
+With `uv`, put `uv run` in front of each command of this page.
+
 The install brings the `duckdb-vectors` command and the Python package. The first index downloads a small embedding model once. After that, everything runs offline.
 
 ## Step 2: write three pages
 
-Paste this block in a terminal. It creates a `./kb/` folder with three Markdown pages: a policy, a how-to and a FAQ. The policy page declares `kind: policy` in its front matter. Your own pages can carry any attributes.
+Paste the block of your shell in a terminal. It creates a `./kb/` folder with three Markdown pages: a policy, a how-to and a FAQ. The policy page declares `kind: policy` in its front matter. Your own pages can carry any attributes.
 
-```shell
+::: code-group
+
+```shell [Unix]
 $ mkdir -p kb
 $ cat > kb/retention-policy.md <<'MD'
 ---
@@ -57,12 +67,30 @@ The RTO, or recovery time objective, is four hours. It is the longest outage we 
 MD
 ```
 
+```powershell [PowerShell]
+mkdir kb
+Set-Content kb\retention-policy.md -Value '---', 'kind: policy', '---', '# Retention policy', '', 'We keep invoices and contracts for seven years. After that, the finance team deletes them.', 'Support tickets are kept for two years.'
+Set-Content kb\rotate-keys.md -Value '---', 'kind: how-to', '---', '# Rotate an access key', '', 'Create a new key, update the service that uses it, then disable the old key.', 'Delete the old key after one week.'
+Set-Content kb\faq.md -Value '---', 'kind: faq', '---', '# Frequently asked questions', '', '## What is the RTO?', '', 'The RTO, or recovery time objective, is four hours. It is the longest outage we accept.'
+```
+
+:::
+
 ## Step 3: index the pages
 
-```shell
+::: code-group
+
+```shell [Unix]
 $ duckdb-vectors index ./kb
 $ duckdb-vectors status
 ```
+
+```powershell [PowerShell]
+duckdb-vectors index ./kb
+duckdb-vectors status
+```
+
+:::
 
 The first command splits each page into chunks, embeds them and writes everything into one file, `vectors.duckdb`. The second one tells you what landed in it.
 
@@ -98,9 +126,17 @@ The output of `status` has a few more lines, which you can ignore for now. Add `
 
 The first question shares no word with the policy page. It says "old invoices" and "how long", while the page says "keep" and "seven years".
 
-```shell
+::: code-group
+
+```shell [Unix]
 $ duckdb-vectors search "how long do we keep old invoices?" --top-k 2
 ```
+
+```powershell [PowerShell]
+duckdb-vectors search "how long do we keep old invoices?" --top-k 2
+```
+
+:::
 
 You should see the policy page first. On a terminal, each hit is a block with its fragment, title, source, score and a snippet around the matching words:
 
@@ -135,9 +171,17 @@ When the output is piped, the command keeps JSON: each result carries its text, 
 
 The second question is an acronym. Meaning alone can miss a short code, so the search also matches exact words.
 
-```shell
+::: code-group
+
+```shell [Unix]
 $ duckdb-vectors search "RTO" --top-k 1
 ```
+
+```powershell [PowerShell]
+duckdb-vectors search "RTO" --top-k 1
+```
+
+:::
 
 You should see the FAQ chunk that answers "What is the RTO?", with the text "The RTO, or recovery time objective, is four hours."
 
@@ -156,27 +200,35 @@ for hit in store.query("how long do we keep old invoices?", top_k=3, filter={"ki
 You should see:
 
 ```text
-0.033 retention-policy.md Retention policy
+0.033 file://retention-policy.md Retention policy
 ```
 
 Only one line comes out, because only one page is a policy.
 
-## Step 6: let an agent call it
+## Step 6: ask your coding agent
 
-Any client of the Model Context Protocol can start `duckdb-vectors mcp` and call its `search` and `report` tools. The entry looks the same in most clients, with a small difference in the name of the file that holds it:
+A coding agent searches the same database through the Model Context Protocol. With [Claude Code](https://code.claude.com/docs/en/overview), save this file as `.mcp.json` in the current folder, beside `vectors.duckdb`:
 
 ```json
 {
   "mcpServers": {
-    "knowledge-base": {
+    "knowledge": {
       "command": "duckdb-vectors",
-      "args": ["mcp", "--database", "/absolute/path/to/vectors.duckdb"]
+      "args": ["mcp", "--database", "vectors.duckdb"]
     }
   }
 }
 ```
 
-Use an absolute path, because the client starts the server from its own folder.
+Run `claude` in the same terminal, and approve the `knowledge` server when it asks. Then type:
+
+```text
+How long do we keep old invoices? Search the knowledge server and cite the source.
+```
+
+You should read "seven years", with `retention-policy.md` as the source. The search ran on your machine, and the passages that it found went to the model of your agent.
+
+For Claude Desktop, Cursor, Copilot, Codex, Kilo Code, Kiro or OpenCode, take the entry in [Connect a coding agent](coding-agents-guide). It also shows how to index your own folder.
 
 ## A larger corpus
 
@@ -190,6 +242,7 @@ $ duckdb-vectors search "how do I plug a knowledge base into my editor?" --datab
 
 ## Next steps
 
+- Search your own documents from any agent with [Connect a coding agent](coding-agents-guide).
 - Put the index in a container image with [Your first agent](containerized-agent-guide).
-- Wire it to your harness in the Connect group of the sidebar, for example the [Docker Agent guide](docker-agent-guide).
+- Wire it to a framework with the [Connect overview](connect-guide).
 - Learn the vocabulary of chunks, embeddings and hybrid search in [Core concepts](concepts-workbook).

@@ -1,106 +1,40 @@
 ---
-sidebar_label: Windows offline install
-description: "Install duckdb-vectors on Windows from one MSI, without admin rights, and index and search with no network connection."
+sidebar_label: Set up Windows machines
+description: "Deploy the offline Windows package, choose or add an embedding model, and solve the known problems."
 ---
 
-# Install duckdb-vectors on Windows, offline
+# Set up Windows machines, offline
 
-Install `duckdb-vectors` on a Windows machine that has no network connection, or that may not download anything. One MSI file carries everything: a Python runtime, the package and its dependencies, the Visual C++ runtime, the OCR models, and two embedding models with their licences. It installs for your user account only and needs no admin rights.
+The Windows package installs `duckdb-vectors` for one user account, with no admin rights and no network. This page is for what comes after, or around, the [five-minute tutorial](windows-offline-tutorial): deploying it, choosing a model, and solving a problem.
 
-```mermaid
-flowchart LR
-    Release[GitHub release] -->|download once| MSI[duckdb-vectors-YY.MM.DD.msi]
-    MSI -->|copy to the machine, install per user| Exe[duckdb-vectors.exe on your PATH]
-    Exe --> Models[bundled models, offline mode on]
-    Exe --> DB[(your .duckdb file)]
-    Docs[your folder of documents] -->|index| DB
-    Client[MCP client] -->|search| Exe
-```
+## What does the MSI install? {#what-is-installed}
 
-## What do you need? {#what-do-you-need}
+One folder, `%LOCALAPPDATA%\Programs\duckdb-vectors\`, which it adds to your user `PATH`. It holds a Python runtime, the package and its dependencies, the Visual C++ runtime, the DuckDB extensions, the OCR models, and two embedding models with their licences.
 
-- Windows 10 or 11, 64-bit, with about 2 GB of free disk space.
-- A machine with a network connection, once, to download the MSI (about 0.9 GB), and a way to copy it to the offline machine.
-- A folder of documents to search: Markdown, text or PDF files, scanned PDF files included.
+The installed command runs in offline mode by default, so it never tries the network. Check it with `config`, which prints each setting with its origin:
 
-## Step 1: download the installer {#step-1}
-
-On a connected machine, open the [releases of duckdb-vectors](https://github.com/bernard357/duckdb-vectors/releases) and download `duckdb-vectors-YY.MM.DD.msi` from the latest release. The version is the date of the release: `v261209` gives `duckdb-vectors-26.12.9.msi`.
-
-Copy the file to the offline machine.
-
-## Step 2: install it {#step-2}
-
-Double-click the MSI. It installs under `%LOCALAPPDATA%\Programs\duckdb-vectors\` and adds that folder to your user `PATH`. No elevation prompt appears.
-
-Releases up to v261211.210249 install under `%LOCALAPPDATA%\Programs\Bernard Paques\duckdb-vectors\`. After an upgrade from one of them, correct that path wherever you wrote it, such as in the configuration of an MCP client.
-
-The MSI is not signed, so Windows SmartScreen may say __Windows protected your PC__. Choose __More info__, then __Run anyway__. Your organization may block unsigned installers: ask your IT team to allow this one.
-
-If the install stops with error 1625, __This installation is forbidden by system policy__, a policy of your organization keeps users from installing software, as Windows Server does by default. Ask your IT team to deploy the MSI for you, with Intune or Group Policy.
-
-To install without any dialog, for example from a script:
-
-```shell
-$ msiexec /i duckdb-vectors-26.12.9.msi /qn
-```
-
-The MSI of v261209 cannot be installed this way by a user without admin rights: it fails with error 1603, because it locks its own folder to administrators. Use a later release.
-
-Open a new terminal, so that it reads the new `PATH`, and check the command:
-
-```shell
-$ duckdb-vectors --help
-```
-
-## Step 3: index and search a folder {#step-3}
-
-Index a folder of documents into a database file, then search it:
-
-```shell
-$ duckdb-vectors index C:\Users\you\Documents\policies --recursive --database C:\Users\you\policies.duckdb
-$ duckdb-vectors search "travel expenses abroad" --database C:\Users\you\policies.duckdb
-```
-
-In a terminal, each hit is printed with its title, its file, its score and a snippet of its text. Add `--output json` to get every field, for a script. A scanned page is read with the bundled OCR, on your machine.
-
-On a machine without internet access, `index` fails with the MSI of v261209 and v261211, with __Failed to download extension "fts"__: these releases do not carry the DuckDB extensions that indexing needs. Use a later release, which ships them.
-
-The installed command uses its bundled models and DuckDB extensions, and runs in offline mode by default, so it never tries the network. Check it with `config`, which prints each setting with its origin:
-
-```shell
-$ duckdb-vectors config
+```powershell
+duckdb-vectors config
 ```
 
 `models_folder` and `offline` show the origin `default`. A flag, a `DUCKDB_VECTORS_*` variable or a manifest key still wins over these defaults.
 
-## Step 4: connect an MCP client {#step-4}
+## How do I install it on many machines? {#silent-install}
 
-An agent reaches the same database through the MCP server. Add an entry like this one to the `mcpServers` of your client's configuration, for example `%APPDATA%\Claude\claude_desktop_config.json` for Claude Desktop:
+Run the MSI without any dialog, from a script or a management tool:
 
-```json
-{
-  "mcpServers": {
-    "policies": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\duckdb-vectors\\duckdb-vectors.exe",
-      "args": [
-        "mcp",
-        "--index",
-        "C:\\Users\\you\\Documents\\policies",
-        "--recursive",
-        "--database",
-        "C:\\Users\\you\\policies.duckdb"
-      ]
-    }
-  }
-}
+```powershell
+msiexec /i duckdb-vectors-YY.MM.DD.msi /qn
 ```
 
-- __Give the full path of the program.__ A client that was already running when you installed does not see the new `PATH` until it restarts, and some clients start servers without a shell.
-- __Double the backslashes__ in JSON.
-- __`--index`__ makes the server index the folder in the background at start-up, so it answers `search` at once. The [MCP reference](mcp-reference) lists the tools.
+The version is the date of the release: `v261209` gives `duckdb-vectors-26.12.9.msi`.
 
-Restart the client and ask it a question about your documents.
+## What if the install is blocked? {#blocked}
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| __Windows protected your PC__ | The MSI is not signed. | Choose __More info__, then __Run anyway__. If there is no such button, ask your IT team to allow the file. |
+| Error 1625, __This installation is forbidden by system policy__ | A policy keeps users from installing software, as Windows Server does by default. | Ask your IT team to deploy the MSI, with Intune or Group Policy. |
 
 ## Install it as a Claude Desktop extension {#claude-desktop-extension}
 
@@ -126,11 +60,11 @@ Prefer the MSI when you need the CLI, another MCP client, several folders, or Em
 
 Both give vectors of 256 values, so their databases have the same size. To use EmbeddingGemma 2, name it when you index:
 
-```shell
-$ duckdb-vectors index C:\Users\you\Documents\policies --recursive --database C:\Users\you\long.duckdb --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
+```powershell
+duckdb-vectors index C:\Users\you\Documents\policies --database C:\Users\you\long.duckdb --embeddings huggingface:onnx-community/embeddinggemma-2-ONNX
 ```
 
-A database does not record its model yet. __Pass the same `--embeddings` to `search` and `mcp`__, or set `DUCKDB_VECTORS_EMBEDDINGS`, or put `embeddings.model` in a [manifest](manifest-reference). Searched with the other model, the database returns results that look valid but rank the wrong chunks.
+The database records the model that built it. `search` and `mcp` refuse another one and name both, so pass the same `--embeddings` to them, set `DUCKDB_VECTORS_EMBEDDINGS`, or put `embeddings.model` in a [manifest](manifest-reference).
 
 ## Where are the models? {#models}
 
@@ -140,14 +74,14 @@ In `%LOCALAPPDATA%\Programs\duckdb-vectors\app\duckdb_vectors_app\models\`, in t
 
 On a connected machine with `duckdb-vectors` installed, fetch the models into a folder, the bundled ones included if you still want them:
 
-```shell
-$ duckdb-vectors fetch-models local:minishlab/potion-multilingual-128M local:google/embeddinggemma-300m --to D:\models
+```powershell
+duckdb-vectors fetch-models local:minishlab/potion-multilingual-128M local:google/embeddinggemma-300m --to D:\models
 ```
 
 Files already in the folder are not downloaded again. Copy the folder to the offline machine and point the installed command at it, for your user account:
 
-```shell
-$ setx DUCKDB_VECTORS_MODELS_FOLDER D:\models
+```powershell
+setx DUCKDB_VECTORS_MODELS_FOLDER D:\models
 ```
 
 The folder replaces the bundled one, it does not add to it. The [embedders reference](embedders-reference#offline-use) lists the models and the backends that `fetch-models` accepts.
@@ -160,11 +94,22 @@ The command stops at once, with exit status 1 and a message that names the model
 
 On a machine with a network connection, turn offline mode off to let the command download a model that is not in the folder:
 
-```shell
-$ setx DUCKDB_VECTORS_OFFLINE false
+```powershell
+setx DUCKDB_VECTORS_OFFLINE false
 ```
 
 Downloads then go to the model folder. The [configuration reference](configuration-reference) has both settings.
+
+## Which releases have a known problem? {#known-problems}
+
+Install the latest release to avoid all of them.
+
+| Release | Problem |
+| --- | --- |
+| v261209 | A silent install by a user without admin rights fails with error 1603, because the MSI locks its own folder to administrators. |
+| v261209 and v261211 | `index` fails without internet access, with __Failed to download extension "fts"__: the MSI does not carry the DuckDB extensions. |
+| up to v261211.210249 | The program is installed under `%LOCALAPPDATA%\Programs\Bernard Paques\duckdb-vectors\`. After an upgrade, correct that path in the configuration of your MCP clients. |
+| v261212 | The command crashes when security software injects an old `msvcp140.dll`, as the next section explains. |
 
 ## Why does it warn about msvcp140.dll? {#foreign-runtime}
 
@@ -184,6 +129,6 @@ To remove the Claude Desktop extension, open __Settings__, __Extensions__ in Cla
 
 ## Next steps {#next-steps}
 
+- [Connect a coding agent](coding-agents-guide): the entry of each client for the installed program.
 - [Build a knowledge base](build-knowledge-base-procedure): prepare documents that retrieve well.
-- [Connect to your agent or editor](connect-guide): the other clients and their settings.
 - [CLI reference](cli-reference): every command and option.

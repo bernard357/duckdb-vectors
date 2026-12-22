@@ -25,6 +25,7 @@ The [performance workbook](performance-workbook#how-fast-is-search-through-the-m
 
 | Guide | Path | What you wire |
 | --- | --- | --- |
+| [Coding agents](coding-agents-guide): Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Codex, Kilo Code, Kiro, OpenCode | MCP | An MCP server entry, online or offline. |
 | [Docker Agent](docker-agent-guide) | MCP | An MCP toolset in the agent YAML. |
 | [LangChain](langchain-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
 | [LangGraph](langgraph-guide) | SDK, or MCP in the last section | A retrieval node in a graph. |
@@ -32,9 +33,6 @@ The [performance workbook](performance-workbook#how-fast-is-search-through-the-m
 | [n8n](n8n-guide) | MCP over HTTP | An MCP Client node that calls `search`. |
 | [Strands Agents](strands-agent-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
 | [Pydantic AI](pydantic-ai-guide) | SDK, or MCP in the last section | A tool registered on an `Agent`. |
-| [Kilo Code](setup-kilo-code-knowledge-base-procedure) | MCP | An MCP server entry in the editor settings. |
-| [Kiro](setup-kiro-knowledge-base-procedure) | MCP | A user-level MCP entry and a global skill. |
-| [OpenCode](setup-opencode-knowledge-base-procedure) | MCP | An MCP server in the global configuration. |
 | [Your first agent](containerized-agent-guide) | SDK | A plain Python agent in a container image. |
 
 ## A generic SDK tool wrapper

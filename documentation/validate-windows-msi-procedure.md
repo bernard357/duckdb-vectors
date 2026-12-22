@@ -129,5 +129,5 @@ Without a run ID, `--cleanup all` removes every resource that carries the tag in
 
 ## Next steps {#next-steps}
 
-- [Windows offline install](setup-windows-offline-procedure): what a user does with the MSI.
+- [Try it on Windows, offline](windows-offline-tutorial): what a user does with the MSI.
 - [Developer workbook](developer-workbook): the release workflow and the other checks.

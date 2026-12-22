@@ -168,4 +168,4 @@ $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three 
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
 - [Architecture](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.
-- [Knowledge base in Kiro](setup-kiro-knowledge-base-procedure): one index shared by every Kiro workspace over MCP.
+- [Connect a coding agent](coding-agents-guide): one index shared by several agents over MCP.

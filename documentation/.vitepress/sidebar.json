@@ -16,8 +16,8 @@
         "link": "/quickstart-tutorial"
       },
       {
-        "text": "Windows offline install",
-        "link": "/setup-windows-offline-procedure"
+        "text": "Try it on Windows, offline",
+        "link": "/windows-offline-tutorial"
       },
       {
         "text": "Core concepts",
@@ -42,20 +42,16 @@
         "link": "/connect-guide"
       },
       {
+        "text": "Connect a coding agent",
+        "link": "/coding-agents-guide"
+      },
+      {
         "text": "Docker Agent",
         "link": "/docker-agent-guide"
       },
       {
         "text": "Hermes",
         "link": "/hermes-guide"
-      },
-      {
-        "text": "Kilo Code",
-        "link": "/setup-kilo-code-knowledge-base-procedure"
-      },
-      {
-        "text": "Kiro",
-        "link": "/setup-kiro-knowledge-base-procedure"
       },
       {
         "text": "LangChain",
@@ -70,16 +66,16 @@
         "link": "/n8n-guide"
       },
       {
-        "text": "OpenCode",
-        "link": "/setup-opencode-knowledge-base-procedure"
-      },
-      {
         "text": "Pydantic AI",
         "link": "/pydantic-ai-guide"
       },
       {
         "text": "Strands Agents",
         "link": "/strands-agent-guide"
+      },
+      {
+        "text": "Set up Windows machines",
+        "link": "/setup-windows-offline-procedure"
       }
     ]
   },

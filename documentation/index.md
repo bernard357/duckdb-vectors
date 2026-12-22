@@ -50,15 +50,9 @@ for hit in store.query("my question", top_k=3):
 
 :::
 
-## Pick your path
+## Pick your door
 
-- __Try it.__ Follow the [five-minute quickstart](quickstart-tutorial), which builds its own tiny corpus.
-- __Understand it.__ Read the [core concepts](concepts-workbook), then the [user guide](duckdb-vectors-guide) and the [architecture](duckdb-vectors-primitive).
-- __Connect your tool.__ Wire it to [Docker Agent](docker-agent-guide), [Hermes](hermes-guide), [LangChain](langchain-guide), [LangGraph](langgraph-guide), [n8n](n8n-guide), [Pydantic AI](pydantic-ai-guide), [Strands Agents](strands-agent-guide), or your editor with the [Kilo Code](setup-kilo-code-knowledge-base-procedure), [Kiro](setup-kiro-knowledge-base-procedure) and [OpenCode](setup-opencode-knowledge-base-procedure) procedures.
-- __Search your data.__ [Add a local knowledge base to your agent](setup-rag-procedure), [chat with an LLM wiki](setup-llm-wiki-to-rag-procedure) or [let an agent pick its skills](setup-skills-search-procedure).
-- __Build your knowledge base.__ [Build it](build-knowledge-base-procedure), [index Word and PowerPoint files](transcode-to-markdown-procedure), then [inspect it](inspect-knowledge-base-procedure) and [troubleshoot wrong passages](troubleshoot-retrieval-procedure).
-- __Prepare retrieval annotations.__ Pick a method by symptom in the [annotations hub](annotations-workbook), and measure it with the [evaluation standard](evaluation-workbook).
-- __Deploy your agent.__ Package it with [Your first agent](containerized-agent-guide), then go to [AWS Lambda](aws-lambda-guide), [Bedrock AgentCore](aws-bedrock-agentcore-guide) or [Kubernetes](agent-sandbox-kubernetes-guide).
-- __Share it.__ Copy pitches, facts and badges from the [communication kit](communication-kit).
-
-Not sure it fits your corpus? [Is it for me?](fit-workbook) names the boundary and compares the engines.
+- __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](quickstart-tutorial) or [on Windows, offline](windows-offline-tutorial).
+- __Decide.__ [Is it for me?](fit-workbook) names the boundary and compares the engines. The [performance workbook](performance-workbook) has the measurements.
+- __Connect.__ Plug it into a [coding agent](coding-agents-guide), or into a [framework or a container](connect-guide).
+- __Manage knowledge.__ [Build a knowledge base](build-knowledge-base-procedure), [inspect it](inspect-knowledge-base-procedure), and [fix wrong passages](troubleshoot-retrieval-procedure).

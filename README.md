@@ -7,7 +7,7 @@ __A frugal, embeddable semantic-search building block for agentic systems — hy
 [![Downloads](https://img.shields.io/pypi/dm/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![Docs](https://img.shields.io/badge/docs-bernard357.github.io-blue)](https://bernard357.github.io/duckdb-vectors/)
 [![Tests](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml/badge.svg)](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml)
-[![MCP](https://img.shields.io/badge/MCP-stdio-blue)](https://bernard357.github.io/duckdb-vectors/docker-agent-guide)
+[![MCP](https://img.shields.io/badge/MCP-stdio-blue)](https://bernard357.github.io/duckdb-vectors/coding-agents-guide)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 🌐 __[Browse the documentation site](https://bernard357.github.io/duckdb-vectors/)__ — a searchable guide to every use case, harness, and deployment.
@@ -49,13 +49,10 @@ for hit in store.query("my question", top_k=3):
 
 ## Read the documentation
 
-- [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): a tutorial that builds its own tiny corpus.
-- [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): when it fits, why, and the alternatives.
-- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): chunks, embeddings, hybrid search and a glossary.
-- [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): index, search, configure, integrate and deploy.
-- [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): building blocks, data model and design choices.
-- [Connect it to your harness](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Docker Agent, LangChain, Kiro, OpenCode and more.
-- [Performance](https://bernard357.github.io/duckdb-vectors/performance-workbook): measured latency, index size and model choice.
+- __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) or [on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial).
+- __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) names the boundary and compares the engines. The [performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook) has the measurements.
+- __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), or into a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide).
+- __Manage knowledge.__ [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure), [inspect it](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure), and [fix wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure).
 
 ## Related projects
 
