@@ -263,6 +263,11 @@ def index(
         min=1,
         help="Files read ahead of chunking, for network shares (default: 16).",
     ),
+    allow_empty: bool = typer.Option(
+        False,
+        "--allow-empty",
+        help="Accept a folder with nothing to index, and empty the index.",
+    ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
     output: OutputFormat = OUTPUT_OPTION,
@@ -308,6 +313,7 @@ def index(
                 exclude=skip,
                 rules=rules,
                 workers=workers,
+                allow_empty=allow_empty,
             )
         else:
             report, code = batched(
@@ -319,6 +325,7 @@ def index(
                     exclude=skip,
                     rules=rules,
                     workers=workers,
+                    allow_empty=allow_empty,
                 )
             )
             if report is None:

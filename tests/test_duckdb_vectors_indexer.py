@@ -16,6 +16,7 @@ from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.indexer import (
+    EmptyFolderError,
     IndexJob,
     IndexProgress,
     index_folder,
@@ -239,11 +240,34 @@ def test_a_folder_that_cannot_be_listed_raises_and_leaves_the_index_untouched(
     assert _contents(store) == before
 
 
-def test_deleting_the_last_document_still_empties_the_index(indexed):
+def test_a_run_that_would_remove_every_document_is_refused(indexed):
+    """An unmounted drive can leave its mount point as an empty folder."""
+    store, docs = indexed
+    before = store.list_vectors()
+    (docs / "a.md").unlink()
+    with pytest.raises(EmptyFolderError, match="docs.*holds 1 document;"):
+        index_folder(store, docs)
+    assert store.list_vectors() == before
+    assert store.query("Alpha body")
+    assert read_index_job(store).status == "failed"
+
+
+def test_allow_empty_lets_the_last_document_go(indexed):
     store, docs = indexed
     (docs / "a.md").unlink()
-    assert index_folder(store, docs).pruned > 0
+    assert index_folder(store, docs, allow_empty=True).pruned > 0
     assert store.count() == 0
+
+
+def test_an_empty_folder_is_accepted_when_no_file_is_indexed(tmp_path):
+    """A new database, or one that only software fills, has nothing to lose."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    store = _store(tmp_path)
+    store.add_texts(ids=["a"], texts=["kept"], locator="memory://a")
+    assert index_folder(store, docs).pruned == 0
+    assert store.count() == 1
+    store.close()
 
 
 def test_deleted_file_is_pruned(tmp_path):
@@ -283,7 +307,7 @@ def test_a_folder_run_keeps_a_memory_document(tmp_path):
     assert kept == [("mem:0",)]
 
     (docs / "a.md").unlink()
-    index_folder(store, docs)
+    index_folder(store, docs, allow_empty=True)
     rows = store._con.execute("SELECT chunk_id, locator FROM chunks").fetchall()
     assert rows == [("mem:0", "memory://skills/rotate")]
     store.close()

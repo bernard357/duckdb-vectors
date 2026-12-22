@@ -200,6 +200,10 @@ def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
     return any(path == item or item in path.parents for item in skipped)
 
 
+class EmptyFolderError(RuntimeError):
+    """A run found nothing to index and would remove every indexed file."""
+
+
 def require_folder(folder: str | Path) -> None:
     """Raise unless ``folder`` is a folder whose entries can be listed.
 
@@ -239,6 +243,7 @@ def index_folder(
     batch_size: int | None = None,
     progress: Callable[[IndexProgress], bool | None] | None = None,
     workers: int = 16,
+    allow_empty: bool = False,
 ) -> IndexReport:
     """Index every file ``chunker`` handles under ``folder`` into ``store``.
 
@@ -281,13 +286,15 @@ def index_folder(
     the chunks and the keyword index stay untouched.
 
     A folder that is missing or cannot be listed raises before any write, so
-    the index keeps its documents. A folder that exists and holds no readable
-    file empties the index of its files.
+    the index keeps its documents. A walk that finds nothing to index, while
+    the database holds files, raises too: an unmounted drive can leave an empty
+    mount point. ``allow_empty`` accepts it, and empties the index of its files.
 
     Raises:
         FileNotFoundError: the folder does not exist.
         NotADirectoryError: the path is not a folder.
         OSError: the folder cannot be listed.
+        EmptyFolderError: the run would remove every indexed file.
         ReadOnlyDatabaseError: the database file cannot be written.
         EmbeddingMismatchError: the model does not fit the stored vectors.
     """
@@ -417,6 +424,9 @@ def index_folder(
             report.files = len(done)
             finish("cancelled")
             return report
+
+        if not written and not allow_empty:
+            _refuse_to_empty(store, folder)
 
         report.files = getattr(chunker, "_files_seen", len(done))
         graph = graph_rows(scheme, written) if scheme is not None else None
@@ -635,6 +645,22 @@ def _reusable_vectors(store: VectorStore, etags: set[str]) -> dict[str, list]:
         list(etags),
     ).fetchall()
     return {row[0]: row[1] for row in rows}
+
+
+def _refuse_to_empty(store: VectorStore, folder: Path) -> None:
+    """Raise when the database holds files that an empty walk would remove."""
+    row = store._con.execute(
+        "SELECT count(DISTINCT locator) FROM chunks WHERE starts_with(locator, ?)",
+        [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
+    ).fetchone()
+    count = row[0] if row else 0
+    if count:
+        raise EmptyFolderError(
+            f"nothing to index in {folder}, and the index holds {count} document"
+            f"{'s' if count > 1 else ''}; the index is unchanged. Check that the "
+            "folder is available, or run `duckdb-vectors index --allow-empty` to "
+            "empty the index"
+        )
 
 
 def _purge_all(store: VectorStore) -> int:

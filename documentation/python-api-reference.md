@@ -59,7 +59,7 @@ The settings table, with the environment variables and defaults, is in the [conf
 
 ## Index a folder and add texts
 
-`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. A folder that is missing raises `FileNotFoundError`, a path that is not a folder raises `NotADirectoryError`, and a folder that cannot be listed raises another `OSError`, such as `PermissionError`. In the three cases the index is unchanged.
+`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. A folder that is missing raises `FileNotFoundError`, a path that is not a folder raises `NotADirectoryError`, and a folder that cannot be listed raises another `OSError`, such as `PermissionError`. In the three cases the index is unchanged. A run that would remove every file raises [`EmptyFolderError`](#errors).
 
 To add content from code instead of a folder, for example skills registered as they arrive, call `add_texts` (or `put_vectors` with `Chunk` objects) as often as you like, then close the store:
 
@@ -102,6 +102,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 ## Errors
 
 - `EmbeddingMismatchError`, a `ValueError`: the configured model is not the one that built the database. `query`, `add_texts` and `put_vectors` raise it, since vectors of two models are not comparable. `index_folder` accepts another model of the same number of dimensions and embeds every document again, those added with `add_texts` included.
+- `EmptyFolderError`, a `RuntimeError`: `index_folder` found nothing to index, and the database holds files. The index is unchanged; pass `allow_empty=True` to empty it.
 - `ReadOnlyDatabaseError`, a `PermissionError`: a write was asked for on a file that the process may not write. Such a file, for example an index baked into an image, is opened read-only: searches and reads work, and `store.read_only` is true. A search raises it too when the keyword index is out of date, because it cannot be rebuilt; close the store after the last write, before you ship the file.
 
 ## The package exports
@@ -116,6 +117,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | `DatabaseLockedError` | [Configuration reference](configuration-reference), under the lock timeout |
 | `Embedder` | [Embedders reference](embedders-reference) |
 | `EmbeddingMismatchError` | this page, under [errors](#errors) |
+| `EmptyFolderError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |

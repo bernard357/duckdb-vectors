@@ -144,7 +144,7 @@ $ duckdb-vectors sql --check --database knowledge.duckdb
 
 ## How to keep the index fresh?
 
-Run the same `index` command after a change. It embeds only the chunks that changed, and removes the chunks of the files that disappeared, so a run on an unchanged folder [takes about a second](performance-workbook#what-does-a-restart-cost). If the folder does not exist, `index` stops with an error and keeps the index. A folder that exists without any readable file empties the index of its files, and an unmounted network drive can leave such an empty folder, so check that the drive is mounted before you run it.
+Run the same `index` command after a change. It embeds only the chunks that changed, and removes the chunks of the files that disappeared, so a run on an unchanged folder [takes about a second](performance-workbook#what-does-a-restart-cost). If the folder is missing, or holds nothing to index, for example because a network drive is not mounted, `index` stops with an error and keeps the index. To remove the last document on purpose, add `--allow-empty`.
 
 - __The index is baked in an image:__ index again when you build the image.
 - __An agent searches a folder on your machine:__ start the server with `duckdb-vectors mcp --index FOLDER`. It indexes at start-up, in the background, and the agent can [refresh the index](mcp-reference#refresh-the-index-from-the-agent) by itself.

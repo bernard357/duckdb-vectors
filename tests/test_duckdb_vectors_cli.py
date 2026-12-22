@@ -9,7 +9,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from duckdb_vectors.cli import app
+from duckdb_vectors.cli import app, main
 
 # Plain, wide output: on CI Rich colours and wraps errors, which splits "--force".
 runner = CliRunner(env={"NO_COLOR": "1", "COLUMNS": "200", "TERM": "dumb"})
@@ -150,6 +150,29 @@ def test_indexing_a_missing_folder_creates_no_database(tmp_path):
     )
     assert result.exit_code == 2, result.output
     assert not db.exists()
+
+
+def test_index_refuses_to_empty_the_index_without_the_flag(
+    tmp_path, monkeypatch, capsys
+):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    db = str(tmp_path / "cli.duckdb")
+    arguments = ["index", str(docs), "--db", db, "--backend", "hashing"]
+    runner.invoke(app, arguments)
+    (docs / "intro.md").unlink()
+
+    monkeypatch.setattr("sys.argv", ["duckdb-vectors", *arguments])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 1
+    assert "--allow-empty" in capsys.readouterr().err
+    assert _documents(db) == ["file://intro.md"]
+
+    allowed = runner.invoke(app, [*arguments, "--allow-empty"])
+    assert allowed.exit_code == 0, allowed.output
+    assert _documents(db) == []
 
 
 def test_output_yaml(tmp_path):
