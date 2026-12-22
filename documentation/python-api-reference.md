@@ -1,89 +1,137 @@
 ---
-description: "The VectorStore methods and index_folder, with every other package export named and delegated or marked internal."
+description: "Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns."
+budget: 3000
 ---
 # Python API
 
-The package exports 23 names. `VectorStore`, the S3-Vectors-flavored write and read methods, and `index_folder`, which fills a store from a folder, are described here; the chunker and embedder registries are described in the [chunkers](chunkers-reference) and [embedders](embedders-reference) references. Both run in-process, with no server.
+The package runs in your process, with no server. `VectorStore` reads and writes one database file, and `index_folder` fills it from a folder. The signatures on this page come from the code of this release.
 
-## The VectorStore methods
-
-The Python library (SDK) exposes the S3-Vectors-flavored write and read methods. Import `VectorStore` and drive it in-process:
+## Example
 
 ```python
 from duckdb_vectors import VectorStore
 
 store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
-
-# Chunk-first convenience: upsert raw texts.
 store.add_texts(
     ids=["doc:0", "doc:1"],
     texts=["an in-process analytical database", "vectors capture similarity"],
     metadatas=[{"kind": "intro"}, {"kind": "intro"}],
     locator="memory://doc.md",
 )
-
-# Hybrid search (vector + exact-token BM25, fused with RRF).
 for hit in store.query("embedded database", top_k=3):
-    print(hit.score, hit.fragment, hit.chunk.chunk_id, hit.chunk.text)
-
-# Pure vector search with a precomputed embedding.
-vector = store.embedder.embed(["embedded database"])[0]
-hits = store.query_vectors(vector, top_k=3)
-
-# Read-side helpers.
-store.get_vectors(["doc:0"])
-store.list_vectors(limit=10)
-store.count()
-
-# Write-side helpers.
-store.delete_vectors(["doc:1"])
+    print(hit.score, hit.fragment, hit.chunk.locator, hit.chunk.text)
 store.close()
 ```
 
-`hit.fragment` is the readable `document-slug#N` alias of a hit: `locator_slugs()` maps each locator to its slug, and `chunks_of_locator(locator)` reads one document back in fragment order.
+## Open a database
 
-For metadata scoping and age decay through an injected `SELECT`, see the [ranking SQL reference](ranking-sql-reference).
+### VectorStore
 
-Several threads can search with one store, as [Run in production](production-workbook#can-i-use-it-from-several-threads) shows.
+The file is opened on first use. Several threads can [share one store](production-workbook#can-i-use-it-from-several-threads).
 
-## The VectorStore arguments
+<!-- signature: VectorStore -->
 
-`VectorStore` accepts these arguments:
-
-- `db_path` — the DuckDB file (default `vectors.duckdb`).
-- `backend` — the embedding backend spec, e.g. `local:<model>` or `bedrock:titan` (default `local:minishlab/potion-multilingual-128M`).
-- `embedder` — pass a ready `Embedder` instance to bypass backend resolution.
-- `settings` — pass a fully-built `Settings` object instead of the individual arguments.
-
-The settings table, with the environment variables and defaults, is in the [configuration reference](configuration-reference).
-
-## Index a folder and add texts
-
-`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins.
-
-To add content from code instead of a folder, for example skills registered as they arrive, call `add_texts` (or `put_vectors` with `Chunk` objects) as often as you like, then close the store:
-
-```python
-store = VectorStore(db_path="vectors.duckdb")
-store.add_texts(ids=["skill-a"], texts=["Rotate the access keys"], metadatas=[{"kind": "skill"}], locator="memory://skills.md")
-store.add_texts(ids=["skill-b"], texts=["Tag a release with CalVer"], metadatas=[{"kind": "skill"}], locator="memory://skills.md")
-store.close()
+```text
+VectorStore(
+    db_path: str | None = None,
+    backend: str | None = None,
+    embedder: Embedder | None = None,
+    settings: Settings | None = None,
+    embeddings: str | None = None,
+    manifest: Manifest | str | PathLike[str] | None = None,
+)
 ```
 
-Keyword search needs a full-text index that DuckDB does not update row by row. Writes and deletes mark that index stale in the database file, and it is rebuilt once: when the store closes, or on the first keyword search that finds it stale, in this process or any other sharing the file. Many small writes therefore cost one rebuild, about 0.09 s for 50,000 chunks. Close the store when you are done writing, so readers find a fresh index; a writer that exits without closing loses nothing, because the next search sees the stale marker and rebuilds.
+<!-- end -->
 
-## Query
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `db_path` | `None` | The DuckDB file. `None` means the `database` setting, `vectors.duckdb`. |
+| `backend` | `None` | The [embedding model](embedders-reference), such as `local:BAAI/bge-small-en-v1.5`. `None` means the setting. |
+| `embedder` | `None` | An `Embedder` object to use as it is, instead of a model name. |
+| `settings` | `None` | A complete `Settings` object, instead of the other arguments. |
+| `embeddings` | `None` | Another name of `backend`. |
+| `manifest` | `None` | A [manifest](settings-reference#the-manifest), or the path of one. It is never looked for by itself. |
 
-Query with a natural-language string. Search is hybrid by default: semantic
-similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
+Two properties: `store.read_only` is true when the file cannot be written, and `store.dimensions` is the length of the vectors.
 
-```python
-store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
-for hit in store.query("how do retries work?", top_k=5):
-    print(f"{hit.score:.4f}  {hit.chunk.locator}  {hit.chunk.title}")
+## Search
+
+### query
+
+Searches by meaning and by keyword, and merges the two rankings. This is the method to use first.
+
+<!-- signature: query -->
+
+```text
+query(
+    text: str,
+    top_k: int | None = None,
+    filter: dict | None = None,
+    hybrid: bool = True,
+    vector_sql: str | None = None,
+    text_sql: str | None = None,
+) -> list[SearchResult]
 ```
 
-`filter` keeps the chunks whose metadata has these values, and `format_context` lays the hits out for a prompt, with citation markers:
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `text` | required | The question, or the words to find. |
+| `top_k` | `None` | Number of results. `None` means the `top_k` [setting](settings-reference), 20. |
+| `filter` | `None` | Keep only the chunks that match this [filter](filters-reference). |
+| `hybrid` | `True` | `False` searches by meaning only. |
+| `vector_sql` | `None` | Your own [ranking SQL](ranking-sql-reference) for the search by meaning. It replaces `filter`. |
+| `text_sql` | `None` | Your own ranking SQL for the keyword search. It replaces `filter`. |
+
+```python
+hits = store.query("refund window", top_k=5, filter={"kind": "faq"})
+```
+
+### query_vectors
+
+Searches by meaning with a vector that you have already computed, for example with `store.embedder.embed(["text"])[0]`.
+
+<!-- signature: query_vectors -->
+
+```text
+query_vectors(
+    embedding: list[float],
+    top_k: int | None = None,
+    filter: dict | None = None,
+    vector_sql: str | None = None,
+) -> list[SearchResult]
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `embedding` | required | The vector of the question, of the same length as those of the file. |
+| `top_k` | `None` | Number of results. `None` means the `top_k` [setting](settings-reference), 20. |
+| `filter` | `None` | Keep only the chunks that match this [filter](filters-reference). |
+| `vector_sql` | `None` | Your own ranking SQL. It replaces `filter`. |
+
+### format_context
+
+Lays the results out for the prompt of a language model, numbered, with citation markers.
+
+<!-- signature: format_context -->
+
+```text
+format_context(
+    results: list[SearchResult],
+    instruction: bool = True,
+) -> str
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `results` | required | The results of a search. |
+| `instruction` | `True` | Add the sentence that asks the model to cite. |
 
 ```python
 from duckdb_vectors import format_context
@@ -91,9 +139,401 @@ from duckdb_vectors import format_context
 print(format_context(store.query("refund window", filter={"kind": "faq"})))
 ```
 
+### Results
+
+A search returns a list of `SearchResult`, best first:
+
+| Field | Meaning |
+| --- | --- |
+| `chunk` | The passage, a `Chunk`. |
+| `score` | Higher is better. Compare scores within one search only. |
+| `vector_rank`, `text_rank` | Its rank in each ranking, or `None` if it is absent from it. |
+| `fragment` | A short name to quote, such as `faq-billing#3`. |
+
+A `Chunk` has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `chunk_id` | Its identifier in the database. |
+| `text` | The text. |
+| `locator` | The document: `file://faq/billing.md`, or `memory://notes`. |
+| `position` | Its rank in the document, from 0. |
+| `title` | The heading of the section, or `Page N` for a PDF file. |
+| `metadata` | The front matter of the page, and what `index` adds. |
+| `etag` | A digest of the text and the model, used to skip what has not changed. |
+
+## Index a folder
+
+### index_folder
+
+Reads the files of a folder, cuts them, and writes the chunks. It embeds only what changed since the last run, and removes the chunks of the files that are gone.
+
+<!-- signature: index_folder -->
+
+```text
+index_folder(
+    store: VectorStore,
+    folder: str | Path,
+    chunker: Chunker | None = None,
+    recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
+    rules: WalkRules | None = None,
+    batch_size: int | None = None,
+    progress: Callable[[IndexProgress], bool | None] | None = None,
+    workers: int = 16,
+) -> IndexReport
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `store` | required | The `VectorStore` to fill. |
+| `folder` | required | The folder to read. |
+| `chunker` | `None` | The [chunker](chunkers-reference) to use for all files. `None` picks one by type of file. |
+| `recursive` | `True` | Read the sub-folders too. |
+| `exclude` | `()` | Files and folders to leave out. |
+| `rules` | `None` | The rules of the `indexing` [settings](settings-reference#files-indexed), as a `WalkRules` object. |
+| `batch_size` | `None` | Smallest number of chunks to write at once. |
+| `progress` | `None` | A function called at the start and after each batch. If it returns `False`, the run stops at the end of the batch. |
+| `workers` | `16` | Files read ahead, for a slow network folder. |
+
+It returns an `IndexReport`:
+
+| Field | Meaning |
+| --- | --- |
+| `files`, `chunks` | What the folder holds. |
+| `embedded`, `reused` | Chunks embedded in this run, and chunks that kept their vector. |
+| `written`, `pruned` | Rows written, and rows removed. |
+| `skipped` | Number of files left out, for each reason. |
+| `skipped_files` | The first ones, as `SkippedFile` objects with `path`, `size` and `reason`. |
+| `pinned_clusters` | Groups set by hand in the front matter, which `cluster` keeps. |
+
+## Add and remove texts
+
+### add_texts
+
+Adds texts that are not files. A text whose identifier exists is replaced.
+
+<!-- signature: add_texts -->
+
+```text
+add_texts(
+    ids: list[str],
+    texts: list[str],
+    metadatas: list[dict] | None = None,
+    titles: list[str] | None = None,
+    locator: str | None = None,
+    source: str | None = None,
+) -> None
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `ids` | required | One identifier per text. |
+| `texts` | required | The texts. |
+| `metadatas` | `None` | One dictionary per text. |
+| `titles` | `None` | One title per text. |
+| `locator` | `None` | The document of all these texts, such as `memory://skills.md`. `None` reads the `locator` key of each metadata. One of the two is needed. |
+| `source` | `None` | [Former name](upgrade-reference#from-source-to-locator) of `locator`. |
+
+The keyword index is rebuilt once, when the store closes or at the next search, so many small additions cost one rebuild. Close the store when you have finished writing.
+
+### put_vectors
+
+Adds `Chunk` objects, and computes their vectors. A chunk with the same `chunk_id` is replaced.
+
+<!-- signature: put_vectors -->
+
+```text
+put_vectors(
+    chunks: list[Chunk],
+) -> None
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `chunks` | required | The chunks. Each one needs a `locator`. |
+
+### merge_metadata
+
+Changes the metadata of chunks without embedding them again. Fields that are part of the embedding keep their former value in it.
+
+<!-- signature: merge_metadata -->
+
+```text
+merge_metadata(
+    updates: dict[str, dict],
+) -> None
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `updates` | required | For each `chunk_id`, the keys to set. `None` removes a key. |
+
+### delete_vectors
+
+Removes chunks, and returns how many. The text can [stay in the bytes of the file](refresh-documents-procedure#step-3-erase-a-document-for-good).
+
+<!-- signature: delete_vectors -->
+
+```text
+delete_vectors(
+    chunk_ids: list[str],
+) -> int
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `chunk_ids` | required | The identifiers of the chunks. |
+
+### close
+
+Rebuilds the keyword index if needed, and releases the file.
+
+<!-- signature: close -->
+
+```text
+close() -> None
+```
+
+<!-- end -->
+
+## Read what is stored
+
+### get_document
+
+Reads one document, with line numbers and a limit. The text comes from the file while it exists, and from the chunks otherwise.
+
+<!-- signature: get_document -->
+
+```text
+get_document(
+    reference: str,
+    from_line: int | None = None,
+    max_lines: int | None = None,
+    max_bytes: int | None = None,
+    line_numbers: bool = True,
+) -> DocumentText
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `reference` | required | A path, a short name (`faq-billing`), a fragment (`faq-billing#3`) or a `chunk_id`. |
+| `from_line` | `None` | First line, from 1. `None` starts at the chunk, or at the top of the document. |
+| `max_lines` | `None` | Largest number of lines. |
+| `max_bytes` | `None` | Largest size. `None` means the `get_max_bytes` setting. |
+| `line_numbers` | `True` | Write the number of each line. |
+
+The result has the fields `locator`, `slug`, `fragment`, `text`, `total_lines`, `lines_returned`, `next_from_line`, `truncated`, `truncation_reason`, `reassembled` and `stale`.
+
+### get_vectors
+
+Reads chunks by identifier, in the order that you give.
+
+<!-- signature: get_vectors -->
+
+```text
+get_vectors(
+    chunk_ids: list[str],
+) -> list[Chunk]
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `chunk_ids` | required | The identifiers of the chunks. |
+
+### list_vectors
+
+Lists the chunks, by document and position.
+
+<!-- signature: list_vectors -->
+
+```text
+list_vectors(
+    limit: int | None = None,
+) -> list[Chunk]
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `limit` | `None` | Largest number of chunks. `None` lists them all. |
+
+### chunks_of_locator
+
+Reads the chunks of one document, in order.
+
+<!-- signature: chunks_of_locator -->
+
+```text
+chunks_of_locator(
+    locator: str,
+) -> list[Chunk]
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `locator` | required | The document, such as `file://faq/billing.md`. |
+
+### locator_slugs
+
+Gives the short name of each document.
+
+<!-- signature: locator_slugs -->
+
+```text
+locator_slugs() -> dict[str, str]
+```
+
+<!-- end -->
+
+### count
+
+Counts the chunks.
+
+<!-- signature: count -->
+
+```text
+count() -> int
+```
+
+<!-- end -->
+
+## Extend the package
+
+### register_chunker
+
+Adds a reader for a type of file. The [chunkers reference](chunkers-reference) shows how to write one.
+
+<!-- signature: register_chunker -->
+
+```text
+register_chunker(
+    name: str,
+    factory: Callable[[str | None], Chunker],
+    options: frozenset[str] | None = None,
+) -> None
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `name` | required | The name to use in a chunker specification. |
+| `factory` | required | A function that builds the chunker. It receives the text after the colon, or `None`. |
+| `options` | `None` | The names of the options that the chunker reads. |
+
+### resolve_chunker
+
+Builds a chunker from its specification.
+
+<!-- signature: resolve_chunker -->
+
+```text
+resolve_chunker(
+    spec: str,
+) -> Chunker
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `spec` | required | For example `markdown`. An unknown name raises `ValueError`, with the list of names. |
+
+### register_embedder
+
+Adds an embedding provider. The [embedders reference](embedders-reference) shows how to write one.
+
+<!-- signature: register_embedder -->
+
+```text
+register_embedder(
+    name: str,
+    factory: Callable[[str | None], Embedder],
+) -> None
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `name` | required | The prefix to use in the name of a model. |
+| `factory` | required | A function that builds the embedder. It receives the text after the colon, or `None`. |
+
+### resolve_embedder
+
+Builds an embedder from the name of a model.
+
+<!-- signature: resolve_embedder -->
+
+```text
+resolve_embedder(
+    spec: str,
+    attributes: Mapping[str, str] | None = None,
+) -> Embedder
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `spec` | required | For example `local:BAAI/bge-small-en-v1.5`. |
+| `attributes` | `None` | The attributes of the provider, such as its region. |
+
+### build_server
+
+Builds the [MCP server](mcp-reference), to run it from your own program.
+
+<!-- signature: build_server -->
+
+```text
+build_server(
+    settings: Settings | None = None,
+    embedder: Embedder | None = None,
+    index_folder: str | None = None,
+    recursive: bool | None = None,
+    foreground: bool = False,
+    pages: str | None = None,
+    chunker: Chunker | None = None,
+    exclude: Iterable[str | Path] = (),
+    sql_folder: Path | None = None,
+) -> MCPServer
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `settings` | `None` | The `Settings` of the server. `None` reads the environment. |
+| `embedder` | `None` | An `Embedder` object to share between calls. |
+| `index_folder` | `None` | A folder to index when the server starts. |
+| `recursive` | `None` | Read the sub-folders. `None` means the setting, on by default. |
+| `foreground` | `False` | Finish indexing before the server answers. |
+| `pages` | `None` | The folder of the `index` tool, without indexing it at the start. |
+| `chunker` | `None` | The chunker to use. |
+| `exclude` | `()` | Files and folders to leave out. |
+| `sql_folder` | `None` | Accepted, and not used. |
+
 ## Metadata types
 
-Metadata is stored as JSON, so frontmatter values are normalized on the way in. An unquoted YAML date such as `started: 2026-05-30` is stored as the ISO 8601 text `2026-05-30`, and a datetime as `2026-05-30T10:00:00`. Any other value that JSON cannot hold, such as a set, is stored as its `str()`. Mapping keys become strings. Pages that already use plain strings, numbers, booleans or lists are unchanged. ISO text sorts correctly and works in a filter:
+Metadata is stored as JSON. A YAML date such as `started: 2026-05-30` is stored as the text `2026-05-30`, and a time as `2026-05-30T10:00:00`. Another value that JSON cannot hold, such as a set, is stored as its `str()`. The keys of a mapping become text. Dates written this way sort correctly, and work in a filter:
 
 ```python
 hits = store.query("decommissioning", filter={"started": "2026-05-30"})
@@ -101,41 +541,49 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 
 ## Errors
 
-- `EmbeddingMismatchError`, a `ValueError`: the configured model is not the one that built the database. `query`, `add_texts` and `put_vectors` raise it, since vectors of two models are not comparable. `index_folder` accepts another model of the same number of dimensions and embeds every document again, those added with `add_texts` included.
-- `ReadOnlyDatabaseError`, a `PermissionError`: a write was asked for on a file that the process may not write. Such a file, for example an index baked into an image, is opened read-only: searches and reads work, and `store.read_only` is true. A search raises it too when the keyword index is out of date, because it cannot be rebuilt; close the store after the last write, before you ship the file.
+| Error | Parent | When |
+| --- | --- | --- |
+| `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
+| `ReadOnlyDatabaseError` | `PermissionError` | A write on a file that cannot be written, or a search whose keyword index is out of date on such a file. Close the store after the last write, before you ship the file. |
+| `DatabaseLockedError` | `TimeoutError` | [Another process](settings-reference#database-lock) holds the file for too long. |
+
+## Methods for the package itself
+
+These methods are used by the indexer and the commands. They can change without notice: `changing_embedding_model`, `check_dimensions`, `check_embedding_model`, `delete_attributes`, `embedded_texts`, `graph_namespace`, `keyword_fields_changed`, `read_state`, `refresh_graph`, `release`, `require_writable`, `settle_embedding_model`, `sync_attributes`, `tag_blocks`, `write_state`, `writing` and the function `compute_etag`. The methods `chunks_of_source` and `source_slugs` are [former names](upgrade-reference#from-source-to-locator).
 
 ## The package exports
 
-`__all__` names every public export. This page describes `VectorStore` and `index_folder`; the table says where each other name is documented, or that it is internal.
+`__all__` names every public export. The table says where each one is documented, or that it is internal.
 
 | Export | Documented in |
 | --- | --- |
-| `Chunk` | [Chunkers reference](chunkers-reference) |
+| `Chunk` | this page, under [results](#results) |
 | `Chunker` | [Chunkers reference](chunkers-reference) |
 | `CompositeChunker` | [Chunkers reference](chunkers-reference) |
-| `DatabaseLockedError` | [Configuration reference](configuration-reference), under the lock timeout |
+| `DatabaseLockedError` | this page, under [errors](#errors) |
 | `Embedder` | [Embedders reference](embedders-reference) |
 | `EmbeddingMismatchError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
 | `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
-| `SearchResult` | this page, a hit of `query` |
-| `Settings` | [Configuration reference](configuration-reference) |
+| `SearchResult` | this page, under [results](#results) |
+| `Settings` | [Settings](settings-reference) |
 | `SkippedFile` | this page, one file the walk refused |
 | `TextChunker` | [Chunkers reference](chunkers-reference) |
 | `VectorStore` | this page |
-| `build_server` | [MCP reference](mcp-reference) |
+| `build_server` | this page, and the [MCP reference](mcp-reference) |
 | `compute_etag` | internal |
-| `format_context` | [MCP reference](mcp-reference), the `context` format of `search` |
+| `format_context` | this page |
 | `index_folder` | this page |
-| `register_chunker` | [Chunkers reference](chunkers-reference) |
-| `register_embedder` | [Embedders reference](embedders-reference) |
-| `resolve_chunker` | [Chunkers reference](chunkers-reference) |
-| `resolve_embedder` | [Embedders reference](embedders-reference) |
+| `register_chunker` | this page, and the [Chunkers reference](chunkers-reference) |
+| `register_embedder` | this page, and the [Embedders reference](embedders-reference) |
+| `resolve_chunker` | this page, and the [Chunkers reference](chunkers-reference) |
+| `resolve_embedder` | this page, and the [Embedders reference](embedders-reference) |
 
 ## See also
 
-- [CLI reference](cli-reference): the same operations from the shell.
-- [MCP reference](mcp-reference): the same store and indexer behind agent tools.
-- [Ranking SQL reference](ranking-sql-reference): scope and decay with your own `SELECT`.
+- [Filters](filters-reference): the operators of `filter`.
+- [Settings](settings-reference): the defaults that apply when an argument is `None`.
+- [CLI](cli-reference): the same operations from the shell.
+- [Ranking SQL](ranking-sql-reference): your own `SELECT`.

@@ -16,10 +16,16 @@ Two discovery conventions are already served from the project itself, so most ve
 
 ## Skills
 
-Two agent skills ship under [`skills/`](https://github.com/bernard357/duckdb-vectors/tree/main/skills):
+Four agent skills are in the folder [`skills/`](https://github.com/bernard357/duckdb-vectors/tree/main/skills) of the repository:
 
-- __`search-duckdb-vectors`__ searches a local knowledge base with the hybrid retrieval, running the package on demand with `uvx`, without an install.
-- __`transcode-to-markdown`__ converts Word, PowerPoint and OpenDocument files into Markdown, so that a folder of reference documents can be indexed.
+| Skill | What it does | Needs |
+| --- | --- | --- |
+| `search-duckdb-vectors` | Searches a knowledge base to answer a question from your documents | `uvx`. No install |
+| `transcode-to-markdown` | Turns Word, PowerPoint and OpenDocument files into Markdown | `uvx`, and LibreOffice for OpenDocument files |
+| `annotate-duckdb-vectors` | Proposes metadata, topics or concepts for your pages, and prepares the variants to compare | A person to review the proposals |
+| `evaluate-duckdb-vectors` | Measures whether a change improves the search | Test questions |
+
+Copy the folder of a skill to where your agent reads its skills. [Let an agent pick its skills](setup-skills-search-procedure) shows how to search a large set of them.
 
 ## See also
 

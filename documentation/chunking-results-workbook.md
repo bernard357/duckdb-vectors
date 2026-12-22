@@ -5,7 +5,7 @@ budget: 2800
 # Chunking results
 
 ::: info
-This page records measurements. It is not required reading: the [chunkers reference](chunkers-reference) states how the package cuts pages today, and the [manifest reference](manifest-reference) lists the `chunking` options.
+This page records measurements. It is not required reading: the [chunkers reference](chunkers-reference) states how the package cuts pages today, and the [settings reference](settings-reference) lists the `chunking` options.
 :::
 
 Books transcoded to Markdown are the largest and least regular pages of a knowledge base. This page compares several ways of cutting them, on a French book of 268,000 words, then checks the recommended way on other knowledge bases. The strategies are prototypes in `scripts/benchmark_chunking_strategies.py`: the package is unchanged until a strategy wins.

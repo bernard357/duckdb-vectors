@@ -62,14 +62,15 @@
 ## Look up the reference
 
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes.
-- [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): The VectorStore methods and index_folder, with every other package export named and delegated or marked internal.
+- [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns.
 - [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, clusters, report, cluster and index results.
-- [Configuration](https://bernard357.github.io/duckdb-vectors/configuration-reference): Every duckdb-vectors setting, its environment variable, its default and the precedence rule.
-- [Manifest](https://bernard357.github.io/duckdb-vectors/manifest-reference): The .duckdb-vectors.yaml manifest: every key, the model prefixes, batch jobs, variables, discovery and precedence.
+- [Settings](https://bernard357.github.io/duckdb-vectors/settings-reference): Every setting on one page: its key in .duckdb-vectors.yaml, environment variable, command line option, default and meaning.
+- [Filters](https://bernard357.github.io/duckdb-vectors/filters-reference): How to limit a search to some documents: the operators, the values they accept, and what differs between Python, MCP and the command line.
+- [Upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference): What to change in your code, commands, SQL, agents and files when you install a newer release, starting with source, renamed locator.
+- [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.
+- [Ranking SQL](https://bernard357.github.io/duckdb-vectors/ranking-sql-reference): The tokens, parameter and columns that let you scope or rewrite the ranking SQL.
 - [Embedders](https://bernard357.github.io/duckdb-vectors/embedders-reference): The embeddings prefixes and models, the prefix:model grammar and how to register your own.
 - [Chunkers](https://bernard357.github.io/duckdb-vectors/chunkers-reference): The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour.
-- [Ranking SQL](https://bernard357.github.io/duckdb-vectors/ranking-sql-reference): The tokens, parameter and columns that let you scope or rewrite the ranking SQL.
-- [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.
 - [Tags](https://bernard357.github.io/duckdb-vectors/tags-reference): What a tag is, how the prefix is built, how metadata is merged and which keys are reserved.
 - [Agents](https://bernard357.github.io/duckdb-vectors/agents-reference): The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors.
 

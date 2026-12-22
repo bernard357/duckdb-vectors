@@ -160,4 +160,4 @@ the image, so keep it lean:
 
 - [AWS Bedrock AgentCore guide](aws-bedrock-agentcore-guide): run the same agent as a managed runtime.
 - [Your first agent](containerized-agent-guide): the container route.
-- [Configuration reference](configuration-reference): the environment variables the function reads.
+- [Settings](settings-reference): the environment variables the function reads.

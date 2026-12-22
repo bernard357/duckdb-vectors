@@ -9,7 +9,7 @@ You changed something, such as a tag, a context or an embedding model, and the a
 A few questions show a problem, and they do not measure a gain. Hence the need for a larger set, built before the change.
 ## What do you need?
 - `pip install "duckdb-vectors[anthropic]"`, or the extra of the provider that generates and judges the questions: `bedrock`, `anthropic` or `openai`.
-- A [manifest](manifest-reference) next to the pages, written by `duckdb-vectors init`, with an `annotation.model` for the steps that call a model. If your pages are private, keep the calls with a provider and in a region where you are allowed to send them.
+- A [manifest](settings-reference) next to the pages, written by `duckdb-vectors init`, with an `annotation.model` for the steps that call a model. If your pages are private, keep the calls with a provider and in a region where you are allowed to send them.
 - A working copy of the pages. Other procedures write sidematter files next to them.
 To try the whole path first, with no provider and at no cost, set `annotation.model: fake` and `embeddings: local:hashing`. A deterministic stand-in answers each prompt in the expected shape. Its answers only exercise the commands, so do not read anything into the numbers. On the eight pages of `fixtures/tagged/`, every step completes in seconds.
 The questions, the split, the audit and the results live in the `work` folder of the manifest. Every model answer is cached on disk by content, so a re-run costs nothing, and an edited page costs only that page. `duckdb-vectors status` shows the questions and their split, and names the next command to run.

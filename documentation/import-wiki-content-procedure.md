@@ -37,7 +37,7 @@ Unzip the archive in the folder of the knowledge base.
 
 ## Step 3: leave out what is not content
 
-The export has a home page that lists the other pages, and it matches many questions without answering any. Ignore it, in the [manifest](manifest-reference) at the root of the folder:
+The export has a home page that lists the other pages, and it matches many questions without answering any. Ignore it, in the [manifest](settings-reference) at the root of the folder:
 
 ```yaml
 version: 1

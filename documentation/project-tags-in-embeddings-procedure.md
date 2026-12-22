@@ -166,7 +166,7 @@ topics:
 
 A person then reviews the list: drop what is layout rather than subject, merge near-duplicates, add the words that searchers use, and rewrite each description. Count about an hour for 20 topics. Freeze your [test questions](evaluate-retrieval-procedure) before, so that the list is not made for them. A `topics` list in the front matter of a page wins over the list found by `annotate`. Project it with `topics: $.topics[*]`: the `[*]` joins the labels with commas.
 
-__No gain shown.__ On the same book, with 26 reviewed topics, Pass@10 moved by -0.006 [-0.016, +0.004] and -0.003 [-0.023, +0.018]. Topics remain useful as a [filter](mcp-reference#the-shared-filters-object), written `{"topics[*]": {"in": ["Returns"]}}`, and to see what a collection is about. When the hierarchy matters, use a [concept scheme](organize-concepts-with-skos-procedure).
+__No gain shown.__ On the same book, with 26 reviewed topics, Pass@10 moved by -0.006 [-0.016, +0.004] and -0.003 [-0.023, +0.018]. Topics remain useful as a [filter](filters-reference), written `{"topics[*]": {"in": ["Returns"]}}`, and to see what a collection is about. When the hierarchy matters, use a [concept scheme](organize-concepts-with-skos-procedure).
 
 ## How much slower is indexing?
 

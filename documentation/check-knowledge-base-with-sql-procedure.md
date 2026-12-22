@@ -8,7 +8,7 @@ A search tells you what one question finds. SQL tells you what the whole knowled
 
 ## What do you need?
 
-- A knowledge base built with the [build procedure](build-knowledge-base-procedure), with a [manifest](manifest-reference) that names its `pages` and its `database`. Without a manifest, pass `--database` to every command below.
+- A knowledge base built with the [build procedure](build-knowledge-base-procedure), with a [manifest](settings-reference) that names its `pages` and its `database`. Without a manifest, pass `--database` to every command below.
 - `duckdb-vectors` itself. The `sql` command runs the queries, so the `duckdb` binary is not needed. If it is installed, it reads the same views.
 - Some SQL: a `SELECT` with a `WHERE` and a `GROUP BY` is enough.
 

@@ -261,6 +261,7 @@ serve-documentation:
 
 build-documentation:
 	@echo "Building the documentation site..."
+	uv run python scripts/docs_surfaces_check.py --write
 	uv run python scripts/docs_llms_txt.py
 	uv run duckdb-vectors config --schema > documentation/public/manifest.schema.json
 	npm run build

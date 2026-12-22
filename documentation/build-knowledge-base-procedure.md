@@ -80,7 +80,7 @@ Indexing builds the DuckDB file, and it updates it when you run it again. Only t
 $ duckdb-vectors index ./pages --recursive --database knowledge.duckdb
 ```
 
-Optionally, write the settings once in the folder of the knowledge base, so that no command needs a flag. `duckdb-vectors init ./pages` writes a commented `.duckdb-vectors.yaml`, the [manifest](manifest-reference). Then `duckdb-vectors index`, `search` and `status` find it from any sub-folder.
+Optionally, write the settings once in the folder of the knowledge base, so that no command needs a flag. `duckdb-vectors init ./pages` writes a commented `.duckdb-vectors.yaml`, the [manifest](settings-reference). Then `duckdb-vectors index`, `search` and `status` find it from any sub-folder.
 
 Three options control how tags reach the embeddings:
 

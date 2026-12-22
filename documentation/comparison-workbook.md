@@ -28,7 +28,7 @@ Every statement about another product was read in its own documentation on __22 
 Hybrid ranking is not: QMD and LanceDB do it too, and with the same fusion method. Three things are, taken together:
 
 - __One file that holds everything__: text, metadata, vectors, keyword index, and [SQL views](sql-reference) that you can query with any DuckDB client.
-- __Tools made for agents__: the MCP server tells the agent [which attributes exist, their types and their values](mcp-reference#the-shared-filters-object), so that it can build a correct filter.
+- __Tools made for agents__: the MCP server tells the agent [which attributes exist, their types and their values](filters-reference), so that it can build a correct filter.
 - __An evaluation workflow in the package__: [write questions, judge passages, compare two settings](evaluate-retrieval-procedure) with confidence intervals.
 
 ## When should I pick QMD?

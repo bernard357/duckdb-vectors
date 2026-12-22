@@ -47,5 +47,5 @@ The injected `SELECT` is caller-authored SQL that runs against your own database
 
 ## See also
 
-- [Configuration reference](configuration-reference): the `vector_sql` and `text_sql` settings.
+- [Settings](settings-reference): the `vector_sql` and `text_sql` settings.
 - [Python API reference](python-api-reference): `store.query`.

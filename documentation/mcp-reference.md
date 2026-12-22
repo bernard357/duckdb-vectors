@@ -274,22 +274,13 @@ The `indexing` object has these fields:
 
 ## The shared `filters` object
 
-`search`, `find` and `count` take the same `filters` object: a mapping from
-attribute path to a mapping of operators. The top level is AND, and each
-attribute's operators are AND-combined. Operators are `eq`, `ne`, `in`, `nin`,
-`all`, `exists`, `gt`, `gte`, `lt`, `lte`, `prefix`, `contains` and `type`;
-`in`, `nin` and `all` take lists, `exists: false` means absence, and string
-operators accept `caseInsensitive: true`. Values are typed and never coerced.
-Array attributes match on any element, except `all`, which requires every
-value. Missing attributes never match `ne` or `nin`. Call `schema` and `stat`
-for valid paths and values; an unknown attribute or operator returns a
-corrective error.
+`search`, `find` and `count` take the same `filters` object, a mapping from an attribute to its conditions, which must all hold:
 
 ```json
-{"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
+{"audience": {"eq": "staff"}, "topics[*]": {"in": ["sql", "duckdb"]}}
 ```
 
-The reserved `document.locator`, `document.path` (deprecated) and `document.title` attributes are present: `{"document.locator": {"prefix": "file://src/"}}` scopes a search to a repository subtree.
+The [filters reference](filters-reference) gives the operators and the rules on values. Call `schema` and `stat` for the attributes and values that exist.
 
 ## The shape of a `schema` result
 

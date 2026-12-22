@@ -89,6 +89,9 @@ restate them here. The binding principles are in the
 ## Generated files: never edit by hand
 
 - `documentation/public/llms.txt`
+- the option tables and signatures between `<!-- options: … -->` or
+  `<!-- signature: … -->` and `<!-- end -->` in `documentation/`
+  (`make build-documentation` rewrites them from the code)
 - `.claude/skills/speckit-*`, `.opencode/commands/`, `.pi/prompts/`
   (regenerate with `specify integration upgrade`)
 - `.specify/extensions/agent-bdd/` (install with `specify extension add`)

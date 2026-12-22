@@ -9,7 +9,7 @@ A knowledge base that nobody refreshes gives old answers with confidence. This p
 ## What do you need?
 
 - A folder of documents that is the source of truth, and its database, made with the [build procedure](build-knowledge-base-procedure).
-- The same embedding model as before. Keep it in the [manifest](manifest-reference), so that no command can forget it.
+- The same embedding model as before. Keep it in the [manifest](settings-reference), so that no command can forget it.
 
 ## Step 1: replace or correct a document
 
@@ -31,7 +31,7 @@ Only the passages that changed are embedded again. Keep the name of the file whe
 
 You have two choices.
 
-__Remove it from the search.__ Delete the file, move it out of the folder, or put it in a sub-folder that the [manifest](manifest-reference) ignores, then index again. `pruned` counts the passages that left the index.
+__Remove it from the search.__ Delete the file, move it out of the folder, or put it in a sub-folder that the [manifest](settings-reference) ignores, then index again. `pruned` counts the passages that left the index.
 
 ```yaml
 indexing:
@@ -48,7 +48,7 @@ status: retired
 ---
 ```
 
-Then ask for the current pages only, from Python here, or with the [filters](mcp-reference#the-shared-filters-object) of the MCP tools:
+Then ask for the current pages only, from Python here, or with the [filters](filters-reference) of the MCP tools:
 
 ```python
 hits = store.query("daily allowance", filter={"status": "current"})

@@ -165,5 +165,5 @@ There are no metrics to collect. Measure the time and the errors around your own
 
 - [Your first agent](containerized-agent-guide): an image with its index and its model.
 - [AWS Lambda](aws-lambda-guide), [Bedrock AgentCore](aws-bedrock-agentcore-guide) and [Kubernetes](agent-sandbox-kubernetes-guide): the deployments.
-- [Configuration](configuration-reference): every setting and its environment variable.
+- [Configuration](settings-reference): every setting and its environment variable.
 - [Performance workbook](performance-workbook): time and size, as the corpus grows.

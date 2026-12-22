@@ -1,0 +1,100 @@
+---
+sidebar_label: Upgrade notes
+description: "What to change in your code, commands, SQL, agents and files when you install a newer release, starting with source, renamed locator."
+---
+# Upgrade notes
+
+This page says what to change when you install a newer release. It is organized by what you use, and covers the changes after v261216. [CHANGES.md](https://github.com/bernard357/duckdb-vectors/blob/main/CHANGES.md) lists what is new in each release.
+
+## Steps for every upgrade
+
+1. Copy the database file. A newer release changes it the first time that it opens it, and an older release cannot read it after that.
+2. Install the new release, then run `duckdb-vectors index`. On our sample, no text was embedded again.
+3. If the file is shipped read-only, for example in an image, build it again with the new release. A read-only file cannot be upgraded, and the search stops with an error that says so.
+
+The safest way is to [build a new file](refresh-documents-procedure#step-3-erase-a-document-for-good) and to replace the old one.
+
+## From `source` to `locator`
+
+The name of a document is now its `locator`, and starts with where it comes from: `file://faq/billing.md` for a file, `memory://notes` for a text added by a program. The old `source` was the path alone, `faq/billing.md`.
+
+| Where | Before | Now | Old name still works? |
+| --- | --- | --- | --- |
+| Python, a chunk | `hit.chunk.source` | `hit.chunk.locator` | __No__: `AttributeError` |
+| Python, a new chunk | `Chunk(source=...)` | `Chunk(locator=...)` | __No__: ignored with no message, then `put_vectors` refuses the chunk |
+| Python, `add_texts` | `source="notes.md"` | `locator="memory://notes.md"` | Yes, for one release. The `locator` is then `file://notes.md` |
+| Python, `VectorStore` | `chunks_of_source`, `source_slugs` | `chunks_of_locator`, `locator_slugs` | Yes, for one release |
+| Command line, JSON of `search` | `chunk.source` | `chunk.locator` | __No__ |
+| Command line, `status` | `--sources` | `--documents` | Yes, for one release |
+| SQL, views `kb_chunks` and `kb_documents` | `source` | `locator` | Yes, for one release |
+| SQL, table `chunks` | `source` | `locator` | __No__. Use the views |
+| MCP, results of `search` and `find` | `source` | `locator` | Yes, for one release |
+| MCP, result of `report` | `sources` | `document_locators` | Yes, for one release |
+| MCP, `get` | `document` | `locator` | Yes, for one release |
+| MCP, order of `find` | `source` | `locator` | __No__ |
+| MCP, the tool that lists documents | `files` | `documents` | __No__ |
+| Tags and filters | `document.path` | `document.locator` | Yes |
+
+To get the old value from the new one, remove the text before and including `://`.
+
+__Index again after the upgrade.__ Until then, a file that is not found from the current folder is named `memory://legacy/...`. The next `index` gives it its `file://` name. A text that a program added under `source` keeps `memory://legacy/...`: add it again with a `locator`, and delete the old one.
+
+## Command line
+
+| Before | Now |
+| --- | --- |
+| `index FOLDER` read the folder only | It reads the sub-folders too. `--no-recursive` keeps the former behaviour |
+| `report` | `status`. `report` still runs, with a warning |
+| `init-skos` | `assess-skos`. `init-skos` still runs, with a warning |
+| `--db`, `--backend` | `--database`, `--embeddings`. The old names still work |
+| Models `fastembed:...` and `hf:...` | `local:...` and `huggingface:...`. The old names still work |
+| `DUCKDB_VECTORS_DB_PATH`, `DUCKDB_VECTORS_BACKEND` | `DUCKDB_VECTORS_DATABASE`, `DUCKDB_VECTORS_EMBEDDINGS`. The old names still work |
+
+## Python
+
+- `index_folder` reads the sub-folders. Pass `recursive=False` to keep the former behaviour.
+- A search with another model than the one that built the file raises `EmbeddingMismatchError`, where it returned meaningless results. A file built by an older release has no recorded model until its next `index`.
+- A mistake in your own ranking SQL raises an error, where it returned no result. `{distance}` is refused in `text_sql`.
+- Several threads can share one store.
+- ONNX Runtime no longer sends usage data. If your program loads `onnxruntime` before `duckdb_vectors`, set `ORT_DISABLE_TELEMETRY=1` yourself.
+
+## Index
+
+- __More files are read:__ Word, Excel and PowerPoint files, OpenDocument files, HTML and XML pages, and mail. Files up to 5 MiB are read, instead of 512 KiB. To keep the former limit, set `indexing.max_file_bytes: 524288`.
+- __Code is cut on its functions and classes__, with no extra to install. The first `index` cuts the code files again, so the identifiers of their chunks change.
+
+## Manifest
+
+These keys were removed before v261216. A manifest that still has one stops with a message:
+
+| Before | Now |
+| --- | --- |
+| `tags` | `prefix.fields`, `suffix.fields` and `bm25` |
+| `chunking.footnotes`, `chunking.note_words` | `suffix.fields` with `notes: $.notes` |
+
+The settings `tag_fields` and `tag_bm25`, and the variables `DUCKDB_VECTORS_TAG_FIELDS` and `DUCKDB_VECTORS_TAG_BM25`, were removed too. Use `prefix_fields` and `bm25`. The files `skos.ttl` and `skos.yaml` are still read, with a warning: rename them to `.skos.ttl` and `.skos.yaml`.
+
+## Former `make` targets
+
+Early versions ran these steps with `make` from a clone of the repository.
+
+| Before | Now |
+| --- | --- |
+| `make kb-context` | `annotate` |
+| `make kb-context KB_ARGS=--check` | `annotate --check` |
+| `make kb-sidematter` | `move-tags-to-sidematter` |
+| `make kb-sidematter KB_ARGS=--reverse` | `move-tags-to-frontmatter` |
+| `make kb-validation STEP=local`, `STEP=contextual` | `generate-questions --local N`, `--contextual N` |
+| `make kb-validation STEP=import` | `import-questions FILE` |
+| `make kb-validation STEP=split` | `split-questions` |
+| `make kb-validation STEP=pool` | `pool-passages` |
+| `make kb-validation STEP=judge` | `judge-passages` |
+| `make kb-validation STEP=audit` | `audit-judge` |
+| `make kb-validation STEP=kappa` | `score-audit` |
+| `make kb-evaluate` | `evaluate-retrieval` |
+
+## See also
+
+- [Run in production](production-workbook#how-do-upgrades-work): plan an upgrade with several replicas.
+- [Settings](settings-reference): the current names.
+- [Python API](python-api-reference): the current signatures.

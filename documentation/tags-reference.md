@@ -186,4 +186,4 @@ The [ranking SQL reference](ranking-sql-reference) shows how to inject such a fi
 - [Improve retrieval step by step](improve-retrieval-workbook): the methods, by measured gain.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags and read the tags report.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts.
-- [Configuration reference](configuration-reference): the settings that control tags.
+- [Settings](settings-reference): the settings that control tags.
