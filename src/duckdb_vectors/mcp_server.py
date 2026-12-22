@@ -920,7 +920,8 @@ def build_server(
             where = f" WHERE {params.pop(0)}" if params else ""
             if cursor is not None:
                 last = _read_cursor(cursor, filters, identity, order)
-                where += (" AND " if where else " WHERE ") + keyset
+                # The keyset is an OR of terms: unparenthesized, it escapes the filter.
+                where += (" AND " if where else " WHERE ") + f"({keyset})"
                 for index in range(len(last)):
                     params.extend([*last[:index], last[index]])
             rows = con.execute(

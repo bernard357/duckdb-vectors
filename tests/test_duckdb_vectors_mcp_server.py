@@ -14,9 +14,11 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from duckdb_vectors.attribute_stats import rebuild
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.mcp_server import build_server
+from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
 
@@ -900,6 +902,38 @@ def test_find_orders_by_chunk_id(typed_server):
     )
     ids = [chunk["chunk_id"] for chunk in chunks]
     assert ids == sorted(ids)
+
+
+@pytest.mark.parametrize("order", ["stamp", "locator", "title", "chunk_id"])
+def test_find_keeps_the_filter_on_every_page(tmp_path, order):
+    # One stamp, one title and mixed kinds inside each document: the chunks
+    # that tie with the last one of a page are the ones a filter must exclude.
+    db = str(tmp_path / "ties.duckdb")
+    settings = Settings(db_path=db, backend="hashing")
+    with VectorStore(settings=settings) as store:
+        store.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{name}:{position}",
+                    text=f"passage {position} of {name}",
+                    locator=f"file://{name}",
+                    position=position,
+                    title="Overview",
+                    metadata={"kind": "keep" if position % 2 else "drop"},
+                )
+                for name in ("a.md", "b.md")
+                for position in range(6)
+            ]
+        )
+        rebuild(store)
+
+    chunks = _all_find_chunks(
+        build_server(settings),
+        {"filters": {"kind": "keep"}, "limit": 2, "order": order},
+    )
+
+    expected = [f"{name}:{n}" for name in ("a.md", "b.md") for n in (1, 3, 5)]
+    assert [chunk["chunk_id"] for chunk in chunks] == expected
 
 
 def test_find_rejects_cursor_from_another_order(typed_server):
