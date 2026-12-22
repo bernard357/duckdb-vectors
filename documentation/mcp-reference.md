@@ -280,8 +280,7 @@ attribute's operators are AND-combined. Operators are `eq`, `ne`, `in`, `nin`,
 `all`, `exists`, `gt`, `gte`, `lt`, `lte`, `prefix`, `contains` and `type`;
 `in`, `nin` and `all` take lists, `exists: false` means absence, and string
 operators accept `caseInsensitive: true`. Values are typed and never coerced.
-A list can mix types: `{"in": ["staff", 3]}` matches the string `staff` or the
-number `3`. An empty list returns a corrective error.
+A list can mix types, as in `{"in": ["staff", 3]}`, but cannot be empty.
 Array attributes match on any element, except `all`, which requires every
 value; write their path with or without the final `[*]`: `topics` and
 `topics[*]` are the same filter. Missing attributes never match `ne` or `nin`.
