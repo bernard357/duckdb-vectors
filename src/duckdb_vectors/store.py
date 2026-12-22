@@ -195,6 +195,9 @@ class VectorStore:
     no file lock. DuckDB lets one process write a file at a time; when another
     process holds it, opening retries with a short backoff for up to
     ``settings.lock_timeout`` seconds, then raises :class:`DatabaseLockedError`.
+
+    Threads can search with one store: each gets its own DuckDB connection to
+    the open file. Close the store once they are done.
     """
 
     def __init__(
@@ -221,6 +224,12 @@ class VectorStore:
         self._vector_sql = self.settings.vector_sql
         self._text_sql = self.settings.text_sql
         self._connection: duckdb.DuckDBPyConnection | None = None
+        # True once the schema is checked: another thread waits for it.
+        self._ready = False
+        # The thread that opened the file uses the connection itself; any other
+        # thread uses a cursor of its own, kept with the connection it is for.
+        self._owner = 0
+        self._cursors = threading.local()
         # The locator → fragment slug registry, cached until the next write.
         self._slugs: dict[str, str] | None = None
         # True once this store marked keyword indexing stale and has not yet
@@ -230,13 +239,34 @@ class VectorStore:
 
     @property
     def _con(self) -> duckdb.DuckDBPyConnection:
-        """The open connection, connecting and ensuring the schema on first use."""
-        if self._connection is None:
-            # The index job and an MCP tool can open the same file from two
-            # threads of one process; serialize catalog creation, which DuckDB
-            # does not lock across those connections.
-            with _keyword_lock(self.settings.db_path):
+        """This thread's connection, opening the file on first use.
+
+        DuckDB keeps one pending result per connection, so two threads on the
+        same one would read each other's rows.
+        """
+        connection = self._connection
+        if connection is None or not self._ready:
+            connection = self._open()
+        if threading.get_ident() == self._owner:
+            return connection
+        if getattr(self._cursors, "parent", None) is not connection:
+            cursor = connection.cursor()
+            if self._read_only:
+                # Temporary views belong to one connection.
+                ensure_temporary_views(cursor)
+            self._cursors.parent = connection
+            self._cursors.cursor = cursor
+        return self._cursors.cursor
+
+    def _open(self) -> duckdb.DuckDBPyConnection:
+        """Connect and ensure the schema, once for all the threads."""
+        # The index job and an MCP tool can open the same file from two
+        # threads of one process; serialize catalog creation, which DuckDB
+        # does not lock across those connections.
+        with _keyword_lock(self.settings.db_path):
+            if self._connection is None:
                 self._connection = self._connect()
+                self._owner = threading.get_ident()
                 if self._read_only:
                     try:
                         self._check_read_only_schema()
@@ -245,7 +275,8 @@ class VectorStore:
                         raise
                 else:
                     self._ensure_schema()
-        return self._connection
+                self._ready = True
+            return self._connection
 
     @property
     def read_only(self) -> bool:
@@ -592,6 +623,7 @@ class VectorStore:
         finally:
             self._connection.close()
             self._connection = None
+            self._ready = False
             self._keyword_dirty = False
 
     def release(self) -> None:
@@ -606,6 +638,7 @@ class VectorStore:
             return
         self._connection.close()
         self._connection = None
+        self._ready = False
         self._keyword_dirty = False
 
     def writing(self) -> threading.RLock:
@@ -1475,6 +1508,11 @@ class VectorStore:
     ) -> list[str]:
         bm25 = "fts_main_chunks.match_bm25(chunk_id, $q)"
         template = text_sql or self._text_sql
+        if "{distance}" in (template or ""):
+            raise ValueError(
+                "text_sql uses {distance}, which only vector_sql can use: rank with "
+                "{bm25} instead"
+            )
         params: dict = {"q": text, "top_k": top_k}
         if template is None:
             where, where_params = self._metadata_clause(filter)
@@ -1488,14 +1526,18 @@ class VectorStore:
             bm25=bm25,
             top_k="$top_k",
         )
+        # A custom SELECT may ignore a parameter, and DuckDB refuses unused ones.
+        params = {name: value for name, value in params.items() if f"${name}" in sql}
         with _keyword_lock(self.settings.db_path):
             self._ensure_keyword_index()
             try:
                 rows = self._con.execute(sql, params).fetchall()
-            except duckdb.Error:
-                # No FTS index yet (empty store or never written). Degrade to
-                # vector-only by returning no lexical ranking.
-                return []
+            except duckdb.CatalogException:
+                # An empty store has no FTS index. Any other failure is raised:
+                # a vector-only answer would look like a complete one.
+                if self.count() == 0:
+                    return []
+                raise
         return [row[0] for row in rows]
 
     def query_vectors(

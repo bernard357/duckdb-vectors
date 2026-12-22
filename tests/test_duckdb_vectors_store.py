@@ -918,7 +918,7 @@ def test_schema_creation_retries_a_write_write_conflict(db_path, monkeypatch):
     assert len(calls) == 2
 
 
-# Threads and async code: a store belongs to one caller at a time.
+# Threads and async code: threads may share a store, or open one each.
 
 
 def _passages(db_path, number=40):
@@ -952,21 +952,44 @@ def test_threads_with_a_store_each_find_what_one_thread_finds(db_path):
     assert found == expected
 
 
-def test_threads_may_share_a_store_behind_a_lock(db_path):
-    import threading
+def _search_from_threads(store, expected):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(8) as pool:
+        found = pool.map(lambda number: _hit_ids(store, number), expected)
+        return dict(zip(expected, found, strict=True))
+
+
+def test_threads_may_share_a_store(db_path):
+    """Each thread reads its own rows, also when a thread opens the file."""
+    expected = _passages(db_path)
+    for _ in range(5):
+        with _store(db_path) as store:
+            assert _search_from_threads(store, expected) == expected
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="needs a file mode that the process obeys",
+)
+def test_threads_may_share_a_store_on_a_read_only_file(db_path):
+    expected = _passages(db_path)
+    os.chmod(db_path, 0o444)
+    with _store(db_path) as store:
+        assert store.read_only
+        assert _search_from_threads(store, expected) == expected
+
+
+def test_a_thread_follows_a_store_that_reopens(db_path):
     from concurrent.futures import ThreadPoolExecutor
 
     expected = _passages(db_path)
-    lock = threading.Lock()
-    with _store(db_path) as store:
-
-        def search(number):
-            with lock:
-                return _hit_ids(store, number)
-
-        with ThreadPoolExecutor(8) as pool:
-            found = dict(zip(expected, pool.map(search, expected), strict=True))
-    assert found == expected
+    store = _store(db_path)
+    with ThreadPoolExecutor(1) as pool:
+        for _ in range(2):
+            assert store.count() == len(expected)
+            assert pool.submit(_hit_ids, store, 3).result() == expected[3]
+            store.close()
 
 
 def test_async_code_searches_in_worker_threads(db_path):
@@ -1014,3 +1037,61 @@ def test_two_connections_read_a_read_only_file_together(db_path):
             check=True,
         )
     assert other.stdout.split() == ["3", "True"]
+
+
+# A failed keyword ranking is an error, never a poorer answer.
+
+
+class _KeywordSearchFails:
+    """A connection that refuses the keyword ranking, and runs the rest."""
+
+    def __init__(self, connection, error):
+        self._real = connection
+        self._error = error
+
+    def execute(self, sql, *args):
+        if "match_bm25" in sql:
+            raise self._error
+        return self._real.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        duckdb.ResourceInUseException("connection is busy with another call"),
+        duckdb.OutOfMemoryException("out of memory"),
+        duckdb.CatalogException("match_bm25 does not exist"),
+    ],
+    ids=lambda error: type(error).__name__,
+)
+def test_a_failed_keyword_ranking_is_raised(db_path, error):
+    _passages(db_path, 3)
+    with _store(db_path) as store:
+        assert store.query("passage", top_k=2)[0].text_rank
+        store._connection = _KeywordSearchFails(store._connection, error)
+        with pytest.raises(type(error)):
+            store.query("passage", top_k=2)
+        assert store.query("passage", top_k=2, hybrid=False)
+
+
+def test_a_mistake_in_custom_text_sql_is_raised(db_path):
+    _passages(db_path, 3)
+    with _store(db_path) as store:
+        with pytest.raises(duckdb.BinderException):
+            store.query("passage", text_sql="SELECT no_such_column FROM {table}")
+
+
+def test_an_empty_store_answers_with_no_hit(db_path):
+    with _store(db_path) as store:
+        assert store.query("passage") == []
+
+
+def test_custom_text_sql_cannot_rank_by_distance(db_path):
+    _passages(db_path, 3)
+    sql = "SELECT chunk_id FROM {table} ORDER BY {distance} LIMIT {top_k}"
+    with _store(db_path) as store:
+        with pytest.raises(ValueError, match="only vector_sql"):
+            store.query("passage", vector_sql=sql, text_sql=sql)

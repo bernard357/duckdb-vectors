@@ -9,35 +9,35 @@ The questions to settle before an agent with `duckdb-vectors` goes live. Each an
 
 - Give the process __2 GB of memory__ with the default model.
 - Put the model in the image, and set `DUCKDB_VECTORS_OFFLINE=true`.
-- Open one store per thread.
 - Run one search at start-up, so that the first user does not wait for the model.
 - Pin the version of the package.
 
 ## Can I use it from several threads?
 
-Yes, with __one `VectorStore` per thread__, or one per request. Do not share a store between threads without a lock. DuckDB refuses a second call on a busy connection, so most of the calls that collide fail with an error. Worse, some succeed with poorer results: when only the keyword search is refused, the store returns the vector results without a warning.
-
-Opening a store is cheap. Loading the model is not, so share the embedder:
+Yes. Threads can search with one `VectorStore`: each thread gets its own connection to the file. Open the store and run one search before the threads start, so that the model is loaded once:
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
 
-from duckdb_vectors import VectorStore, resolve_embedder
+from duckdb_vectors import VectorStore
 
-embedder = resolve_embedder("local:minishlab/potion-multilingual-128M")
-embedder.embed(["warm-up"])  # load the model once, before the threads start
+store = VectorStore(
+    db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M"
+)
+store.query("warm-up")  # load the model once, before the threads start
 
 
 def search(question: str) -> list[str]:
-    with VectorStore(db_path="vectors.duckdb", embedder=embedder) as store:
-        return [hit.chunk.text for hit in store.query(question, top_k=5)]
+    return [hit.chunk.text for hit in store.query(question, top_k=5)]
 
 
 with ThreadPoolExecutor(8) as pool:
     answers = list(pool.map(search, ["refund window", "error E4711"]))
 ```
 
-The MCP server already works this way.
+Close the store when all the threads are done. An open store keeps other processes out of a writable file, so a service that shares the file with an indexing command should open one store per request instead. Opening is cheap. Share the embedder, with `VectorStore(db_path=..., embedder=embedder)`, because loading the model is not.
+
+For writes, keep to one thread. We have tested searches only.
 
 ## Can I use it from async code?
 
@@ -47,7 +47,7 @@ There is no async API. `query` blocks, so call the `search` function above in a 
 passages = await asyncio.to_thread(search, "refund window")
 ```
 
-The threads and this pattern are covered by tests of the repository, with the test embedder.
+Tests of the repository cover threads and async code, with the test embedder.
 
 ## Can I run several replicas?
 

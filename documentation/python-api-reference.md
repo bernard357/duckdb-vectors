@@ -44,7 +44,7 @@ store.close()
 
 For metadata scoping and age decay through an injected `SELECT`, see the [ranking SQL reference](ranking-sql-reference).
 
-A store serves one thread at a time. Open one per thread, as [Run in production](production-workbook#can-i-use-it-from-several-threads) shows.
+Several threads can search with one store, as [Run in production](production-workbook#can-i-use-it-from-several-threads) shows.
 
 ## The VectorStore arguments
 

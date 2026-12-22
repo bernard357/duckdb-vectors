@@ -118,7 +118,7 @@ def test_settings_override_is_shared(tmp_path):
         db_path=str(tmp_path / "rank.duckdb"),
         backend="hashing",
         vector_sql=scoped,
-        text_sql=scoped,
+        text_sql=scoped.replace("{distance}", "{bm25} DESC"),
     )
     store = VectorStore(settings=settings)
     _seed(store)
