@@ -70,6 +70,14 @@ index_folder(store, "documentation", recursive=True)
 
 `onnx-community/Qwen3-Embedding-0.6B-ONNX` is an external-data, decoder-style export (external `model.onnx_data`, `position_ids` plus 28 layers of KV-cache inputs) that emits a 1024-dimensional `last_hidden_state`; it exercises every part of the generalized loader. On first use the backend downloads the ONNX weights and `tokenizer.json` into the `huggingface_hub` cache (a few hundred megabytes); subsequent runs reuse the cache and need no network. A repo must publish ONNX weights at a path the loader probes (`onnx/model.onnx`, `model.onnx`, `onnx/model_quantized.onnx`, or `model_quantized.onnx`) in a form the vendored ONNX runtime can run; a repo that ships only PyTorch weights will not load.
 
+## Which model for long chunks?
+
+EmbeddingGemma 2. The default model, potion, reads the first 512 tokens of a chunk and ignores the rest. `huggingface:onnx-community/embeddinggemma-2-ONNX` reads 2,048 tokens, and still gives vectors of 256 values, so the database is no larger. The download is about 0.33 GB.
+
+It costs time. On an M1 Pro, it indexes 1,166 chunks in 13.5 minutes, against 2 seconds with potion, and a search takes about 80 ms instead of 7 ms. Let `mcp --index` index in the background.
+
+On our 511 reference questions, it misses 33% of the evidence in the top 5 vector results, where potion misses 57%. In hybrid mode its lead shrinks to the top 10, and at 20 results potion misses less, 9% against 13%.
+
 ## Which model and dimension should I choose?
 
 Start with the default, and step up only if relevance on your own corpus falls short. Model choice moves both latency and storage: the cosine scan does work proportional to __dimension × chunk count__, and the file grows linearly with the dimension.
@@ -99,7 +107,7 @@ A machine with no network reads models from a folder. On a connected machine, fe
 duckdb-vectors fetch-models local:minishlab/potion-multilingual-128M huggingface:onnx-community/embeddinggemma-2-ONNX --to models
 ```
 
-Copy `models` to the offline machine, then set `embeddings.models_folder: models` and `embeddings.offline: true` in the manifest, or `DUCKDB_VECTORS_MODELS_FOLDER` and `DUCKDB_VECTORS_OFFLINE=true`. Both the `local:` and the `huggingface:` embedders read that folder. In offline mode nothing is downloaded, and a model absent from the folder stops the command at once with a message that names the model, the folder, and the file missing after an interrupted fetch. The two models above take about 0.9 GB.
+Copy `models` to the offline machine, then set `embeddings.models_folder: models` and `embeddings.offline: true` in the manifest, or `DUCKDB_VECTORS_MODELS_FOLDER` and `DUCKDB_VECTORS_OFFLINE=true`. Both the `local:` and the `huggingface:` embedders read that folder. In offline mode nothing is downloaded, and a model absent from the folder stops the command at once with a message that names the model, the folder, and the file missing after an interrupted fetch. The two models above take about 0.9 GB. ONNX Runtime, which runs the local models, has its telemetry [turned off by default](production-workbook#what-leaves-the-machine).
 
 ## The Bedrock extra
 

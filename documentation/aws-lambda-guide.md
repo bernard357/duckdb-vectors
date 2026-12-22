@@ -126,7 +126,7 @@ $ aws lambda create-function \
     --package-type Image \
     --code ImageUri=<account>.dkr.ecr.<region>.amazonaws.com/duckdb-vectors-lambda:latest \
     --role arn:aws:iam::<account>:role/<lambda-execution-role> \
-    --timeout 30 --memory-size 1024
+    --timeout 30 --memory-size 2048
 ```
 
 ## What permissions are required?
@@ -137,7 +137,9 @@ $ aws lambda create-function \
 
 - Open the `VectorStore` at module scope so it is created once per execution
   environment and reused across warm invocations.
-- Keep `memory-size` generous enough — more memory also means more CPU, which
+- Keep `memory-size` at 2,048 MB or more with the default model: a search needs
+  [about 1.4 GB](production-workbook#how-much-memory-and-disk-does-it-need), and a
+  container limited to 1 GB was killed. More memory also means more CPU, which
   speeds both the model load and the scan.
 
 ## What about image size?

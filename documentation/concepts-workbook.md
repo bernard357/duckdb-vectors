@@ -1,9 +1,28 @@
 ---
-description: "The vocabulary of duckdb-vectors defined once: chunks, embeddings, hybrid search and a glossary."
+description: "What duckdb-vectors does and the ideas behind it, defined once: chunks, embeddings, hybrid search, the two ways to fill an index, and a glossary."
 ---
 # Core concepts
 
-The vocabulary of `duckdb-vectors`, defined once, in plain words. Other pages link here instead of redefining these terms. To see them at work, follow the [five-minute quickstart](quickstart-tutorial).
+`duckdb-vectors` answers a question with passages of your documents. You give it a folder, it writes one file, and it returns the passages most likely to hold the answer, ranked, in tens of milliseconds. It stops there: your agent, or the framework around it, writes the answer.
+
+This page defines the ideas and the words that the other pages use. To see them at work, follow the [five-minute quickstart](quickstart-tutorial).
+
+## How does it fit together?
+
+```mermaid
+flowchart LR
+    subgraph build[When you index]
+        Docs[your documents] --> Chunks[chunks]
+        Chunks --> DB[(vectors.duckdb)]
+    end
+    subgraph run[When the agent asks]
+        Q[question] --> Store[search]
+        DB --> Store
+        Store --> Hits[ranked chunks]
+    end
+```
+
+Indexing cuts each document into chunks, embeds them and writes them to the file. A search embeds the question, ranks the chunks in two ways, merges the two rankings and returns the best chunks with their sources. With the default model, both happen on your machine. [Run in production](production-workbook#what-leaves-the-machine) lists what still uses the network.
 
 ## One file, one index
 
@@ -15,7 +34,7 @@ Indexing reads your files and splits them into chunks. A chunk is a passage of t
 
 ## Embeddings and model choice
 
-An embedding is a list of numbers that places a chunk, or a question, on a map of meaning. Chunks that talk about the same thing land close together, even when they share no word. The embedding model draws that map. The default model is small, runs on your machine and works offline, so the index stays compact and the first search needs no account. A larger local model, a model from Hugging Face or a cloud model trade speed and file size for relevance. Choose the model by name when you index, and use the same one when you search. The [user guide](embedders-reference) lists the choices.
+An embedding is a list of numbers that places a chunk, or a question, on a map of meaning. Chunks that talk about the same thing land close together, even when they share no word. The embedding model draws that map. The default model is small, runs on your machine and works offline, so the index stays compact and the first search needs no account. A larger local model, a model from Hugging Face or a cloud model trade speed and file size for relevance. Choose the model by name when you index, and use the same one when you search. The database records the model, and refuses a search with another one. The [embedders reference](embedders-reference) lists the choices.
 
 ## Hybrid search
 
@@ -24,7 +43,7 @@ A search runs two methods, then merges their results.
 - __By meaning.__ The question is embedded, and the closest chunks win. This finds a paraphrase.
 - __By exact token.__ A keyword search, called BM25, finds chunks that contain the very same words. It does not stem words and does not know any language, so acronyms, codes and identifiers match as written.
 
-Each method ranks the chunks. The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk that both methods like rises to the top. Every hit carries its score. The reasons for these choices are in the [architecture](duckdb-vectors-primitive) and in [Frequent questions](duckdb-workbook).
+Each method ranks the chunks. The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk that both methods like rises to the top. Every hit carries its score, and the rank that each method gave it. The reasons for these choices are in [Design decisions](design-decisions-workbook).
 
 ## Build then freeze, or append at runtime
 
@@ -33,7 +52,7 @@ There are two ways to fill an index.
 - __Build then freeze.__ Index a folder when you build, then only query it when the agent runs. A file that the process cannot write is opened read-only, with no setting. This suits a corpus that changes at each release. See [Set up a RAG agent](setup-rag-procedure).
 - __Runtime append.__ Open the store for writing when the agent starts, and add items, for example a registry of tools or skills. See [Search over skills](setup-skills-search-procedure).
 
-A DuckDB file has a single writer, so keep writes to one process. Any number of readers can follow, one at a time.
+A DuckDB file has a single writer, so keep writes to one process. While a file can be written, processes take turns to open it. A read-only file is read by all of them at the same time. See [Can I run several replicas?](production-workbook#can-i-run-several-replicas)
 
 ## SDK, CLI and MCP
 
@@ -42,6 +61,20 @@ The same index answers through three doors.
 - __The SDK.__ `VectorStore` is the Python class that your harness calls. Use it when your code owns the agent.
 - __The CLI.__ The `duckdb-vectors` command has the verbs `index`, `status` and `search`, among others. Use it to build an index and to check it by hand.
 - __MCP.__ `duckdb-vectors mcp` serves tools to search, list, count and read the same index over the Model Context Protocol, on standard input and output or over HTTP; the [MCP reference](mcp-reference) lists them all. Use it when an editor or an agent runtime launches the server for you.
+
+## Where is each task explained?
+
+| You want to | Read |
+| --- | --- |
+| Install, index and ask for the first time | [Try it in 5 minutes](quickstart-tutorial) |
+| Choose, prepare and index documents | [Build a knowledge base](build-knowledge-base-procedure) |
+| Know which files are read, and how they are cut | [Chunkers](chunkers-reference) |
+| Choose a model | [Embedders](embedders-reference) |
+| Keep the index up to date | [Refresh the index](build-knowledge-base-procedure#how-to-keep-the-index-fresh) |
+| Search from Python, with filters | [Python API](python-api-reference#query) |
+| Rank with your own SQL | [Ranking SQL](ranking-sql-reference) |
+| Connect an agent or an editor | [Connect to your agent or editor](connect-guide) |
+| Fix wrong passages | [Troubleshoot wrong passages](troubleshoot-retrieval-procedure) |
 
 ## Glossary
 
@@ -52,7 +85,7 @@ The same index answers through three doors.
 - __BM25__ — the keyword ranking that scores how well a chunk matches the words of the question.
 - __RRF__ — Reciprocal Rank Fusion, the way two rankings are merged into one by rank.
 - __DuckDB__ — an in-process analytical database engine that runs inside the Python process.
-- __ARRAY__ — the DuckDB fixed-size list column type that stores an embedding, for example `FLOAT[384]` for 384 dimensions.
+- __ARRAY__ — the DuckDB fixed-size list column type that stores an embedding, for example `FLOAT[256]` for 256 dimensions.
 - __VSS__ — the DuckDB vector similarity search extension, with HNSW indexing. It is optional here.
 - __FTS__ — the DuckDB full-text search extension that provides BM25 scoring.
 - __markdown extension__ — a DuckDB community extension that parses Markdown into SQL rows.
@@ -63,5 +96,5 @@ The same index answers through three doors.
 ## Next steps
 
 - [Try it in 5 minutes](quickstart-tutorial): index three pages and search them.
-- [User guide](duckdb-vectors-guide): from content to a connected agent.
-- [Architecture](duckdb-vectors-primitive): how the pieces fit.
+- [Is it for me?](fit-workbook): the decision, in a few minutes.
+- [Design decisions](design-decisions-workbook): why it works this way.

@@ -1,6 +1,6 @@
 ---
 description: "The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour."
-budget: 3450
+budget: 3550
 ---
 # Chunkers
 
@@ -204,6 +204,10 @@ The composite claims `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp` by suf
 Document properties such as title, author, subject and creation date become chunk metadata through the same frontmatter path as a Markdown page.
 
 The readers are imported lazily per file: if they cannot be imported, the chunker claims nothing instead of failing the walk, and requesting it directly raises an error naming the reinstall command. Legacy binary formats (`.doc`, `.xls`, `.ppt`), RTF and macro-enabled or template variants are not claimed; convert them first with the [transcode procedure](transcode-to-markdown-procedure). Pictures and diagrams are not read. Office files obey `indexing.max_file_bytes` like any other file, and an archive that would expand beyond a safety limit is reported as unreadable instead of exhausting memory.
+
+## Mail ingestion
+
+`.eml` files, Maildir folders, mbox archives and Outlook `.msg` files are read message by message: each message becomes its own document, with its envelope (sender, recipients, date, subject, message id) as filterable metadata such as `mail.from` or `mail.subject`. A message with both a plain-text and an HTML rendition is indexed once, from the plain text; an HTML-only body is converted to text. Attachments of supported types are indexed and attributed to their message under `mail.attachment.*`; the others are recorded there with `indexed: false`, never dropped. The `attachments` chunking option turns content indexing off, or restricts it to a `+`-separated MIME list, while keeping the names. PST and OST archives are not read: export them to mbox or `.eml` first.
 
 ## PDF ingestion
 

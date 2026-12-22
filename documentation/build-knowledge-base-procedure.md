@@ -32,6 +32,8 @@ Then collect documents from two kinds of sources, and take from both:
 
 Many formats can be considered. In the end you need a folder of files, and Markdown is the preferred format. You find it in git repositories, wikis, and documentation sites. In a corporate environment, office automation produces PDF files and editable documents such as Word, Excel, PowerPoint, or equivalents. Put everything in one folder tree, and keep a note of where each file comes from, so that you can refresh it later.
 
+The folder must be on disk when you index. It can come from a git checkout, an S3 sync or a wiki export.
+
 ## Step 2: transcode documents to Markdown
 
 `duckdb-vectors` reads Markdown, PDF, HTML and office files natively, so this step is optional: the [chunkers reference](chunkers-reference) lists the formats. Transcoding to Markdown still pays when you want to review or repair the text before it is indexed. The challenge is to preserve the meaning and the structure of the source as much as possible, and more specifically:
@@ -140,6 +142,15 @@ Query the knowledge base in SQL, and run the reference checks: pages with no tit
 $ duckdb-vectors sql --check --database knowledge.duckdb
 ```
 
+## How to keep the index fresh?
+
+Run the same `index` command after a change. It embeds only the chunks that changed, and removes the chunks of the files that disappeared, so a run on an unchanged folder [takes about a second](performance-workbook#what-does-a-restart-cost). A folder without any readable file empties the index of its files, so check that a network drive is mounted before you run it.
+
+- __The index is baked in an image:__ index again when you build the image.
+- __An agent searches a folder on your machine:__ start the server with `duckdb-vectors mcp --index FOLDER`. It indexes at start-up, in the background, and the agent can [refresh the index](mcp-reference#refresh-the-index-from-the-agent) by itself.
+- __Content arrives from your code:__ [add texts](python-api-reference#index-a-folder-and-add-texts) without a folder.
+- __The folder is on a network share:__ files are read 16 at a time. Lower `--workers` if the file server is slow to answer the others.
+
 ## Next steps
 
 - [Transcode office documents](transcode-to-markdown-procedure): convert Word and PowerPoint files to Markdown, step 2.
@@ -147,4 +158,4 @@ $ duckdb-vectors sql --check --database knowledge.duckdb
 - [Project tags in embeddings](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure): the layers of step 3.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results, step 5.
 - [Tagged retrieval workbook](tags-reference): questions and answers on tags and the evidence behind them.
-- [User guide](duckdb-vectors-guide): the indexing and search reference.
+- [CLI reference](cli-reference): every option of `index` and `search`.

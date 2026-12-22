@@ -50,7 +50,7 @@ for hit in store.query("my question", top_k=3):
 ## Read the documentation
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) or [on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial).
-- __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) names the boundary and compares the engines. The [performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook) has the measurements.
+- __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook), [how it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook), the [design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook) with their evidence, and what to know to [run in production](https://bernard357.github.io/duckdb-vectors/production-workbook).
 - __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), or into a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide).
 - __Manage knowledge.__ [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure), [inspect it](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure), and [fix wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure).
 
@@ -58,13 +58,14 @@ for hit in store.query("my question", top_k=3):
 
 `duckdb-vectors` is not DuckDB's [`vss` extension](https://duckdb.org/docs/stable/core_extensions/vss): `vss` adds an HNSW index to DuckDB, while `duckdb-vectors` is a complete retrieval pipeline (chunking, embeddings, hybrid BM25 and vector search, MCP server) that uses DuckDB as its store.
 
+- [QMD](https://github.com/tobi/qmd) — a local search over Markdown, with an MCP server and a local reranker.
 - [sqlite-vec](https://github.com/asg017/sqlite-vec) — vector search in SQLite, for agents already built on SQLite.
 - [LanceDB](https://lancedb.com/) — an embedded vector database on the Lance columnar format.
 - [Chroma](https://www.trychroma.com/) — an embedded-first vector store with a Python client.
 - [FAISS](https://github.com/facebookresearch/faiss) — a vector index library rather than a database.
 - [DuckDB VSS](https://duckdb.org/docs/stable/core_extensions/vss) — the HNSW index extension for DuckDB.
 
-[Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook) compares them and names when each one fits.
+[How it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook) sets them side by side, and names when each one fits.
 
 ## Contributing
 

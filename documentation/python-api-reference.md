@@ -42,7 +42,9 @@ store.close()
 
 `hit.fragment` is the readable `document-slug#N` alias of a hit: `locator_slugs()` maps each locator to its slug, and `chunks_of_locator(locator)` reads one document back in fragment order.
 
-For metadata scoping and age decay through an injected `SELECT`, see the [developer guide](duckdb-vectors-guide.md#how-to-search-for-matching-content) and its worked examples of injectable ranking SQL.
+For metadata scoping and age decay through an injected `SELECT`, see the [ranking SQL reference](ranking-sql-reference).
+
+A store serves one thread at a time. Open one per thread, as [Run in production](production-workbook#can-i-use-it-from-several-threads) shows.
 
 ## The VectorStore arguments
 
@@ -57,7 +59,7 @@ The settings table, with the environment variables and defaults, is in the [conf
 
 ## Index a folder and add texts
 
-`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins. The [user guide](duckdb-vectors-guide#how-to-index-content) shows it at work.
+`index_folder(store, folder, chunker=None, recursive=True)` chunks every file that the chunker handles under `folder`, sub-folders included, and writes the chunks to `store`. It returns an `IndexReport` with the counts `files`, `chunks`, `embedded`, `reused`, `written` and `pruned`, the per-reason `skipped` counts, and `skipped_files`, the `SkippedFile(path, size, reason)` entries the walk refused. Only the chunks whose etag is new or changed are embedded, unchanged chunks reuse their stored vector, and the chunks of files that disappeared are pruned. With no `chunker`, the composite chunker dispatches each file by MIME type; an explicit chunker instance wins.
 
 To add content from code instead of a folder, for example skills registered as they arrive, call `add_texts` (or `put_vectors` with `Chunk` objects) as often as you like, then close the store:
 
@@ -79,6 +81,14 @@ similarity plus exact-token BM25, fused with Reciprocal Rank Fusion.
 store = VectorStore(db_path="vectors.duckdb", backend="local:minishlab/potion-multilingual-128M")
 for hit in store.query("how do retries work?", top_k=5):
     print(f"{hit.score:.4f}  {hit.chunk.locator}  {hit.chunk.title}")
+```
+
+`filter` keeps the chunks whose metadata has these values, and `format_context` lays the hits out for a prompt, with citation markers:
+
+```python
+from duckdb_vectors import format_context
+
+print(format_context(store.query("refund window", filter={"kind": "faq"})))
 ```
 
 ## Metadata types

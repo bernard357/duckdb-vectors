@@ -4,13 +4,18 @@
 
 ## Get started with duckdb-vectors
 
-- [Introduction](https://bernard357.github.io/duckdb-vectors/introduction-workbook): What duckdb-vectors is, the problem it solves, and the concepts the rest of the documentation builds on.
-- [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether in-process semantic search fits your use case, and how it compares with the alternatives.
 - [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): Index three small pages, search them by meaning and by exact token, and get a cited answer in a coding agent.
 - [Try it on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial): From the MSI on your disk to a cited answer in a coding agent on Windows, in five minutes and with no download.
-- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): The vocabulary of duckdb-vectors defined once: chunks, embeddings, hybrid search and a glossary.
+- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): What duckdb-vectors does and the ideas behind it, defined once: chunks, embeddings, hybrid search, the two ways to fill an index, and a glossary.
 - [Your first agent](https://bernard357.github.io/duckdb-vectors/containerized-agent-guide): Package a small agent and its DuckDB index in one container.
-- [User guide](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-guide): The developer workflow with duckdb-vectors: index, search and integrate in your agent.
+
+## Decide if it fits
+
+- [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether a search index in one DuckDB file fits your use case, and when to choose something else.
+- [How it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook): duckdb-vectors compared with QMD, LanceDB, Chroma, sqlite-vec, FAISS and DuckDB VSS, criterion by criterion, with sources and dates.
+- [Design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook): Each design choice of duckdb-vectors: what, why, the evidence behind it, and when it is the wrong choice.
+- [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures.
+- [Run in production](https://bernard357.github.io/duckdb-vectors/production-workbook): Threads, replicas, read-only files, memory, upgrades, network use, access control and untrusted text, with what is not supported.
 
 ## Connect your tool
 
@@ -73,12 +78,6 @@
 - [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.
 - [Tags](https://bernard357.github.io/duckdb-vectors/tags-reference): What a tag is, how the prefix is built, how metadata is merged and which keys are reserved.
 - [Agents](https://bernard357.github.io/duckdb-vectors/agents-reference): The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors.
-
-## Look under the hood
-
-- [Architecture](https://bernard357.github.io/duckdb-vectors/duckdb-vectors-primitive): How duckdb-vectors is built: its architecture, building blocks and extension points.
-- [Frequent questions](https://bernard357.github.io/duckdb-vectors/duckdb-workbook): Frequent questions about DuckDB: the schema, the hybrid ranking and the RRF fusion under duckdb-vectors.
-- [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures.
 
 ## Explore the research
 

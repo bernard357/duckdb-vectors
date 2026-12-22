@@ -82,14 +82,12 @@ model; later runs reuse the cached model.
 
 ```shell
 $ python src/containerized-agent/agent.py --database vectors.duckdb "what does Reciprocal Rank Fusion combine?"
-  [0.0328] file://introduction-workbook.md — 3. Hybrid search
-      A search runs two methods, then merges their results. ...
   [0.0323] file://concepts-workbook.md — Hybrid search
       A search runs two methods, then merges their results. ...
 ...
 ```
 
-The top hits are the sections on hybrid search: the retrieval is working. A full agent would feed these chunks to an LLM and return
+The top hit is the section on hybrid search: the retrieval is working. A full agent would feed these chunks to an LLM and return
 a written answer; the retrieval step is what `duckdb-vectors` provides.
 
 ## Step 4: write the two-stage Dockerfile

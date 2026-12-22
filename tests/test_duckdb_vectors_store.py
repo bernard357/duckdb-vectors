@@ -916,3 +916,101 @@ def test_schema_creation_retries_a_write_write_conflict(db_path, monkeypatch):
     finally:
         store.close()
     assert len(calls) == 2
+
+
+# Threads and async code: a store belongs to one caller at a time.
+
+
+def _passages(db_path, number=40):
+    """A file of ``number`` passages, and the expected hits of each question."""
+    with _store(db_path) as store:
+        store.add_texts(
+            ids=[f"c{n}" for n in range(number)],
+            texts=[f"unique{n} passage about storage" for n in range(number)],
+            source="doc.md",
+        )
+        return {n: _hit_ids(store, n) for n in range(number)}
+
+
+def _hit_ids(store, number):
+    return [hit.chunk.chunk_id for hit in store.query(f"unique{number}", top_k=5)]
+
+
+def test_threads_with_a_store_each_find_what_one_thread_finds(db_path):
+    """The rule the production page states, over one shared embedder."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    expected = _passages(db_path)
+    embedder = _store(db_path).embedder
+
+    def search(number):
+        with VectorStore(db_path=db_path, embedder=embedder) as store:
+            return _hit_ids(store, number)
+
+    with ThreadPoolExecutor(8) as pool:
+        found = dict(zip(expected, pool.map(search, expected), strict=True))
+    assert found == expected
+
+
+def test_threads_may_share_a_store_behind_a_lock(db_path):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    expected = _passages(db_path)
+    lock = threading.Lock()
+    with _store(db_path) as store:
+
+        def search(number):
+            with lock:
+                return _hit_ids(store, number)
+
+        with ThreadPoolExecutor(8) as pool:
+            found = dict(zip(expected, pool.map(search, expected), strict=True))
+    assert found == expected
+
+
+def test_async_code_searches_in_worker_threads(db_path):
+    """``query`` blocks: ``asyncio.to_thread`` with a store per call works."""
+    import asyncio
+
+    expected = _passages(db_path)
+    embedder = _store(db_path).embedder
+
+    def search(number):
+        with VectorStore(db_path=db_path, embedder=embedder) as store:
+            return _hit_ids(store, number)
+
+    async def search_all():
+        return await asyncio.gather(
+            *(asyncio.to_thread(search, number) for number in expected)
+        )
+
+    assert dict(zip(expected, asyncio.run(search_all()), strict=True)) == expected
+
+
+def test_two_connections_read_a_read_only_file_together(db_path):
+    """A file nobody can write is shared, not held by one process at a time."""
+    import os
+    import subprocess
+    import sys
+
+    if os.name == "nt" or os.geteuid() == 0:
+        pytest.skip("the permission bits do not bind this user")
+    _passages(db_path, 3)
+    os.chmod(db_path, 0o444)
+    script = (
+        "import sys\n"
+        "from duckdb_vectors.store import VectorStore\n"
+        "store = VectorStore(db_path=sys.argv[1], backend='hashing')\n"
+        "print(store.count(), store.read_only)\n"
+    )
+    with _store(db_path) as store:
+        assert store.count() == 3  # held open while the other process reads
+        other = subprocess.run(
+            [sys.executable, "-c", script, db_path],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+    assert other.stdout.split() == ["3", "True"]

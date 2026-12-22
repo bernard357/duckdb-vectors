@@ -30,7 +30,7 @@ Each fact links to the page that backs it.
 1. One DuckDB file is one index, baked into the agent's container image: no vector database service and no network hop on the query path.
 ```
 
-[Architecture](duckdb-vectors-primitive#what-is-the-architecture)
+[Core concepts](concepts-workbook#one-file-one-index)
 
 ```text
 2. Retrieval takes about 26 ms at p50 over a 1,000-chunk index and about 105 ms over 100,000 chunks, fully in-process, on a MacBook Pro M1 (2021).
@@ -42,13 +42,13 @@ Each fact links to the page that backs it.
 3. Search is hybrid: an exact cosine scan fused with a BM25 exact-token scan through Reciprocal Rank Fusion.
 ```
 
-[Frequent questions](duckdb-workbook)
+[How is a search answered?](design-decisions-workbook#how-is-a-search-answered)
 
 ```text
 4. There is no ANN index by default, because measurement shows HNSW is not worth its recall and persistence cost at this scale.
 ```
 
-[Why brute force, not an ANN index?](duckdb-vectors-primitive#why-brute-force-not-an-ann-index)
+[Why an exact scan and no approximate index?](design-decisions-workbook#why-an-exact-scan-and-no-approximate-index)
 
 ```text
 5. Embedding is local and offline by default. Cloud embedding with Amazon Bedrock Titan is opt-in.

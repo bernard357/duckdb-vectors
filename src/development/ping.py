@@ -22,9 +22,9 @@ RAG_MODEL_ID = "us.amazon.nova-pro-v1:0"
 # pages that actually describe how search works — not one specific filename.
 PING_QUERY = "how is a search answered?"
 EXPECTED_SOURCES = (
-    "duckdb-vectors-primitive.md",
-    "duckdb-vectors-guide.md",
-    "duckdb-workbook.md",
+    "concepts-workbook.md",
+    "design-decisions-workbook.md",
+    "python-api-reference.md",
 )
 # A grounded answer about search assembly should mention at least one of these.
 ANSWER_KEY_TERMS = ("embed", "rank", "fusion", "cosine", "bm25", "retriev")

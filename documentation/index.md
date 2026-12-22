@@ -53,6 +53,6 @@ for hit in store.query("my question", top_k=3):
 ## Pick your door
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](quickstart-tutorial) or [on Windows, offline](windows-offline-tutorial).
-- __Decide.__ [Is it for me?](fit-workbook) names the boundary and compares the engines. The [performance workbook](performance-workbook) has the measurements.
+- __Decide.__ [Is it for me?](fit-workbook), [how it compares](comparison-workbook), the [design decisions](design-decisions-workbook) with their evidence, and what to know to [run in production](production-workbook).
 - __Connect.__ Plug it into a [coding agent](coding-agents-guide), or into a [framework or a container](connect-guide).
 - __Manage knowledge.__ [Build a knowledge base](build-knowledge-base-procedure), [inspect it](inspect-knowledge-base-procedure), and [fix wrong passages](troubleshoot-retrieval-procedure).

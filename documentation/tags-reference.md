@@ -179,7 +179,7 @@ FROM kb_chunks
 WHERE json_extract_string(metadata, '$.kind') = 'policy';
 ```
 
-The [user guide](duckdb-vectors-guide) shows how to inject such a filter into a search, or into the ranking itself.
+The [ranking SQL reference](ranking-sql-reference) shows how to inject such a filter into a search, or into the ranking itself.
 
 ## See also
 

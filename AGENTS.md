@@ -5,7 +5,7 @@ agents: hybrid vector + exact-token search over a local DuckDB file, with no
 external vector database. This file is for an agent working **in this
 repository**. To learn how to **use** the package, read the
 [quickstart](documentation/quickstart-tutorial.md) and the
-[user guide](documentation/duckdb-vectors-guide.md). Link to them and don't
+[core concepts](documentation/concepts-workbook.md). Link to them and don't
 restate them here. The binding principles are in the
 [constitution](.specify/memory/constitution.md). The developer reference is the
 [developer workbook](documentation/developer-workbook.md).

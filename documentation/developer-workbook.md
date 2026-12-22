@@ -8,7 +8,7 @@ Questions and answers for contributors to the `duckdb-vectors` project: prerequi
 setup, the Makefile workflow, testing, project principles, and how changes land.
 
 You may also look at the
-[User guide](duckdb-vectors-guide.md) and at the [Architecture](duckdb-vectors-primitive.md) for more information.
+[Core concepts](concepts-workbook.md) and at the [Design decisions](design-decisions-workbook.md) for more information.
 
 ## What are good first contributions?
 
@@ -120,7 +120,7 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started with duckdb-vectors |
   | `-guide` | Teach by example for one platform or framework | Connect your tool, Deploy your agent |
   | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Search your data, Build your knowledge base |
-  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Look under the hood, Explore the research, Join the community |
+  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Decide if it fits, Explore the research, Join the community |
   | `-reference` | Facts to look up, written once | Look up the reference |
 
 - __Each genre has one heading sequence.__ A step reads `Step N: <verb> <object>`,
@@ -144,7 +144,8 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   VitePress include.
 - __Every page is in the sidebar__, in `documentation/.vitepress/sidebar.json`,
   unless its front matter says `redirect: true`. A redirect stub is a page kept
-  only for old links.
+  only for old links. Its refresh waits one second, so that the theme can first
+  send an old anchor to its new section.
 - __Every page has a one-line `description`__ in its front matter. It feeds the
   search, the social cards and the generated `documentation/public/llms.txt`.
   Never edit `llms.txt` by hand: run `scripts/docs_llms_txt.py`.
@@ -365,6 +366,6 @@ deletes anything.
 
 ## Next steps
 
-- [Architecture](duckdb-vectors-primitive): the modules you will touch.
+- [Design decisions](design-decisions-workbook): the building blocks you will touch.
 - [Python API reference](python-api-reference): the public surface to keep stable.
 - [Communication kit](communication-kit): how to talk about a release.

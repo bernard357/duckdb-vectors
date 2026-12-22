@@ -158,7 +158,7 @@ $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three 
 
 ## Next steps
 
-- [User guide](duckdb-vectors-guide): the API, indexing, and configuration, including `lock_timeout`.
+- [Run in production](production-workbook): memory, threads and replicas, including `lock_timeout`.
 - [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags, and the evidence behind them.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
@@ -167,5 +167,5 @@ $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three 
 - [Footnotes results](footnotes-results-workbook): footnotes attached to the chunks that call them, measured on a footnoted book.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
-- [Architecture](duckdb-vectors-primitive): the schema, the keyword index marker, and the internals.
+- [Design decisions](design-decisions-workbook): the reasons behind these numbers, and what the file holds.
 - [Connect a coding agent](coding-agents-guide): one index shared by several agents over MCP.
