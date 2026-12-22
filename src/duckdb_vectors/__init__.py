@@ -4,6 +4,12 @@ Exposes a simplified, S3-Vectors-flavored interface over a local DuckDB
 database with hybrid vector + BM25 retrieval. One DuckDB file is one index.
 """
 
+import os
+
+# ONNX Runtime, which runs the local models, sends usage data to Microsoft unless
+# this variable is set before it loads. A value set by the user is kept.
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
