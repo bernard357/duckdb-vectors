@@ -105,8 +105,8 @@ class IndexJob(BaseModel):
     One record lives under :data:`INDEX_JOB_KEY` in ``index_state``. ``run_id``
     names the process run that owns a ``running`` record, so a later writer can
     tell a live job from one a crash left behind. ``status`` is internal: the
-    MCP ``report`` tool exposes it under ``indexing.last_job`` and keeps its own
-    ``idle`` / ``running`` / ``failed`` state unchanged.
+    MCP tool ``describe_database`` exposes it under ``indexing.last_job`` and
+    keeps its own ``idle`` / ``running`` / ``failed`` state unchanged.
     """
 
     version: int = 1

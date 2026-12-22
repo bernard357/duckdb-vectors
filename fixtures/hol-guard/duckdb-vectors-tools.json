@@ -5,7 +5,7 @@
     "tools": [
       {
         "name": "search",
-        "description": "Search the knowledge base for passages relevant to a query.\n\n        Runs hybrid retrieval over a local document index — semantic (vector)\n        search for meaning plus exact-token (keyword) search for literal\n        strings — and fuses the two rankings with Reciprocal Rank Fusion.\n        Reach for it to ground a request that goes beyond the agent's general\n        knowledge, or one that contains acronyms, product codes, identifiers,\n        or other keywords that must match literally.\n\n        Args:\n            query: The natural-language question or keyword phrase to match.\n                Both its meaning (via the embedding) and its literal tokens\n                (via keyword search) are used, so plain questions and exact\n                identifiers both work.\n            top_k: The maximum number of chunks to return, best first\n                (default 20, the server's ``top_k`` setting).\n\n        Returns a JSON array of the top-ranked chunks, best first. Each element\n        is an object with these fields:\n\n        - ``chunk_id`` (str): stable identifier of the chunk, derived from its\n          source and position at index time. Re-indexing the same position\n          reuses the same id, so it is safe to use for de-duplication or to\n          refer back to a passage.\n        - ``text`` (str): the chunk's text — the passage itself, to read or\n          quote as grounding. This is the only field carrying the retrieved\n          content.\n        - ``source`` (str): where the chunk came from — the folder-relative\n          file path the indexer assigns to every chunk it ingests. Populated by\n          indexing, so a served knowledge base always carries it; use it to\n          cite or group hits by document. (Empty only for a chunk written\n          directly through the SDK without a source.)\n        - ``title`` (str): a human-readable title the indexer derives from the\n          document's structure — the Markdown section heading, or ``Page N``\n          for a PDF page. Populated by indexing; empty only for a chunk written\n          directly through the SDK without a title.\n        - ``metadata`` (object): attributes the indexer attaches to the chunk —\n          the source document's frontmatter (for example ``audience``,\n          ``kind``, ``date``, ``tags``) plus the ``section_path`` of the\n          heading the chunk sits under for Markdown. An empty object when the\n          document carried no such attributes. Use it to filter or prioritise\n          hits by attribute.\n        - ``score`` (number): the fused relevance score, higher is better. It\n          is a Reciprocal Rank Fusion score (a small positive float, the sum of\n          ``1 / (60 + rank)`` over the signals that surfaced the chunk), not a\n          0-to-1 probability — compare scores only relative to each other\n          within one result set, not against an absolute threshold.\n\n        While the server indexes its folder in the background, the array keeps\n        this shape, the result carries ``\"indexing\": \"running\"`` in its\n        ``_meta``, and a last text block says that the results may be\n        incomplete. Call ``report`` to follow the indexing job.\n        ",
+        "description": "Find the passages of the knowledge base most relevant to a query.\n\nIt combines search by meaning with search for exact words, such as\nacronyms and product codes. For every match, use ``list_chunks``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
         "inputSchema": {
           "properties": {
             "query": {
@@ -16,6 +16,44 @@
               "default": 20,
               "title": "Top K",
               "type": "integer"
+            },
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            },
+            "attributes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Attributes"
+            },
+            "format": {
+              "default": "json",
+              "enum": [
+                "json",
+                "context"
+              ],
+              "title": "Format",
+              "type": "string"
             }
           },
           "required": [
@@ -23,47 +61,590 @@
           ],
           "title": "searchArguments",
           "type": "object"
-        }
-      },
-      {
-        "name": "report",
-        "description": "Describe the knowledge base itself, to judge what it contains.\n\n        Returns meta-information about the index rather than its content. Use\n        it to evaluate whether the knowledge base is worth searching and what\n        topics it covers before or instead of a ``search`` call.\n\n        Returns a JSON object with these fields:\n\n        - ``db_path`` (str): filesystem path of the DuckDB database file backing\n          the index. Identifies which local store is being served.\n        - ``backend`` (str): the embedding backend that produced the vectors\n          (for example a local model name or ``hashing``). Queries must embed\n          with the same backend, so this tells the agent how the content was\n          encoded.\n        - ``dimensions`` (int): the embedding vector width, in floats. A\n          property of the backend; mainly diagnostic.\n        - ``chunks`` (int): the total number of chunks (indexed passages)\n          currently stored. Zero means an empty index — nothing to search.\n        - ``documents`` (int): the number of documents, one per distinct\n          ``source``.\n        - ``topics`` (int): the number of distinct topics of the chunks. Call\n          ``sql`` with ``topics`` to list them.\n        - ``subjects`` (int): the number of distinct SKOS subjects of the\n          chunks. Call ``sql`` with ``subjects`` to list them.\n        - ``sources`` (array of str): the sorted, de-duplicated list of distinct\n          ``source`` values across all chunks (the documents or files indexed).\n          Scan it to judge whether the corpus covers the topic at hand before\n          spending a ``search`` call.\n        - ``indexing`` (object): the indexing job that ``--index`` or the\n          ``index`` tool starts.\n          ``state`` is ``running`` while the folder is being indexed (results\n          of ``search`` may then be incomplete), ``failed`` when the job\n          stopped on an error (see ``error``), and ``idle`` otherwise. It also\n          gives ``folder``, ``files_done`` out of ``files_total``, ``chunks``,\n          ``embedded`` and ``reused`` counts, and ``started_at`` and\n          ``ended_at`` in ISO 8601.\n        ",
-        "inputSchema": {
-          "properties": {},
-          "title": "reportArguments",
-          "type": "object"
-        }
-      },
-      {
-        "name": "schema",
-        "description": "List what the ``sql`` tool can query: the views and the statements.\n\n        Call it once before ``sql``, to learn the columns to select and the\n        statements to run by name.\n\n        Returns a JSON object with these fields:\n\n        - ``views`` (array): each ``kb_*`` view, with its ``name`` and its\n          ``columns``, each a ``name`` and a DuckDB ``type``. ``kb_chunks``\n          has a row per chunk, ``kb_documents`` per document,\n          ``kb_annotations`` per metadata leaf (``path`` and ``value``),\n          ``kb_topics`` and ``kb_subjects`` per topic or subject of a chunk,\n          and ``kb_projection`` per field the chunks were embedded with.\n        - ``statements`` (array): each statement ``sql`` runs by name, with its\n          ``name``, its ``description``, its ``origin`` (``local`` for the\n          ``.sql`` folder of the pages, ``reference`` for those shipped with\n          the package) and ``check``, true for a quality gate that returns a\n          row per finding.\n        ",
-        "inputSchema": {
-          "properties": {},
-          "title": "schemaArguments",
-          "type": "object"
-        }
-      },
-      {
-        "name": "sql",
-        "description": "Query the knowledge base in SQL, read-only.\n\n        Use it to learn the vocabulary of the corpus before a ``search``: its\n        documents, topics, subjects and annotations. Call ``schema`` first for\n        the views, their columns and the statements.\n\n        Args:\n            statement: The name of a statement listed by ``schema``, such as\n                ``topics`` or ``documents``, or SQL text, such as\n                ``SELECT topic, count(*) AS n FROM kb_topics GROUP BY topic``.\n                A name made of letters, digits, dots, dashes and underscores\n                runs that statement; anything else runs as SQL.\n            max_rows: The most rows to return (default 100). Narrow the query\n                rather than raising it.\n\n        Returns a JSON object with these fields:\n\n        - ``statement`` (str or null): the name of the statement that ran,\n          or null for SQL text.\n        - ``columns`` (array of str): the columns of the result, in order.\n        - ``rows`` (array of objects): one object per row, keyed by column.\n        - ``row_count`` (int): the number of rows returned.\n        - ``truncated`` (bool): true when the query had more than ``max_rows``\n          rows.\n\n        The connection is read-only and reaches neither files nor the\n        network: a write, ``COPY ... TO``, ``read_csv``, ``ATTACH``,\n        ``INSTALL`` or ``SET`` fails, and the error says why.\n        ",
-        "inputSchema": {
+        },
+        "outputSchema": {
           "properties": {
-            "statement": {
-              "title": "Statement",
-              "type": "string"
-            },
-            "max_rows": {
-              "default": 100,
-              "minimum": 1,
-              "title": "Max Rows",
-              "type": "integer"
+            "result": {
+              "anyOf": [
+                {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Result"
             }
           },
           "required": [
-            "statement"
+            "result"
           ],
-          "title": "sqlArguments",
+          "title": "searchOutput",
           "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "describe_database",
+        "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, and the state of ``indexing`` and ``clustering``.",
+        "inputSchema": {
+          "properties": {},
+          "title": "describe_databaseArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "describe_databaseDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "count_documents",
+        "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, all, exists, and under for a concept. Every document\n        also has ``locator``, ``title`` (of a section), ``position`` and\n        ``indexed_at``.",
+        "inputSchema": {
+          "properties": {
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            }
+          },
+          "title": "count_documentsArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "count_documentsDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "list_documents",
+        "description": "List every document that matches, with its title and size.\n\nArgs:\n    filters: as in ``count_documents``.\n    attributes: attributes to return with each document.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+        "inputSchema": {
+          "properties": {
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            },
+            "attributes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Attributes"
+            },
+            "order": {
+              "default": "locator",
+              "enum": [
+                "locator",
+                "title",
+                "indexed_at"
+              ],
+              "title": "Order",
+              "type": "string"
+            },
+            "limit": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cursor"
+            }
+          },
+          "title": "list_documentsArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "list_documentsDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "describe_attributes",
+        "description": "Learn which attributes exist and how to filter on them.\n\nWithout ``names``: one line per attribute. With names: level (document\nor section), coverage, frequent values, range, operators, and an example\nfilter that works as given.\n\nArgs:\n    names: attributes to describe in detail.\n    filters: as in ``count_documents``.\n    cursor: ``next_cursor`` of the previous page, without ``names``.",
+        "inputSchema": {
+          "properties": {
+            "names": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Names"
+            },
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cursor"
+            }
+          },
+          "title": "describe_attributesArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "describe_attributesDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "list_values",
+        "description": "List the values of an attribute, the most frequent first.\n\nEach has its numbers of documents and chunks, which groups documents by\nvalue. Filter a value marked ``truncated`` with the operator prefix.\n\nArgs:\n    attribute: a name from ``describe_attributes``.\n    filters: as in ``count_documents``.\n    prefix: keep the values that start with it, whatever the case.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+        "inputSchema": {
+          "properties": {
+            "attribute": {
+              "title": "Attribute",
+              "type": "string"
+            },
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            },
+            "prefix": {
+              "default": "",
+              "title": "Prefix",
+              "type": "string"
+            },
+            "limit": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cursor"
+            }
+          },
+          "required": [
+            "attribute"
+          ],
+          "title": "list_valuesArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "list_valuesDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "describe_documents",
+        "description": "Look at chosen documents before reading them, without their text.\n\nEach has its attributes, its size, and the outline of its sections with\ntheir ``position``. Read from a section with ``list_chunks`` and\n``{\"locator\": {\"eq\": ...}, \"position\": {\"gte\": ...}}``.\n\nArgs:\n    locators: as ``list_documents`` returns them.",
+        "inputSchema": {
+          "properties": {
+            "locators": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Locators",
+              "type": "array"
+            }
+          },
+          "required": [
+            "locators"
+          ],
+          "title": "describe_documentsArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "describe_documentsDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "list_chunks",
+        "description": "Read the text of every passage that matches, in reading order.\n\nUse it to read whole documents, with a filter on ``locator``, or all\nabout a subject. To quote the original, use ``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+        "inputSchema": {
+          "properties": {
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
+            },
+            "attributes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Attributes"
+            },
+            "order": {
+              "default": "reading",
+              "enum": [
+                "reading",
+                "indexed_at"
+              ],
+              "title": "Order",
+              "type": "string"
+            },
+            "limit": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cursor"
+            }
+          },
+          "title": "list_chunksArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "list_chunksDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "read_document",
+        "description": "Read the original text of a document, to quote it exactly.\n\nAfter a cut (``truncated``), continue from ``next_from_line``. The text\nis ``reassembled`` from chunks when the file is gone, and ``stale`` when\nthe file is newer than the index.\n\nArgs:\n    reference: a locator (``file://faq/billing.md``) or slug\n        (``faq-billing``); a fragment (``faq-billing#3``) or chunk id\n        starts at that chunk.\n    from_line: first line, from 1.\n    max_bytes: maximum size of the text.\n    line_numbers: start each line with its number.",
+        "inputSchema": {
+          "properties": {
+            "reference": {
+              "title": "Reference",
+              "type": "string"
+            },
+            "from_line": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "From Line"
+            },
+            "max_lines": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Max Lines"
+            },
+            "max_bytes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Max Bytes"
+            },
+            "line_numbers": {
+              "default": true,
+              "title": "Line Numbers",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "reference"
+          ],
+          "title": "read_documentArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "read_documentDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "list_concepts",
+        "description": "Walk the SKOS concepts, from broad to narrow.\n\n``documents`` counts those of the concept alone, ``documents_under`` those\nof its whole branch. Select a branch with\n``{\"skos.subject\": {\"under\": id}}``.\n\nArgs:\n    root: id of the concept to start from; the top ones by default.\n    depth: number of levels, the root included.",
+        "inputSchema": {
+          "properties": {
+            "root": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Root"
+            },
+            "depth": {
+              "default": 2,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Depth",
+              "type": "integer"
+            },
+            "limit": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          "title": "list_conceptsArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "list_conceptsDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "cluster",
+        "description": "Group the documents of the knowledge base by similarity.\n\nIt writes the attributes ``cluster`` and ``cluster_label`` on the\nchunks, in place of the groups of the previous run, whose ids may\nchange. The documents themselves do not change. An ``index`` makes the\ngroups out of date: run ``index`` first, then ``cluster``, then read\nthe result with ``clusters``. A document whose group was set by hand,\nin front matter for instance, is skipped and listed.\n\nArgs:\n    threshold: maximum cosine distance between two documents of one\n        group, from 0 to 2.\n    min_size: smaller groups become noise.\n    force: also regroup the documents whose group was set by hand.\n    dry_run: return the groups without writing anything.\n\nReturns the parameters, the counts, the skipped documents, and for each\ngroup its id, label, medoid (its most central document) and numbers of\ndocuments and chunks.",
+        "inputSchema": {
+          "properties": {
+            "threshold": {
+              "default": 0.25,
+              "maximum": 2.0,
+              "minimum": 0.0,
+              "title": "Threshold",
+              "type": "number"
+            },
+            "min_size": {
+              "default": 3,
+              "minimum": 1,
+              "title": "Min Size",
+              "type": "integer"
+            },
+            "force": {
+              "default": false,
+              "title": "Force",
+              "type": "boolean"
+            },
+            "dry_run": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          },
+          "title": "clusterArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "clusterDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "clusters",
+        "description": "List the groups of documents that ``cluster`` made, and their state.\n\nAfter an ``index``, ``state`` is ``invalidated`` and only the groups set\nby hand (``pinned``) remain: call ``cluster`` again. To select the\ndocuments of a group in another tool, filter with\n``{\"cluster\": {\"eq\": id}}``, or with ``noise`` for those left out.\n\nArgs:\n    cluster: one group id, to get its ``members`` too.\n    prefix: keep the group ids that start with it.\n    limit: maximum number of groups.\n\nReturns ``available`` (at least one group exists), ``state``\n(``current``, ``invalidated`` or ``unknown``), the ``parameters`` of the\nlatest run, and for each group its id, label, medoid (its most central\ndocument), numbers of documents and chunks, and ``pinned``.",
+        "inputSchema": {
+          "properties": {
+            "cluster": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Cluster"
+            },
+            "prefix": {
+              "default": "",
+              "title": "Prefix",
+              "type": "string"
+            },
+            "limit": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          "title": "clustersArguments",
+          "type": "object"
+        },
+        "outputSchema": {
+          "additionalProperties": true,
+          "title": "clustersDictOutput",
+          "type": "object"
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
         }
       }
     ]

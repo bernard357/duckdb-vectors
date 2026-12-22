@@ -14,27 +14,24 @@ Every tool opens a :class:`VectorStore` on the resolved :class:`Settings` for
 each call, sharing one embedder for the server's lifetime so the model loads
 once. The store opens writable (its single mode) and ensures its schema,
 so a call can create the database file and its tables when they are missing.
-``search``, ``report`` and every discovery tool never add, change, or delete
-indexed chunks. ``schema``, ``stat``, ``find``, ``count`` and ``vocabulary``
-open the file read-only instead, locked down so no statement reaches the file
-system or the network, for one call only.
+The tools that describe, count and list open the file read-only instead, locked
+down so no statement reaches the file system or the network, for one call only.
+Their queries live in :mod:`duckdb_vectors.catalog`.
 When a folder is configured, the ``index`` tool re-indexes that folder, and
 only that folder, in a background job. No tool ever changes the documents.
 """
 
-import base64
 import datetime
-import hashlib
-import json
+import inspect
 import os
 import sys
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeVar
 
 import duckdb
 import pydantic_core
@@ -48,11 +45,6 @@ from starlette.responses import JSONResponse
 
 from duckdb_vectors import catalog
 from duckdb_vectors import locator as locators
-from duckdb_vectors.attribute_stats import (
-    ATTRIBUTES_TABLE,
-    STATS_KEY,
-    VOCABULARY_TABLE,
-)
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.clustering import (
@@ -69,12 +61,10 @@ from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
-from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.indexer import (
     IndexProgress,
     index_folder,
     read_index_job,
-    settle_index_job,
     settled,
 )
 from duckdb_vectors.manifest import Manifest
@@ -83,138 +73,41 @@ from duckdb_vectors.skos import load_scheme
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
 
+ToolFunction = TypeVar("ToolFunction", bound=Callable[..., Any])
+
 _SERVER_DESCRIPTION = (
-    "A local, embedded knowledge base over a DuckDB index: hybrid semantic "
-    "(vector) and exact-token (keyword) retrieval, with typed filters over "
-    "chunk metadata for search, enumeration and counting."
+    "A local knowledge base over a DuckDB index: describe it, count and list its "
+    "documents with typed filters, search it by meaning and by exact words, and "
+    "read its documents."
 )
 
-_SERVER_INSTRUCTIONS = (
-    "This server fronts a local document knowledge base. Reach for it when a "
-    "request needs grounding beyond your general knowledge, or contains "
-    "acronyms, product codes, identifiers, or other keywords to match literally. "
-    "Call `report` first to see whether the index covers the topic and what its "
-    "sources are. Call `schema` for the attributes you can filter on, `stat` "
-    "for their values and distributions, and `vocabulary` for canonical SKOS "
-    "subjects and their hierarchy. Use `search` with a text question to find "
-    "the most relevant chunks; add `filters` when you know attributes. Use "
-    "`find` with filters when you need every matching chunk, paged with an "
-    "opaque cursor, and `count` with the same filters to get a number or a "
-    "grouping. `find` orders by `stamp` (most recent change first) by default, "
-    "or by `locator`, `title` or `chunk_id` when you ask; a cursor must be "
-    "reused with the same order. Use `get` with a locator, a slug, a "
-    "fragment or a chunk id to read a whole document, numbered by line and "
-    "capped by bytes and lines. `search` returns one "
-    "ranked set and may return fewer chunks than requested under a selective "
-    "filter. When `report` shows the indexing job running, the index is still "
-    "being built: searches return what is indexed so far, so results may be "
-    "incomplete; call `report` again later to see the progress. When the server "
-    "has an `index` tool and the user says documents were added or changed, "
-    "call `index` to refresh the index in the background, then `report` until "
-    "the job is `idle`. When the user wants the archive grouped or a cluster "
-    "map, call `cluster` after the index and read the groups with `clusters`: "
-    "an index invalidates them, only the latest parameters are kept, and a "
-    "group id may change. The tools return JSON and never change your documents: "
-    "they only read the index, and opening it for `search` or `report` can "
-    "create an empty database file if none exists. `get` also reads the "
-    "indexed source files under the pages folder; no tool writes them, and no "
-    "tool reaches the network. `search` embeds your query with the configured "
-    "backend, which runs locally by default."
-)
+_SERVER_INSTRUCTIONS = """\
+Use this knowledge base when a request needs facts beyond your general
+knowledge, or contains acronyms, product codes or identifiers.
 
+- Does it fit the question? Call `describe_database` first.
+- One answer to find: `search` with a question, then `read_document` to quote.
+- How many, or which ones? `count_documents` and `list_documents`.
+- What can I filter on? `describe_attributes`, `list_values` for the values of
+  one attribute, and `list_concepts` for the hierarchy of subjects.
+- Everything about a subject: `list_documents`, `describe_documents` to choose
+  among them, then `list_chunks` to read their text.
+- Groups of similar documents: `cluster` makes them, `clusters` lists them.
+- Documents were added or changed: `index`, when the server has it.
 
-# Bounds for discovery and enumeration results: enough to be useful, not enough
-# to flood an agent's context.
-_MAX_FIND = 100
-_MAX_SCHEMA = 500
-_MAX_STAT = 10
-_MAX_GROUPS = 20
+The same `filters` work in every tool that has them, and what one tool returns
+(locator, chunk id, value, concept id) is accepted as is by the others. Search
+returns the best passages, not all of them: count and list to be complete. While
+`indexing` is `running`, answers may be incomplete.
 
-# Sort tuple of a paged grouped count: count first, then the stored text and
-# its type, so two values with the same text but different types stay distinct.
-_GROUP_ORDER: tuple[tuple[str, str], ...] = (
-    ("n", "DESC"),
-    ("value", "ASC"),
-    ("type", "ASC"),
-)
-
-# Sort tuples for `find`: column and direction, in keyset order. `stamp` keeps
-# its original mixed direction; every other order reads forward, so the whole
-# tuple is the cursor's tiebreaker chain.
-_FIND_ORDERS: dict[str, tuple[tuple[str, str], ...]] = {
-    "stamp": (("stamped_at", "DESC"), ("chunk_id", "ASC")),
-    "locator": (("locator", "ASC"), ("position", "ASC"), ("chunk_id", "ASC")),
-    "title": (
-        ("title", "ASC"),
-        ("locator", "ASC"),
-        ("position", "ASC"),
-        ("chunk_id", "ASC"),
-    ),
-    "chunk_id": (("chunk_id", "ASC"),),
-}
-_FIND_ROW_INDEX = {
-    "chunk_id": 0,
-    "locator": 2,
-    "position": 3,
-    "title": 4,
-    "stamped_at": 6,
-}
-
-
-def _order_sql(order: str) -> tuple[str, str]:
-    """Return the ORDER BY clause and keyset predicate for one `find` order."""
-    columns = _FIND_ORDERS[order]
-    order_by = ", ".join(f"{name} {direction}" for name, direction in columns)
-    terms = []
-    for index, (name, direction) in enumerate(columns):
-        comparator = "<" if direction == "DESC" else ">"
-        preceding = " AND ".join(f"{key} = ?" for key, _ in columns[:index])
-        term = f"{name} {comparator} ?"
-        terms.append(f"({preceding} AND {term})" if preceding else term)
-    return order_by, " OR ".join(terms)
-
-
-def _find_last(row: tuple, order: str) -> list:
-    """Read the full sort tuple of a row for the cursor's `last` field."""
-    last = []
-    for name, _ in _FIND_ORDERS[order]:
-        value = row[_FIND_ROW_INDEX[name]]
-        last.append(value.isoformat() if hasattr(value, "isoformat") else value)
-    return last
-
-
-def _typed_group(value: str, type_name: str) -> object:
-    """Return a group value with the type recorded at indexing time."""
-    if type_name == "number":
-        number = float(value)
-        return int(number) if number.is_integer() else number
-    if type_name == "boolean":
-        return value.lower() == "true"
-    return value
-
-
-def _in_subtree(item: dict, root: str, concepts: list[dict]) -> bool:
-    """Whether ``item`` is ``root`` or reachable through broader/narrower."""
-    if item["iri"] == root:
-        return True
-    by_iri = {concept["iri"]: concept for concept in concepts}
-    seen: set[str] = set()
-    pending = [item]
-    while pending:
-        current = pending.pop()
-        relations = current["broader"] + current["narrower"]
-        for iri in relations:
-            if iri == root:
-                return True
-            if iri not in seen and iri in by_iri:
-                seen.add(iri)
-                pending.append(by_iri[iri])
-    return False
+The tools never change your documents, and none of them uses the network by
+default: `search` embeds the query with the configured model, which is local
+unless the settings say otherwise."""
 
 
 _BUILDING_NOTICE = (
     "The index is being built: these results cover only the documents indexed "
-    "so far and may be incomplete. Call `report` to see the progress."
+    "so far and may be incomplete. Call `describe_database` to see the progress."
 )
 
 
@@ -227,6 +120,8 @@ REFRESH = ToolAnnotations(
     idempotent_hint=True,
     open_world_hint=False,
 )
+# Clustering replaces the groups of the previous run, which can be made again.
+REGROUP = REFRESH
 
 
 class NoIndexError(ToolError):
@@ -345,7 +240,7 @@ class _SharedEmbedder:
 
 
 class IndexingState(BaseModel):
-    """The state of the indexing job, as the ``report`` tool returns it."""
+    """The state of the indexing job, as ``describe_database`` returns it."""
 
     state: Literal["idle", "running", "failed"] = "idle"
     folder: str | None = None
@@ -370,7 +265,7 @@ class _IndexingJob:
 
     The job indexes with the server's shared embedder, loading the model under
     the same lock as the first search, so the two never load it twice. Its
-    state is read by ``report`` and ``search`` from other threads, under a lock.
+    state is read by the tools from other threads, under a lock.
     """
 
     def __init__(
@@ -442,8 +337,8 @@ class _IndexingJob:
         self, folder: str, recursive: bool, raise_errors: bool, workers: int = 16
     ) -> None:
         try:
-            # Resolve the dimension before loading the model, so that `report`,
-            # which needs only the dimension, does not wait for the load.
+            # Resolve the dimension before loading the model, so that a
+            # caller that needs only the dimension does not wait for the load.
             self._shared.for_store()
             store = VectorStore(
                 settings=self._settings, embedder=self._shared.for_query()
@@ -521,15 +416,15 @@ def build_server(
     own :class:`VectorStore` and closes it when done.
 
     The server carries a ``description`` and an ``instructions`` block so an MCP
-    client gets whole-server framing (scope with ``report``, ground with
-    ``search``, refresh with ``index``; documents never changed; JSON results)
-    at the ``initialize`` handshake, not only the per-tool docstrings, plus the
+    client knows what the knowledge base covers and which tool answers which
+    question at the ``initialize`` handshake, not only the per-tool docstrings, plus the
     installed package ``version``.
 
     With ``index_folder``, the server indexes that folder into its database.
     By default the job runs in a background thread and this function returns
-    at once, so the server answers the client while it indexes; ``report``
-    shows the job and ``search`` flags results taken from a partial index.
+    at once, so the server answers the client while it indexes;
+    ``describe_database`` shows the job, and every tool that reads the index says
+    that its answer may be incomplete.
     With ``foreground``, the folder is indexed before this function returns,
     and an indexing error is raised.
 
@@ -540,8 +435,6 @@ def build_server(
     ``duckdb-vectors index`` does with the same manifest.
 
     ``sql_folder`` is accepted for CLI compatibility; SQL has no MCP tool.
-    Discovery tools read the attribute and vocabulary tables produced by the
-    last indexing job.
     """
     resolved = settings or Settings()
     if recursive is None:
@@ -561,12 +454,25 @@ def build_server(
         version=_resolve_version(),
     )
 
+    def tool(annotations: ToolAnnotations) -> Callable[[ToolFunction], ToolFunction]:
+        """Register a function as a tool, described by its docstring.
+
+        The docstring loses its indentation, which each client would pay for.
+        """
+
+        def register(function: ToolFunction) -> ToolFunction:
+            return server.tool(
+                description=inspect.getdoc(function), annotations=annotations
+            )(function)
+
+        return register
+
     @server.custom_route("/health", methods=["GET"])
     async def health(_request: Request) -> JSONResponse:
         """Answer a liveness probe without touching the knowledge base."""
         return JSONResponse({"status": "ok"})
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def search(
         query: str,
         top_k: int = resolved.top_k,
@@ -574,27 +480,19 @@ def build_server(
         attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
         format: Literal["json", "context"] = "json",
     ) -> Annotated[CallToolResult, list[dict] | str]:
-        """Search the knowledge base for the passages most relevant to a query.
+        """Find the passages of the knowledge base most relevant to a query.
 
-        It fuses semantic search, for the meaning, with keyword search, for
-        exact words such as acronyms, product codes and identifiers. Use it to
-        ground an answer. To get every passage or document that matches, use
-        ``list_chunks`` or ``list_documents``.
+        It combines search by meaning with search for exact words, such as
+        acronyms and product codes. For every match, use ``list_chunks``.
 
         Args:
             query: a question, or keywords.
             top_k: maximum number of passages, best first.
-            filters: ``{attribute: {operator: value}}``, as in
-                ``count_documents``, for example ``{"locator": {"in": [...]}}``.
-                Every passage matches on its own.
-            attributes: names of attributes to return with each passage.
-            format: ``json``, or ``context`` for one numbered text block to
-                paste into a prompt, with a citation instruction.
+            filters: as in ``count_documents``; each passage matches alone.
+            attributes: attributes to return with each passage.
+            format: ``context`` gives one numbered text to cite from.
 
-        Each passage has ``chunk_id``, ``fragment`` (a readable alias), ``text``,
-        ``locator``, ``title`` of its section and ``score``. Scores compare the
-        passages of one answer only; they are not probabilities. An answer given
-        while the folder is being indexed says so, and may be incomplete.
+        ``score`` compares the passages of one answer only.
         """
         building = job.running
         names = attributes or []
@@ -657,40 +555,13 @@ def build_server(
             answer.meta = {"indexing": "running"}
         return answer
 
-    def read_text(
-        reference: str,
-        from_line: int | None,
-        max_lines: int | None,
-        max_bytes: int | None,
-        line_numbers: bool,
-    ) -> dict[str, Any]:
-        """The text of one document, for ``read_document`` and ``get``."""
-        store = VectorStore(settings=resolved, embedder=shared.for_query())
-        try:
-            text = store.get_document(
-                reference,
-                from_line=from_line,
-                max_lines=max_lines,
-                max_bytes=max_bytes,
-                line_numbers=line_numbers,
-            )
-        except (ValueError, ReadOnlyDatabaseError) as error:
-            raise ToolError(str(error)) from error
-        finally:
-            store.close()
-        return text.model_dump()
-
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def describe_database() -> dict[str, Any]:
-        """Tell what this knowledge base covers, to decide whether to use it.
+        """Tell what this knowledge base covers. Call it first.
 
-        Call it first. It returns the title and description, the numbers of
-        documents and chunks, ``indexed_at``, the ten largest ``folders`` and
-        ``topics`` with their documents, sample titles, the numbers of
-        attributes and SKOS concepts, the embedding model, and the attributes
-        embedded before and after the text. ``indexing`` is the state of the
-        indexing job: while it is ``running``, all results may be incomplete.
-        ``clustering`` is null, ``current`` or ``invalidated``.
+        It returns the numbers of documents and chunks, the largest folders
+        and topics, sample titles, how many attributes and concepts exist, the
+        embedding model, and the state of ``indexing`` and ``clustering``.
         """
         # The live state first: a job writes its final record before it turns
         # idle, so an idle state never comes with a record still running.
@@ -705,25 +576,26 @@ def build_server(
             figures = catalog.overview(None)
         return {"title": title, "description": about, **figures, "indexing": indexing}
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def count_documents(filters: dict[str, Any] | None = None) -> dict[str, Any]:
         """Count the documents that match, and all the chunks they hold.
 
-        A document matches as a whole: it has the values of all its sections,
-        and a negative condition means that no section has the value.
+        A document matches as a whole: each condition may hold in another
+        section, and a negative one means that no section has the value.
 
         Args:
-            filters: ``{attribute: {operator: value}}``, combined with AND, for
-                example ``{"topics": {"all": ["sql", "etl"]}}`` or
-                ``{"owner": {"exists": false}}``. The built-in fields are
-                ``locator``, ``title`` (of a section), ``position`` and
-                ``indexed_at``. Omit it to count everything.
+            filters: ``{attribute: {operator: value}}``, all must hold, such as
+                ``{"topics": {"all": ["sql", "etl"]}, "owner": {"exists":
+                false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,
+                contains, all, exists, and under for a concept. Every document
+                also has ``locator``, ``title`` (of a section), ``position`` and
+                ``indexed_at``.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             return flagged(catalog.count_documents(con, filters), job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def list_documents(
         filters: dict[str, Any] | None = None,
         attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
@@ -731,17 +603,13 @@ def build_server(
         limit: Annotated[int, Field(ge=1, le=200)] = 50,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """List every document that matches, page by page.
-
-        Each one has its locator, title, number of chunks and ``indexed_at``.
-        Documents match as in ``count_documents``.
+        """List every document that matches, with its title and size.
 
         Args:
             filters: as in ``count_documents``.
-            attributes: names of attributes to return with each document.
-            order: ``locator``, ``title``, or ``indexed_at``, latest first.
-            limit: documents per page.
-            cursor: ``next_cursor`` of the previous page, with the same request.
+            attributes: attributes to return with each document.
+            order: ``indexed_at`` gives the latest first.
+            cursor: ``next_cursor`` of the previous page of the same request.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
@@ -750,7 +618,7 @@ def build_server(
             )
         return flagged(answer, job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def describe_attributes(
         names: Annotated[list[str] | None, Field(max_length=10)] = None,
         filters: dict[str, Any] | None = None,
@@ -758,15 +626,13 @@ def build_server(
     ) -> dict[str, Any]:
         """Learn which attributes exist and how to filter on them.
 
-        Without ``names``: one line per attribute, the most frequent first.
-        With names: whether it applies to a ``document`` or to a ``section``,
-        documents with and without it, distinct and most frequent values,
-        range, operators, and an example filter that works as given.
+        Without ``names``: one line per attribute. With names: level (document
+        or section), coverage, frequent values, range, operators, and an example
+        filter that works as given.
 
         Args:
-            names: up to 10 attributes to describe in detail.
-            filters: describe the matching documents only, as in
-                ``count_documents``.
+            names: attributes to describe in detail.
+            filters: as in ``count_documents``.
             cursor: ``next_cursor`` of the previous page, without ``names``.
         """
         with open_catalog(resolved) as con:
@@ -774,7 +640,7 @@ def build_server(
             answer = catalog.describe_attributes(con, names, filters, cursor)
         return flagged(answer, job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def list_values(
         attribute: str,
         filters: dict[str, Any] | None = None,
@@ -782,48 +648,41 @@ def build_server(
         limit: Annotated[int, Field(ge=1, le=200)] = 50,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """List every value of an attribute, with its documents and chunks.
+        """List the values of an attribute, the most frequent first.
 
-        The most frequent value comes first. Use it to group documents: a
-        document counts once for each of its values. A value longer than 200
-        characters is cut and marked ``truncated``: filter it with ``prefix``.
+        Each has its numbers of documents and chunks, which groups documents by
+        value. Filter a value marked ``truncated`` with the operator prefix.
 
         Args:
             attribute: a name from ``describe_attributes``.
-            filters: count the matching documents only, as in
-                ``count_documents``.
+            filters: as in ``count_documents``.
             prefix: keep the values that start with it, whatever the case.
-            limit: values per page.
-            cursor: ``next_cursor`` of the previous page, with the same request.
+            cursor: ``next_cursor`` of the previous page of the same request.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             answer = catalog.list_values(con, attribute, filters, prefix, limit, cursor)
         return flagged(answer, job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def describe_documents(
         locators: Annotated[list[str], Field(min_length=1, max_length=20)],
     ) -> dict[str, Any]:
         """Look at chosen documents before reading them, without their text.
 
-        Each one has its attributes, its size in chunks and characters, and its
-        outline: title, position and number of chunks of each section. To read
-        a section, call ``list_chunks`` with ``{"locator": {"eq": ...},
-        "position": {"gte": ...}}``. Long answers are cut:
-        ``attributes_truncated`` names the attributes cut to 200 characters,
-        and ``outline_truncated`` is true when sections are missing. An outline
-        has up to 100 sections, or 400 for all the documents together.
+        Each has its attributes, its size, and the outline of its sections with
+        their ``position``. Read from a section with ``list_chunks`` and
+        ``{"locator": {"eq": ...}, "position": {"gte": ...}}``.
 
         Args:
-            locators: 1 to 20 locators, as ``list_documents`` returns them.
+            locators: as ``list_documents`` returns them.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             answer = catalog.describe_documents(con, locators)
         return flagged(answer, job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def list_chunks(
         filters: dict[str, Any] | None = None,
         attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
@@ -831,21 +690,16 @@ def build_server(
         limit: Annotated[int, Field(ge=1, le=100)] = 20,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """Read every passage that matches, page by page, with its text.
+        """Read the text of every passage that matches, in reading order.
 
-        Use it to read whole documents for analysis, with a filter on
-        ``locator``, or every passage about a subject. Unlike in
-        ``list_documents``, each chunk must match on its own. To quote the
-        original file with line numbers, use ``read_document``.
+        Use it to read whole documents, with a filter on ``locator``, or all
+        about a subject. To quote the original, use ``read_document``.
 
         Args:
-            filters: ``{attribute: {operator: value}}``, as in
-                ``count_documents``.
-            attributes: names of attributes to return with each chunk.
-            order: ``reading`` (by document, then position), or ``indexed_at``,
-                latest first.
-            limit: chunks per page.
-            cursor: ``next_cursor`` of the previous page, with the same request.
+            filters: as in ``count_documents``; each chunk matches alone.
+            attributes: attributes to return with each chunk.
+            order: ``indexed_at`` gives the latest first.
+            cursor: ``next_cursor`` of the previous page of the same request.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
@@ -854,7 +708,7 @@ def build_server(
             )
         return flagged(answer, job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def read_document(
         reference: str,
         from_line: int | None = None,
@@ -864,725 +718,90 @@ def build_server(
     ) -> dict[str, Any]:
         """Read the original text of a document, to quote it exactly.
 
-        The text comes from the source file while it exists, else from the
-        stored chunks (``reassembled`` is true). ``stale`` is true when the file
-        is newer than the index. After a cut, ``truncated`` is true: continue
-        with ``from_line`` set to ``next_from_line``.
+        After a cut (``truncated``), continue from ``next_from_line``. The text
+        is ``reassembled`` from chunks when the file is gone, and ``stale`` when
+        the file is newer than the index.
 
         Args:
-            reference: a locator (``file://faq/billing.md``), a slug
-                (``faq-billing``), a fragment (``faq-billing#3``) or a chunk id.
-                The last two start at that chunk.
-            from_line: first line to return, from 1, whatever the reference.
-            max_lines: maximum lines to return.
-            max_bytes: maximum bytes of text, within the limit of the server.
+            reference: a locator (``file://faq/billing.md``) or slug
+                (``faq-billing``); a fragment (``faq-billing#3``) or chunk id
+                starts at that chunk.
+            from_line: first line, from 1.
+            max_bytes: maximum size of the text.
             line_numbers: start each line with its number.
         """
         if not reference:
             raise ToolError("pass a reference: a locator, slug, fragment or chunk id")
         with open_catalog(resolved) as con:
             catalog.require_index(con)
-        answer = read_text(reference, from_line, max_lines, max_bytes, line_numbers)
-        return flagged(answer, job.running)
+        # Reading needs no query vector: do not wait for the model.
+        store = VectorStore(settings=resolved, embedder=shared.for_store())
+        try:
+            text = store.get_document(
+                reference,
+                from_line=from_line,
+                max_lines=max_lines,
+                max_bytes=max_bytes,
+                line_numbers=line_numbers,
+            )
+        except (ValueError, ReadOnlyDatabaseError) as error:
+            raise ToolError(str(error)) from error
+        finally:
+            store.close()
+        return flagged(text.model_dump(), job.running)
 
-    @server.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def list_concepts(
         root: str | None = None,
         depth: Annotated[int, Field(ge=1, le=20)] = 2,
         limit: Annotated[int, Field(ge=1, le=200)] = 50,
     ) -> dict[str, Any]:
-        """Walk the concepts of the knowledge base, from broad to narrow.
+        """Walk the SKOS concepts, from broad to narrow.
 
-        Each one has its ``id``, label, level, parents (``broader``) and number
-        of documents: ``documents`` for the concept alone, ``documents_under``
-        with everything narrower. To select them, filter with
-        ``{"skos.subject": {"under": id}}``. When ``returned`` is less than
-        ``total``, read the tree branch by branch.
+        ``documents`` counts those of the concept alone, ``documents_under`` those
+        of its whole branch. Select a branch with
+        ``{"skos.subject": {"under": id}}``.
 
         Args:
-            root: the concept to start from; the top concepts by default.
+            root: id of the concept to start from; the top ones by default.
             depth: number of levels, the root included.
-            limit: maximum number of concepts.
         """
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             answer = catalog.list_concepts(con, root, depth, limit)
         return flagged(answer, job.running)
 
-    @server.tool()
-    def report() -> dict:
-        """Describe the knowledge base itself, to judge what it contains.
-
-        Returns meta-information about the index rather than its content. Use
-        it to evaluate whether the knowledge base is worth searching and what
-        topics it covers before or instead of a ``search`` call.
-
-        Returns a JSON object with these fields:
-
-        - ``db_path`` (str): filesystem path of the DuckDB database file backing
-          the index. Identifies which local store is being served.
-        - ``backend`` (str): the embedding backend that produced the vectors
-          (for example a local model name or ``hashing``). Queries must embed
-          with the same backend, so this tells the agent how the content was
-          encoded.
-        - ``dimensions`` (int): the embedding vector width, in floats. A
-          property of the backend; mainly diagnostic.
-        - ``chunks`` (int): the total number of chunks (indexed passages)
-          currently stored. Zero means an empty index — nothing to search.
-        - ``documents`` (int): the number of documents, one per distinct
-          ``locator``.
-        - ``topics`` (int): the number of distinct topics of the chunks. Call
-          ``stat`` with ``topics`` to see them.
-        - ``subjects`` (int): the number of distinct SKOS subjects of the
-          chunks. Call ``vocabulary`` to see them with counts and hierarchy.
-        - ``document_locators`` (array of str): the sorted, de-duplicated list
-          of distinct ``locator`` values across all chunks (the documents or
-          files indexed). Scan it to judge whether the corpus covers the topic
-          at hand before spending a ``search`` call.
-        - ``sources`` (array of str): deprecated name of ``document_locators``,
-          with the path only; kept for one release.
-        - ``indexing`` (object): the indexing job that ``--index`` or the
-          ``index`` tool starts.
-          ``state`` is ``running`` while the folder is being indexed (results
-          of ``search`` may then be incomplete), ``failed`` when the job
-          stopped on an error (see ``error``), and ``idle`` otherwise. It also
-          gives ``folder``, ``files_done`` out of ``files_total``, ``chunks``,
-          ``embedded`` and ``reused`` counts, and ``started_at`` and
-          ``ended_at`` in ISO 8601. ``last_job`` is the persisted record of the
-          last run, or null: it survives a restart and carries ``status``
-          (``running``, ``succeeded``, ``failed``, ``cancelled`` or
-          ``interrupted``), the same counters plus ``written`` and ``pruned``,
-          and ``error``.
-        """
-        # The live state first: a job writes its final record before it turns
-        # idle, so an idle state never comes with a record still running.
-        indexing = job.snapshot().model_dump()
-        store = VectorStore(settings=resolved, embedder=shared.for_store())
-        try:
-            last_job = settle_index_job(store)
-            chunks = store.list_vectors()
-            sources = sorted({chunk.locator for chunk in chunks if chunk.locator})
-            row = store._con.execute(
-                "SELECT (SELECT count(*) FROM kb_documents), "
-                "(SELECT count(DISTINCT topic) FROM kb_topics), "
-                "(SELECT count(DISTINCT subject) FROM kb_subjects)"
-            ).fetchone()
-            documents, topics, subjects = row if row else (0, 0, 0)
-            indexing["last_job"] = last_job.model_dump() if last_job else None
-            return {
-                "db_path": store.settings.db_path,
-                "backend": store.settings.backend,
-                "dimensions": store.dimensions,
-                "chunks": len(chunks),
-                "documents": documents,
-                "topics": topics,
-                "subjects": subjects,
-                "document_locators": sources,
-                "sources": [locators.local_path(value) for value in sources],
-                "indexing": indexing,
-            }
-        except ReadOnlyDatabaseError as error:
-            raise ToolError(str(error)) from error
-        finally:
-            store.close()
-
-    def _locked() -> duckdb.DuckDBPyConnection:
-        try:
-            return connect_locked(resolved.db_path, resolved.lock_timeout)
-        except FileNotFoundError as error:
-            raise ToolError(
-                f"{error}: the knowledge base is not indexed yet"
-            ) from error
-        except (TimeoutError, duckdb.Error) as error:
-            raise ToolError(f"cannot open {resolved.db_path}: {error}") from error
-
-    def _known_paths(con: duckdb.DuckDBPyConnection) -> list[str]:
-        try:
-            return [
-                row[0]
-                for row in con.execute(
-                    f"SELECT path FROM {ATTRIBUTES_TABLE} ORDER BY path"
-                ).fetchall()
-            ]
-        except duckdb.Error:
-            return []
-
-    def _predicate(filters: dict | None, con: duckdb.DuckDBPyConnection) -> str:
-        try:
-            return compile_filters(filters, _known_paths(con))
-        except FilterError as error:
-            raise ToolError(str(error)) from error
-
-    def _index_identity(con: duckdb.DuckDBPyConnection) -> str:
-        row = con.execute(
-            f"SELECT max(generated_at) FROM {ATTRIBUTES_TABLE}"
-        ).fetchone()
-        state = con.execute(
-            "SELECT value FROM index_state WHERE key = ?", [STATS_KEY]
-        ).fetchone()
-        raw = f"{resolved.db_path}|{row[0] if row else ''}|{state[0] if state else ''}"
-        return hashlib.sha256(raw.encode()).hexdigest()[:16]
-
-    def _filter_identity(filters: dict | None) -> str:
-        raw = json.dumps(filters or {}, sort_keys=True, default=str)
-        return hashlib.sha256(raw.encode()).hexdigest()[:16]
-
-    def _cursor(payload: dict) -> str:
-        raw = json.dumps(payload, sort_keys=True).encode()
-        return base64.urlsafe_b64encode(raw).decode()
-
-    def _read_cursor(
-        cursor: str,
-        filters: dict | None,
-        index: str,
-        order: str,
-        group: str | None = None,
-    ) -> list:
-        try:
-            payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        except (ValueError, TypeError) as error:
-            raise ToolError("invalid cursor") from error
-        if not isinstance(payload, dict):
-            raise ToolError("invalid cursor")
-        changed = (
-            f"stale cursor: restart paging from the first page with order "
-            f"{order!r}; the filter, index or order changed"
-        )
-        if group is not None:
-            changed = (
-                f"stale cursor: restart paging from the first page with order "
-                f"{order!r}; the filter, group_by, index or order changed"
-            )
-        if (
-            payload.get("v") != 2
-            or payload.get("order") != order
-            or payload.get("filters") != _filter_identity(filters)
-            or payload.get("index") != index
-            or (group is not None and payload.get("group") != group)
-        ):
-            raise ToolError(changed)
-        expected = _GROUP_ORDER if order == "groups" else _FIND_ORDERS[order]
-        last = payload.get("last")
-        if not isinstance(last, list) or len(last) != len(expected):
-            raise ToolError("invalid cursor")
-        return last
-
-    def _hit(row: tuple, slugs: dict[str, str], numbers: dict[str, int]) -> dict:
-        chunk_id, text, locator, position, title, metadata = row[:6]
-        return {
-            "chunk_id": chunk_id,
-            "fragment": fragment_of(slugs[locator], numbers[chunk_id]),
-            "text": text,
-            "locator": locator,
-            "source": locators.local_path(locator),
-            "position": position,
-            "title": title,
-            "metadata": json.loads(metadata) if metadata else {},
-        }
-
-    @server.tool()
-    def schema(prefix: str = "", limit: Annotated[int, Field(ge=1)] = 100) -> dict:
-        """List the attributes the agent can filter on in this knowledge base.
-
-        Call it before writing ``filters`` for ``search``, ``find`` or
-        ``count``. It returns a bounded list; use ``prefix`` to narrow it.
-
-        Returns ``attributes`` with one object per attribute: ``path``
-        (dotted, ``$.``-prefixed), ``kind`` (scalar or array), ``type``,
-        ``coverage`` (chunks carrying it), ``filterable``, ``origin`` (core or
-        projected) and the applicable ``operators``. Call ``stat`` for value
-        distributions and a valid example filter. No SQL views or statements
-        are exposed. Statistics come from the last indexing job.
-        """
-        con = _locked()
-        try:
-            rows = con.execute(
-                f"SELECT path, kind, type, coverage, filterable, origin, operators "
-                f"FROM {ATTRIBUTES_TABLE} WHERE starts_with(path, ?) "
-                "ORDER BY coverage DESC, path LIMIT ?",
-                [prefix, min(limit, _MAX_SCHEMA) + 1],
-            ).fetchall()
-        except duckdb.Error as error:
-            raise ToolError(
-                "attribute statistics are unavailable; re-index the knowledge base"
-            ) from error
-        finally:
-            con.close()
-        attributes = [
-            {
-                "path": path,
-                "kind": kind,
-                "type": type_name,
-                "coverage": coverage,
-                "filterable": filterable,
-                "origin": origin,
-                "operators": json.loads(operators),
-            }
-            for path, kind, type_name, coverage, filterable, origin, operators in rows[
-                :_MAX_SCHEMA
-            ]
-        ]
-        return {
-            "attributes": attributes,
-            "returned": len(attributes),
-            "truncated": len(rows) > _MAX_SCHEMA,
-        }
-
-    @server.tool()
-    def stat(attributes: list[str]) -> dict:
-        """Describe selected attributes with KB-wide statistics.
-
-        Args:
-            attributes: one to ten attribute paths, with or without the
-                leading ``$.``. Use the paths returned by ``schema``.
-
-        Returns a mapping from each requested name to ``kind``, ``type``,
-        ``coverage``, ``distinct``, ``top_values`` with counts, a distribution
-        ``shape``, ``sample`` values and one valid ``example`` filter. The
-        figures are KB-wide: they have no filter argument. Use ``count`` to
-        ask conditional questions.
-        """
-        if not attributes or len(attributes) > _MAX_STAT:
-            raise ToolError(f"stat takes between 1 and {_MAX_STAT} attributes")
-        con = _locked()
-        try:
-            paths = _known_paths(con)
-            answer: dict = {}
-            for name in attributes:
-                path = name if name.startswith("$.") else "$." + name
-                if path not in paths and path + "[*]" not in paths:
-                    raise ToolError(
-                        f"unknown attribute {name!r}; valid attributes: "
-                        + ", ".join(sorted(paths))
-                    )
-                stored = path if path in paths else path + "[*]"
-                row = con.execute(
-                    f"SELECT kind, type, coverage, distinct_count, top_values, "
-                    f"shape, sample, example FROM {ATTRIBUTES_TABLE} "
-                    "WHERE path = ?",
-                    [stored],
-                ).fetchone()
-                if row is None:
-                    raise ToolError(
-                        f"statistics unavailable for attribute {name!r}; re-index"
-                    )
-                answer[name] = {
-                    "kind": row[0],
-                    "type": row[1],
-                    "coverage": row[2],
-                    "distinct": row[3],
-                    "top_values": json.loads(row[4]),
-                    "shape": json.loads(row[5]),
-                    "sample": json.loads(row[6]),
-                    "example": json.loads(row[7]),
-                }
-        finally:
-            con.close()
-        return answer
-
-    @server.tool()
-    def find(
-        filters: dict,
-        limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = 20,
-        cursor: str | None = None,
-        order: Literal["stamp", "locator", "title", "chunk_id"] = "stamp",
-    ) -> dict:
-        """Enumerate every chunk matching filters, paged and in stable order.
-
-        Unlike ``search`` this tool does not rank by relevance: it returns full
-        chunks in one of four stable orders. ``stamp`` (the default) is most
-        recent change first with ``chunk_id`` as a tiebreaker; ``locator`` reads
-        a document in section order, ``title`` groups chunks under their
-        heading, and ``chunk_id`` sorts by stable identity. The other orders
-        sort forward with ``chunk_id`` as the final tiebreaker where needed.
-        Use it when you need all matching records rather than the best few.
-
-        Args:
-            filters: required, non-empty attribute constraints, AND-combined.
-            limit: chunks per page (default 20, maximum 100).
-            cursor: opaque token from a previous page, to continue where it
-                stopped. It must carry the same ``order`` as the request.
-            order: ``stamp`` (default), ``locator``, ``title`` or ``chunk_id``.
-
-        Returns ``chunks`` with full content, each carrying its ``fragment``
-        alias next to ``chunk_id``, then ``returned``, ``has_more`` and a
-        ``next_cursor`` when more chunks remain. A cursor from a different
-        order, filter or index is rejected as stale, and a version-1 cursor
-        must be replaced by a fresh first page.
-        """
-        if order not in _FIND_ORDERS:
-            raise ToolError(
-                f"invalid order {order!r}; use one of {', '.join(_FIND_ORDERS)}"
-            )
-        order_by, keyset = _order_sql(order)
-        con = _locked()
-        try:
-            predicate = _predicate(filters, con)
-            identity = _index_identity(con)
-            params: list = []
-            if predicate:
-                params.append(predicate)
-            where = f" WHERE {params.pop(0)}" if params else ""
-            if cursor is not None:
-                last = _read_cursor(cursor, filters, identity, order)
-                # The keyset is an OR of terms: unparenthesized, it escapes the filter.
-                where += (" AND " if where else " WHERE ") + f"({keyset})"
-                for index in range(len(last)):
-                    params.extend([*last[:index], last[index]])
-            rows = con.execute(
-                "SELECT chunk_id, text, locator, position, title, metadata, "
-                "stamped_at FROM chunks" + where + f" ORDER BY {order_by} LIMIT ?",
-                [*params, limit + 1],
-            ).fetchall()
-            kept = rows[:limit]
-            slugs = locator_slugs(con)
-            numbers = chunk_ordinals(con, {row[2] for row in kept})
-        finally:
-            con.close()
-        chunks = [_hit(row, slugs, numbers) for row in kept]
-        has_more = len(rows) > limit
-        next_cursor = None
-        if has_more and kept:
-            last_row = kept[-1]
-            next_cursor = _cursor(
-                {
-                    "v": 2,
-                    "order": order,
-                    "last": _find_last(last_row, order),
-                    "filters": _filter_identity(filters),
-                    "index": identity,
-                }
-            )
-        return {
-            "chunks": chunks,
-            "returned": len(chunks),
-            "has_more": has_more,
-            "next_cursor": next_cursor,
-        }
-
-    @server.tool()
-    def get(
-        locator: str = "",
-        from_line: int | None = None,
-        max_lines: int | None = None,
-        max_bytes: int | None = None,
-        line_numbers: bool = True,
-        document: str = "",
-    ) -> Annotated[CallToolResult, dict]:
-        """Read a whole document by reference, with line numbers and a cap.
-
-        Use it when `search` or `find` surfaced a passage and you need the
-        document around it, or when you must quote a document faithfully
-        instead of reconstructing it from chunks. A reference is a locator
-        (`file://faq/billing.md`), a slug (`faq-billing`), a fragment
-        (`faq-billing#3`) or a chunk id (`faq/billing.md:2`); a fragment or a
-        chunk id starts the text at that chunk, and `from_line` overrides it.
-        The text comes from the file behind a `file://` locator while it
-        exists, and from the stored chunks otherwise.
-
-        Args:
-            locator: The reference: locator, slug, fragment or chunk id.
-            from_line: First line to return, 1-based. Defaults to the start of
-                the referenced chunk, or line 1.
-            max_lines: Maximum lines to return.
-            max_bytes: Maximum bytes of text. Defaults to the server's
-                `get_max_bytes`, clamped to `get_hard_max_bytes`.
-            line_numbers: Prefix each line with its number (default true).
-            document: Deprecated name of `locator`, kept for one release.
-
-        Returns `locator`, `slug`, `fragment` (of the first chunk at or before
-        the start), `text`, `lines_returned`, `total_lines`, `truncated`,
-        `truncation_reason` (`max_bytes`, `max_lines` or empty),
-        `next_from_line` (continue paging from it after a truncation),
-        `reassembled` (true when the file was gone and the chunks were
-        joined) and `stale` (true when the file is newer than the index,
-        null when that cannot be decided).
-        """
-        reference = locator or document
-        if not reference:
-            raise ToolError("pass a locator: a locator, slug, fragment or chunk id")
-        payload = read_text(reference, from_line, max_lines, max_bytes, line_numbers)
-        payload["source"] = locators.local_path(payload["locator"])  # deprecated
-        return CallToolResult(
-            content=[
-                TextContent(
-                    type="text",
-                    text=pydantic_core.to_json(
-                        payload, fallback=str, indent=2
-                    ).decode(),
-                )
-            ],
-            structured_content=payload,
-        )
-
-    @server.tool()
-    def count(
-        filters: dict | None = None,
-        group_by: str | None = None,
-        limit: Annotated[int | None, Field(ge=1, le=_MAX_FIND)] = None,
-        cursor: str | None = None,
-    ) -> dict:
-        """Count chunks matching filters, optionally grouped by one attribute.
-
-        Takes the same ``filters`` as ``find`` and ``search``. With
-        ``group_by`` and no ``limit`` or ``cursor``, returns at most 20 groups
-        by count, an ``other`` bucket and a ``truncated`` signal. Pass
-        ``limit`` (or a ``cursor`` from a previous page) to page every group:
-        paged responses carry ``returned``, ``has_more`` and ``next_cursor``
-        and omit ``other`` and ``truncated``. A cursor bound to a different
-        filter, grouping attribute or index is rejected as stale. Array
-        attributes contribute to each of their values, so grouped counts can
-        exceed the total.
-        """
-        con = _locked()
-        try:
-            predicate = _predicate(filters, con)
-            where = f" WHERE {predicate}" if predicate else ""
-            if group_by is None:
-                row = con.execute("SELECT count(*) FROM chunks" + where).fetchone()
-                if row is None:
-                    raise ToolError("could not count the knowledge base")
-                return {"count": row[0], "unit": "chunks"}
-            path = group_by if group_by.startswith("$.") else "$." + group_by
-            paths = _known_paths(con)
-            if path not in paths and path + "[*]" not in paths:
-                raise ToolError(
-                    f"unknown group_by attribute {group_by!r}; "
-                    + ", ".join(sorted(paths))
-                )
-            stored = path if path in paths else path + "[*]"
-            meta = con.execute(
-                f"SELECT type FROM {ATTRIBUTES_TABLE} WHERE path = ?", [stored]
-            ).fetchone()
-            total_row = con.execute("SELECT count(*) FROM chunks" + where).fetchone()
-            if total_row is None:
-                raise ToolError("could not count the knowledge base")
-            page_size = limit or _MAX_GROUPS
-            if cursor is None and limit is None:
-                rows = con.execute(
-                    "WITH matching AS (SELECT chunk_id FROM chunks" + where + ") "
-                    "SELECT a.value, count(DISTINCT a.chunk_id) AS n "
-                    "FROM chunk_attributes AS a JOIN matching AS m "
-                    "ON a.chunk_id = m.chunk_id WHERE a.path = ? "
-                    "GROUP BY a.value ORDER BY n DESC, a.value LIMIT ?",
-                    [stored, page_size + 1],
-                ).fetchall()
-                groups = [
-                    {
-                        "value": _typed_group(value, meta[0] if meta else "string"),
-                        "count": count,
-                    }
-                    for value, count in rows[:page_size]
-                ]
-                other = sum(count for _, count in rows[page_size:])
-                return {
-                    "count": total_row[0],
-                    "unit": "chunks",
-                    "groups": groups,
-                    "other": other,
-                    "truncated": len(rows) > page_size,
-                }
-            identity = _index_identity(con)
-            last = None
-            if cursor is not None:
-                last = _read_cursor(cursor, filters, identity, "groups", stored)
-            query = (
-                "WITH matching AS (SELECT chunk_id FROM chunks" + where + "), "
-                "grouped AS ("
-                "SELECT a.value AS value, a.type AS type, "
-                "count(DISTINCT a.chunk_id) AS n "
-                "FROM chunk_attributes AS a JOIN matching AS m "
-                "ON a.chunk_id = m.chunk_id WHERE a.path = ? "
-                "GROUP BY a.value, a.type"
-                ") SELECT value, type, n FROM grouped"
-            )
-            params: list = [stored]
-            if last is not None:
-                query += (
-                    " WHERE (n < ? OR (n = ? AND "
-                    "(value > ? OR (value = ? AND type > ?))))"
-                )
-                params.extend([last[0], last[0], last[1], last[1], last[2]])
-            rows = con.execute(
-                query + " ORDER BY n DESC, value ASC, type ASC LIMIT ?",
-                [*params, page_size + 1],
-            ).fetchall()
-        finally:
-            con.close()
-        kept = rows[:page_size]
-        groups = [
-            {"value": _typed_group(value, type_name), "count": count}
-            for value, type_name, count in kept
-        ]
-        has_more = len(rows) > page_size
-        next_cursor = None
-        if has_more and kept:
-            value, type_name, count = kept[-1]
-            next_cursor = _cursor(
-                {
-                    "v": 2,
-                    "order": "groups",
-                    "group": stored,
-                    "last": [count, value, type_name],
-                    "filters": _filter_identity(filters),
-                    "index": identity,
-                }
-            )
-        return {
-            "count": total_row[0],
-            "unit": "chunks",
-            "groups": groups,
-            "returned": len(groups),
-            "has_more": has_more,
-            "next_cursor": next_cursor,
-        }
-
-    @server.tool()
-    def documents(
-        prefix: str = "",
-        limit: Annotated[int, Field(ge=1, le=_MAX_FIND)] = _MAX_FIND,
-    ) -> dict:
-        """List the documents of the index with their chunk counts.
-
-        Use it to see what was indexed, and where, before narrowing a search:
-        one entry per document, sorted by locator.
-
-        Args:
-            prefix: Keep only the locators that start with this text, such as
-                ``file://src/`` or ``memory://skills``. Empty keeps every one.
-            limit: The maximum number of documents to return, 100 at most.
-
-        Returns an object with ``documents`` (each entry has ``locator`` and
-        ``chunks``), ``returned`` and ``has_more``.
-        """
-        con = _locked()
-        try:
-            where = " WHERE locator <> ''"
-            params: list = []
-            if prefix:
-                where += " AND locator LIKE ?"
-                params.append(f"{prefix}%")
-            rows = con.execute(
-                "SELECT locator, count(*) FROM chunks"
-                + where
-                + " GROUP BY locator ORDER BY locator LIMIT ?",
-                [*params, limit + 1],
-            ).fetchall()
-        finally:
-            con.close()
-        kept = rows[:limit]
-        return {
-            "documents": [
-                {"locator": locator, "chunks": count} for locator, count in kept
-            ],
-            "returned": len(kept),
-            "has_more": len(rows) > limit,
-        }
-
-    @server.tool()
-    def vocabulary(
-        root: str | None = None,
-        depth: Annotated[int, Field(ge=1, le=3)] = 1,
-        prefix: str = "",
-        limit: Annotated[int, Field(ge=1)] = 100,
-    ) -> dict:
-        """Return the SKOS vocabulary used by the corpus, as JSON.
-
-        Concepts carry preferred labels, hierarchy, chunk counts and validation
-        findings. Use ``root``, ``depth``, ``prefix`` and ``limit`` to bound
-        the answer. When no scheme is configured, the tool reports
-        ``available: false`` without affecting the other tools.
-        """
-        con = _locked()
-        try:
-            total_row = con.execute(
-                f"SELECT count(*) FROM {VOCABULARY_TABLE}"
-            ).fetchone()
-            if total_row is None or total_row[0] == 0:
-                return {
-                    "available": False,
-                    "concepts": [],
-                    "roots": [],
-                    "validation": [],
-                    "source": None,
-                    "returned": 0,
-                    "truncated": False,
-                }
-            rows = con.execute(
-                f"SELECT iri, label, level, broader, narrower, chunks, validation, "
-                f"source, source_hash, generated_at FROM {VOCABULARY_TABLE} "
-                "WHERE level <= ? AND starts_with(lower(label), lower(?)) "
-                "ORDER BY level, label LIMIT ?",
-                [depth, prefix, limit + 1],
-            ).fetchall()
-        finally:
-            con.close()
-        concepts = [
-            {
-                "iri": iri,
-                "pref_label": label,
-                "level": level,
-                "broader": json.loads(broader),
-                "narrower": json.loads(narrower),
-                "chunks": chunks,
-            }
-            for iri, label, level, broader, narrower, chunks, *_ in rows[:limit]
-        ]
-        if root is not None:
-            concepts = [item for item in concepts if _in_subtree(item, root, concepts)]
-        validation = json.loads(rows[0][6]) if rows else []
-        source = (
-            {
-                "path": rows[0][7],
-                "hash": rows[0][8],
-                "generated_at": rows[0][9],
-            }
-            if rows
-            else None
-        )
-        return {
-            "available": True,
-            "concepts": concepts,
-            "roots": [item["iri"] for item in concepts if not item["broader"]],
-            "validation": validation,
-            "source": source,
-            "returned": len(concepts),
-            "truncated": len(rows) > limit,
-        }
-
-    @server.tool()
+    @tool(REGROUP)
     def cluster(
         threshold: Annotated[float, Field(ge=0.0, le=2.0)] = 0.25,
         min_size: Annotated[int, Field(ge=1)] = 3,
         force: bool = False,
         dry_run: bool = False,
-    ) -> dict:
-        """Group the documents of the knowledge base by embedding similarity.
+    ) -> dict[str, Any]:
+        """Group the documents of the knowledge base by similarity.
 
-        It writes ``$.cluster`` and ``$.cluster_label`` on every chunk and
-        replaces the groups of the previous run: only the parameters of this
-        run are kept, and a group id may change. An ``index`` invalidates every
-        derived group, so run ``index`` first when documents changed, then
-        ``cluster``, then read the result with ``clusters``. A document whose
-        cluster was set by hand, in front matter for instance, is skipped and
-        listed unless ``force`` is true.
+        It writes the attributes ``cluster`` and ``cluster_label`` on the
+        chunks, in place of the groups of the previous run, whose ids may
+        change. The documents themselves do not change. An ``index`` makes the
+        groups out of date: run ``index`` first, then ``cluster``, then read
+        the result with ``clusters``. A document whose group was set by hand,
+        in front matter for instance, is skipped and listed.
 
         Args:
-            threshold: Maximum cosine distance between two documents of one
-                group (default 0.25, from 0 to 2).
-            min_size: Groups smaller than this become noise (default 3,
-                minimum 1).
-            force: Recompute documents whose cluster was set by hand.
-            dry_run: Group and report without writing, not even the run state.
+            threshold: maximum cosine distance between two documents of one
+                group, from 0 to 2.
+            min_size: smaller groups become noise.
+            force: also regroup the documents whose group was set by hand.
+            dry_run: return the groups without writing anything.
 
-        Returns the ``ClusterReport``: the parameters, the counts, the skipped
-        documents and one entry per group with its id, label, medoid, document
-        count and chunk count.
+        Returns the parameters, the counts, the skipped documents, and for each
+        group its id, label, medoid (its most central document) and numbers of
+        documents and chunks.
         """
         if job.running:
             raise ToolError(
-                "an index job is running: wait for report().indexing.state to "
-                "be idle, then cluster"
+                "an index job is running: call describe_database until "
+                "indexing.state is idle, then cluster"
             )
         scheme = load_scheme(resolved.skos_scheme) if resolved.skos_scheme else None
         store = VectorStore(settings=resolved, embedder=shared.for_query())
@@ -1601,46 +820,36 @@ def build_server(
             store.close()
         return report.model_dump()
 
-    @server.tool()
+    @tool(READ_ONLY)
     def clusters(
         cluster: str | None = None,
         prefix: str = "",
         limit: Annotated[int, Field(ge=1, le=1000)] = 100,
-    ) -> dict:
-        """List the document groups of the knowledge base, and their state.
+    ) -> dict[str, Any]:
+        """List the groups of documents that ``cluster`` made, and their state.
 
-        Call it after ``cluster`` to read the groups back, and after ``index``
-        to see whether the groups you hold are still current: an index sets
-        ``state`` to ``invalidated`` and removes the derived groups, so run
-        ``cluster`` again before trusting a group id. ``parameters`` is the
-        latest run only, and ids may change from one run to the next. A group
-        set by hand in front matter survives an index and is marked
-        ``pinned``.
+        After an ``index``, ``state`` is ``invalidated`` and only the groups set
+        by hand (``pinned``) remain: call ``cluster`` again. To select the
+        documents of a group in another tool, filter with
+        ``{"cluster": {"eq": id}}``, or with ``noise`` for those left out.
 
         Args:
-            cluster: One group id, for its sorted member documents. An unknown
-                id is an error; ``noise`` is read with ``find`` instead.
-            prefix: Keep the group ids that start with this prefix.
-            limit: Groups per page (default 100, from 1 to 1000).
+            cluster: one group id, to get its ``members`` too.
+            prefix: keep the group ids that start with it.
+            limit: maximum number of groups.
 
         Returns ``available`` (at least one group exists), ``state``
-        (``current``, ``invalidated`` or ``unknown``), ``invalidated_at``,
-        ``parameters`` (or null), and ``clusters`` with each group's id,
-        label, medoid, document count, chunk count and ``pinned`` flag, then
-        ``returned`` and ``truncated``. For chunk text, use ``find`` with
-        ``{"cluster": "<id>"}``.
+        (``current``, ``invalidated`` or ``unknown``), the ``parameters`` of the
+        latest run, and for each group its id, label, medoid (its most central
+        document), numbers of documents and chunks, and ``pinned``.
         """
-        con = _locked()
-        try:
-            row = con.execute(
-                "SELECT value FROM index_state WHERE key = ?", [STATE_KEY]
-            ).fetchone()
-            record = parse_state(row[0] if row else None)
+        with open_catalog(resolved) as con:
+            record = parse_state(catalog.read_state(con, STATE_KEY))
             assigned = set(record.assignments.values())
             if cluster == NOISE:
                 raise ToolError(
-                    "noise is not a group: read it with "
-                    "find(filters={'cluster': 'noise'})"
+                    "noise is not a group: read it with list_documents and "
+                    '{"cluster": {"eq": "noise"}}'
                 )
             rows = group_rows(
                 con,
@@ -1675,8 +884,6 @@ def build_server(
                     ).fetchall()
                 ]
             available = has_groups(con)
-        finally:
-            con.close()
         return {
             "available": available,
             "state": record.state,
@@ -1692,24 +899,18 @@ def build_server(
     if folder is not None:
         configured = folder
 
-        @server.tool(annotations=REFRESH)
+        @tool(REFRESH)
         def index(cancel: bool = False, workers: int = 16) -> dict[str, Any]:
             """Refresh the index after documents were added, changed or removed.
 
-            It reads again the folder that the server serves, embeds only what
-            is new or changed, and never changes the documents. It returns at
-            once with the state of the job; one job runs at a time.
-
-            Follow it with ``describe_database``, until ``indexing.state`` is
-            ``idle`` (done) or ``failed`` (see ``error``). Then, to see what was
-            indexed again, call ``list_documents`` with
-            ``{"indexed_at": {"gte": started_at}}``. The groups of documents
-            become out of date: call ``cluster`` to renew them.
+            It returns at once. Call ``describe_database`` until ``indexing.state`` is
+            ``idle`` or ``failed``. To see what was indexed again, call
+            ``list_documents`` with ``{"indexed_at": {"gte": started_at}}``. Groups
+            become out of date: renew them with ``cluster``.
 
             Args:
-                cancel: stop the running job. What it wrote stays, and the next
-                    ``index`` continues from there.
-                workers: files read at the same time, for a network share.
+                cancel: stop the running job; the next ``index`` continues it.
+                workers: files read at the same time.
             """
             if cancel:
                 job.cancel()

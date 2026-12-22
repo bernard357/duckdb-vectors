@@ -1,5 +1,5 @@
 ---
-description: "Wire a Docker Agent to duckdb-vectors through the MCP search and report tools."
+description: "Wire a Docker Agent to duckdb-vectors through its MCP tools."
 level: intermediate
 time: 20 minutes
 path: MCP
@@ -26,14 +26,16 @@ flowchart LR
 
 ## The tools exposed
 
-The configuration below lets the agent call two of the tools of `duckdb-vectors mcp`:
+The configuration below lets the agent call four of the tools of `duckdb-vectors mcp`:
 
-- __`search`__ takes a question and returns the ranked chunks, each with its text, its `locator`, its title, its metadata and its score.
-- __`report`__ tells what the index contains: the database path, the embeddings model, the number of chunks and the documents.
+- __`describe_database`__ tells what the index covers: its title, its numbers of documents and chunks, its largest folders and topics, and the embedding model.
+- __`search`__ takes a question and returns the best passages, each with its text, its `locator`, its title and its score.
+- __`list_documents`__ returns every document that matches a filter, page by page.
+- __`read_document`__ returns the text of one document, to quote it exactly.
 
-The [MCP reference](mcp-reference) describes the others, which filter, count, list and read documents. Add their names to `tools:` to offer them, or drop the key to offer them all. No tool changes your documents. A server started with `--index FOLDER`, or with a manifest that names its `pages`, also has an `index` tool, which indexes that folder again; a baked index is served without it.
+The [MCP reference](mcp-reference) describes the others. Add their names to `tools:` to offer them, or drop the key to offer them all. No tool changes your documents. A server started with `--index FOLDER`, or with a manifest that names its `pages`, also has an `index` tool, which indexes that folder again; a baked index is served without it.
 
-At the `initialize` handshake the server also returns a server-level `description` and an `instructions` block framing the tools together — scope the index with `report`, learn its attributes with `schema` and `stat` and its subjects with `vocabulary`, then ground answers with `search`, enumerate in a chosen order with `find` (`stamp`, `locator`, `title` or `chunk_id`) or count with `count`; your documents are never changed; JSON — so the agent gets whole-server guidance, not just the per-tool descriptions.
+At the `initialize` handshake, the server also gives the title and the description of the knowledge base, and tells which tool answers which question.
 
 ## The Docker Agent configuration
 
@@ -55,12 +57,13 @@ agents:
       You answer questions about duckdb-vectors.
       Always call the `search` tool to retrieve relevant documentation chunks
       before answering, and ground your answer in the returned text. Use the
-      `report` tool when asked what the index contains.
+      `describe_database` tool when asked what the index contains, and
+      `list_documents` when asked for every document that matches.
     toolsets:
       - type: mcp
         command: duckdb-vectors
         args: ["mcp"]
-        tools: ["search", "report"]
+        tools: ["describe_database", "search", "list_documents", "read_document"]
         env:
           DUCKDB_VECTORS_DATABASE: ${env.DUCKDB_VECTORS_DATABASE}
 ```
@@ -96,7 +99,7 @@ $ export DUCKDB_VECTORS_DATABASE="$PWD/vectors.duckdb"
 $ docker agent run fixtures/docker-agent/agent.yaml "how is a search answered?"
 ```
 
-Docker Agent spawns `duckdb-vectors mcp`, the agent calls the `search` tool, and the model grounds its answer in the returned chunks. Ask what the index holds to exercise the `report` tool:
+Docker Agent spawns `duckdb-vectors mcp`, the agent calls the `search` tool, and the model grounds its answer in the returned chunks. Ask what the index holds to exercise the `describe_database` tool:
 
 ```shell
 $ docker agent run fixtures/docker-agent/agent.yaml "what does the index contain?"

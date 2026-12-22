@@ -1,5 +1,5 @@
 ---
-description: "The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, clusters, report, cluster and index results."
+description: "The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index."
 budget: 3300
 ---
 # MCP
@@ -16,47 +16,33 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes nineteen read-only tools, plus `cluster` to regroup the documents
-and `index` to refresh the index when a folder is configured. They are backed
-by a `VectorStore` resolved from the usual configuration (`--manifest`,
-`--database` / `--embeddings` or the `DUCKDB_VECTORS_*` environment variables):
+The server exposes eleven read-only tools, plus `cluster` to regroup the documents
+and `index` to refresh the index when a folder is configured. Its settings come
+from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
+`DUCKDB_VECTORS_*` environment variables):
 
-| Tool | Does |
+| Tool | Answers |
 | --- | --- |
-| `describe_database` | What the knowledge base covers: title, description, counts, folders, topics, sample titles |
-| `count_documents` | Number of documents matching filters, and of their chunks |
-| `list_documents` | Every document matching filters, with chosen attributes, paged |
-| `describe_attributes` | The attributes in use; for named ones, coverage, values, operators and an example filter |
-| `list_values` | Every value of an attribute, with its documents and chunks, paged |
-| `describe_documents` | Attributes, size and outline of up to 20 documents, without text |
-| `list_chunks` | Every passage matching filters, paged |
-| `read_document` | The original text, with line numbers |
-| `list_concepts` | The SKOS concepts as a tree, with their documents |
-| `search` | Hybrid semantic + keyword search, with optional filters; one ranked set of chunks |
-| `find` | Every chunk matching filters, in one of four orders, paged |
-| `get` | A whole document by reference, with line numbers and caps |
-| `count` | Number of chunks matching filters, optionally grouped by one attribute |
-| `schema` | The attributes available as filters, with their operators |
-| `stat` | Values and an example filter for selected attributes |
-| `vocabulary` | The SKOS subjects of the corpus, with counts, hierarchy and validation findings |
-| `documents` | The indexed documents, filtered by a path prefix |
-| `clusters` | The document groups with their state and latest parameters; the members of one group |
-| `report` | Database path, backend, dimensions, counts, sources, and the state of the indexing job |
-| `cluster` | Regroup the documents by embedding similarity, replacing the previous groups |
-| `index` | Re-index the configured folder in the background, with `cancel` and `workers`; present only when a folder is configured |
+| `describe_database` | What does this knowledge base cover? How far is the indexing? |
+| `describe_attributes` | What can I filter on, and how? |
+| `list_values` | Which values does an attribute have, and how many documents for each? |
+| `list_concepts` | What is the hierarchy of subjects? |
+| `count_documents` | How many documents match? |
+| `list_documents` | Which documents match? All of them, paged |
+| `describe_documents` | What is in these documents, before reading them? |
+| `list_chunks` | What do they say? Every passage that matches, paged |
+| `search` | Which passages answer this question best? |
+| `read_document` | What is the exact text of this document? |
+| `clusters` | Which documents are alike? |
+| `cluster` | Regroup the documents by similarity, replacing the previous groups |
+| `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
-The server is self-describing at the `initialize` handshake: alongside the
-per-tool descriptions it returns a server-level `description` and an
-`instructions` block that frame the tools together — scope the index with
-`report`, learn attributes with `schema` and `stat` and subjects with
-`vocabulary`, then ground answers with `search`, enumerate in the order you
-need with `find` or count with `count`, call `index` after documents were
-added or changed, then `cluster` and `clusters` to regroup the archive and
-read the groups back. No tool
-changes your documents: the read-only tools only read the index (opening it for
-`search` or `report` can create an empty database file), and `index` writes the
-index only. All tools return JSON, so a client gets that guidance even with no
-skill or docs wired in.
+At the `initialize` handshake, the server introduces the knowledge base with the
+`title` and `description` of the [manifest](settings-reference#the-manifest), so
+that an agent connected to several servers can choose. It then tells which tool
+answers which question. Each tool declares whether it only reads: only `index` and
+`cluster` write, and they write the index, never your documents. Every answer is a
+JSON object, given as text and as structured content.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
 `mcp` toolset points at the command directly:
@@ -96,7 +82,7 @@ override them with comma-separated values (`:*` matches any port). A foreign
 `Origin` gets 403, a foreign `Host` 421.
 
 Each tool call still opens its own store, over the one shared embedder, and
-`index` remains the single writer, followed through `report` as over stdio.
+`index` is followed through `describe_database`, as over stdio.
 
 ## Index a folder when the server starts
 
@@ -105,8 +91,8 @@ it starts. Indexing runs in the background: the server answers the client at
 once, then serves searches over what is already indexed while the rest is
 chunked and embedded. Chunks are written in batches of whole files, so the
 first index of a large folder becomes searchable step by step instead of all
-at the end. Call `report` to follow the job; while it runs, `search` says that
-its results may be incomplete.
+at the end. Call `describe_database` to follow the job; while it runs, every tool
+that reads the index says that its answer may be incomplete.
 
 ```shell
 $ duckdb-vectors mcp --index docs/               # serve at once, index in the background
@@ -121,8 +107,8 @@ indexing is incremental: an unchanged folder is re-read but nothing is
 re-embedded or rewritten. The index report goes to stderr, because stdout
 carries the protocol.
 
-A failed indexing job does not stop the server: `report` shows the error, and
-searches keep working on what was indexed. A missing folder, or one with
+A failed indexing job does not stop the server: `describe_database` shows the
+error, and searches keep working on what was indexed. A missing folder, or one with
 nothing left to index, fails the job and keeps the index; with `--foreground`,
 the command exits.
 
@@ -132,9 +118,15 @@ When documents are added to the folder or changed, the agent calls the `index`
 tool to bring the index up to date, with no CLI and no restart of the server.
 The tool takes no folder argument: it re-indexes only the folder the server was
 configured with, so an agent cannot index an arbitrary path of the machine.
-It returns at once with the live fields of the `indexing` object described
-under `report`, and the agent calls `report` until `state` is `idle` again. A
-call while a job is running starts nothing: it returns the running job. Pass
+It returns at once with the state of the job, and the agent calls
+`describe_database` until `indexing.state` is `idle` again. To see what was indexed
+again, it lists the documents from the start of the job:
+
+```json
+{"filters": {"indexed_at": {"gte": "2026-12-08T09:14:02.120000+00:00"}}}
+```
+
+A call while a job is running starts nothing: it returns the running job. Pass
 `cancel=true` to ask the running job to stop at its next batch boundary; the
 batches already written stay in the index, and a later call resumes cheaply
 through etag reuse.
@@ -167,8 +159,7 @@ Call `cluster` afterwards to regroup the archive.
 writes `$.cluster` and `$.cluster_label` and replaces the groups of the previous
 run, so only the latest parameters are kept and a group id may change. Unlike
 `index` it is always registered: it needs a writable database, not a folder to
-index. It refuses to run while an index job is running: wait for
-`report().indexing.state` to be `idle`.
+index. It refuses to run while an index job is running.
 
 `clusters` reads the result back and tells the agent whether the groups it
 holds are still current: the state, the parameters of the latest run, and the
@@ -177,7 +168,7 @@ survives an index and carries `pinned: true`.
 
 ## The shape of a `search` result
 
-`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), an optional `filters` object, optional names of `attributes` to return, and an optional `format` (`json` by default, or `context`). Its filters also accept the built-in fields `locator`, `title`, `position` and `indexed_at`; `$.title` is the attribute. It returns a JSON array of the top-ranked chunks, best first, with `returned` as the number of hits. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
+`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), an optional `filters` object, optional names of `attributes` to return, and an optional `format` (`json` by default, or `context`). It returns the top-ranked chunks in `result`, best first, and their number in `returned`. It may return fewer than `top_k` under a selective filter: to get every match, use `list_chunks`. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -190,17 +181,20 @@ survives an index and carries `pinned: true`.
 | `score` | number | The fused Reciprocal Rank Fusion score, higher is better. It is not a probability: compare scores within one result set only. |
 
 ```json
-[
-  {
-    "chunk_id": "faq/billing.md:0",
-    "fragment": "faq-billing#1",
-    "text": "Refunds are processed within 14 days of the request.",
-    "locator": "file://faq/billing.md",
-    "title": "Refund window",
-    "attributes": {"kind": "faq"},
-    "score": 0.0328
-  }
-]
+{
+  "result": [
+    {
+      "chunk_id": "faq/billing.md:0",
+      "fragment": "faq-billing#1",
+      "text": "Refunds are processed within 14 days of the request.",
+      "locator": "file://faq/billing.md",
+      "title": "Refund window",
+      "attributes": {"kind": "faq"},
+      "score": 0.0328
+    }
+  ],
+  "returned": 1
+}
 ```
 
 With `format="context"`, the same hit becomes:
@@ -214,165 +208,94 @@ Refunds are processed within 14 days of the request.
 When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), for example [(1)](citation#faq/billing.md:0 'faq/billing.md').
 ```
 
-While the server indexes a folder in the background, the array keeps this
-shape, the result carries `"indexing": "running"` in its `_meta` object, and
-the text content ends with a notice that the index is being built and the
-results may be incomplete.
+## The shape of a `describe_database` result
 
-## The shape of a `report` result
+`describe_database` takes no argument. It works before the first indexing, with zero documents.
 
-`report` takes no argument. It returns one JSON object:
+| Field | Meaning |
+| --- | --- |
+| `title`, `description` | Of the manifest. Without a title, the name of the folder. |
+| `documents`, `chunks` | How many there are. |
+| `indexed_at` | The latest write, in UTC. |
+| `folders`, `topics` | The ten largest, as `{value, documents}`. |
+| `sample_titles` | Ten titles of documents. |
+| `attributes`, `concepts` | How many there are: zero means that the matching tools have nothing to say. |
+| `embedding` | The `model` that built the index, and its `dimensions`. |
+| `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
+| `clustering` | `current`, `invalidated`, or null without groups. |
+| `indexing` | The indexing job, described below. |
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `db_path` | string | Path of the DuckDB file behind the index. |
-| `backend` | string | The embedding backend that produced the vectors. `search` refuses another model than the one that built the database. |
-| `dimensions` | integer | The width of the embedding vectors. |
-| `chunks` | integer | The number of chunks in the index. Zero means an empty index. |
-| `documents` | integer | The number of documents, one per distinct `locator`. |
-| `topics` | integer | The number of distinct topics, as `kb_topics` lists them. |
-| `subjects` | integer | The number of distinct SKOS subjects, as `kb_subjects` lists them. |
-| `document_locators` | array of strings | The sorted list of distinct `locator` values. |
-| `sources` | array of strings | Deprecated name of `document_locators`, with the path only; kept for one release. |
-| `indexing` | object | The state of the indexing job that `--index` or the `index` tool starts, described below. |
+The `indexing` object, which `index` also returns, has these fields:
 
-The `indexing` object has these fields:
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `state` | string | `running` while the job runs, `failed` when it stopped on an error, `idle` otherwise, including before any job has run. |
-| `folder` | string or null | The folder of the last job, or null before any job has run. |
-| `files_done` | integer | Files chunked so far. |
-| `files_total` | integer | Files to index in the folder. |
-| `chunks` | integer | Chunks written or kept so far. |
-| `embedded` | integer | Chunks embedded so far. |
-| `reused` | integer | Chunks that reused a stored vector. |
-| `started_at` | string or null | When the job started, in ISO 8601. |
-| `ended_at` | string or null | When the job ended, in ISO 8601; null while it runs. |
-| `error` | string or null | The error that stopped the job, when `state` is `failed`. |
-| `last_job` | object or null | The persisted record of the last indexing run, or null when the database has none. It survives a restart. |
-
-`last_job` is additive: `state`, `folder`, counters and timestamps keep their meaning for the running job. The record has `version`, `run_id`, `status`, `folder`, `recursive`, `started_at`, `updated_at`, `files_done`, `files_total`, `chunks`, `embedded`, `reused`, `written`, `pruned` and `error`. `status` is `running`, `succeeded`, `failed`, `cancelled` or `interrupted`; a `running` record left by a process that is gone is reported as `interrupted` the next time the database is opened for writing.
-
-```json
-{
-  "db_path": "vectors.duckdb",
-  "backend": "local:minishlab/potion-multilingual-128M",
-  "dimensions": 256,
-  "chunks": 1204,
-  "documents": 48,
-  "topics": 17,
-  "subjects": 0,
-  "document_locators": ["file://faq/billing.md", "file://faq/limits.md"],
-  "sources": ["faq/billing.md", "faq/limits.md"],
-  "indexing": {
-    "state": "running",
-    "folder": "docs",
-    "files_done": 12,
-    "files_total": 48,
-    "chunks": 310,
-    "embedded": 310,
-    "reused": 0,
-    "started_at": "2026-12-08T09:14:02+00:00",
-    "ended_at": null,
-    "error": null,
-    "last_job": null
-  }
-}
-```
+| Field | Meaning |
+| --- | --- |
+| `state` | `running`, `failed` when it stopped on an error, `idle` otherwise, including before any job. |
+| `folder` | The folder of the job, or null before any job. |
+| `files_done`, `files_total` | Files read so far, and files to read. |
+| `chunks`, `embedded`, `reused` | Chunks written or kept, embedded, and kept with their stored vector. |
+| `started_at`, `ended_at` | In UTC, ISO 8601. `ended_at` is null while the job runs. |
+| `error` | The error that stopped the job. |
+| `last_job` | The saved record of the last run, which survives a restart, or null. Its `status` is `running`, `succeeded`, `failed`, `cancelled` or `interrupted`, when its process is gone. `index` does not return it. |
 
 ## The shared `filters` object
 
-`search`, `find` and `count` take the same `filters` object, a mapping from an attribute to its conditions, which must all hold:
+`search`, `count_documents`, `list_documents`, `list_chunks`, `list_values` and `describe_attributes` take the same `filters`, a mapping from an attribute to its conditions, which must all hold:
 
 ```json
 {"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
 ```
 
-The [filters reference](filters-reference) gives the operators and the rules on values. Call `schema` and `stat` for the attributes and values that exist. An unknown attribute returns an error with the valid names.
+The [filters reference](filters-reference) gives the operators, the built-in fields, and the difference between a document and a passage that match. An error names what is wrong and the valid names.
 
-## The shape of a `schema` result
+## Lists and pages
 
-`schema` takes an optional `prefix` and `limit` (default 100, maximum 500). It
-returns the attributes produced by the last indexing job, not SQL views or
-statements:
+`list_documents`, `list_chunks` and `list_values` return `returned`, `total` and `next_cursor`, null on the last page. Pass it as `cursor` with the same request to get the next page. `limit` is 50 by default and 200 at most, but 20 and 100 for `list_chunks`. Following the cursor returns every item once. A cursor is refused when the index, the filter or the order changed: start again from the first page.
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `path` | string | Dotted, `$.`-prefixed metadata path, with `[*]` for arrays. |
-| `kind` | string | `scalar` or `array`. |
-| `type` | string | `string`, `number`, `boolean`, `date` or `mixed`. |
-| `coverage` | integer | Number of chunks carrying the attribute. |
-| `filterable` | boolean | Whether the filter compiler accepts it. |
-| `origin` | string | `core` (indexer-attached) or `projected`. |
-| `operators` | array of strings | Operators valid for this attribute. |
+`attributes` names up to 20 attributes to return with each item. Without it, no metadata is returned.
 
-## The shape of a `stat` result
+## The shape of a `describe_attributes` result
 
-`stat` takes one to ten attribute paths, with or without the leading `$.`. It
-returns a mapping from each requested name to KB-wide `kind`, `type`,
-`coverage`, `distinct`, `top_values` with counts, a distribution `shape`,
-`sample` values and one valid `example` filter. It has no filter argument;
-use `count` for conditional questions. Figures that were not generated by the
-current index are reported as unavailable rather than returned as empty.
+Without `names`, one entry per attribute, the most frequent first:
 
-## The shape of a `find` result
+```json
+{"name": "topics", "type": "string", "list": true, "documents": 180}
+```
 
-`find` requires a non-empty `filters` object, and accepts `limit` (default 20,
-maximum 100), an opaque `cursor` and an `order`. `order` is a closed enum of
-`stamp` (the default), `locator`, `title` and `chunk_id`; any other value is
-rejected with the four valid values named. It returns full chunks with
-`returned`, `has_more` and a `next_cursor` when more remain. Every chunk
-satisfies the filters.
+With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when it differs inside a document), `missing` (documents without it), `distinct`, `shape` (the first and last values), `top_values` (ten, with their documents), the valid `operators`, and an `example` filter that works as given. With `filters`, the figures are about the matching documents.
 
-The order selects the sort tuple, and paging uses that whole tuple as a keyset,
-not an offset:
+## The shape of a `list_values` result
 
-| `order` | Sort expression |
-| --- | --- |
-| `stamp` (default) | `stamped_at DESC, chunk_id ASC` |
-| `locator` | `locator ASC, position ASC, chunk_id ASC` |
-| `title` | `title ASC, locator ASC, position ASC, chunk_id ASC` |
-| `chunk_id` | `chunk_id ASC` |
+`list_values` takes an `attribute`, and an optional `prefix`. It returns `values`, each with its `documents` and `chunks`, the most frequent first. A document counts once for each of its values, so the sum can exceed the number of documents. A value longer than 200 characters is cut and marked `truncated`.
 
-Use `locator` to read a document in section order, `title` to group chunks under
-their heading, and `chunk_id` for stable identity order. Chunks that share the
-named value are separated by the remaining tuple, so paging produces every
-matching chunk exactly once on an unchanged index.
+## The shape of a `list_concepts` result
 
-Each returned chunk also carries its `fragment`.
+`list_concepts` returns the [concept scheme](organize-concepts-with-skos-procedure) as a tree, from `root` or from the top concepts, over `depth` levels (default 2, the root included) and at most `limit` concepts (default 50, maximum 200):
 
-The cursor is opaque version 2. It carries `order`, the full last sort tuple, a
-hash of the filter object and an index identity. A cursor is rejected as stale
-when its version, order, filter hash or index identity differs from the
-request; the error names the order and asks the agent to restart paging from
-the first page. A version 1 cursor is rejected the same way. `search` does not
-page: it returns one ranked set and may return fewer than `top_k` hits under a
-selective filter.
+```json
+{"id": "kb:database", "label": "database", "level": 1, "broader": [], "documents": 1, "documents_under": 2}
+```
 
-## The shape of a `get` result
+`documents_under` counts the concept and everything narrower: it is the number of documents that `{"skos.subject": {"under": "kb:database"}}` selects. `findings` lists the first 20 problems of the scheme, out of `findings_total`. Without a scheme, `available` is false and `reason` says why.
 
-`get` takes a `locator` reference (a locator, slug, fragment or chunk id; `document` is the deprecated parameter name) plus optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator` (`source` is the deprecated name, with the path only), `slug`, `fragment`, `text` (line-numbered unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` and `stale`. The byte cap defaults to `get_max_bytes`, clamped to `get_hard_max_bytes`; truncation cuts at a line boundary.
+## The shape of a `count_documents` result
 
-## The shape of a `count` result
+`{"documents": 42, "chunks": 318}`: the matching documents, and all the chunks they hold.
 
-`count` takes `filters`, optional `group_by`, and for grouped calls optional `limit` (default 20, maximum 100) and an opaque `cursor`. Without grouping it returns `{"count": 42, "unit": "chunks"}`. Grouped with neither `limit` nor `cursor`, it adds `groups` (typed values with counts, at most 20), `other` and `truncated`, unchanged. With `limit` or `cursor` it pages groups in `count DESC, value ASC, type ASC` order and returns `groups`, `returned`, `has_more` and `next_cursor`; `other` and `truncated` are omitted on every paged response, including the last. A cursor bound to a different filter, `group_by` or index is stale. Array attributes contribute to each value, so group counts may exceed the total. `count(filters)` agrees with the chunks `find(filters)` returns.
+## The shape of a `list_documents` result
 
-## The shape of a `vocabulary` result
+`documents`, each with `locator`, `title`, `chunks`, `indexed_at` and the `attributes` asked. `order` is `locator` (default), `title`, or `indexed_at`, the latest first.
 
-<!-- example: skip, this source is the scheme, not the document -->
-`vocabulary` takes optional `root`, `depth` (1 to 3), `prefix` and `limit`. It
-returns `concepts` with `iri`, `pref_label`, `level`, `broader`, `narrower` and
-a chunk count, plus `roots`, `validation` findings, `source` identity,
-`returned` and `truncated`, all as JSON. With no configured scheme it returns
-`available: false` and leaves the other tools working.
+## The shape of a `describe_documents` result
 
-## The shape of a `documents` result
+`describe_documents` takes 1 to 20 `locators`. Each document has its `locator`, `title`, `chunks`, `characters`, `indexed_at`, `attributes` and `outline`: the `title`, `position` and `chunks` of its sections. Long answers are cut: `attributes_truncated` names the attributes cut to 200 characters, and `outline_truncated` is true when sections are missing, beyond 100 for one document or 400 in all.
 
-`documents` takes an optional `prefix` and `limit` (default and maximum 100).
-It returns indexed documents by locator as `documents` (each with `locator`
-and `chunks`), `returned` and `has_more`. Use it to scope a search by
-`document.locator`.
+## The shape of a `list_chunks` result
+
+`chunks`, each with `chunk_id`, `fragment`, `locator`, `position`, `title`, `text` and the `attributes` asked. `order` is `reading` (default: by document, then position), or `indexed_at`, the latest first.
+
+## The shape of a `read_document` result
+
+`read_document` takes a `reference` (a locator, slug, fragment or chunk id), and optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator`, `slug`, `fragment`, `text` (with line numbers unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` (the file was gone, so its chunks were joined) and `stale` (the file is newer than the index). The byte cap defaults to `get_max_bytes`, within `get_hard_max_bytes`; the text is cut at the end of a line.
 
 ## The shape of a `cluster` result
 
@@ -391,12 +314,13 @@ documents whose cluster was set by hand), `clusters` (each with `id`, `label`,
 `threshold`, `min_size`, `generated_at`, `documents`, `noise_documents`, or
 null), `clusters` (each with `id`, `label`, `medoid`, `documents`, `chunks` and
 `pinned`; the one selected by id also has `members`), `returned` and
-`truncated`. An unknown id is an error; `noise` is read with
-`find(filters={"cluster": "noise"})`.
+`truncated`. An unknown id is an error. To select the documents of a group in
+another tool, filter with `{"cluster": {"eq": "c-7f3a2b1e"}}`, or `noise` for
+those left out.
 
 ## The shape of an `index` result
 
-`index` takes an optional `cancel` flag. It returns the live fields of the `indexing` object of `report`, with `state` set to `running` when it starts a job: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop and returns its current state; `report().indexing.last_job.status` gives the outcome once it has stopped. Follow the job with `report`.
+`index` takes optional `cancel` and `workers` (files read at the same time, default 16). It returns the `indexing` object of `describe_database`, without `last_job`: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop; `indexing.last_job.status` then gives the outcome.
 
 ## See also
 
@@ -404,3 +328,4 @@ null), `clusters` (each with `id`, `label`, `medoid`, `documents`, `chunks` and
 - [CLI reference](cli-reference): the `mcp` verb and its options.
 - [Python API reference](python-api-reference): the same store and indexer from code.
 - [SQL reference](sql-reference): the `kb_*` views and the reference statements.
+- [Upgrade notes](upgrade-reference#mcp-tools): what replaces the former tools.

@@ -88,7 +88,7 @@ The script prints one line per check, then a JSON summary, and exits with a non-
 | Offline | `config` shows `offline` true from origin `default` and a `models_folder` inside the install folder, and `huggingface.co` cannot be reached |
 | Search, potion | `index` then `search "ESRS alpha bravo" --top-k 3` returns `synthetic-scanned.pdf`; potion ranks it second over the four PDFs of `fixtures/pdf`, on any system |
 | Search, EmbeddingGemma 2 | the same with `--embeddings huggingface:onnx-community/embeddinggemma-2-ONNX` |
-| MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `report` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
+| MCP client | a stdio client, written in PowerShell, starts `mcp --index`, calls `describe_database` until indexing ends `idle`, and gets `synthetic-scanned.pdf` from the `search` tool |
 | Injection | with `OLD_RUNTIME` only: `duckdb-vectors config` warns that `msvcp140.dll` is loaded from `C:\validation\old`; Secure Boot turns `AppInit_DLLs` off, and the result then says so |
 | Pi | Pi unpacks in the user's profile, prints its version, and gets an answer from Bedrock through the VPC endpoint |
 | Agent | Pi starts the installed MCP server from its `mcp.json`, calls the `search` tool, and answers with the words `charlie delta echo` and the source `synthetic-scanned.pdf`, which the question does not give |

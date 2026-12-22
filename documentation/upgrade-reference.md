@@ -28,16 +28,34 @@ The name of a document is now its `locator`, and starts with where it comes from
 | Command line, `status` | `--sources` | `--documents` | Yes, for one release |
 | SQL, views `kb_chunks` and `kb_documents` | `source` | `locator` | Yes, for one release |
 | SQL, table `chunks` | `source` | `locator` | __No__. Use the views |
-| MCP, results of `search` and `find` | `source` | `locator` | Yes, for one release |
-| MCP, result of `report` | `sources` | `document_locators` | Yes, for one release |
-| MCP, `get` | `document` | `locator` | Yes, for one release |
-| MCP, order of `find` | `source` | `locator` | __No__ |
-| MCP, the tool that lists documents | `files` | `documents` | __No__ |
+| MCP, results of `search` | `source` | `locator` | __No__ |
 | Tags and filters | `document.path` | `document.locator` | Yes |
 
 To get the old value from the new one, remove the text before and including `://`.
 
 __Index again after the upgrade.__ Until then, a file that is not found from the current folder is named `memory://legacy/...`. The next `index` gives it its `file://` name. A text that a program added under `source` keeps `memory://legacy/...`: add it again with a `locator`, and delete the old one.
+
+## MCP tools
+
+The tools of the first column are gone, without an alias. Agents discover the new ones when they connect. Change your prompts, your skills, and the lists of allowed tools in the configuration of your clients. The [MCP reference](mcp-reference) describes the new tools.
+
+| Before | Now |
+| --- | --- |
+| `report` | `describe_database`. For the locators: `list_documents` |
+| `schema` | `describe_attributes`. A name no longer starts with `$.` |
+| `stat(attributes)` | `describe_attributes(names)`. For all the values: `list_values` |
+| `find` | `list_chunks`. The order `stamp` is now `indexed_at`, and `locator` is `reading`, the default. `title` and `chunk_id` have no replacement |
+| `get(locator)` | `read_document(reference)` |
+| `count` | `count_documents`, which gives documents and chunks |
+| `count(group_by)` | `list_values(attribute)` |
+| `documents(prefix)` | `list_documents`, with the filter `{"locator": {"prefix": ...}}` |
+| `vocabulary` | `list_concepts`. Its ids work in a filter, with `under` for a whole branch |
+
+- __`search` returns no `metadata` nor `source`.__ Name the `attributes` that you need, and read `locator`.
+- __In MCP filters, `title` is the heading of the section.__ A front matter attribute named `title` is `$.title`.
+- __Counts are about documents.__ `count_documents` matches a document as a whole, so two conditions can hold in two sections. The number of chunks is that of the matching documents, not of the matching chunks.
+- __`list_concepts` and `under` need a new `index`.__ Until then, they say so.
+- __Times are in UTC.__ `indexed_at` was in the local time of the machine. The time of a document is corrected when it is indexed again.
 
 ## Command line
 

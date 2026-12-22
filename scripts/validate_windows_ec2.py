@@ -951,9 +951,9 @@ try {
   $result.tools = @($tools.tools | ForEach-Object { $_.name })
   $deadline = (Get-Date).AddSeconds(1200)
   do {
-    $call = [ordered]@{ name = 'report'; arguments = [ordered]@{} }
-    $report = (Get-Payload (Invoke-Rpc 'tools/call' $call))[0]
-    $state = $report.indexing.state
+    $call = [ordered]@{ name = 'describe_database'; arguments = [ordered]@{} }
+    $about = (Get-Payload (Invoke-Rpc 'tools/call' $call))[0]
+    $state = $about.indexing.state
     if ($state -ne 'running') { break }
     Start-Sleep -Seconds 2
   } while ((Get-Date) -lt $deadline)
@@ -961,7 +961,7 @@ try {
   $arguments = [ordered]@{ query = '__QUERY__'; top_k = 3 }
   $call = [ordered]@{ name = 'search'; arguments = $arguments }
   $hits = Get-Payload (Invoke-Rpc 'tools/call' $call)
-  $result.sources = @($hits | ForEach-Object { $_.source })
+  $result.sources = @($hits | ForEach-Object { $_.locator })
 } finally {
   $server.StandardInput.Close()
   if (-not $server.WaitForExit(10000)) { $server.Kill() }

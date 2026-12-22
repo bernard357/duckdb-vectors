@@ -63,15 +63,15 @@ def context(tmp_path, monkeypatch):
         embedder.release.set()
 
 
-def _report(context) -> dict:
-    result = asyncio.run(context["server"].call_tool("report", {}))
+def _describe(context) -> dict:
+    result = asyncio.run(context["server"].call_tool("describe_database", {}))
     return json.loads(result.content[0].text)
 
 
 def _wait_for(context, condition) -> dict:
     deadline = time.monotonic() + 30
     while True:
-        indexing = _report(context)["indexing"]
+        indexing = _describe(context)["indexing"]
         if condition(indexing):
             return indexing
         assert time.monotonic() < deadline, indexing
@@ -133,25 +133,27 @@ def lists_tools(context, first, second):
     assert {first, second} <= names
 
 
-@then(parsers.parse('report shows the indexing job "{state}" with "{error}"'))
+@then(
+    parsers.parse('describe_database shows the indexing job "{state}" with "{error}"')
+)
 def job_failed(context, state, error):
     indexing = _wait_for(context, lambda item: item["state"] != "running")
     assert indexing["state"] == state
     assert error in indexing["error"]
 
 
-@then(parsers.re(r'report shows the indexing job "(?P<state>[a-z]+)"$'))
+@then(parsers.re(r'describe_database shows the indexing job "(?P<state>[a-z]+)"$'))
 def job_state(context, state):
     if state == "running":
-        assert _report(context)["indexing"]["state"] == state
+        assert _describe(context)["indexing"]["state"] == state
     else:
         indexing = _wait_for(context, lambda item: item["state"] != "running")
         assert indexing["state"] == state
 
 
-@then(parsers.parse("report counts {done:d} files done out of {total:d}"))
+@then(parsers.parse("describe_database counts {done:d} files done out of {total:d}"))
 def files_counted(context, done, total):
-    indexing = _report(context)["indexing"]
+    indexing = _describe(context)["indexing"]
     assert (indexing["files_done"], indexing["files_total"]) == (done, total)
 
 

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 import time
 
 import pytest
@@ -269,15 +270,17 @@ def test_a_missing_source_is_reassembled(store, pages):
     assert "beta line" in document.text
 
 
-def test_the_mcp_get_tool_returns_structured_content(db, pages):
+def test_read_document_returns_structured_content(db, pages):
     server = build_server(
         Settings(db_path=db, backend="hashing", manifest=Manifest(pages=str(pages)))
     )
     result = asyncio.run(
-        server.call_tool("get", {"document": "guide/intro.md", "max_lines": 2})
+        server.call_tool(
+            "read_document", {"reference": "guide/intro.md", "max_lines": 2}
+        )
     )
     payload = result.structured_content
-    assert payload["source"] == "guide/intro.md"
+    assert payload["locator"] == "file://guide/intro.md"
     assert payload["lines_returned"] == 2
     assert payload["truncated"] is True
 
@@ -297,25 +300,23 @@ def test_the_mcp_get_tool_returns_structured_content(db, pages):
         {"reference": ""},
     ],
 )
-def test_read_document_answers_as_get(db, pages, arguments):
-    server = build_server(
-        Settings(db_path=db, backend="hashing", manifest=Manifest(pages=str(pages)))
+def test_read_document_answers_as_the_store(db, pages, arguments):
+    """The tool adds nothing to the Python API: same text, same errors."""
+    settings = Settings(
+        db_path=db, backend="hashing", manifest=Manifest(pages=str(pages))
     )
-
-    def answer(tool, **values):
-        try:
-            found = asyncio.run(server.call_tool(tool, values)).structured_content
-        except ToolError as error:
-            return str(error).partition(": ")[2] or str(error)
-        found.pop("source", None)
-        return found
-
-    reference = arguments.pop("reference")
-    read = answer("read_document", reference=reference, **arguments)
-    if reference:
-        assert read == answer("get", locator=reference, **arguments)
-    else:
-        assert "reference" in read
+    server = build_server(settings)
+    options = {name: value for name, value in arguments.items() if name != "reference"}
+    try:
+        with VectorStore(settings=settings) as store:
+            document = store.get_document(arguments["reference"], **options)
+    except ValueError as error:
+        message = "pass a reference" if not arguments["reference"] else str(error)
+        with pytest.raises(ToolError, match=re.escape(message)):
+            asyncio.run(server.call_tool("read_document", arguments))
+        return
+    result = asyncio.run(server.call_tool("read_document", arguments))
+    assert result.structured_content == document.model_dump()
 
 
 def test_the_cli_get_prints_text_by_default(db):

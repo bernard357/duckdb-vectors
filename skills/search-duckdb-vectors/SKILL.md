@@ -71,8 +71,11 @@ its retrieval tools, `search` first, over stdio:
 $ uvx duckdb-vectors mcp --index /abs/path/to/docs --recursive --database /abs/path/to/kb.duckdb
 ```
 
-The client spawns this as a child process and calls `search(query, top_k)` and
-`report()` over stdin/stdout — no network, no port. Use this mode when the agent
+The client spawns this as a child process and calls its tools over stdin/stdout —
+no network, no port. Call `describe_database` first to see whether the knowledge
+base fits, then `search(query, top_k)` for the best passages. For every match, or
+a number, use `list_documents` and `count_documents` with `filters`; to quote a
+document, use `read_document(reference)`. Use this mode when the agent
 already consumes MCP tools and should keep the knowledge base available for the
 whole session rather than shelling out per query.
 

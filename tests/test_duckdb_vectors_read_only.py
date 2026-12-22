@@ -136,14 +136,16 @@ def test_the_mcp_read_tools_work(baked):
     hits = call(server, "search", {"query": "E4711"}).structured_content["result"]
     assert hits[0]["locator"] == "file://sub/b.md"
     for name, arguments in (
-        ("report", {}),
-        ("schema", {}),
-        ("stat", {"attributes": ["kind"]}),
-        ("count", {}),
-        ("find", {"filters": {"kind": "runbook"}}),
-        ("vocabulary", {}),
+        ("describe_database", {}),
+        ("describe_attributes", {"names": ["kind"]}),
+        ("list_values", {"attribute": "kind"}),
+        ("count_documents", {}),
+        ("list_documents", {}),
+        ("describe_documents", {"locators": ["file://sub/b.md"]}),
+        ("list_chunks", {"filters": {"kind": {"eq": "runbook"}}}),
+        ("list_concepts", {}),
         ("clusters", {}),
-        ("get", {"locator": "sub/b.md"}),
+        ("read_document", {"reference": "sub/b.md"}),
     ):
         call(server, name, arguments)
 
@@ -155,15 +157,21 @@ def test_the_mcp_cluster_tool_says_why_it_cannot_write(baked):
 
 
 @pytest.mark.parametrize(
-    "name,arguments",
-    [("report", {}), ("search", {"query": "x"}), ("get", {"locator": "a.md"})],
+    "name,arguments,message",
+    [
+        ("search", {"query": "x"}, "holds no index"),
+        ("read_document", {"reference": "a.md"}, "no index yet"),
+        ("list_documents", {}, "no index yet"),
+    ],
 )
-def test_the_mcp_tools_explain_a_file_they_cannot_update(tmp_path, name, arguments):
+def test_the_mcp_tools_explain_a_file_they_cannot_update(
+    tmp_path, name, arguments, message
+):
     path = tmp_path / "other.duckdb"
     duckdb.connect(str(path)).close()
     path.chmod(0o444)
     server = build_server(Settings(db_path=str(path), backend="hashing"))
-    with pytest.raises(ToolError, match="holds no index"):
+    with pytest.raises(ToolError, match=message):
         call(server, name, arguments)
 
 
@@ -174,8 +182,8 @@ def test_a_dead_job_is_reported_without_being_rewritten(tmp_path, docs, release)
         lambda store: write_index_job(store, IndexJob(run_id="gone")),
     )
     server = build_server(Settings(db_path=str(path), backend="hashing"))
-    report = json.loads(call(server, "report").content[0].text)
-    assert report["indexing"]["last_job"]["status"] == "interrupted"
+    answer = call(server, "describe_database").structured_content
+    assert answer["indexing"]["last_job"]["status"] == "interrupted"
 
 
 def test_older_views_are_replaced_for_the_connection(tmp_path, docs, release):

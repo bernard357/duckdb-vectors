@@ -1,4 +1,4 @@
-"""In-process tests for the MCP stdio server's search and report tools.
+"""In-process tests for the MCP stdio server and its tools.
 
 Offline and deterministic: the ``hashing`` backend needs no model download and
 no network. Tools are exercised through the server's own ``call_tool`` /
@@ -6,8 +6,8 @@ no network. Tools are exercised through the server's own ``call_tool`` /
 """
 
 import asyncio
-import base64
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -20,7 +20,9 @@ from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.config import Settings
 from duckdb_vectors.filters import FilterError
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.locator import local_path
 from duckdb_vectors.mcp_server import (
+    _BUILDING_NOTICE,
     READ_ONLY,
     build_server,
     flagged,
@@ -53,12 +55,6 @@ def _server(db):
     return build_server(Settings(db_path=db, backend="hashing"))
 
 
-def test_tools_are_registered(indexed_db):
-    server = _server(indexed_db)
-    names = {tool.name for tool in asyncio.run(server.list_tools())}
-    assert {"search", "report"} <= names
-
-
 def test_tool_descriptions_are_non_trivial(indexed_db):
     server = _server(indexed_db)
     tools = {
@@ -66,33 +62,23 @@ def test_tool_descriptions_are_non_trivial(indexed_db):
     }
     assert "knowledge base" in tools["search"].lower()
     assert "keyword" in tools["search"].lower()
-    assert "knowledge base" in tools["report"].lower()
+    assert "knowledge base" in tools["describe_database"].lower()
 
 
 def test_server_carries_description_and_instructions(indexed_db):
     """The server is self-describing at the MCP `initialize` handshake.
 
-    Beyond the per-tool docstrings, the client sees a server-level
-    `description` and an `instructions` block framing the tools (scope with
-    `report`, ground with `search`, refresh with `index`; documents never
-    changed; JSON),
-    and it states the file-creation and embedding facts honestly rather than
-    claiming the tools are read-only.
+    Beyond the descriptions of the tools, the client sees what the server is and
+    which tool answers which question, stated honestly: the documents never
+    change, and the query goes to the configured model.
     """
     server = _server(indexed_db)
     assert "knowledge base" in (server.description or "").lower()
-    instructions = (server.instructions or "").lower()
-    assert "report" in instructions
-    assert "search" in instructions
-    assert "`schema`" in instructions
-    assert "`stat`" in instructions
-    assert "`find`" in instructions
-    assert "`count`" in instructions
-    assert "`vocabulary`" in instructions
-    assert "`sql`" not in instructions
-    assert "`index`" in instructions
+    instructions = server.instructions or ""
+    assert "`describe_database` first" in instructions
     assert "never change your documents" in instructions
-    assert "create an empty database file" in instructions
+    assert "configured model" in instructions
+    assert "sql" not in instructions.lower()
     assert "read-only" not in instructions
 
 
@@ -169,16 +155,6 @@ def test_search_tool_can_return_a_context_block(indexed_db):
     assert result.structured_content == {"result": block}
 
 
-def test_report_tool_describes_index(indexed_db):
-    server = _server(indexed_db)
-    result = asyncio.run(server.call_tool("report", {}))
-    assert result.is_error is False
-    payload = json.loads(result.content[0].text)
-    assert payload["backend"] == "hashing"
-    assert payload["chunks"] == 3
-    assert payload["dimensions"] == 384
-
-
 def test_foreground_indexing_builds_the_database_before_serving(tmp_path, capsys):
     """`mcp --index <folder> --foreground` indexes the folder before serving.
 
@@ -200,7 +176,7 @@ def test_foreground_indexing_builds_the_database_before_serving(tmp_path, capsys
         assert reopened.count() >= 2
     finally:
         reopened.close()
-    indexing = _report(server)["indexing"]
+    indexing = _describe(server)["indexing"]
     assert indexing["state"] == "idle"
     assert indexing["files_done"] == indexing["files_total"] == 2
 
@@ -275,7 +251,7 @@ def test_repeated_searches_reuse_one_embedder(indexed_db, monkeypatch):
     server = _server(indexed_db)
     for _ in range(3):
         asyncio.run(server.call_tool("search", {"query": "database", "top_k": 1}))
-    asyncio.run(server.call_tool("report", {}))
+    asyncio.run(server.call_tool("describe_database", {}))
     assert _CountingEmbedder.constructed == 1
 
 
@@ -324,8 +300,14 @@ def test_search_schema_advertises_the_top_k_default_of_20(indexed_db):
     assert schema["properties"]["top_k"]["default"] == 20
 
 
-def _report(server) -> dict:
-    return json.loads(asyncio.run(server.call_tool("report", {})).content[0].text)
+def _describe(server) -> dict:
+    return asyncio.run(server.call_tool("describe_database", {})).structured_content
+
+
+def _paths(server) -> list[str]:
+    result = asyncio.run(server.call_tool("list_documents", {}))
+    documents = result.structured_content["documents"]
+    return [local_path(item["locator"]) for item in documents]
 
 
 def _three_docs(tmp_path):
@@ -388,7 +370,7 @@ def _wait_for(server, condition, timeout: float = 30.0) -> dict:
 
     deadline = time.monotonic() + timeout
     while True:
-        indexing = _report(server)["indexing"]
+        indexing = _describe(server)["indexing"]
         if condition(indexing):
             return indexing
         assert time.monotonic() < deadline, indexing
@@ -400,8 +382,8 @@ def test_the_server_answers_before_background_indexing_ends(tmp_path, monkeypatc
     server = _background_server(tmp_path, monkeypatch, embedder)
     try:
         names = {tool.name for tool in asyncio.run(server.list_tools())}
-        assert {"search", "report"} <= names
-        indexing = _report(server)["indexing"]
+        assert {"search", "describe_database"} <= names
+        indexing = _describe(server)["indexing"]
         assert indexing["state"] == "running"
         assert indexing["folder"].endswith("docs")
         assert indexing["ended_at"] is None
@@ -414,7 +396,7 @@ def test_the_server_answers_before_background_indexing_ends(tmp_path, monkeypatc
     assert indexing["files_done"] == indexing["files_total"] == 3
     assert indexing["started_at"] <= indexing["ended_at"]
     assert indexing["error"] is None
-    assert _report(server)["chunks"] == indexing["chunks"] > 0
+    assert _describe(server)["chunks"] == indexing["chunks"] > 0
 
 
 def test_a_search_during_indexing_says_the_index_is_being_built(tmp_path, monkeypatch):
@@ -453,7 +435,7 @@ def test_the_index_tool_keeps_the_index_when_the_folder_is_away(tmp_path):
     docs = _three_docs(tmp_path)
     settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(docs), foreground=True)
-    before = _report(server)["chunks"]
+    before = _describe(server)["chunks"]
     docs.rename(tmp_path / "away")
 
     asyncio.run(server.call_tool("index", {}))
@@ -461,14 +443,14 @@ def test_the_index_tool_keeps_the_index_when_the_folder_is_away(tmp_path):
     indexing = _wait_for(server, lambda item: item["state"] != "running")
     assert indexing["state"] == "failed"
     assert "does not exist" in indexing["error"]
-    assert _report(server)["chunks"] == before > 0
+    assert _describe(server)["chunks"] == before > 0
 
 
 def test_the_index_tool_keeps_the_index_when_the_folder_is_empty(tmp_path):
     docs = _three_docs(tmp_path)
     settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(docs), foreground=True)
-    before = _report(server)["chunks"]
+    before = _describe(server)["chunks"]
     for path in docs.iterdir():
         path.unlink()
 
@@ -477,11 +459,11 @@ def test_the_index_tool_keeps_the_index_when_the_folder_is_empty(tmp_path):
     indexing = _wait_for(server, lambda item: item["state"] != "running")
     assert indexing["state"] == "failed"
     assert "holds 3 documents;" in indexing["error"]
-    assert _report(server)["chunks"] == before > 0
+    assert _describe(server)["chunks"] == before > 0
 
 
 def test_a_server_without_index_reports_an_idle_job(indexed_db):
-    indexing = _report(_server(indexed_db))["indexing"]
+    indexing = _describe(_server(indexed_db))["indexing"]
     assert indexing["state"] == "idle"
     assert indexing["folder"] is None
     assert indexing["started_at"] is None
@@ -520,13 +502,13 @@ def test_the_job_indexes_with_the_given_chunker_and_exclusions(tmp_path):
         exclude=[docs / "work"],
     )
     assert chunker.walked == [(str(docs), True)]
-    assert _report(server)["sources"] == ["a.md", "b.md", "c.md"]
+    assert _paths(server) == ["a.md", "b.md", "c.md"]
     (docs / "d.md").write_text("# Delta\n\nZebra crossing.\n")
     started = json.loads(asyncio.run(server.call_tool("index", {})).content[0].text)
     assert started["state"] == "running"
     _wait_for(server, lambda item: item["state"] != "running")
     assert chunker.walked[-1] == (str(docs), True)
-    assert _report(server)["sources"] == ["a.md", "b.md", "c.md", "d.md"]
+    assert _paths(server) == ["a.md", "b.md", "c.md", "d.md"]
 
 
 def test_concurrent_index_calls_start_one_job(tmp_path, monkeypatch):
@@ -550,57 +532,6 @@ def test_concurrent_index_calls_start_one_job(tmp_path, monkeypatch):
     indexing = _wait_for(server, lambda item: item["state"] != "running")
     assert indexing["state"] == "idle"
     assert embedder.batches == 3
-
-
-def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
-    def names(server):
-        return {tool.name for tool in asyncio.run(server.list_tools())}
-
-    settings = Settings(db_path=indexed_db, backend="hashing")
-    expected = {
-        "search",
-        "describe_database",
-        "count_documents",
-        "list_documents",
-        "describe_attributes",
-        "list_values",
-        "describe_documents",
-        "list_chunks",
-        "read_document",
-        "list_concepts",
-        "report",
-        "schema",
-        "stat",
-        "find",
-        "get",
-        "count",
-        "documents",
-        "vocabulary",
-        "clusters",
-        "cluster",
-    }
-    assert names(build_server(settings)) == expected
-    docs = _three_docs(tmp_path)
-    paged = build_server(settings, pages=str(docs))
-    assert names(paged) == expected | {"index"}
-    assert _report(paged)["indexing"]["state"] == "idle"
-
-
-def test_documents_lists_indexed_locators_with_chunk_counts(tmp_path):
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "a.md").write_text("# A\n\nFirst passage.\n", encoding="utf-8")
-    (docs / "b.md").write_text("# B\n\nSecond passage.\n", encoding="utf-8")
-    settings = Settings(db_path=str(tmp_path / "files.duckdb"), backend="hashing")
-    server = build_server(settings, index_folder=str(docs), foreground=True)
-    result = asyncio.run(server.call_tool("documents", {}))
-    payload = json.loads(result.content[0].text)
-    assert payload["documents"] == [
-        {"locator": "file://a.md", "chunks": 1},
-        {"locator": "file://b.md", "chunks": 1},
-    ]
-    assert payload["returned"] == 2
-    assert payload["has_more"] is False
 
 
 @pytest.mark.parametrize(
@@ -646,7 +577,7 @@ def test_the_index_tool_honors_the_manifest_recursive_default(tmp_path):
     assert chunker.walked[-1] == (str(docs), True)
 
 
-def test_report_shows_the_persisted_job_after_a_restart(tmp_path):
+def test_the_description_shows_the_persisted_job_after_a_restart(tmp_path):
     docs = _three_docs(tmp_path)
     db = str(tmp_path / "persisted.duckdb")
     first = build_server(
@@ -654,16 +585,16 @@ def test_report_shows_the_persisted_job_after_a_restart(tmp_path):
         index_folder=str(docs),
         foreground=True,
     )
-    assert _report(first)["indexing"]["last_job"]["status"] == "succeeded"
+    assert _describe(first)["indexing"]["last_job"]["status"] == "succeeded"
 
     second = build_server(Settings(db_path=db, backend="hashing"))
-    indexing = _report(second)["indexing"]
+    indexing = _describe(second)["indexing"]
     assert indexing["state"] == "idle"
     assert indexing["last_job"]["status"] == "succeeded"
     assert indexing["last_job"]["files_done"] == 3
 
 
-def test_report_settles_a_stale_running_job(tmp_path):
+def test_the_description_settles_a_stale_running_job(tmp_path):
     from duckdb_vectors.indexer import IndexJob, write_index_job
 
     db = str(tmp_path / "stale.duckdb")
@@ -676,7 +607,7 @@ def test_report_settles_a_stale_running_job(tmp_path):
     finally:
         store.close()
 
-    indexing = _report(_server(db))["indexing"]
+    indexing = _describe(_server(db))["indexing"]
     assert indexing["last_job"]["status"] == "interrupted"
     assert "gone" in indexing["last_job"]["error"]
 
@@ -696,12 +627,12 @@ def test_index_can_cancel_a_background_job(tmp_path, monkeypatch):
     assert indexing["last_job"]["status"] == "cancelled"
 
 
-def test_report_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
+def test_the_description_during_a_run_keeps_the_job_running(tmp_path, monkeypatch):
     embedder = _GatedEmbedder()
     server = _background_server(tmp_path, monkeypatch, embedder)
     try:
         _wait_for(server, lambda item: item["files_done"] >= 1)
-        assert _report(server)["indexing"]["last_job"]["status"] == "running"
+        assert _describe(server)["indexing"]["last_job"]["status"] == "running"
     finally:
         embedder.release.set()
 
@@ -720,6 +651,12 @@ def _json(server, tool: str, arguments: dict | None = None):
     result = asyncio.run(server.call_tool(tool, arguments or {}))
     assert result.is_error is False
     return json.loads(result.content[0].text)
+
+
+def _structured(server, tool: str, arguments: dict | None = None) -> dict:
+    result = asyncio.run(server.call_tool(tool, arguments or {}))
+    assert result.is_error is False
+    return result.structured_content
 
 
 @pytest.fixture
@@ -744,45 +681,6 @@ def paged_server(tmp_path):
     return build_server(settings)
 
 
-def test_new_tools_are_registered(typed_server):
-    names = {tool.name for tool in asyncio.run(typed_server.list_tools())}
-    expected = {
-        "search",
-        "find",
-        "get",
-        "count",
-        "schema",
-        "stat",
-        "vocabulary",
-        "report",
-    }
-    assert expected <= names
-
-
-def test_schema_exposes_attributes_not_views(typed_server):
-    answer = _json(typed_server, "schema")
-    paths = {item["path"] for item in answer["attributes"]}
-    assert {"$.audience", "$.topics[*]", "$.priority"} <= paths
-    assert "views" not in answer
-    assert set(answer["attributes"][0]) == {
-        "path",
-        "kind",
-        "type",
-        "coverage",
-        "filterable",
-        "origin",
-        "operators",
-    }
-
-
-def test_stat_returns_detail_and_an_example(typed_server):
-    answer = _json(typed_server, "stat", {"attributes": ["audience"]})
-    detail = answer["audience"]
-    assert detail["coverage"] > 0
-    assert detail["top_values"]
-    assert detail["example"] == {"audience": {"eq": "staff"}}
-
-
 def test_search_filters_by_attribute(typed_server):
     result = asyncio.run(
         typed_server.call_tool(
@@ -803,18 +701,18 @@ def test_search_filters_by_attribute(typed_server):
 
 
 @pytest.mark.parametrize("path", ["topics", "topics[*]"])
-def test_search_and_find_match_the_same_list_attribute(typed_server, path):
+def test_search_and_list_chunks_match_the_same_list_attribute(typed_server, path):
     filters = {path: {"in": ["sql"]}}
     result = asyncio.run(
         typed_server.call_tool("search", {"query": "incident", "filters": filters})
     )
-    found = _json(typed_server, "find", {"filters": filters, "limit": 100})
+    found = _json(typed_server, "list_chunks", {"filters": filters, "limit": 100})
     searched = {hit["chunk_id"] for hit in result.structured_content["result"]}
     assert searched
     assert searched == {chunk["chunk_id"] for chunk in found["chunks"]}
 
 
-@pytest.mark.parametrize("tool", ["search", "find"])
+@pytest.mark.parametrize("tool", ["search", "list_chunks"])
 def test_an_unknown_attribute_names_the_valid_ones(typed_server, tool):
     arguments: dict = {"filters": {"audiance": {"eq": "staff"}}}
     if tool == "search":
@@ -883,106 +781,8 @@ def test_search_filters_under_a_concept(tmp_path):
     assert {hit["chunk_id"] for hit in hits} == {item["chunk_id"] for item in listed}
 
 
-def test_find_pages_in_stable_order_and_rejects_a_stale_cursor(typed_server):
-    first = _json(
-        typed_server,
-        "find",
-        {"filters": {"audience": {"eq": "staff"}}, "limit": 1},
-    )
-    assert first["returned"] == 1
-    assert first["has_more"] is True
-    second = _json(
-        typed_server,
-        "find",
-        {
-            "filters": {"audience": {"eq": "staff"}},
-            "limit": 1,
-            "cursor": first["next_cursor"],
-        },
-    )
-    assert second["chunks"][0]["chunk_id"] != first["chunks"][0]["chunk_id"]
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(
-            typed_server.call_tool(
-                "find",
-                {
-                    "filters": {"audience": {"eq": "public"}},
-                    "cursor": first["next_cursor"],
-                },
-            )
-        )
-
-
-def _all_find_chunks(server, arguments):
-    chunks = []
-    cursor = None
-    while True:
-        page_args = dict(arguments)
-        if cursor is not None:
-            page_args["cursor"] = cursor
-        page = _json(server, "find", page_args)
-        chunks.extend(page["chunks"])
-        if not page["has_more"]:
-            break
-        cursor = page["next_cursor"]
-    return chunks
-
-
-def test_find_defaults_to_stamp_order(typed_server):
-    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
-    default = _all_find_chunks(typed_server, args)
-    explicit = _all_find_chunks(typed_server, {**args, "order": "stamp"})
-    assert default
-    assert [chunk["chunk_id"] for chunk in default] == [
-        chunk["chunk_id"] for chunk in explicit
-    ]
-
-
-def test_find_orders_by_locator_with_stable_tiebreaker(typed_server):
-    filters = {"document.title": {"eq": "Incident runbook"}}
-    chunks = _all_find_chunks(
-        typed_server, {"filters": filters, "limit": 1, "order": "locator"}
-    )
-    assert chunks
-    tuples = [
-        (chunk["locator"], chunk["position"], chunk["chunk_id"]) for chunk in chunks
-    ]
-    assert tuples == sorted(tuples)
-    assert len({chunk["chunk_id"] for chunk in chunks}) == len(chunks)
-
-
-def test_find_orders_by_title_with_tiebreaker(typed_server):
-    chunks = _all_find_chunks(
-        typed_server,
-        {
-            "filters": {"topics": {"in": ["duckdb"]}},
-            "limit": 1,
-            "order": "title",
-        },
-    )
-    assert chunks
-    tuples = [
-        (chunk["title"], chunk["locator"], chunk["position"], chunk["chunk_id"])
-        for chunk in chunks
-    ]
-    assert tuples == sorted(tuples)
-
-
-def test_find_orders_by_chunk_id(typed_server):
-    chunks = _all_find_chunks(
-        typed_server,
-        {
-            "filters": {"audience": {"eq": "staff"}},
-            "limit": 1,
-            "order": "chunk_id",
-        },
-    )
-    ids = [chunk["chunk_id"] for chunk in chunks]
-    assert ids == sorted(ids)
-
-
-@pytest.mark.parametrize("order", ["stamp", "locator", "title", "chunk_id"])
-def test_find_keeps_the_filter_on_every_page(tmp_path, order):
+@pytest.mark.parametrize("order", ["reading", "indexed_at"])
+def test_list_chunks_keeps_the_filter_on_every_page(tmp_path, order):
     # One stamp, one title and mixed kinds inside each document: the chunks
     # that tie with the last one of a page are the ones a filter must exclude.
     db = str(tmp_path / "ties.duckdb")
@@ -1004,147 +804,17 @@ def test_find_keeps_the_filter_on_every_page(tmp_path, order):
         )
         rebuild(store)
 
-    chunks = _all_find_chunks(
-        build_server(settings),
-        {"filters": {"kind": "keep"}, "limit": 2, "order": order},
-    )
+    server = build_server(settings)
+    arguments = {"filters": {"kind": {"eq": "keep"}}, "limit": 2, "order": order}
+    chunks, cursor = [], None
+    while not chunks or cursor:
+        extra = {"cursor": cursor} if cursor else {}
+        page = _json(server, "list_chunks", {**arguments, **extra})
+        chunks.extend(page["chunks"])
+        cursor = page["next_cursor"]
 
     expected = [f"{name}:{n}" for name in ("a.md", "b.md") for n in (1, 3, 5)]
     assert [chunk["chunk_id"] for chunk in chunks] == expected
-
-
-def test_find_rejects_cursor_from_another_order(typed_server):
-    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
-    first = _json(typed_server, "find", args)
-    assert first["next_cursor"] is not None
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(
-            typed_server.call_tool(
-                "find", {**args, "order": "locator", "cursor": first["next_cursor"]}
-            )
-        )
-
-
-def test_find_rejects_version_1_cursor(typed_server):
-    args = {"filters": {"audience": {"eq": "staff"}}, "limit": 1}
-    first = _json(typed_server, "find", args)
-    payload = json.loads(base64.urlsafe_b64decode(first["next_cursor"].encode()))
-    assert payload["v"] == 2
-    payload["v"] = 1
-    old_cursor = base64.urlsafe_b64encode(
-        json.dumps(payload, sort_keys=True).encode()
-    ).decode()
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(typed_server.call_tool("find", {**args, "cursor": old_cursor}))
-
-
-def test_count_agrees_with_find_and_supports_grouping(typed_server):
-    filters = {"audience": {"eq": "staff"}}
-    answer = _json(typed_server, "count", {"filters": filters})
-    found = _json(typed_server, "find", {"filters": filters, "limit": 100})
-    assert answer["count"] == len(found["chunks"])
-    grouped = _json(
-        typed_server, "count", {"filters": filters, "group_by": "topics[*]"}
-    )
-    assert grouped["count"] == answer["count"]
-    assert grouped["groups"]
-    assert grouped["truncated"] is False
-
-
-def test_grouped_count_is_stable_and_typed(typed_server):
-    first = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 2})
-    second = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 2})
-    assert first["groups"] == second["groups"]
-    counts = [group["count"] for group in first["groups"]]
-    assert counts == sorted(counts, reverse=True)
-    numeric = _json(typed_server, "count", {"group_by": "priority", "limit": 10})
-    assert {group["value"] for group in numeric["groups"]} == {1, 3}
-    reviewed = _json(typed_server, "count", {"group_by": "reviewed", "limit": 10})
-    assert {group["value"] for group in reviewed["groups"]} == {True, False}
-
-
-def test_grouped_count_pages_every_value_once(paged_server):
-    values = []
-    pages = 0
-    cursor = None
-    while True:
-        arguments = {"group_by": "topics[*]", "limit": 10}
-        if cursor is not None:
-            arguments["cursor"] = cursor
-        page = _json(paged_server, "count", arguments)
-        pages += 1
-        assert set(page) == {
-            "count",
-            "unit",
-            "groups",
-            "returned",
-            "has_more",
-            "next_cursor",
-        }
-        assert "other" not in page and "truncated" not in page
-        assert page["returned"] == len(page["groups"])
-        values.extend(group["value"] for group in page["groups"])
-        if not page["has_more"]:
-            assert page["next_cursor"] is None
-            break
-        cursor = page["next_cursor"]
-    assert pages == 5
-    assert values == [f"topic-{index:02d}" for index in range(1, 51)]
-
-
-def test_grouped_count_rejects_stale_and_malformed_cursors(typed_server):
-    arguments = {"group_by": "topics[*]", "limit": 1}
-    first = _json(typed_server, "count", arguments)
-    cursor = first["next_cursor"]
-    assert cursor is not None
-    changed_filter = {
-        **arguments,
-        "filters": {"audience": {"eq": "staff"}},
-        "cursor": cursor,
-    }
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(typed_server.call_tool("count", changed_filter))
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(
-            typed_server.call_tool(
-                "count", {"group_by": "priority", "limit": 1, "cursor": cursor}
-            )
-        )
-    payload = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-    payload["index"] = "changed"
-    changed_index = base64.urlsafe_b64encode(
-        json.dumps(payload, sort_keys=True).encode()
-    ).decode()
-    with pytest.raises(ToolError, match="stale cursor"):
-        asyncio.run(
-            typed_server.call_tool("count", {**arguments, "cursor": changed_index})
-        )
-    with pytest.raises(ToolError, match="invalid cursor"):
-        asyncio.run(typed_server.call_tool("count", {**arguments, "cursor": "!!!"}))
-
-
-def test_grouped_count_without_cursor_keeps_bounded_shape(typed_server):
-    default = _json(typed_server, "count", {"group_by": "topics[*]"})
-    paged = _json(typed_server, "count", {"group_by": "topics[*]", "limit": 1})
-    assert set(default) == {"count", "unit", "groups", "other", "truncated"}
-    assert len(default["groups"]) <= 20
-    assert default["count"] == paged["count"]
-    assert default["unit"] == "chunks"
-    assert "other" not in paged and "truncated" not in paged
-    assert paged["returned"] == 1
-
-
-def test_grouped_count_rejects_limit_above_maximum(typed_server):
-    with pytest.raises(ToolError, match="100"):
-        asyncio.run(
-            typed_server.call_tool("count", {"group_by": "topics[*]", "limit": 101})
-        )
-
-
-def test_vocabulary_reports_unavailable_without_a_scheme(typed_server):
-    answer = _json(typed_server, "vocabulary")
-    assert answer["available"] is False
-    assert answer["concepts"] == []
 
 
 def test_the_cluster_tools_round_trip(tmp_path):
@@ -1456,3 +1126,175 @@ def test_index_says_that_it_writes_without_destroying(tmp_path):
     assert hints.open_world_hint is False
     assert "describe_database" in tools["index"].description
     assert "indexed_at" in tools["index"].description
+
+
+# The surface as a whole (issue #170): one tool per question, and answers that
+# can be passed from one tool to the next.
+
+DATA_TOOLS = {
+    "describe_database",
+    "describe_attributes",
+    "list_values",
+    "list_concepts",
+    "count_documents",
+    "list_documents",
+    "describe_documents",
+    "list_chunks",
+    "search",
+    "read_document",
+    "index",
+}
+GROUP_TOOLS = {"cluster", "clusters"}
+SKOS_PAGES = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
+
+
+@pytest.fixture
+def surface(tmp_path):
+    settings = Settings(
+        manifest=SKOS_PAGES / "skos-hierarchy.yaml",
+        db_path=str(tmp_path / "surface.duckdb"),
+        backend="hashing",
+    )
+    return build_server(settings, index_folder=str(SKOS_PAGES), foreground=True)
+
+
+def _definitions(server) -> dict:
+    return {tool.name: tool for tool in asyncio.run(server.list_tools())}
+
+
+def test_the_surface_has_thirteen_tools_and_no_sql(surface, indexed_db):
+    assert set(_definitions(surface)) == DATA_TOOLS | GROUP_TOOLS
+    without_folder = set(_definitions(_server(indexed_db)))
+    assert without_folder == (DATA_TOOLS | GROUP_TOOLS) - {"index"}
+
+
+def test_only_index_and_cluster_write(surface):
+    for name, tool in _definitions(surface).items():
+        assert tool.annotations is not None, name
+        writes = name in {"index", "cluster"}
+        assert tool.annotations.read_only_hint is not writes, name
+        assert tool.annotations.open_world_hint is False, name
+        assert tool.output_schema is not None, name
+
+
+def test_the_definitions_stay_small(surface):
+    """An agent pays for the definitions in every conversation (SC-007)."""
+    sizes = {
+        name: len(
+            json.dumps(
+                {
+                    "name": name,
+                    "description": tool.description,
+                    "input_schema": tool.input_schema,
+                }
+            )
+        )
+        // 4
+        for name, tool in _definitions(surface).items()
+        if name in DATA_TOOLS
+    }
+    assert sum(sizes.values()) <= 3000, sizes
+
+
+def test_no_text_for_agents_names_a_removed_tool(surface):
+    # ``documents`` is also a field of the answers.
+    removed = "report|schema|stat|find|get|count|vocabulary"
+    texts = {name: tool.description for name, tool in _definitions(surface).items()}
+    texts["instructions"] = surface.instructions
+    texts["notice"] = _BUILDING_NOTICE
+    for name, text in texts.items():
+        assert not re.search(rf"`({removed})`|\b({removed})\(", text), name
+    for name in DATA_TOOLS | GROUP_TOOLS:
+        assert f"`{name}`" in surface.instructions, name
+
+
+def _surface_calls(filters: dict | None = None) -> dict[str, dict]:
+    extra = {"filters": filters} if filters else {}
+    return {
+        "describe_attributes": extra,
+        "list_values": {"attribute": "document.path", **extra},
+        "count_documents": extra,
+        "list_documents": extra,
+        "list_chunks": extra,
+        "search": {"query": "database", **extra},
+    }
+
+
+def test_every_tool_returns_structured_content(surface):
+    calls = {
+        **_surface_calls(),
+        "describe_database": {},
+        "list_concepts": {},
+        "describe_documents": {"locators": ["file://storage.md"]},
+        "read_document": {"reference": "file://storage.md"},
+        "cluster": {"dry_run": True},
+        "clusters": {},
+        "index": {"cancel": True},
+    }
+    assert set(calls) == DATA_TOOLS | GROUP_TOOLS
+    for tool, arguments in calls.items():
+        result = asyncio.run(surface.call_tool(tool, arguments))
+        assert isinstance(result.structured_content, dict), tool
+        assert result.structured_content, tool
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {"skos.subject": {"under": "kb:database"}},
+        {"locator": {"in": ["file://relational.md", "file://servers.md"]}},
+        {"indexed_at": {"gte": "2020-01-01"}, "position": {"gte": 0}},
+        {"document.path": {"prefix": "s", "ne": "storage.md"}},
+    ],
+)
+def test_the_same_filter_works_in_the_six_tools(surface, filters):
+    answers = {
+        tool: _structured(surface, tool, arguments)
+        for tool, arguments in _surface_calls(filters).items()
+    }
+    documents = {item["locator"] for item in answers["list_documents"]["documents"]}
+    assert documents
+    assert answers["count_documents"]["documents"] == len(documents)
+    assert answers["list_values"]["total"] == len(documents)
+    assert answers["describe_attributes"]["attributes"]
+    # Documents match as a whole, passages one by one.
+    for tool, key in (("list_chunks", "chunks"), ("search", "result")):
+        found = {item["locator"] for item in answers[tool][key]}
+        assert found and found <= documents
+
+
+def test_an_invalid_filter_is_refused_by_the_six_tools(surface):
+    for tool, arguments in _surface_calls({"skos.subjet": {"eq": "x"}}).items():
+        with pytest.raises(ToolError, match=r"skos\.subjet.*skos\.subject"):
+            asyncio.run(surface.call_tool(tool, arguments))
+
+
+def test_an_identifier_goes_from_one_tool_to_the_next(surface):
+    def ask(tool, **arguments):
+        return _structured(surface, tool, arguments)
+
+    def total(attribute, operator, value):
+        return ask("count_documents", filters={attribute: {operator: value}})[
+            "documents"
+        ]
+
+    for name in [item["name"] for item in ask("describe_attributes")["attributes"]]:
+        detail = ask("describe_attributes", names=[name])["attributes"][0]
+        assert ask("count_documents", filters=detail["example"])["documents"], name
+        for item in ask("list_values", attribute=name)["values"]:
+            if not item.get("truncated"):
+                assert total(name, "eq", item["value"]) == item["documents"], name
+    for concept in ask("list_concepts", depth=20)["concepts"]:
+        found = total("skos.subject", "under", concept["id"])
+        assert found == concept["documents_under"]
+    for item in ask("list_documents")["documents"]:
+        locator = item["locator"]
+        assert total("locator", "eq", locator) == 1
+        described = ask("describe_documents", locators=[locator])["documents"][0]
+        assert described["chunks"] == item["chunks"]
+        assert ask("read_document", reference=locator)["locator"] == locator
+    chunks = ask("list_chunks")["chunks"] + ask("search", query="database")["result"]
+    for chunk in chunks:
+        for reference in (chunk["chunk_id"], chunk["fragment"]):
+            read = ask("read_document", reference=reference)
+            assert read["locator"] == chunk["locator"]

@@ -45,7 +45,7 @@ If you only use `duckdb-vectors` from Claude Desktop, skip the MSI and the JSON 
 3. Choose your __Documents folder__ in the dialog. Sub-folders are searched too.
 4. Ask Claude a question about your documents.
 
-The server indexes the folder in the background when Claude Desktop starts it, and answers at once with what it has indexed so far. Ask Claude for the indexing progress, or to re-index the folder after you add documents: the `report` and `index` tools of the [MCP reference](mcp-reference) do that.
+The server indexes the folder in the background when Claude Desktop starts it, and answers at once with what it has indexed so far. Ask Claude for the indexing progress, or to re-index the folder after you add documents: the `describe_database` and `index` tools of the [MCP reference](mcp-reference) do that.
 
 The database is `%USERPROFILE%\AppData\Local\duckdb-vectors\claude-desktop.duckdb`. When you choose another folder in the settings of the extension, the chunks of the old folder stay in it and may come up in results: to start again, turn the extension off, delete the file, and turn it on.
 

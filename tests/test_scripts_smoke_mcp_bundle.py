@@ -75,25 +75,17 @@ def test_the_server_indexes_searches_and_reindexes(
     assert seen["tools"] == [
         "cluster",
         "clusters",
-        "count",
         "count_documents",
         "describe_attributes",
         "describe_database",
         "describe_documents",
-        "documents",
-        "find",
-        "get",
         "index",
         "list_chunks",
         "list_concepts",
         "list_documents",
         "list_values",
         "read_document",
-        "report",
-        "schema",
         "search",
-        "stat",
-        "vocabulary",
     ]
     assert seen["indexing"]["state"] == "idle"
     assert list(home.rglob("*.duckdb"))

@@ -2,8 +2,8 @@
 
 The command writes two attributes on every chunk of a document: ``$.cluster``,
 a stable id such as ``c-7f3a2b1e`` or ``noise``, and ``$.cluster_label``, the
-top terms of its group. They are ordinary metadata, so ``find``, ``count``,
-``stat`` and ``schema`` expose them with no new MCP tool.
+top terms of its group. They are ordinary metadata, so the MCP tools
+that filter, count and list documents accept them as any other.
 
 The grouping is single-linkage agglomerative clustering cut at a cosine
 distance threshold. DuckDB computes the document centroids and the distances of

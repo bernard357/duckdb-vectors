@@ -2,8 +2,8 @@
 
 A runnable [Docker Agent](https://docs.docker.com/ai/docker-agent/) configuration
 that wires an agent to `duckdb-vectors` through an `mcp` local-stdio toolset.
-Docker Agent spawns `duckdb-vectors mcp` as a subprocess and calls its `search`
-and `report` tools over stdin/stdout.
+Docker Agent spawns `duckdb-vectors mcp` as a subprocess and calls its tools over
+stdin/stdout.
 
 See the [Docker Agent guide](https://github.com/bernard357/duckdb-vectors/blob/main/documentation/docker-agent-guide.md)
 for the full walk-through.
@@ -34,5 +34,5 @@ ranked chunks; the model grounds its answer in them.
 `agent.yaml` declares one agent with a single `mcp` toolset:
 
 - `command: duckdb-vectors` and `args: ["mcp"]` start the stdio server.
-- `tools: ["search", "report"]` whitelists the exposed tools.
+- `tools: ["describe_database", "search", "list_documents", "read_document"]` whitelists the exposed tools.
 - `env:` points the server at the index via `DUCKDB_VECTORS_DATABASE`.

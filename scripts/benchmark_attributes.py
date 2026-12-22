@@ -166,10 +166,10 @@ def shapes(known: set[str]) -> list[Shape]:
             "json_extract_string(metadata, '$.audience') = 'staff'",
             False,
         ),
-        Shape("membership", "find", membership, None, False),
+        Shape("membership", "list_chunks", membership, None, False),
         Shape(
             "range",
-            "find",
+            "list_chunks",
             range_sql,
             "SELECT chunk_id FROM chunks WHERE "
             "json_extract_string(metadata, '$.priority') >= '2'",
@@ -177,7 +177,7 @@ def shapes(known: set[str]) -> list[Shape]:
         ),
         Shape(
             "negation",
-            "find",
+            "list_chunks",
             negation,
             "SELECT chunk_id FROM chunks WHERE "
             "json_extract_string(metadata, '$.audience') <> 'public'",
@@ -185,7 +185,7 @@ def shapes(known: set[str]) -> list[Shape]:
         ),
         Shape(
             "grouped_count",
-            "count",
+            "list_values",
             grouped,
             "SELECT j.value AS value, count(DISTINCT c.chunk_id) AS n "
             "FROM chunks AS c, json_each(c.metadata->'topics') AS j "
@@ -195,7 +195,7 @@ def shapes(known: set[str]) -> list[Shape]:
         ),
         Shape(
             "discovery",
-            "stat",
+            "describe_attributes",
             discovery,
             "SELECT DISTINCT j.key FROM chunks AS c, json_each(c.metadata) AS j",
             False,

@@ -22,7 +22,7 @@
 - [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): Choose between the SDK path and the MCP path to connect an agent or editor to duckdb-vectors.
 - [Connect a coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide): Give Claude Code, Claude Desktop, Cursor, VS Code Copilot, Codex, Kilo Code, Kiro or OpenCode a local knowledge base, online or offline.
 - [Connect a framework](https://bernard357.github.io/duckdb-vectors/frameworks-guide): Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors.
-- [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through the MCP search and report tools.
+- [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through its MCP tools.
 - [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
 - [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
 
@@ -58,7 +58,7 @@
 
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns.
-- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors, with the JSON shape of the search, find, get, count, schema, stat, vocabulary, documents, clusters, report, cluster and index results.
+- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index.
 - [Settings](https://bernard357.github.io/duckdb-vectors/settings-reference): Every setting on one page: its key in .duckdb-vectors.yaml, environment variable, command line option, default and meaning.
 - [Filters](https://bernard357.github.io/duckdb-vectors/filters-reference): How to limit a search to some documents: the operators, the values they accept, and what differs between Python, MCP and the command line.
 - [Upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference): What to change in your code, commands, SQL, agents and files when you install a newer release, starting with source, renamed locator.

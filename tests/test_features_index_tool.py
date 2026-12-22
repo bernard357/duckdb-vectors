@@ -40,14 +40,14 @@ def _call(context, tool: str, arguments: dict | None = None):
     return asyncio.run(context["server"].call_tool(tool, arguments or {}))
 
 
-def _report(context) -> dict:
-    return json.loads(_call(context, "report").content[0].text)
+def _describe(context) -> dict:
+    return json.loads(_call(context, "describe_database").content[0].text)
 
 
 def _wait_for_end(context) -> dict:
     deadline = time.monotonic() + 30
     while True:
-        indexing = _report(context)["indexing"]
+        indexing = _describe(context)["indexing"]
         if indexing["state"] != "running":
             return indexing
         assert time.monotonic() < deadline, indexing
@@ -130,28 +130,28 @@ def index_returns(context, state):
     assert context["index"]["folder"] == str(context["docs"])
 
 
-@then("index returns the job that report shows")
+@then("index returns the job that describe_database shows")
 def index_returns_running(context):
-    indexing = _report(context)["indexing"]
+    indexing = _describe(context)["indexing"]
     assert indexing["state"] == "running"
     assert context["index"]["state"] == "running"
     assert context["index"]["started_at"] == indexing["started_at"]
 
 
-@then(parsers.parse('report shows the indexing job "{state}"'))
+@then(parsers.parse('describe_database shows the indexing job "{state}"'))
 def job_state(context, state):
     assert _wait_for_end(context)["state"] == state
 
 
-@then("report shows no indexing job")
+@then("describe_database shows no indexing job")
 def no_job(context):
-    indexing = _report(context)["indexing"]
+    indexing = _describe(context)["indexing"]
     assert (indexing["state"], indexing["folder"]) == ("idle", None)
 
 
-@then(parsers.parse("report counts {done:d} files done out of {total:d}"))
+@then(parsers.parse("describe_database counts {done:d} files done out of {total:d}"))
 def files_counted(context, done, total):
-    indexing = _report(context)["indexing"]
+    indexing = _describe(context)["indexing"]
     assert (indexing["files_done"], indexing["files_total"]) == (done, total)
 
 

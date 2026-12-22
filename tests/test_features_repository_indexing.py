@@ -86,8 +86,10 @@ class _SpyChunker:
         return self._inner.chunk_folder(folder, recursive=recursive)
 
 
-def _report(server) -> dict:
-    return json.loads(asyncio.run(server.call_tool("report", {})).content[0].text)
+def _describe(server) -> dict:
+    return json.loads(
+        asyncio.run(server.call_tool("describe_database", {})).content[0].text
+    )
 
 
 def _wait_for(server, condition, timeout: float = 30.0) -> dict:
@@ -95,7 +97,7 @@ def _wait_for(server, condition, timeout: float = 30.0) -> dict:
 
     deadline = time.monotonic() + timeout
     while True:
-        indexing = _report(server)["indexing"]
+        indexing = _describe(server)["indexing"]
         if condition(indexing):
             return indexing
         assert time.monotonic() < deadline, indexing
@@ -252,7 +254,7 @@ def the_agent_refreshes_the_index(context):
 
 @when("the agent lists the files")
 def the_agent_lists_the_files(context):
-    result = asyncio.run(context["server"].call_tool("documents", {}))
+    result = asyncio.run(context["server"].call_tool("list_documents", {}))
     context["documents"] = json.loads(result.content[0].text)
 
 

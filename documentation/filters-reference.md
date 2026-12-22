@@ -4,7 +4,7 @@ description: "How to limit a search to some documents: the operators, the values
 ---
 # Filters
 
-A filter keeps the chunks whose metadata has the values that you ask for. The metadata comes from the front matter of your pages, their sidematter files, and what `index` adds, such as the title and the address of each document.
+A filter keeps the chunks, or the documents, whose metadata has the values that you ask for. The metadata comes from the front matter of your pages, their sidematter files, and what `index` adds, such as the title and the address of each document.
 
 A filter is not an access control: the caller chooses it. To keep readers apart, use [one database per audience](confidential-content-procedure).
 
@@ -13,7 +13,7 @@ A filter is not an access control: the caller chooses it. To keep readers apart,
 | Where | How | Short form `{"kind": "faq"}` | Unknown attribute |
 | --- | --- | --- | --- |
 | Python: `query`, `query_vectors` | `filter=` | Yes | No result, and no error |
-| MCP tools: `search`, `find`, `count` | `filters` | Yes | An error with the valid names |
+| MCP tools that search, count, list or describe | `filters` | Yes | An error with the valid names |
 | LangChain: `DuckDBVectorsStore` | `filter=` | Yes | As in Python |
 | Command line: `search` | __No option__ | | |
 | Command line: `sql` | `WHERE` | | SQL error, or no row |
@@ -54,6 +54,7 @@ It is a mapping from an attribute to its conditions. All the conditions must hol
 | `prefix` | text | starts with it |
 | `contains` | text | contains it |
 | `type` | `string`, `number` or `boolean` | has values of this type |
+| `under` | id of a concept | is this concept, or a narrower one at any depth. MCP only, on `skos.subject` |
 
 Add `"caseInsensitive": true` beside an operator to ignore the case of a text:
 
@@ -77,7 +78,7 @@ Three are always there after `index`: `document.locator`, `document.title`, and 
 {"document.locator": {"prefix": "file://src/"}}
 ```
 
-For the others, an agent calls the MCP tools [`schema`](mcp-reference#the-shape-of-a-schema-result) and [`stat`](mcp-reference#the-shape-of-a-stat-result), and a person asks SQL:
+For the others, an agent calls the MCP tools [`describe_attributes`](mcp-reference#the-shape-of-a-describe-attributes-result) and [`list_values`](mcp-reference#the-shape-of-a-list-values-result), and a person asks SQL:
 
 ```sql
 SELECT path, count(DISTINCT chunk_id) AS chunks, any_value(value) AS example
@@ -88,6 +89,22 @@ ORDER BY chunks DESC;
 
 SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leave out the `$.`: write `topics`.
 
+## Filters of the MCP tools
+
+The MCP tools accept four built-in fields beside the attributes: `locator`, `title`, `position` and `indexed_at`.
+
+- __`title` is the heading of the section.__ The title of the document is `document.title`, and a front matter attribute named `title` is `$.title`.
+- __`indexed_at` is a time in UTC__, such as `{"indexed_at": {"gte": "2026-12-01"}}`. It is the last write in the index, not the last edit of the file.
+
+`count_documents`, `list_documents`, `list_values` and `describe_attributes` match whole documents, while `search` and `list_chunks` match passages one by one:
+
+| Filter | A document matches when | A passage matches when |
+| --- | --- | --- |
+| `{"topics": {"eq": "sql"}, "audience": {"eq": "staff"}}` | one section has the topic, and one, maybe another, has the audience | it has both |
+| `{"topics": {"ne": "sql"}}` | it has topics, and no section has `sql` | it has topics, without `sql` |
+| `{"topics": {"exists": false}}` | no section has a topic | it has no topic |
+| `{"priority": {"gte": 2, "lte": 4}}` | one section is in the range | it is in the range |
+
 ## Filters and ranking SQL
 
 Your `SELECT` then owns its `WHERE`, and the filter is ignored for this ranking. The [ranking SQL reference](ranking-sql-reference) shows how to write the condition in the `SELECT`.
@@ -95,6 +112,6 @@ Your `SELECT` then owns its `WHERE`, and the filter is ignored for this ranking.
 ## See also
 
 - [Python API](python-api-reference#query): `query` and its arguments.
-- [MCP](mcp-reference): `search`, `find`, `count`, `schema` and `stat`.
+- [MCP](mcp-reference): the tools that take a filter, and their results.
 - [SQL](sql-reference): the views.
 - [Tags](tags-reference): where the metadata comes from.

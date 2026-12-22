@@ -67,13 +67,13 @@ The indexer re-reads and re-chunks the folder, compares each chunk's fingerprint
 
 ## How fast is search through the MCP server?
 
-__~45 ms per search after the first__, and ~2 s for the first one, which loads the embedding model; `report` takes ~40 ms. Measured over stdio against the real corpus:
+__~45 ms per search after the first__, and ~2 s for the first one, which loads the embedding model; `describe_database` takes ~30 ms. Measured over stdio against the real corpus:
 
 | Call | Time |
 | --- | --- |
 | First `search` (model load) | ~2.1 s |
 | Later `search` (median of 15) | ~45 ms, max ~70 ms |
-| `report` | ~40 ms |
+| `describe_database` | ~30 ms |
 
 The server keeps one embedder for its lifetime, so the model loads once, while each call opens and closes its own store. The ~20 ms above an in-process query is the MCP round-trip plus opening the store.
 

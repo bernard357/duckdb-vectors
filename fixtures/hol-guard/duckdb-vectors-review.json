@@ -1,5 +1,5 @@
 {
-  "note": "Reviewed per-tool policy for the HOL-Guard MCP server contribution of duckdb-vectors (hashgraph-online/hol-guard PR #6481). Staging reference captured in this repository; the canonical profile is contributions/mcp-servers/mcp.duckdb-vectors.json in the HOL-Guard PR. States: allow | review | block | inherit. Classification corrected after maintainer review: the server is NOT read-only (VectorStore connects writable and runs CREATE TABLE/INDEX IF NOT EXISTS on open), and search embeds via the configured backend (local by default; a network call under the opt-in Bedrock backend). MCP annotations are absent, so classification is justified from the server source.",
+  "note": "Reviewed per-tool policy for the HOL-Guard MCP server contribution of duckdb-vectors (hashgraph-online/hol-guard PR #6481). Staging reference captured in this repository; the canonical profile is contributions/mcp-servers/mcp.duckdb-vectors.json in the HOL-Guard PR. States: allow | review | block | inherit. Classification corrected after maintainer review: the server is NOT read-only (VectorStore connects writable and runs CREATE TABLE/INDEX IF NOT EXISTS on open), and search embeds via the configured backend (local by default; a network call under the opt-in Bedrock backend). The tools now declare MCP annotations (readOnlyHint, destructiveHint, idempotentHint, openWorldHint); classification is still justified from the server source.",
   "server": {
     "slug": "duckdb-vectors",
     "name": "DuckDB Vectors MCP server",
@@ -17,28 +17,76 @@
   },
   "tools": [
     {
+      "name": "describe_database",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it reads the database (local-file-read) and discloses the title, folder names, topics and sample titles of the corpus.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "describe_attributes",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the names and the most frequent values of the attributes of the documents (local-file-read).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "list_values",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses every value of an attribute (local-file-read). A page holds at most 200 values.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "list_concepts",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the concept scheme of the corpus and its numbers of documents (local-file-read).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "count_documents",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: a filter can tell whether a value exists in the corpus (local-file-read), though the answer is only two numbers.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "list_documents",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the relative paths, titles and named attributes of the documents (local-file-read).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "describe_documents",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the attributes and the section titles of up to 20 documents (local-file-read).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
+      "name": "list_chunks",
+      "state": "review",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it returns the indexed text, page by page, so repeated calls can disclose the whole corpus (local-file-read).",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/catalog.py"
+    },
+    {
       "name": "search",
       "state": "review",
-      "rationale": "Hybrid semantic + exact-token retrieval. Not auto-allowed: (1) opening the VectorStore connects writable and runs CREATE TABLE/INDEX IF NOT EXISTS, so a call can create the database file and initialize schema/indexes (local-file-write); (2) it embeds the query via the configured backend, which is local by default (though the default model downloads on first use if uncached) but sends the query text over the network under the opt-in Bedrock backend (external-network-read); (3) it returns the indexed chunk text and metadata, not just match IDs, so an auto-allowed call would disclose corpus contents to the agent. review keeps coverage while leaving these to a local policy decision.",
+      "rationale": "Hybrid semantic + exact-token retrieval. Not auto-allowed: (1) opening the VectorStore connects writable and runs CREATE TABLE/INDEX IF NOT EXISTS, so a call can complete the schema and indexes of an existing database file (local-file-write); it refuses a missing file instead of creating it; (2) it embeds the query via the configured backend, which is local by default (though the default model downloads on first use if uncached) but sends the query text over the network under the opt-in Bedrock backend (external-network-read); (3) it returns the indexed chunk text, and the attributes that the caller names, not just match IDs, so an auto-allowed call would disclose corpus contents to the agent. review keeps coverage while leaving these to a local policy decision.",
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/store.py"
     },
     {
-      "name": "report",
+      "name": "read_document",
       "state": "review",
-      "rationale": "Index introspection (db_path, backend, dimensions, chunk count, sources). Not auto-allowed: opening the VectorStore connects writable and ensures schema, so even report can create the database file and its indexes on a missing/empty path (local-file-write); it also returns the database path and the indexed source paths, disclosing file layout. No network or embedding on this path. review rather than allow given the write-on-open behavior.",
+      "rationale": "Returns the text of one document. Not auto-allowed: it re-reads the source file, only for a document that is in the index and only under the pages folder (local-file-read), and opening the VectorStore connects writable, which can complete the schema of an existing file (local-file-write). It embeds nothing.",
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/store.py"
     },
     {
-      "name": "schema",
+      "name": "clusters",
       "state": "review",
-      "rationale": "Lists the kb_* views with their columns and the names and descriptions of the SQL statements. Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. Not auto-allowed: it reads the database (local-file-read) and the .sql folder of the pages, and discloses the names of local statements. No network and no embedding on this path.",
-      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/statements.py"
-    },
-    {
-      "name": "sql",
-      "state": "review",
-      "rationale": "Runs a named statement or agent-written SQL over the knowledge base. The connection is read-only, so writes and DDL on the database fail, and it is locked down before the statement runs: enable_external_access = false blocks COPY ... TO, EXPORT DATABASE, read_csv, glob, ATTACH, INSTALL, LOAD and URL reads, and lock_configuration = true blocks any SET, RESET or PRAGMA that would lift it. The settings die with the connection. Not auto-allowed: it returns indexed chunk text and metadata on request (local-file-read, corpus disclosure), and an expensive query can hold the file while it runs, so writers wait up to lock_timeout. Rows are capped by max_rows (default 100).",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the groups of documents and the paths of their members (local-file-read).",
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
+    },
+    {
+      "name": "cluster",
+      "state": "review",
+      "rationale": "Writes the attributes cluster and cluster_label on the indexed chunks, in place of those of the previous run (local-file-write). It never changes the documents, and the groups can be made again. dry_run writes nothing. Not auto-allowed because it writes.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/clustering.py"
     },
     {
       "name": "other",
@@ -47,5 +95,5 @@
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
     }
   ],
-  "notExposedOverMcp": "Explicit indexing (including the `mcp --index <folder>` startup build), deletes, and embedding/model configuration are CLI/SDK-level. The `index` tool is registered only when the server is started with a folder (`--index`, or a manifest that names its pages); the uvx launch of this listing starts with neither, so it exposes search, report, schema and sql. SQL writes, file and network access are refused by the read-only, locked-down connection of `sql`."
+  "notExposedOverMcp": "Deletes, SQL, and embedding/model configuration are CLI/SDK-level. The `index` tool is registered only when the server is started with a folder (`--index`, or a manifest that names its pages); the uvx launch of this listing starts with neither, so it exposes the twelve tools above."
 }

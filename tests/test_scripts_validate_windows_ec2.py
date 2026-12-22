@@ -498,7 +498,7 @@ CLEAN_SEARCH = {
 }
 CLEAN_MCP = {
     "ok": True,
-    "tools": ["index", "report", "search"],
+    "tools": ["describe_database", "index", "search"],
     "indexing": "idle",
     "sources": [SCANNED, OTHER],
 }
@@ -741,7 +741,7 @@ def test_a_search_task_error_is_reported():
     ("change", "expected"),
     [
         ({"ok": False, "error": "the server closed its output"}, "closed"),
-        ({"tools": ["report"]}, "search tool"),
+        ({"tools": ["describe_database"]}, "search tool"),
         ({"indexing": "failed"}, "failed"),
         ({"sources": [OTHER]}, "synthetic-scanned.pdf"),
     ],
@@ -782,7 +782,8 @@ def test_the_mcp_client_speaks_json_rpc_over_stdio():
         "'initialize'",
         "notifications/initialized",
         "'tools/list'",
-        "name = 'report'",
+        "name = 'describe_database'",
+        "$hits | ForEach-Object { $_.locator }",
         "name = 'search'",
         "RedirectStandardInput",
         "mcp --index",

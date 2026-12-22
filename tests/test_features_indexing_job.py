@@ -50,14 +50,14 @@ def _call(world, tool: str, arguments: dict | None = None):
     return asyncio.run(world["server"].call_tool(tool, arguments or {}))
 
 
-def _report(world) -> dict:
-    return json.loads(_call(world, "report").content[0].text)
+def _describe(world) -> dict:
+    return json.loads(_call(world, "describe_database").content[0].text)
 
 
 def _wait(world, condition, timeout: float = 30.0) -> dict:
     deadline = time.monotonic() + timeout
     while True:
-        indexing = _report(world)["indexing"]
+        indexing = _describe(world)["indexing"]
         if condition(indexing):
             return indexing
         assert time.monotonic() < deadline, indexing
@@ -76,14 +76,14 @@ def foreground(world):
     )
 
 
-@then(parsers.parse('report shows the last job "{status}"'))
+@then(parsers.parse('describe_database shows the last job "{status}"'))
 def last_job(world, status):
-    assert _report(world)["indexing"]["last_job"]["status"] == status
+    assert _describe(world)["indexing"]["last_job"]["status"] == status
 
 
-@then(parsers.parse('report shows the indexing state "{state}"'))
+@then(parsers.parse('describe_database shows the indexing state "{state}"'))
 def indexing_state(world, state):
-    assert _report(world)["indexing"]["state"] == state
+    assert _describe(world)["indexing"]["state"] == state
 
 
 @given("a running job record left by a dead process")
@@ -145,7 +145,7 @@ def later_index(world):
     assert indexing["last_job"]["status"] == "succeeded"
 
 
-@when("report is called while indexing")
+@when("describe_database is called while indexing")
 def report_while_indexing(world):
     world["indexing"] = _wait(world, lambda item: item["files_done"] >= 1)
 
@@ -159,9 +159,9 @@ def corrupt_record(world):
         store.close()
 
 
-@then("report shows the last job error")
+@then("describe_database shows the last job error")
 def last_job_error(world):
-    assert _report(world)["indexing"]["last_job"]["error"]
+    assert _describe(world)["indexing"]["last_job"]["error"]
 
 
 @given("a job folder already indexed")

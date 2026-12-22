@@ -113,7 +113,7 @@ The database is never changed: a `DELETE`, an `UPDATE` or a `CREATE TABLE` fails
 
 ## From an agent
 
-The MCP server does not expose SQL. It gives the agent `schema`, `stat`, `find`, `count` and `vocabulary` instead: the first two read attribute statistics built at indexing time, the next two filter and enumerate chunks, and the last reads the SKOS vocabulary. These views and statements remain the CLI contract for power users and CI checks. The [MCP reference](mcp-reference) gives the tool shapes.
+The MCP server does not expose SQL. It gives the agent tools that describe, count and list the documents, their attributes and their concepts, with [filters](filters-reference). These views and statements remain the CLI contract for power users and CI checks. The [MCP reference](mcp-reference) gives the tool shapes.
 
 ## See also
 

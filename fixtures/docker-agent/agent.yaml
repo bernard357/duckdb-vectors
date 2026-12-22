@@ -13,11 +13,12 @@ agents:
       You answer questions about duckdb-vectors.
       Always call the `search` tool to retrieve relevant documentation chunks
       before answering, and ground your answer in the returned text. Use the
-      `report` tool when asked what the index contains.
+      `describe_database` tool when asked what the index contains, and
+      `list_documents` when asked for every document that matches.
     toolsets:
       - type: mcp
         command: duckdb-vectors
         args: ["mcp"]
-        tools: ["search", "report"]
+        tools: ["describe_database", "search", "list_documents", "read_document"]
         env:
           DUCKDB_VECTORS_DATABASE: ${env.DUCKDB_VECTORS_DATABASE}

@@ -26,8 +26,8 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | `database` | The DuckDB file. | `vectors.duckdb` | file | `DUCKDB_VECTORS_DATABASE` | `--database` |
 | `work` | Caches, test questions, results and batch jobs. | `.duckdb-vectors` | folder | `DUCKDB_VECTORS_WORK` | `--work` |
 | `top_k` | Results that a search returns. | `20` | integer | `DUCKDB_VECTORS_TOP_K` | `--top-k` |
-| `get_max_bytes` | Text that `get` returns when the caller does not say. 64 KiB is about 16,000 tokens of English. | `65536` | integer | `DUCKDB_VECTORS_GET_MAX_BYTES` | `--max-bytes` of `get` |
-| `get_hard_max_bytes` | The most that a caller of `get` can ask for. | `1048576` | integer | `DUCKDB_VECTORS_GET_HARD_MAX_BYTES` | none |
+| `get_max_bytes` | Text that `get` and the MCP tool `read_document` return when the caller does not say. 64 KiB is about 16,000 tokens of English. | `65536` | integer | `DUCKDB_VECTORS_GET_MAX_BYTES` | `--max-bytes` of `get` |
+| `get_hard_max_bytes` | The most that their caller can ask for. | `1048576` | integer | `DUCKDB_VECTORS_GET_HARD_MAX_BYTES` | none |
 | `embeddings.model` | The [embedding model](embedders-reference). | `local:minishlab/potion-multilingual-128M` | model | `DUCKDB_VECTORS_EMBEDDINGS` | `--embeddings` |
 | `embeddings.models_folder` | Folder of the downloaded models. Without it, each library uses its own cache. | none | folder | `DUCKDB_VECTORS_MODELS_FOLDER` | none |
 | `embeddings.offline` | Never download a model. A missing one stops the command. | `false` | boolean | `DUCKDB_VECTORS_OFFLINE` | none |

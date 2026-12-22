@@ -17,25 +17,25 @@ and is published in the HOL Guard Extensions Directory:
 ## Files
 
 - `duckdb-vectors-tools.json` — the MCP tool inventory: a complete JSON-RPC 2.0
-  `tools/list` result for the four tools of a server started with no folder
-  (`search`, `report`, `schema`, `sql`), captured from
-  `src/duckdb_vectors/mcp_server.py` via the server's own `list_tools()`.
-  Single page, no pagination. Regenerate it from the live server if the tool
-  surface changes.
+  `tools/list` result for the twelve tools of a server started with no folder,
+  captured from `src/duckdb_vectors/mcp_server.py` via the server's own
+  `list_tools()`. Single page, no pagination. Regenerate it from the live server
+  if the tool surface changes.
 - `duckdb-vectors-review.json` — the reviewed per-tool policy: a `state`
   (`allow`/`review`/`block`/`inherit`), a `rationale`, and an HTTPS `evidence`
-  URL per tool. Every tool is `review` (not `allow`). For `search` and
-  `report`, opening the store
-  connects writable and ensures schema, so a call can create the database file
-  (`local-file-write`); `search` embeds via the configured backend, a network
-  call under the opt-in Bedrock backend (`external-network-read`); and `search`
-  returns chunk text/metadata while `report` returns the db path and source
-  paths. (Corrected after maintainer review on PR #6481.) `schema` and `sql`
-  (issue #122) open the file read-only and locked down, with no file or network
-  access, but `sql` can return any chunk text (`local-file-read`); they are not
-  yet in the merged listing, so the next version needs a new HOL-Guard review.
-  The server publishes no MCP annotations, so classification is justified from
-  the source.
+  URL per tool. Every tool is `review` (not `allow`). The tools that describe,
+  count and list open the file read-only and locked down, with no file or
+  network access, but they disclose the content of the corpus
+  (`local-file-read`). `search` and `read_document` open a store that connects
+  writable and ensures schema (`local-file-write`), and `search` embeds via the
+  configured backend, a network call under the opt-in Bedrock backend
+  (`external-network-read`). `cluster` writes groups on the indexed chunks.
+  The server publishes MCP annotations, and the classification is still
+  justified from the source.
+
+The merged listing describes an earlier surface. The twelve tools of
+[#170](https://github.com/bernard357/duckdb-vectors/issues/170) replace it, so the
+next version needs a new HOL-Guard review.
 
 ## What is NOT here
 
@@ -56,6 +56,6 @@ using these files as inputs.
 The inventory is the server's `list_tools()` output wrapped as a JSON-RPC
 `tools/list` result. Rebuild it by loading the server
 (`duckdb_vectors.mcp_server.build_server`) and serialising each tool's `name`,
-`description`, and input schema. Finalize the package version and tool
+`description`, input and output schemas, and annotations. Finalize the package version and tool
 inventory before the HOL-Guard review: changing source bytes, identity, or
 metadata invalidates the review binding.

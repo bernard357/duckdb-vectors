@@ -84,9 +84,9 @@ async def smoke(command: list[str], query: str, timeout: float) -> Smoke:
             tools = sorted(tool.name for tool in (await session.list_tools()).tools)
             deadline = time.monotonic() + timeout
             while True:
-                report = _payload(await session.call_tool("report", {}))
-                assert isinstance(report, dict)
-                indexing = report["indexing"]
+                about = _payload(await session.call_tool("describe_database", {}))
+                assert isinstance(about, dict)
+                indexing = about["indexing"]
                 if indexing["state"] != "running":
                     break
                 if time.monotonic() > deadline:

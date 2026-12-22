@@ -327,8 +327,10 @@ Edit `~/.kiro/settings/mcp.json`, which Kiro IDE and Kiro CLI share, or `.kiro/s
         "/Users/you/policies.duckdb"
       ],
       "autoApprove": [
+        "describe_database",
         "search",
-        "report"
+        "list_documents",
+        "read_document"
       ]
     }
   }
@@ -348,8 +350,10 @@ Edit `~/.kiro/settings/mcp.json`, which Kiro IDE and Kiro CLI share, or `.kiro/s
         "C:\\Users\\you\\policies.duckdb"
       ],
       "autoApprove": [
+        "describe_database",
         "search",
-        "report"
+        "list_documents",
+        "read_document"
       ]
     }
   }
@@ -358,7 +362,7 @@ Edit `~/.kiro/settings/mcp.json`, which Kiro IDE and Kiro CLI share, or `.kiro/s
 
 :::
 
-`autoApprove` lets the agent call `search` and `report` without asking, because they never change your documents.
+`autoApprove` lets the agent call these tools without asking, because they only read. Add the others that you want; `index` and `cluster` write the index.
 
 A custom agent of Kiro CLI also needs `"includeMcpJson": true`. Vendor page: [MCP configuration](https://kiro.dev/docs/mcp/configuration/).
 
@@ -427,7 +431,7 @@ Ask something that your documents answer, and name the server the first time:
 How long do we keep old invoices? Search the knowledge server and cite the source.
 ```
 
-The agent calls `search` and names the file of each passage. While the first indexing runs, results may be incomplete: ask the agent for the `report` of the server to see the progress. The [MCP reference](mcp-reference) describes every tool.
+The agent calls `search` and names the file of each passage. While the first indexing runs, results may be incomplete: ask the agent to call `describe_database` to see the progress. The [MCP reference](mcp-reference) describes every tool.
 
 ## How do I make the agent search without being told? {#skill}
 

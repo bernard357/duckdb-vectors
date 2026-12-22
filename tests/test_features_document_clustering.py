@@ -2,7 +2,8 @@
 
 Each scenario drives the MCP server in-process, through ``call_tool``, on a
 ``hashing`` embedder indexed from ``fixtures/clusters/pages``: offline and
-deterministic. The background ``index`` tool is followed through ``report``.
+deterministic. The background ``index`` tool is followed through
+``describe_database``.
 """
 
 import asyncio
@@ -86,7 +87,7 @@ def cluster_with_threshold(server, threshold, size):
 def index_served_folder(server):
     asyncio.run(server.call_tool("index", {}))
     deadline = time.monotonic() + 30
-    while _call(server, "report")["indexing"]["state"] == "running":
+    while _call(server, "describe_database")["indexing"]["state"] == "running":
         assert time.monotonic() < deadline
         time.sleep(0.02)
 

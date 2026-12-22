@@ -1,10 +1,10 @@
-"""Indexing-time statistics for the MCP discovery tools.
+"""Indexing-time statistics about the attributes of the chunks.
 
 ``rebuild`` derives attribute coverage, distributions and vocabulary concepts
-from the stored chunks and writes them to dedicated tables. ``schema``, ``stat``
-and ``vocabulary`` only read those tables: discovery never scans ``json_tree``
-over the corpus. A rebuild is atomic; a failed one leaves the previous
-generation in place and marks it stale in ``index_state``.
+from the stored chunks and writes them to dedicated tables. Filters take
+the known attributes from them, and the MCP tools the findings of the scheme:
+none scans ``json_tree`` over the corpus. A rebuild is atomic; a failed one
+leaves the previous generation in place and marks it stale in ``index_state``.
 """
 
 from __future__ import annotations

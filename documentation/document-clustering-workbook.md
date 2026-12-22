@@ -4,7 +4,7 @@ description: "Group the documents of a knowledge base by embedding similarity, r
 ---
 # Group similar documents
 
-A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent regroups the archive with the `cluster` MCP tool, reads the groups and their state with `clusters`, and filters them with `find`; a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
+A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent regroups the archive with the `cluster` MCP tool, reads the groups and their state with `clusters`, and lists their documents with `list_documents`; a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
 
 ## What does clustering write?
 
@@ -72,9 +72,9 @@ Four prompts and the sequence each one drives:
 | Prompt | Agent tool sequence |
 | --- | --- |
 | "Refresh the index and regroup the archive." | `index`, then `clusters` (state `invalidated`), then `cluster(threshold=0.2, min_size=2)`, then `clusters` |
-| "Give me a map of this archive." | `clusters`, then `count(group_by="cluster")`, then `stat(["cluster_label"])` |
-| "Which documents are versions of the release notes?" | `find(filters={"cluster_label": {"contains": "release"}})` |
-| "What is the evaluation group about, and who is in it?" | `stat(["cluster_label"])`, then `find(filters={"cluster": "c-7f3a2b1e"}, order="locator")` |
+| "Give me a map of this archive." | `clusters`, then `describe_documents` on the medoids of the largest groups |
+| "Which documents are versions of the release notes?" | `list_documents(filters={"cluster_label": {"contains": "release"}})` |
+| "What is the evaluation group about, and who is in it?" | `clusters(cluster="c-7f3a2b1e")`, then `list_chunks(filters={"cluster": {"eq": "c-7f3a2b1e"}})` |
 
 `clusters` reports the state of the groups, the parameters of the latest run and one entry per group:
 
@@ -90,7 +90,7 @@ Four prompts and the sequence each one drives:
 }
 ```
 
-With `cluster="c-7f3a2b1e"`, the entry also carries `members`, the sorted document paths. `find` stays the way to read the chunk text.
+With `cluster="c-7f3a2b1e"`, the entry also carries `members`, the sorted document paths. `list_chunks` reads their text.
 
 ## What happens to the groups when you index?
 
@@ -100,66 +100,42 @@ An index rebuilds the chunk metadata from the pages, so the groups derived from 
 - a `cluster` set by hand, in front matter, survives and is reported as pinned (`pinned: true`);
 - the state record becomes `invalidated` and keeps the parameters and assignments of the last run, so `clusters` still shows them.
 
-A `cluster` run replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a `find` on an old id returns nothing until the next `cluster` run.
+A `cluster` run replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a filter on an old id returns nothing until the next `cluster` run.
 
-`count(group_by="cluster")` gives the sizes, in chunks:
+`list_values(attribute="cluster")` gives the sizes, noise included, in documents and in chunks:
 
 ```json
 {
-  "count": 5210,
-  "unit": "chunks",
-  "groups": [
-    {"value": "c-7f3a2b1e", "count": 731},
-    {"value": "c-1a2b3c4d", "count": 402},
-    {"value": "noise", "count": 310}
+  "attribute": "cluster",
+  "values": [
+    {"value": "c-7f3a2b1e", "documents": 54, "chunks": 731},
+    {"value": "c-1a2b3c4d", "documents": 31, "chunks": 402},
+    {"value": "noise", "documents": 24, "chunks": 310}
   ],
-  "other": 0,
-  "truncated": false
+  "returned": 3,
+  "total": 3,
+  "next_cursor": null
 }
 ```
 
-`stat` describes the values and returns a ready-made filter:
+`list_documents` lists the members, page by page, with the attributes you name:
 
 ```json
 {
-  "cluster": {
-    "kind": "scalar",
-    "type": "string",
-    "coverage": 5210,
-    "distinct": 7,
-    "top_values": [{"value": "c-7f3a2b1e", "count": 731}],
-    "shape": {"distinct": 7},
-    "sample": ["c-7f3a2b1e", "c-1a2b3c4d", "noise"],
-    "example": {"cluster": {"eq": "c-7f3a2b1e"}}
-  }
-}
-```
-
-`find` lists the members, paged and in a stable order:
-
-```json
-{
-  "chunks": [
+  "documents": [
     {
-      "chunk_id": "guide/retrieval.md:0",
-      "fragment": "duckdb-vectors-guide#1",
-      "text": "Retrieval ranks a passage by ...",
       "locator": "file://guide/retrieval.md",
-      "position": 0,
       "title": "Retrieval",
-      "metadata": {
-        "cluster": "c-7f3a2b1e",
-        "cluster_label": "retrieval, evaluation, campaign"
-      }
+      "chunks": 14,
+      "indexed_at": "2026-12-18T09:58:12Z",
+      "attributes": {"cluster_label": "retrieval, evaluation, campaign"}
     }
   ],
-  "returned": 20,
-  "has_more": true,
+  "returned": 1,
+  "total": 54,
   "next_cursor": "..."
 }
 ```
-
-`count` counts chunks, not documents; the document count of a group is the `documents` column of `kb_clusters`.
 
 ## How does a person query it in DuckDB?
 
@@ -227,7 +203,6 @@ DuckDB computes the centroids and the distances from the stored `FLOAT[dim]` emb
 - __Chaining.__ Single linkage connects A to C through B. Near-duplicates and versions chain as wanted; two themes can merge through one ambiguous document.
 - __One threshold for the whole archive.__ A tight theme and a loose one cannot both be captured at one setting. Lower the threshold to split, raise it to merge.
 - __Ids move with the medoid.__ A group whose medoid changes gets a new id. A filter saved before the change no longer matches.
-- __Chunk-weighted sizes.__ `count` and `stat` count chunks. Use `kb_clusters` for document counts.
 - __No projection.__ The cluster attributes are for filtering and browsing; they are not put in the embedding or the keyword index, so they never change a search score.
 
 ## Next steps
