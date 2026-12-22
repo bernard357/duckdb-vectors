@@ -484,3 +484,189 @@ def one_effort(context, effort):
 @then(parsers.parse("only the document with the effort {effort:d} is listed"))
 def only_single(context, effort):
     assert names_of(context["answer"]["documents"]) == ["single.md"]
+
+
+# Story 3: the agent understands the attributes and their values.
+scenarios(str(FEATURES / "the-agent-understands-the-attributes.feature"))
+
+NAMES = ["owner", "effort", "reviewed", "due", "topics"]
+
+
+@given(
+    "an indexed knowledge base with text, number, boolean, date and list attributes, "
+    "some of them at section level"
+)
+def typed_base(context):
+    ann = {"owner": "ann", "reviewed": True, "due": "2026-05-30"}
+    bob = {"owner": "bob", "reviewed": False, "due": "2026-06-30"}
+    store_sections(
+        context,
+        [
+            ("a.md", "One", {**ann, "effort": 1, "topics": ["x", "y"]}),
+            ("a.md", "Two", {**ann, "effort": 9, "topics": ["y"]}),
+            ("b.md", "One", {**bob, "effort": 5, "topics": ["y"]}),
+            ("c.md", "One", {}),
+        ],
+    )
+
+
+@when("the agent calls describe_attributes without names")
+def describe_all(context):
+    call(context, "describe_attributes")
+
+
+@then("each attribute has one entry")
+def one_entry_each(context):
+    assert context["answer"]["attributes"] == [
+        {"name": "due", "type": "string", "list": False, "documents": 2},
+        {"name": "effort", "type": "number", "list": False, "documents": 2},
+        {"name": "owner", "type": "string", "list": False, "documents": 2},
+        {"name": "reviewed", "type": "boolean", "list": False, "documents": 2},
+        {"name": "topics", "type": "string", "list": True, "documents": 2},
+    ]
+
+
+@when("the agent calls describe_attributes for some names")
+def describe_some(context):
+    call(context, "describe_attributes", names=NAMES)
+    context["described"] = {
+        item["name"]: item for item in context["answer"]["attributes"]
+    }
+    assert list(context["described"]) == NAMES
+
+
+@then("each has its type and whether it applies to documents or to sections")
+def types_and_levels(context):
+    seen = {
+        name: (item["type"], item["level"])
+        for name, item in context["described"].items()
+    }
+    assert seen == {
+        "owner": ("string", "document"),
+        "effort": ("number", "section"),
+        "reviewed": ("boolean", "document"),
+        "due": ("string", "document"),
+        "topics": ("string", "section"),
+    }
+
+
+@then("each has the numbers of documents with and without it")
+def with_and_without(context):
+    for item in context["described"].values():
+        assert (item["documents"], item["missing"]) == (2, 1)
+
+
+@then("each has its shape and its most frequent values")
+def shapes_and_values(context):
+    described = context["described"]
+    assert described["effort"]["shape"] == {"min": 1, "median": 5, "max": 9}
+    assert described["due"]["shape"] == {"first": "2026-05-30", "last": "2026-06-30"}
+    assert described["topics"]["distinct"] == 2
+    assert described["topics"]["top_values"] == [
+        {"value": "y", "documents": 2},
+        {"value": "x", "documents": 1},
+    ]
+    assert described["reviewed"]["top_values"] == [
+        {"value": False, "documents": 1},
+        {"value": True, "documents": 1},
+    ]
+
+
+@then("each has the operators allowed")
+def operators_allowed(context):
+    described = context["described"]
+    assert {"eq", "gt", "lte"} <= set(described["effort"]["operators"])
+    assert {"prefix", "gte"} <= set(described["due"]["operators"])
+    assert "all" in described["topics"]["operators"]
+    assert "gt" not in described["owner"]["operators"]
+
+
+@when("the agent counts the documents with each example filter")
+def count_examples(context):
+    context["counts"] = {}
+    for name, item in context["described"].items():
+        call(context, "count_documents", filters=item["example"])
+        context["counts"][name] = context["answer"]["documents"]
+
+
+@then("every count is positive")
+def positive_counts(context):
+    assert set(context["counts"]) == set(NAMES)
+    assert min(context["counts"].values()) > 0
+
+
+@when(parsers.re(r"the agent calls (?P<tool>\w+) with a filter"))
+def call_with_filter(context, tool):
+    target = (
+        {"names": ["topics"]}
+        if tool == "describe_attributes"
+        else {"attribute": "topics"}
+    )
+    call(context, tool, filters={"owner": {"eq": "bob"}}, **target)
+
+
+@then("the figures cover the matching documents only")
+def figures_follow(context):
+    answer = context["answer"]
+    if "values" in answer:
+        assert answer["values"] == [{"value": "y", "documents": 1, "chunks": 1}]
+    else:
+        (item,) = answer["attributes"]
+        assert (item["documents"], item["missing"], item["distinct"]) == (1, 0, 1)
+        assert item["top_values"] == [{"value": "y", "documents": 1}]
+
+
+@given("an attribute with more values than one page holds")
+def many_values(context):
+    store_sections(
+        context,
+        [
+            (f"v{n}.md", title, {"code": [f"c{n:03}", "all"]})
+            for n in range(60)
+            for title in ("One", "Two")
+        ],
+    )
+
+
+@when("the agent calls list_values and follows the cursor to the end")
+def all_values(context):
+    context["pages"] = follow(context, "list_values", attribute="code")
+
+
+@then("each value is returned once")
+def values_once(context):
+    assert len(context["pages"]) > 1
+    values = [item["value"] for page in context["pages"] for item in page["values"]]
+    assert values == ["all"] + [f"c{n:03}" for n in range(60)]
+
+
+@then("each value has its number of documents and of chunks")
+def value_counts(context):
+    first, second = context["pages"][0]["values"][:2]
+    assert first == {"value": "all", "documents": 60, "chunks": 120}
+    assert second == {"value": "c000", "documents": 1, "chunks": 2}
+
+
+@given(
+    parsers.parse(
+        'a document with the front matter title "{front}" '
+        'and a section titled "{title}"'
+    )
+)
+def two_titles(context, front, title):
+    store_sections(context, [("titled.md", title, {"title": front})])
+
+
+@when(parsers.parse('the agent filters on "{name}" equal to "{value}"'))
+def filter_on(context, name, value):
+    list_documents(context, {name: {"eq": value}})
+
+
+@then("the document is found")
+def is_found(context):
+    assert names_of(context["answer"]["documents"]) == ["titled.md"]
+
+
+@then("the document is not found")
+def is_not_found(context):
+    assert context["answer"]["total"] == 0

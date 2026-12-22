@@ -88,10 +88,10 @@
 
 **Independent Test**: compare the described attributes and values with the known content, and run every example filter.
 
-- [ ] T023 [US3] Bind `features/the-agent-understands-the-attributes.feature` in `tests/test_features_data_surface.py` and write its steps
-- [ ] T024 [US3] Add the description of attributes to `src/duckdb_vectors/catalog.py`: short entries, detail, level, computed live. Reuse the operators, shape and example of `src/duckdb_vectors/attribute_stats.py` (FR-012)
-- [ ] T025 [US3] Add the listing of values with documents and chunks to `src/duckdb_vectors/catalog.py` (FR-017)
-- [ ] T026 [US3] Add `describe_attributes` and `list_values` to `src/duckdb_vectors/mcp_server.py`
+- [X] T023 [US3] Bind `features/the-agent-understands-the-attributes.feature` in `tests/test_features_data_surface.py` and write its steps
+- [X] T024 [US3] Add the description of attributes to `src/duckdb_vectors/catalog.py`: short entries, detail, level, computed live. Reuse the operators, shape and example of `src/duckdb_vectors/attribute_stats.py` (FR-012)
+- [X] T025 [US3] Add the listing of values with documents and chunks to `src/duckdb_vectors/catalog.py` (FR-017)
+- [X] T026 [US3] Add `describe_attributes` and `list_values` to `src/duckdb_vectors/mcp_server.py`
 
 **Checkpoint**: the three P1 stories work together. An agent can scope, count, list and classify.
 

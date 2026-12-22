@@ -55,6 +55,14 @@
       "description": "List the documents that match a filter, page by page, with chosen attributes."
     },
     {
+      "name": "describe_attributes",
+      "description": "Describe the attributes of the documents and how to filter on them."
+    },
+    {
+      "name": "list_values",
+      "description": "List the values of an attribute, with their numbers of documents and chunks."
+    },
+    {
       "name": "report",
       "description": "Describe what the index contains, and the progress of indexing."
     },

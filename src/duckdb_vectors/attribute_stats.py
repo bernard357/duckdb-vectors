@@ -76,7 +76,8 @@ CORE_PATHS = frozenset(
 _BASE_OPERATORS = ("eq", "ne", "in", "nin", "exists", "type", "caseInsensitive")
 
 
-def _operators(kind: str, type_name: str) -> list[str]:
+def operators_for(kind: str, type_name: str) -> list[str]:
+    """The operators that apply to an attribute, for the caller to choose from."""
     result = list(_BASE_OPERATORS)
     if kind == "array":
         result.append("all")
@@ -164,7 +165,7 @@ def rebuild(
                     len(distinct),
                     True,
                     "core" if path in CORE_PATHS else "projected",
-                    json.dumps(_operators(kind, type_name)),
+                    json.dumps(operators_for(kind, type_name)),
                     json.dumps(top),
                     json.dumps(_shape(type_name, values)),
                     json.dumps(distinct[:5]),

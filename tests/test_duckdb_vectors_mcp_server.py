@@ -552,6 +552,8 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
         "describe_database",
         "count_documents",
         "list_documents",
+        "describe_attributes",
+        "list_values",
         "report",
         "schema",
         "stat",

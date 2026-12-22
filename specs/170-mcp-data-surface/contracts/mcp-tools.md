@@ -63,7 +63,7 @@ An empty or missing index gives zero documents, and never an error.
 
 ### `list_values(attribute, filters?, prefix?, limit?, cursor?)`
 
-`{attribute, values: [{value, documents, chunks}]}`, the most frequent first, then by value. A list attribute counts a document once for each of its values.
+`{attribute, values: [{value, documents, chunks}]}`, the most frequent first, then by value. A list attribute counts a document once for each of its values. A value longer than 200 characters is cut, with `truncated: true`.
 
 ### `list_concepts(root?, depth?, limit?)`
 

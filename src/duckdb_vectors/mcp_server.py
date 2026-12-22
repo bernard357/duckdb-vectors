@@ -751,6 +751,57 @@ def build_server(
             )
         return flagged(answer, job.running)
 
+    @server.tool(annotations=READ_ONLY)
+    def describe_attributes(
+        names: Annotated[list[str] | None, Field(max_length=10)] = None,
+        filters: dict[str, Any] | None = None,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        """Learn which attributes exist and how to filter on them.
+
+        Without ``names``: one line per attribute, the most frequent first.
+        With names: whether it applies to a ``document`` or to a ``section``,
+        documents with and without it, distinct and most frequent values,
+        range, operators, and an example filter that works as given.
+
+        Args:
+            names: up to 10 attributes to describe in detail.
+            filters: describe the matching documents only, as in
+                ``count_documents``.
+            cursor: ``next_cursor`` of the previous page, without ``names``.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.describe_attributes(con, names, filters, cursor)
+        return flagged(answer, job.running)
+
+    @server.tool(annotations=READ_ONLY)
+    def list_values(
+        attribute: str,
+        filters: dict[str, Any] | None = None,
+        prefix: str = "",
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        """List every value of an attribute, with its documents and chunks.
+
+        The most frequent value comes first. Use it to group documents: a
+        document counts once for each of its values. A value longer than 200
+        characters is cut and marked ``truncated``: filter it with ``prefix``.
+
+        Args:
+            attribute: a name from ``describe_attributes``.
+            filters: count the matching documents only, as in
+                ``count_documents``.
+            prefix: keep the values that start with it, whatever the case.
+            limit: values per page.
+            cursor: ``next_cursor`` of the previous page, with the same request.
+        """
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            answer = catalog.list_values(con, attribute, filters, prefix, limit, cursor)
+        return flagged(answer, job.running)
+
     @server.tool()
     def report() -> dict:
         """Describe the knowledge base itself, to judge what it contains.

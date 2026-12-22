@@ -67,7 +67,9 @@ _FIELD_OPERATORS = {
 SUBJECT_PATH = "skos.subject"
 _MAX_NAMES = 20
 
-_PATH = re.compile(r"^(?:\$\.)?[A-Za-z_][A-Za-z0-9_.-]*(?:\[\*\])?$")
+# Dotted names as people write them in front matter: letters of any language,
+# spaces inside a name, and ``[*]`` for the items of a list.
+_PATH = re.compile(r"^(?:\$\.)?[^\W\d](?:[\w .-]|\[\*\])*$")
 
 
 class FilterError(ValueError):
@@ -194,8 +196,13 @@ def _predicate(
     value: Any,
     case_insensitive: bool,
     known: set[str] | None = None,
+    merged: bool = False,
 ) -> str:
-    """One SQL predicate over ``chunk_id`` for one operator."""
+    """One SQL predicate over ``chunk_id`` for one operator.
+
+    ``merged`` matches an attribute under both paths when some documents hold
+    one value and others a list.
+    """
     if path.startswith("$."):
         target = path
     else:
@@ -203,6 +210,8 @@ def _predicate(
         if known and target + "[*]" in known and target not in known:
             target += "[*]"
     base = f"a.path = {_literal(target)}"
+    if merged and known and {target, target + "[*]"} <= known:
+        base = f"a.path IN ({_literal(target)}, {_literal(target + '[*]')})"
     if operator == "exists":
         if not isinstance(value, bool):
             raise FilterError("operator 'exists' takes true or false")
@@ -220,7 +229,8 @@ def _predicate(
     values = _values(operator, value)
     if operator == "all":
         return " AND ".join(
-            _predicate(path, "eq", item, case_insensitive, known) for item in values
+            _predicate(path, "eq", item, case_insensitive, known, merged)
+            for item in values
         )
     if operator == "exists":  # pragma: no cover - handled above
         raise AssertionError
@@ -230,7 +240,7 @@ def _predicate(
     if len(by_type) > 1:
         # Each type has its own column, so a mixed list is one predicate per type.
         return (" AND " if operator == "nin" else " OR ").join(
-            _predicate(path, operator, group, case_insensitive, known)
+            _predicate(path, operator, group, case_insensitive, known, merged)
             for group in by_type.values()
         )
 
@@ -422,7 +432,7 @@ def compile_filters(
             return _under_predicate(path, value, concepts)
         if fields and path in FIELDS:
             return _field_predicate(path, operator, value, lowered)
-        return _predicate(path, operator, value, lowered, available)
+        return _predicate(path, operator, value, lowered, available, merged=fields)
 
     clauses: list[str] = []
     for path, constraint in model.root.items():

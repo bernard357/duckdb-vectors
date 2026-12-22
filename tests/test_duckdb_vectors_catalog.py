@@ -289,3 +289,78 @@ def test_documents_are_counted_with_all_their_chunks(library):
     assert catalog.count_documents(library) == {"documents": 3, "chunks": 4}
     draft = {"draft": {"eq": True}}
     assert catalog.count_documents(library, draft) == {"documents": 1, "chunks": 2}
+
+
+@pytest.fixture
+def irregular(tmp_path):
+    """Attributes as people write them: one topic or a list, and long texts."""
+    sections = [
+        {"topics": "sql", "title": "own", "summary": "s" * 500, "code": 7},
+        {"topics": ["sql", "etl"], "sources": [{"name": "n1"}], "code": "7"},
+        {"topics": ["etl"], "my key": 3},
+    ]
+    with VectorStore(db_path=str(tmp_path / "i.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{n}",
+                    text="passage",
+                    locator=f"file://{n}.md",
+                    metadata=metadata,
+                )
+                for n, metadata in enumerate(sections)
+            ]
+        )
+        yield opened._con
+
+
+def test_one_attribute_written_two_ways_is_one_attribute(irregular):
+    (item,) = catalog.describe_attributes(irregular, ["topics"])["attributes"]
+    assert (item["list"], item["documents"], item["missing"]) == (True, 3, 0)
+    values = catalog.list_values(irregular, "topics")["values"]
+    assert [(v["value"], v["documents"]) for v in values] == [("etl", 2), ("sql", 2)]
+    for value in values:
+        counted = catalog.count_documents(irregular, {"topics": {"eq": value["value"]}})
+        assert counted["documents"] == value["documents"]
+
+
+def test_every_described_name_and_example_can_be_used(irregular):
+    names = [
+        item["name"] for item in catalog.describe_attributes(irregular)["attributes"]
+    ]
+    assert "$.title" in names, "the built-in field owns the bare name"
+    assert {"sources[*].name", "my key"} <= set(names)
+    for item in catalog.describe_attributes(irregular, names)["attributes"]:
+        assert item["name"] in names
+        found = catalog.count_documents(irregular, item["example"])
+        assert found["documents"] > 0, item
+
+
+def test_types_are_kept_apart(irregular):
+    (item,) = catalog.describe_attributes(irregular, ["code"])["attributes"]
+    assert item["type"] == "mixed"
+    values = catalog.list_values(irregular, "code")["values"]
+    assert {(type(v["value"]), v["value"]) for v in values} == {(int, 7), (str, "7")}
+
+
+def test_long_values_do_not_flood_the_answer(irregular):
+    (item,) = catalog.describe_attributes(irregular, ["summary"])["attributes"]
+    assert item["top_values"] == []
+    assert item["example"] == {"summary": {"exists": True}}
+    (value,) = catalog.list_values(irregular, "summary")["values"]
+    assert value["truncated"] is True and len(value["value"]) == 200
+
+
+def test_values_are_filtered_by_prefix(irregular):
+    values = catalog.list_values(irregular, "topics", prefix="SQ")
+    assert [value["value"] for value in values["values"]] == ["sql"]
+    assert values["total"] == 1
+
+
+def test_an_unknown_attribute_has_no_values(irregular):
+    for call in (
+        lambda: catalog.list_values(irregular, "topik"),
+        lambda: catalog.describe_attributes(irregular, ["topik"]),
+    ):
+        with pytest.raises(FilterError, match="unknown attribute 'topik'.*topics"):
+            call()

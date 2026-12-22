@@ -10,6 +10,7 @@ import base64
 import datetime
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
@@ -17,7 +18,11 @@ import duckdb
 
 from duckdb_vectors import locator as locators
 from duckdb_vectors import provenance
-from duckdb_vectors.attribute_stats import ATTRIBUTES_TABLE, STATS_KEY
+from duckdb_vectors.attribute_stats import (
+    ATTRIBUTES_TABLE,
+    STATS_KEY,
+    operators_for,
+)
 from duckdb_vectors.clustering import STATE_KEY, parse_state
 from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
 from duckdb_vectors.skos import Scheme
@@ -33,6 +38,11 @@ _DOCUMENT_ORDERS: dict[str, str] = {
 _CURSOR_VERSION = 3
 _OVERVIEW_ITEMS = 10
 _TITLE_CHARACTERS = 60
+_ATTRIBUTES_PER_PAGE = 100
+# A longer value is a text to read, not a category to choose from.
+_CATEGORY_CHARACTERS = 100
+_VALUE_CHARACTERS = 200
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class CatalogError(ValueError):
@@ -222,6 +232,7 @@ def page(
     arguments: Mapping[str, Any],
     limit: int,
     cursor: str | None,
+    parameters: Iterable[Any] = (),
 ) -> tuple[list[tuple], dict[str, Any]]:
     """One page of the rows of ``sql``, with ``returned``, ``total`` and cursor.
 
@@ -230,6 +241,7 @@ def page(
     because a change of the index, or of the request, makes the cursor stale.
     The queries share one transaction, so a job cannot write between them.
     """
+    bound = list(parameters)
     con.execute("BEGIN TRANSACTION")
     try:
         request = [
@@ -240,10 +252,10 @@ def page(
             _index_identity(con),
         ]
         offset = 0 if cursor is None else _offset(cursor, request)
-        counted = con.execute(f"SELECT count(*) FROM ({sql})").fetchone()
+        counted = con.execute(f"SELECT count(*) FROM ({sql})", bound).fetchone()
         rows = con.execute(
             f"SELECT * FROM ({sql}) ORDER BY {order_by} LIMIT ? OFFSET ?",
-            [limit, offset],
+            [*bound, limit, offset],
         ).fetchall()
     finally:
         con.execute("ROLLBACK")
@@ -301,6 +313,17 @@ def _attribute_paths(known: Iterable[str], names: Iterable[str]) -> dict[str, st
     return paths
 
 
+def _number(value: float) -> int | float:
+    return int(value) if value.is_integer() else value
+
+
+def _typed(kind: str, number: float, flag: bool, text: str) -> Any:
+    """The value of a ``chunk_attributes`` row, in its own type."""
+    if kind == "number":
+        return _number(number)
+    return flag if kind == "boolean" else text
+
+
 def _attribute_values(
     con: duckdb.DuckDBPyConnection, paths: Mapping[str, str], locators_: list[str]
 ) -> dict[str, dict[str, Any]]:
@@ -322,11 +345,7 @@ def _attribute_values(
     found: dict[str, dict[str, Any]] = {name: {} for name in locators_}
     single: set[tuple[str, str]] = set()
     for locator, path, kind, number, flag, text in rows:
-        value: Any = text
-        if kind == "number":
-            value = int(number) if number.is_integer() else number
-        elif kind == "boolean":
-            value = flag
+        value = _typed(kind, number, flag, text)
         name = paths[path]
         found[locator].setdefault(name, []).append(value)
         if not path.endswith("[*]"):
@@ -400,3 +419,178 @@ def list_documents(
         for item in documents:
             item["attributes"] = values[item["locator"]]
     return {"documents": documents, **answer}
+
+
+def _name(bare: str) -> str:
+    """The name that a filter accepts: a built-in field owns the bare name."""
+    return f"$.{bare}" if bare in FIELDS else bare
+
+
+def _values_sql(where: str) -> str:
+    """The values of the attribute paths bound to ``?``, with their counts."""
+    return f"""
+        SELECT a.type, any_value(a.num) AS num, any_value(a.flag) AS flag, a.value,
+               count(DISTINCT c.locator) AS documents,
+               count(DISTINCT c.chunk_id) AS chunks
+        FROM chunk_attributes AS a
+        JOIN (SELECT chunk_id, locator FROM chunks {where}) AS c USING (chunk_id)
+        WHERE a.path IN (SELECT unnest(?))
+        GROUP BY a.type, a.value
+    """
+
+
+def list_values(
+    con: duckdb.DuckDBPyConnection,
+    attribute: str,
+    filters: Mapping[str, Any] | None = None,
+    prefix: str = "",
+    limit: int = 50,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """One page of the values of an attribute, the most frequent first."""
+    paths = list(_attribute_paths(_paths(con), [attribute]))
+    rows, answer = page(
+        con,
+        f"SELECT * FROM ({_values_sql(_where(con, filters, 'document'))}) "
+        "WHERE starts_with(lower(value), lower(?))",
+        "documents DESC, value, type",
+        tool="list_values",
+        order="documents",
+        arguments={"attribute": attribute, "filters": filters, "prefix": prefix},
+        limit=limit,
+        cursor=cursor,
+        parameters=[paths, prefix],
+    )
+    values = []
+    for kind, number, flag, text, documents, chunks in rows:
+        value = _typed(kind, number, flag, text)
+        item = {"value": value, "documents": documents, "chunks": chunks}
+        if isinstance(value, str) and len(value) > _VALUE_CHARACTERS:
+            item |= {"value": value[:_VALUE_CHARACTERS], "truncated": True}
+        values.append(item)
+    return {"attribute": attribute, "values": values, **answer}
+
+
+def _level(con: duckdb.DuckDBPyConnection, paths: list[str], where: str) -> str:
+    """``document`` when the chunks of each document all have the same values."""
+    row = con.execute(
+        f"""
+        WITH held AS (
+            SELECT chunk_id, list(value ORDER BY type, value) AS held
+            FROM chunk_attributes WHERE path IN (SELECT unnest(?)) GROUP BY chunk_id
+        )
+        SELECT 1 FROM (SELECT chunk_id, locator FROM chunks {where}) AS c
+        LEFT JOIN held USING (chunk_id)
+        GROUP BY c.locator
+        HAVING count(DISTINCT held.held) > 1
+            OR (count(held.held) > 0 AND count(held.held) < count(*))
+        LIMIT 1
+        """,
+        [paths],
+    ).fetchone()
+    return "section" if row else "document"
+
+
+def _describe(
+    con: duckdb.DuckDBPyConnection, bare: str, paths: list[str], where: str, total: int
+) -> dict[str, Any]:
+    """One attribute in detail, over the documents of ``where``."""
+    figures = con.execute(
+        f"""
+        SELECT count(DISTINCT c.locator), count(DISTINCT (a.type, a.value)),
+               list_sort(list(DISTINCT a.type)),
+               min(a.num), median(a.num), max(a.num), min(a.value), max(a.value)
+        FROM chunk_attributes AS a
+        JOIN (SELECT chunk_id, locator FROM chunks {where}) AS c USING (chunk_id)
+        WHERE a.path IN (SELECT unnest(?))
+        """,
+        [paths],
+    ).fetchone()
+    assert figures is not None  # an aggregate always returns a row
+    documents, distinct, kinds, low, middle, high, first, last = figures
+    kind = kinds[0] if kinds and len(kinds) == 1 else "mixed"
+    listed = any(path.endswith("[*]") for path in paths)
+    operators = operators_for("array" if listed else "scalar", kind)
+    shape: dict[str, Any] = {}
+    if documents and kind == "number":
+        shape = {"min": _number(low), "median": _number(middle), "max": _number(high)}
+    elif documents and kind == "string":
+        if _DATE.match(first) and _DATE.match(last):
+            operators = sorted({*operators, "gt", "gte", "lt", "lte"})
+        shape = {
+            "first": first[:_CATEGORY_CHARACTERS],
+            "last": last[:_CATEGORY_CHARACTERS],
+        }
+    rows = con.execute(
+        f"SELECT * FROM ({_values_sql(where)}) WHERE length(value) <= ? "
+        "ORDER BY documents DESC, value, type LIMIT ?",
+        [paths, _CATEGORY_CHARACTERS, _OVERVIEW_ITEMS],
+    ).fetchall()
+    top = [{"value": _typed(*row[:4]), "documents": row[4]} for row in rows]
+    name = _name(bare)
+    example: dict[str, Any] = {"exists": True}
+    if listed and len(top) > 1:
+        example = {"in": [top[0]["value"], top[1]["value"]]}
+    elif top:
+        example = {"eq": top[0]["value"]}
+    return {
+        "name": name,
+        "type": kind if documents else None,
+        "list": listed,
+        "level": _level(con, paths, where),
+        "documents": documents,
+        "missing": total - documents,
+        "distinct": distinct,
+        "shape": shape,
+        "top_values": top,
+        "operators": operators,
+        "example": {name: example},
+    }
+
+
+def describe_attributes(
+    con: duckdb.DuckDBPyConnection,
+    names: Iterable[str] | None = None,
+    filters: Mapping[str, Any] | None = None,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """Every attribute in one line, or the named ones in detail."""
+    where = _where(con, filters, "document")
+    if names:
+        total = count_documents(con, filters)["documents"]
+        wanted: dict[str, list[str]] = {}
+        for path, name in _attribute_paths(_paths(con), names).items():
+            bare = name.removeprefix("$.").removesuffix("[*]")
+            wanted.setdefault(bare, []).append(path)
+        described = [
+            _describe(con, bare, paths, where, total) for bare, paths in wanted.items()
+        ]
+        return {"attributes": described}
+    rows, answer = page(
+        con,
+        f"""
+        SELECT substr(regexp_replace(a.path, '\\[\\*\\]$', ''), 3) AS name,
+               list_sort(list(DISTINCT a.type)) AS types,
+               bool_or(ends_with(a.path, '[*]')) AS listed,
+               count(DISTINCT c.locator) AS documents
+        FROM chunk_attributes AS a
+        JOIN (SELECT chunk_id, locator FROM chunks {where}) AS c USING (chunk_id)
+        GROUP BY ALL
+        """,
+        "documents DESC, name",
+        tool="describe_attributes",
+        order="documents",
+        arguments={"filters": filters},
+        limit=_ATTRIBUTES_PER_PAGE,
+        cursor=cursor,
+    )
+    attributes = [
+        {
+            "name": _name(bare),
+            "type": kinds[0] if len(kinds) == 1 else "mixed",
+            "list": listed,
+            "documents": documents,
+        }
+        for bare, kinds, listed, documents in rows
+    ]
+    return {"attributes": attributes, **answer}
