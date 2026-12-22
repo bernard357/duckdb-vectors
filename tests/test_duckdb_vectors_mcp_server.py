@@ -738,6 +738,41 @@ def test_search_filters_by_attribute(typed_server):
     assert answer["returned"] == len(hits)
 
 
+@pytest.mark.parametrize("path", ["topics", "topics[*]"])
+def test_search_and_find_match_the_same_list_attribute(typed_server, path):
+    filters = {path: {"in": ["sql"]}}
+    result = asyncio.run(
+        typed_server.call_tool("search", {"query": "incident", "filters": filters})
+    )
+    found = _json(typed_server, "find", {"filters": filters, "limit": 100})
+    searched = {hit["chunk_id"] for hit in result.structured_content["result"]}
+    assert searched
+    assert searched == {chunk["chunk_id"] for chunk in found["chunks"]}
+
+
+@pytest.mark.parametrize("tool", ["search", "find"])
+def test_an_unknown_attribute_names_the_valid_ones(typed_server, tool):
+    arguments: dict = {"filters": {"audiance": {"eq": "staff"}}}
+    if tool == "search":
+        arguments["query"] = "incident"
+    with pytest.raises(ToolError, match="unknown attribute 'audiance'.*audience"):
+        asyncio.run(typed_server.call_tool(tool, arguments))
+
+
+def test_search_filters_an_index_without_statistics(indexed_db):
+    arguments = {"query": "database", "filters": {"topic": {"eq": "database"}}}
+    result = asyncio.run(_server(indexed_db).call_tool("search", arguments))
+    hits = result.structured_content["result"]
+    assert [hit["chunk_id"] for hit in hits] == ["db"]
+
+
+def test_a_filtered_search_of_an_empty_index_finds_nothing(tmp_path):
+    arguments = {"query": "database", "filters": {"topic": {"eq": "database"}}}
+    server = _server(str(tmp_path / "empty.duckdb"))
+    result = asyncio.run(server.call_tool("search", arguments))
+    assert result.structured_content["result"] == []
+
+
 def test_find_pages_in_stable_order_and_rejects_a_stale_cursor(typed_server):
     first = _json(
         typed_server,

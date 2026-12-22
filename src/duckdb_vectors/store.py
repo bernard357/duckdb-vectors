@@ -1451,14 +1451,28 @@ class VectorStore:
         row = self._con.execute("SELECT COUNT(*) FROM chunks").fetchone()
         return int(row[0]) if row else 0
 
+    def attribute_paths(self) -> list[str]:
+        """Return the metadata paths of the stored chunks, sorted.
+
+        A list attribute ends with ``[*]``, for example ``$.topics[*]``.
+        """
+        rows = self._con.execute(
+            "SELECT DISTINCT path FROM chunk_attributes ORDER BY path"
+        ).fetchall()
+        return [row[0] for row in rows]
+
     def _metadata_clause(self, filter: dict | None) -> tuple[str, dict]:
         """Build a named-parameter WHERE clause for the convenience filter.
 
         Returns the SQL fragment and the named-parameter values. Keys are
         namespaced (``f0``, ``f1``) to avoid colliding with the reserved
-        ``embedding`` / ``q`` / ``top_k`` names.
+        ``embedding`` / ``q`` / ``top_k`` names. A list attribute matches with
+        or without ``[*]``; an attribute that no chunk carries is absent, not
+        an error.
         """
-        predicate = compile_filters(filter)
+        if filter is None:
+            return "", {}
+        predicate = compile_filters(filter, self.attribute_paths(), strict=False)
         return (" WHERE " + predicate if predicate else ""), {}
 
     def _distance_expr(self) -> str:
