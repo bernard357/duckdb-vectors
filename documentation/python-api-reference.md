@@ -71,6 +71,8 @@ query(
     hybrid: bool = True,
     vector_sql: str | None = None,
     text_sql: str | None = None,
+    fields: bool = False,
+    concepts: Mapping[str, str] | None = None,
 ) -> list[SearchResult]
 ```
 
@@ -84,6 +86,8 @@ query(
 | `hybrid` | `True` | `False` searches by meaning only. |
 | `vector_sql` | `None` | Your own [ranking SQL](ranking-sql-reference) for the search by meaning. It replaces `filter`. |
 | `text_sql` | `None` | Your own ranking SQL for the keyword search. It replaces `filter`. |
+| `fields` | `False` | `True` reads `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
+| `concepts` | `None` | The IRI of each SKOS concept id, for the operator `under` in `filter`. |
 
 ```python
 hits = store.query("refund window", top_k=5, filter={"kind": "faq"})

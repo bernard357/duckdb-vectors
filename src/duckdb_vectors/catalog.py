@@ -379,6 +379,18 @@ def _attribute_values(
     return found
 
 
+def attributes_of_chunks(
+    con: duckdb.DuckDBPyConnection, names: Iterable[str], chunk_ids: list[str]
+) -> dict[str, dict[str, Any]]:
+    """The values of the named attributes, by chunk.
+
+    Raises:
+        FilterError: a name that no chunk carries, or a built-in field.
+    """
+    paths = _attribute_paths(_paths(con), names)
+    return _attribute_values(con, paths, chunk_ids, "chunk_id")
+
+
 def count_documents(
     con: duckdb.DuckDBPyConnection, filters: Mapping[str, Any] | None = None
 ) -> dict[str, int]:
@@ -726,7 +738,8 @@ def list_chunks(
 ) -> dict[str, Any]:
     """One page of the matching chunks, with their text."""
     names = list(attributes)
-    paths = _attribute_paths(_paths(con), names) if names else {}
+    if names:
+        _attribute_paths(_paths(con), names)  # refuse a wrong name before reading
     rows, answer = page(
         con,
         "SELECT chunk_id, locator, position, title, text, stamped_at AS indexed_at "
@@ -752,9 +765,7 @@ def list_chunks(
         for chunk_id, locator, position, title, text, _ in rows
     ]
     if names:
-        values = _attribute_values(
-            con, paths, [item["chunk_id"] for item in chunks], "chunk_id"
-        )
+        values = attributes_of_chunks(con, names, [row[0] for row in rows])
         for item in chunks:
             item["attributes"] = values[item["chunk_id"]]
     return {"chunks": chunks, **answer}

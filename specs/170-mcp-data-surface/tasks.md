@@ -118,10 +118,10 @@
 
 **Independent Test**: the same search with and without attributes gives the same ranking, and no metadata by default.
 
-- [ ] T031 [US5] Record in `tests/test_duckdb_vectors_mcp_server.py` the ranking of `search` on a fixture before any change, as the reference of FR-022
-- [ ] T032 [US5] Bind `features/the-agent-searches-then-refines.feature` in `tests/test_features_data_surface.py` and write its steps
-- [ ] T033 [US5] Let `query` of `src/duckdb_vectors/store.py` accept the built-in fields and `under`, off by default
-- [ ] T034 [US5] Align `search` in `src/duckdb_vectors/mcp_server.py` with the contract: `attributes`, no `metadata` nor `source`, `context` format kept; update the existing tests that read these two fields
+- [X] T031 [US5] Record in `tests/test_duckdb_vectors_mcp_server.py` the ranking of `search` on a fixture before any change, as the reference of FR-022
+- [X] T032 [US5] Bind `features/the-agent-searches-then-refines.feature` in `tests/test_features_data_surface.py` and write its steps
+- [X] T033 [US5] Let `query` of `src/duckdb_vectors/store.py` accept the built-in fields and `under`, off by default
+- [X] T034 [US5] Align `search` in `src/duckdb_vectors/mcp_server.py` with the contract: `attributes`, no `metadata` nor `source`, `context` format kept; update the existing tests that read these two fields
 
 **Checkpoint**: scenarios of story 5 pass, and the ranking equals the reference.
 

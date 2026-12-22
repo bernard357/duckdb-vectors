@@ -81,7 +81,11 @@ def call_search(context, query, audience):
     _call(
         context,
         "search",
-        {"query": query, "filters": {"audience": {"eq": audience}}},
+        {
+            "query": query,
+            "filters": {"audience": {"eq": audience}},
+            "attributes": ["audience"],
+        },
     )
 
 
@@ -254,7 +258,7 @@ def example_returned(context, name):
 def hits_have_audience(context, audience):
     hits = context["search"]["result"]
     assert hits
-    assert all(hit["metadata"].get("audience") == audience for hit in hits)
+    assert all(hit["attributes"] == {"audience": audience} for hit in hits)
 
 
 @then(parsers.parse("find returns {count:d} chunk and more chunks remain"))

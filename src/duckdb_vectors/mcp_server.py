@@ -558,109 +558,76 @@ def build_server(
         """Answer a liveness probe without touching the knowledge base."""
         return JSONResponse({"status": "ok"})
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def search(
         query: str,
         top_k: int = resolved.top_k,
-        filters: dict | None = None,
+        filters: dict[str, Any] | None = None,
+        attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
         format: Literal["json", "context"] = "json",
     ) -> Annotated[CallToolResult, list[dict] | str]:
-        """Search the knowledge base for passages relevant to a query.
+        """Search the knowledge base for the passages most relevant to a query.
 
-        Runs hybrid retrieval over a local document index — semantic (vector)
-        search for meaning plus exact-token (keyword) search for literal
-        strings — and fuses the two rankings with Reciprocal Rank Fusion.
-        Reach for it to ground a request that goes beyond the agent's general
-        knowledge, or one that contains acronyms, product codes, identifiers,
-        or other keywords that must match literally.
+        It fuses semantic search, for the meaning, with keyword search, for
+        exact words such as acronyms, product codes and identifiers. Use it to
+        ground an answer. To get every passage or document that matches, use
+        ``list_chunks`` or ``list_documents``.
 
         Args:
-            query: The natural-language question or keyword phrase to match.
-                Both its meaning (via the embedding) and its literal tokens
-                (via keyword search) are used, so plain questions and exact
-                identifiers both work.
-            top_k: The maximum number of chunks to return, best first
-                (default 20, the server's ``top_k`` setting). A selective
-                filter may return fewer; this is a cap, not a quota.
-            filters: Optional attribute constraints, AND-combined. Call
-                ``schema`` and ``stat`` for valid attribute paths and values.
-                Every returned chunk satisfies every constraint. The reserved
-                ``document.path`` and ``document.title`` keys are always
-                present, so ``{"document.path": {"prefix": "src/"}}`` scopes a
-                search to one part of a repository.
-            format: ``"json"`` (the default) returns one JSON object per hit.
-                ``"context"`` returns one numbered text block, ready to paste
-                into a prompt, with each passage's id, file, title, text and a
-                citation instruction.
+            query: a question, or keywords.
+            top_k: maximum number of passages, best first.
+            filters: ``{attribute: {operator: value}}``, as in
+                ``count_documents``, for example ``{"locator": {"in": [...]}}``.
+                Every passage matches on its own.
+            attributes: names of attributes to return with each passage.
+            format: ``json``, or ``context`` for one numbered text block to
+                paste into a prompt, with a citation instruction.
 
-        Returns the top-ranked chunks, best first. In the default JSON form,
-        it is an array of objects with these fields:
-
-        - ``chunk_id`` (str): stable identifier of the chunk, derived from its
-          locator and position at index time. Re-indexing the same position
-          reuses the same id, so it is safe to use for de-duplication or to
-          refer back to a passage.
-        - ``fragment`` (str): readable alias of the chunk,
-          ``document-slug#N``, where N is the 1-based rank of the chunk in
-          its document. It is easy to quote in a chat or an issue comment,
-          but a re-chunked document or a renamed document changes it: keep
-          ``chunk_id`` for a durable key.
-        - ``text`` (str): the chunk's text — the passage itself, to read or
-          quote as grounding. This is the only field carrying the retrieved
-          content.
-        - ``locator`` (str): where the chunk came from, a scheme-prefixed
-          string: ``file://`` plus the folder-relative file path, or
-          ``memory://`` for content injected by software. Populated by
-          indexing, so a served knowledge base always carries it; use it to
-          cite or group hits by document.
-        - ``source`` (str): deprecated name of ``locator``, with the path
-          only; kept for one release.
-        - ``title`` (str): a human-readable title the indexer derives from the
-          document's structure — the Markdown section heading, or ``Page N``
-          for a PDF page. Populated by indexing; empty only for a chunk written
-          directly through the SDK without a title.
-        - ``metadata`` (object): attributes the indexer attaches to the chunk —
-          the document's frontmatter (for example ``audience``,
-          ``kind``, ``date``, ``tags``) plus the ``section_path`` of the
-          heading the chunk sits under for Markdown. An empty object when the
-          document carried no such attributes. Use it to filter or prioritise
-          hits by attribute.
-        - ``score`` (number): the fused relevance score, higher is better. It
-          is a Reciprocal Rank Fusion score (a small positive float, the sum of
-          ``1 / (60 + rank)`` over the signals that surfaced the chunk), not a
-          0-to-1 probability — compare scores only relative to each other
-          within one result set, not against an absolute threshold.
-
-        While the server indexes its folder in the background, the array keeps
-        this shape, the result carries ``"indexing": "running"`` in its
-        ``_meta``, and a last text block says that the results may be
-        incomplete. Call ``report`` to follow the indexing job.
+        Each passage has ``chunk_id``, ``fragment`` (a readable alias), ``text``,
+        ``locator``, ``title`` of its section and ``score``. Scores compare the
+        passages of one answer only; they are not probabilities. An answer given
+        while the folder is being indexed says so, and may be incomplete.
         """
         building = job.running
+        names = attributes or []
+        # Opening the store would create the missing file.
+        if not building and not os.path.isfile(resolved.db_path):
+            raise NoIndexError
         store = VectorStore(settings=resolved, embedder=shared.for_query())
         try:
+            paths = store.attribute_paths()
+            if not paths and not building and store.count() == 0:
+                raise NoIndexError
+            concepts = catalog.concept_iris(store._con) if filters else None
             # The store accepts an attribute that no chunk carries; an agent
             # needs the valid names instead. An empty index has none to give.
-            if filters is not None and (paths := store.attribute_paths()):
-                compile_filters(filters, paths)
-            results = store.query(query, top_k=top_k, filter=filters)
+            if filters is not None and paths:
+                compile_filters(filters, paths, fields=True, concepts=concepts)
+            results = store.query(
+                query, top_k=top_k, filter=filters, fields=True, concepts=concepts
+            )
+            values = {}
+            if names and paths:
+                values = catalog.attributes_of_chunks(
+                    store._con, names, [result.chunk.chunk_id for result in results]
+                )
         except (FilterError, EmbeddingMismatchError, ReadOnlyDatabaseError) as error:
             raise ToolError(str(error)) from error
         finally:
             store.close()
-        hits = [
-            {
+        hits = []
+        for result in results:
+            hit = {
                 "chunk_id": result.chunk.chunk_id,
                 "fragment": result.fragment,
-                "text": result.chunk.text,
                 "locator": result.chunk.locator,
-                "source": locators.local_path(result.chunk.locator),
                 "title": result.chunk.title,
-                "metadata": result.chunk.metadata,
+                "text": result.chunk.text,
                 "score": result.score,
             }
-            for result in results
-        ]
+            if names:
+                hit["attributes"] = values.get(result.chunk.chunk_id, {})
+            hits.append(hit)
         if format == "context":
             block = format_context(results)
             content: list[ContentBlock] = [TextContent(type="text", text=block)]
@@ -676,6 +643,7 @@ def build_server(
             structured = {"result": hits, "returned": len(hits)}
         if building:
             content.append(TextContent(type="text", text=_BUILDING_NOTICE))
+            structured["indexing"] = "running"
         answer = CallToolResult(content=content, structured_content=structured)
         if building:
             answer.meta = {"indexing": "running"}

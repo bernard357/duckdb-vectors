@@ -820,3 +820,82 @@ def describe_unknown(context):
 def names_locator(context):
     assert "'file://guides/lung.md'" in context["error"]
     assert LONG in context["error"], "the closest valid locator is given"
+
+
+# Story 5: the agent searches, then refines.
+scenarios(str(FEATURES / "the-agent-searches-then-refines.feature"))
+
+
+@given("an indexed knowledge base")
+def small_base(context):
+    write_pages(context["tmp_path"], 6)
+    serve(context, write_manifest(context["tmp_path"]))
+
+
+def search(context, **arguments) -> None:
+    call(context, "search", query="what page 3 is about", **arguments)
+
+
+def ranking(context) -> list[tuple]:
+    return [(hit["chunk_id"], hit["score"]) for hit in context["answer"]["result"]]
+
+
+@when("the agent searches without naming attributes")
+def search_plainly(context):
+    search(context)
+    context["ranking"] = ranking(context)
+
+
+@then("every hit has its text, title, identifiers and score")
+def hit_fields(context):
+    assert len(context["answer"]["result"]) == 6
+    for hit in context["answer"]["result"]:
+        assert {"text", "title", "chunk_id", "fragment", "locator", "score"} <= set(hit)
+
+
+@then("no hit has metadata")
+def no_metadata(context):
+    for hit in context["answer"]["result"]:
+        assert not {"metadata", "attributes", "source"} & set(hit)
+
+
+@when("the agent repeats the search with some attribute names")
+def search_with_attributes(context):
+    search(context, attributes=["topics", "document.path"])
+
+
+@then("every hit has the named attributes that its chunk carries")
+def hits_have_attributes(context):
+    for hit in context["answer"]["result"]:
+        number = int(hit["locator"][-6:-3])
+        assert hit["attributes"]["topics"] == [f"topic-{number}"]
+        assert hit["attributes"]["document.path"].endswith(f"page-{number:03}")
+
+
+@then("the hits are in the same order")
+def same_order(context):
+    assert ranking(context) == context["ranking"]
+
+
+@when("the agent searches with a filter on the locators of 2 documents")
+def search_two_documents(context):
+    context["asked"] = ["file://notes/page-000.md", "file://guides/page-001.md"]
+    search(context, filters={"locator": {"in": context["asked"]}})
+
+
+@then("every hit belongs to one of the 2 documents")
+def hits_of_two_documents(context):
+    found = [hit["locator"] for hit in context["answer"]["result"]]
+    assert sorted(found) == sorted(context["asked"])
+
+
+@when(parsers.parse('the agent searches with the format "{output}"'))
+def search_with_format(context, output):
+    search(context, format=output)
+
+
+@then("the answer is a numbered text block with a citation instruction")
+def context_block(context):
+    assert context["answer"]["result"] == context["text"]
+    assert "page-003" in context["text"]
+    assert "citation#" in context["text"]

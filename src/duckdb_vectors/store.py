@@ -17,7 +17,7 @@ import json
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import duckdb
@@ -1473,18 +1473,29 @@ class VectorStore:
         ).fetchall()
         return [row[0] for row in rows]
 
-    def _metadata_clause(self, filter: dict | None) -> tuple[str, dict]:
+    def _metadata_clause(
+        self,
+        filter: dict | None,
+        fields: bool = False,
+        concepts: Mapping[str, str] | None = None,
+    ) -> tuple[str, dict]:
         """Build a named-parameter WHERE clause for the convenience filter.
 
         Returns the SQL fragment and the named-parameter values. Keys are
         namespaced (``f0``, ``f1``) to avoid colliding with the reserved
         ``embedding`` / ``q`` / ``top_k`` names. A list attribute matches with
         or without ``[*]``; an attribute that no chunk carries is absent, not
-        an error.
+        an error. ``fields`` and ``concepts`` are those of :meth:`query`.
         """
         if filter is None:
             return "", {}
-        predicate = compile_filters(filter, self.attribute_paths(), strict=False)
+        predicate = compile_filters(
+            filter,
+            self.attribute_paths(),
+            strict=False,
+            fields=fields,
+            concepts=concepts,
+        )
         return (" WHERE " + predicate if predicate else ""), {}
 
     def _distance_expr(self) -> str:
@@ -1505,12 +1516,14 @@ class VectorStore:
         top_k: int,
         filter: dict | None,
         vector_sql: str | None,
+        fields: bool = False,
+        concepts: Mapping[str, str] | None = None,
     ) -> list[str]:
         template = vector_sql or self._vector_sql
         params: dict = {"embedding": embedding, "top_k": top_k}
         if template is None:
             # Default path keeps the convenience ``filter`` dict active.
-            where, where_params = self._metadata_clause(filter)
+            where, where_params = self._metadata_clause(filter, fields, concepts)
             params.update(where_params)
             table = f"chunks{where}"
         else:
@@ -1531,6 +1544,8 @@ class VectorStore:
         top_k: int,
         filter: dict | None,
         text_sql: str | None,
+        fields: bool = False,
+        concepts: Mapping[str, str] | None = None,
     ) -> list[str]:
         bm25 = "fts_main_chunks.match_bm25(chunk_id, $q)"
         template = text_sql or self._text_sql
@@ -1541,7 +1556,7 @@ class VectorStore:
             )
         params: dict = {"q": text, "top_k": top_k}
         if template is None:
-            where, where_params = self._metadata_clause(filter)
+            where, where_params = self._metadata_clause(filter, fields, concepts)
             params.update(where_params)
             table = f"chunks{where}"
         else:
@@ -1606,6 +1621,8 @@ class VectorStore:
         hybrid: bool = True,
         vector_sql: str | None = None,
         text_sql: str | None = None,
+        fields: bool = False,
+        concepts: Mapping[str, str] | None = None,
     ) -> list[SearchResult]:
         """Hybrid search from a query string (embeds internally).
 
@@ -1620,6 +1637,11 @@ class VectorStore:
         ``$q`` and use the tokens ``{table}``, ``{distance}``, ``{bm25}``,
         ``{top_k}``.
 
+        With ``fields``, the names ``locator``, ``title``, ``position`` and
+        ``indexed_at`` of ``filter`` are the built-in fields of a chunk, and
+        ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
+        IRIs, for the operator ``under``.
+
         Raises:
             EmbeddingMismatchError: another model built the stored vectors.
             ReadOnlyDatabaseError: the keyword index is out of date and the
@@ -1629,9 +1651,13 @@ class VectorStore:
         self.check_embedding_model()
         embedding = embed_queries(self.embedder, [text])[0]
         fetch = max(top_k * 4, top_k)
-        vector_ranking = self._vector_ranking(embedding, fetch, filter, vector_sql)
+        vector_ranking = self._vector_ranking(
+            embedding, fetch, filter, vector_sql, fields, concepts
+        )
         text_ranking = (
-            self._text_ranking(text, fetch, filter, text_sql) if hybrid else []
+            self._text_ranking(text, fetch, filter, text_sql, fields, concepts)
+            if hybrid
+            else []
         )
 
         vector_rank = {cid: i + 1 for i, cid in enumerate(vector_ranking)}

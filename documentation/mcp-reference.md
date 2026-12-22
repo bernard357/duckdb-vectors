@@ -176,7 +176,7 @@ survives an index and carries `pinned: true`.
 
 ## The shape of a `search` result
 
-`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), an optional `filters` object and an optional `format` (`json` by default, or `context`). It returns a JSON array of the top-ranked chunks, best first, with `returned` as the number of hits. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
+`search` takes a `query` string, an optional `top_k` (default 20, the `top_k` setting of the server), an optional `filters` object, optional names of `attributes` to return, and an optional `format` (`json` by default, or `context`). Its filters also accept the built-in fields `locator`, `title`, `position` and `indexed_at`; `$.title` is the attribute. It returns a JSON array of the top-ranked chunks, best first, with `returned` as the number of hits. With `format="context"` it returns one numbered text block instead, ready to paste into a prompt: each passage carries its id, file, title and text, followed by an instruction to cite as `[(<seqNo>)](citation#<chunk_id> '<source>')`. Each JSON element is an object with these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -184,9 +184,8 @@ survives an index and carries `pinned: true`.
 | `fragment` | string | Readable alias, `document-slug#N`: N is the 1-based rank of the chunk in its document. A re-chunk or a rename changes it; `chunk_id` stays the durable key. |
 | `text` | string | The passage itself, to read or quote as grounding. |
 | `locator` | string | The scheme-prefixed locator of the document the chunk came from: `file://faq/billing.md`, or `memory://` for injected content. |
-| `source` | string | Deprecated name of `locator`, with the path only; kept for one release. |
 | `title` | string | The section heading for Markdown, or `Page N` for a PDF page. |
-| `metadata` | object | The front matter of the source document, plus the `section_path` of the heading for Markdown. Empty when the document had none. |
+| `attributes` | object | The attributes named in the request, when the chunk carries them. Absent when none is named. |
 | `score` | number | The fused Reciprocal Rank Fusion score, higher is better. It is not a probability: compare scores within one result set only. |
 
 ```json
@@ -196,9 +195,8 @@ survives an index and carries `pinned: true`.
     "fragment": "faq-billing#1",
     "text": "Refunds are processed within 14 days of the request.",
     "locator": "file://faq/billing.md",
-    "source": "faq/billing.md",
     "title": "Refund window",
-    "metadata": {"kind": "faq", "section_path": "Refund window"},
+    "attributes": {"kind": "faq"},
     "score": 0.0328
   }
 ]

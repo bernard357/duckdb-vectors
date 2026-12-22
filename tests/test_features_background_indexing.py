@@ -159,7 +159,7 @@ def files_counted(context, done, total):
 def search_finds(context, query, source):
     result = asyncio.run(context["server"].call_tool("search", {"query": query}))
     assert result.is_error is False
-    assert result.structured_content["result"][0]["source"] == source
+    assert result.structured_content["result"][0]["locator"] == f"file://{source}"
     context["search"] = result
 
 

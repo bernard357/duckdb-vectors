@@ -124,16 +124,26 @@ def test_search_tool_returns_ranked_hits(indexed_db):
         "fragment",
         "text",
         "locator",
-        "source",
         "title",
-        "metadata",
         "score",
     } == set(hits[0])
     assert hits[0]["fragment"] == "notes#1"
-    # metadata round-trips, and internal scoring is not exposed.
-    assert hits[0]["metadata"] == {"kind": "reference", "topic": "database"}
-    assert "vector_rank" not in hits[0]
-    assert "text_rank" not in hits[0]
+    # Internal scoring is not exposed.
+    assert not {"vector_rank", "text_rank"} & set(hits[0])
+
+
+def test_search_returns_the_attributes_that_are_asked(indexed_db):
+    arguments = {"query": "analytical database", "attributes": ["topic", "kind"]}
+    result = asyncio.run(_server(indexed_db).call_tool("search", arguments))
+    first = result.structured_content["result"][0]
+    assert first["attributes"] == {"topic": "database", "kind": "reference"}
+    assert json.loads(result.content[0].text) == first
+    with pytest.raises(ToolError, match="unknown attribute 'topik'.*topic"):
+        asyncio.run(
+            _server(indexed_db).call_tool(
+                "search", {"query": "database", "attributes": ["topik"]}
+            )
+        )
 
 
 def test_search_tool_respects_top_k(indexed_db):
@@ -415,7 +425,7 @@ def test_a_search_during_indexing_says_the_index_is_being_built(tmp_path, monkey
         result = asyncio.run(server.call_tool("search", {"query": "quick brown fox"}))
         assert result.is_error is False
         hits = result.structured_content["result"]
-        assert hits and hits[0]["source"] == "a.md"
+        assert hits and hits[0]["locator"] == "file://a.md"
         assert result.meta == {"indexing": "running"}
         assert "being built" in result.content[-1].text
     finally:
@@ -435,7 +445,7 @@ def test_a_failed_indexing_job_is_reported_and_searches_go_on(tmp_path, monkeypa
     assert indexing["ended_at"] is not None
     result = asyncio.run(server.call_tool("search", {"query": "quick brown fox"}))
     assert result.is_error is False
-    assert result.structured_content["result"][0]["source"] == "a.md"
+    assert result.structured_content["result"][0]["locator"] == "file://a.md"
     assert not result.meta
 
 
@@ -616,7 +626,7 @@ def test_search_filters_on_document_path(tmp_path, key, prefix):
     )
     hits = result.structured_content["result"]
     assert hits
-    assert {hit["source"] for hit in hits} == {"alpha.md"}
+    assert {hit["locator"] for hit in hits} == {"file://alpha.md"}
 
 
 def test_the_index_tool_honors_the_manifest_recursive_default(tmp_path):
@@ -776,14 +786,18 @@ def test_search_filters_by_attribute(typed_server):
     result = asyncio.run(
         typed_server.call_tool(
             "search",
-            {"query": "install the package", "filters": {"audience": {"eq": "public"}}},
+            {
+                "query": "install the package",
+                "filters": {"audience": {"eq": "public"}},
+                "attributes": ["audience"],
+            },
         )
     )
     assert result.is_error is False
     answer = result.structured_content
     hits = answer["result"]
     assert hits
-    assert all(hit["metadata"].get("audience") == "public" for hit in hits)
+    assert all(hit["attributes"] == {"audience": "public"} for hit in hits)
     assert answer["returned"] == len(hits)
 
 
@@ -815,11 +829,57 @@ def test_search_filters_an_index_without_statistics(indexed_db):
     assert [hit["chunk_id"] for hit in hits] == ["db"]
 
 
-def test_a_filtered_search_of_an_empty_index_finds_nothing(tmp_path):
-    arguments = {"query": "database", "filters": {"topic": {"eq": "database"}}}
-    server = _server(str(tmp_path / "empty.duckdb"))
-    result = asyncio.run(server.call_tool("search", arguments))
-    assert result.structured_content["result"] == []
+@pytest.mark.parametrize("filters", [None, {"topic": {"eq": "database"}}])
+def test_a_search_without_an_index_says_so(tmp_path, filters):
+    path = tmp_path / "empty.duckdb"
+    arguments = {"query": "database", **({"filters": filters} if filters else {})}
+    with pytest.raises(ToolError, match="no index yet"):
+        asyncio.run(_server(str(path)).call_tool("search", arguments))
+    assert not path.exists(), "a search must not create the database"
+    VectorStore(db_path=str(path), backend="hashing").close()
+    with pytest.raises(ToolError, match="no index yet"):
+        asyncio.run(_server(str(path)).call_tool("search", arguments))
+
+
+def test_search_filters_on_the_built_in_fields(indexed_db):
+    def search(filters):
+        arguments = {"query": "database", "filters": filters}
+        result = asyncio.run(_server(indexed_db).call_tool("search", arguments))
+        return result.structured_content["result"]
+
+    everything = asyncio.run(
+        _server(indexed_db).call_tool("search", {"query": "database"})
+    ).structured_content["result"]
+    first = everything[0]
+    found = search({"locator": {"eq": first["locator"]}})
+    assert found and {hit["locator"] for hit in found} == {first["locator"]}
+    assert search({"indexed_at": {"lt": "2020-01-01"}}) == []
+    assert len(search({"indexed_at": {"gte": "2020-01-01"}})) == len(everything)
+
+
+def test_search_filters_under_a_concept(tmp_path):
+    pages = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
+    settings = Settings(
+        manifest=pages / "skos-hierarchy.yaml",
+        db_path=str(tmp_path / "skos.duckdb"),
+        backend="hashing",
+    )
+    with VectorStore(settings=settings) as store:
+        index_folder(store, str(pages))
+    server = build_server(settings)
+    arguments = {
+        "query": "database",
+        "filters": {"skos.subject": {"under": "kb:database"}},
+        "attributes": ["skos.subject"],
+    }
+    hits = asyncio.run(server.call_tool("search", arguments)).structured_content[
+        "result"
+    ]
+    filters = {"filters": arguments["filters"]}
+    counted = asyncio.run(server.call_tool("list_chunks", filters))
+    listed = counted.structured_content["chunks"]
+    assert hits
+    assert {hit["chunk_id"] for hit in hits} == {item["chunk_id"] for item in listed}
 
 
 def test_find_pages_in_stable_order_and_rejects_a_stale_cursor(typed_server):
@@ -1333,3 +1393,50 @@ def test_two_servers_introduce_themselves(tmp_path):
         assert f"About {name}" in server.instructions.splitlines()[0]
         seen.add(server.instructions)
     assert len(seen) == 2
+
+
+# The ranking of ``fixtures/skos`` before search was aligned with the data
+# surface (issue #170, FR-022): the alignment must not move a hit.
+REFERENCE_RANKING = {
+    "relational database": [
+        ("relational.md:0", 0.032787),
+        ("skos-labels.yaml:0", 0.031054),
+        ("skos-hierarchy.yaml:0", 0.031025),
+        ("extensions.md:0", 0.016129),
+        ("owned.md:0", 0.015873),
+        ("servers.md:0", 0.015625),
+        ("servers.md:1", 0.015385),
+        ("storage.md:0", 0.014706),
+    ],
+    "storage of data": [
+        ("skos-labels.yaml:0", 0.032787),
+        ("skos-hierarchy.yaml:0", 0.032258),
+        ("extensions.md:0", 0.015873),
+        ("owned.md:0", 0.015625),
+        ("relational.md:0", 0.015385),
+        ("servers.md:0", 0.015152),
+        ("servers.md:1", 0.014925),
+        ("storage.md:0", 0.014706),
+    ],
+}
+
+
+@pytest.fixture
+def ranked_server(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "ranked.duckdb"), backend="hashing")
+    with VectorStore(settings=settings) as store:
+        index_folder(
+            store, str(Path(__file__).resolve().parent.parent / "fixtures" / "skos")
+        )
+    return build_server(settings)
+
+
+@pytest.mark.parametrize("query", REFERENCE_RANKING)
+@pytest.mark.parametrize("extra", [{}, {"attributes": ["document.title"]}])
+def test_search_ranks_as_before_the_data_surface(ranked_server, query, extra):
+    result = asyncio.run(
+        ranked_server.call_tool("search", {"query": query, "top_k": 8, **extra})
+    )
+    hits = result.structured_content["result"]
+    ranking = [(hit["chunk_id"], round(hit["score"], 6)) for hit in hits]
+    assert ranking == REFERENCE_RANKING[query]
