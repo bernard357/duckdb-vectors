@@ -307,6 +307,40 @@ def test_runner_restores_the_options_of_the_chunker():
     assert members[MarkdownChunker]._max_depth == 5
 
 
+def test_runner_gives_the_manifest_depth_to_the_strategy():
+    with strategies.use_strategy("paragraph"):
+        composite = resolve_chunker("composite:max_depth=2")
+
+    depths = [
+        member._max_depth
+        for member in composite._chunkers
+        if isinstance(member, strategies.StrategyChunker)
+    ]
+    assert depths == [2]
+
+
+@pytest.mark.parametrize(
+    ("section", "expected"),
+    [("  max_depth: 2\n", 2), ("  max_depth: 3\n", 3), ("", 5)],
+)
+def test_runner_cuts_at_the_depth_a_manifest_sets(tmp_path, section, expected):
+    from duckdb_vectors.manifest import load_manifest
+
+    manifest = tmp_path / "m.yaml"
+    manifest.write_text(f"version: 1\nchunking:\n  strategy: paragraph\n{section}")
+    with strategies.benchmark_manifests():
+        chunking = load_manifest(manifest).chunking
+    with strategies.use_strategy("paragraph"):
+        composite = resolve_chunker(chunking.spec())
+
+    depths = [
+        member._max_depth
+        for member in composite._chunkers
+        if isinstance(member, strategies.StrategyChunker)
+    ]
+    assert depths == [expected]
+
+
 def test_runner_passes_manifest_options_under_the_spec():
     chunker = strategies.chunker_from_spec(
         "paragraph:budget=99", "max_depth=4,footnotes=keep"

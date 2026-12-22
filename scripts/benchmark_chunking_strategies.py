@@ -8,10 +8,11 @@ the ``markdown`` factory of the chunker registry for one command, so every
 ``evaluate-retrieval``...) sees the prototype through the composite chunker.
 
 A strategy is set with the keys of the manifest's ``chunking`` section, next
-to ``max_depth``: ``strategy`` names it, and the other keys
-are its options. On the command line, ``--chunking`` takes the same keys, such
-as ``strategy=adaptive,budget=400,min_words=80,headings=prefixed``; inside,
-they become a spec, ``adaptive:budget=400,min_words=80,headings=prefixed``.
+to ``max_depth``, which is 5 for a strategy when the manifest does not set it:
+``strategy`` names it, and the other keys are its options. On the command line,
+``--chunking`` takes the same keys, such as
+``strategy=adaptive,budget=400,min_words=80,headings=prefixed``; inside, they
+become a spec, ``adaptive:budget=400,min_words=80,headings=prefixed``.
 The strategies:
 
 - ``baseline``: today's chunker (options: ``max_depth``).
@@ -127,6 +128,9 @@ STRATEGY_KEYS = (
     "pages",
     "cache",
 )
+# What the composite hands to a strategy: undeclared, ``max_depth`` would go only
+# to the other chunkers that declare it.
+_STRATEGY_OPTIONS = frozenset({"max_depth", *STRATEGY_KEYS}) - {"strategy"}
 _UNIT = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 _EVALUATE = _ev.evaluate
 _RUN_EVALUATION = _ev.run_evaluation
@@ -857,7 +861,11 @@ def use_strategy(spec: str) -> Iterator[None]:
     """
     chunker = chunker_from_spec(spec)  # fail fast on a bad spec
     saved, options = _REGISTRY["markdown"], _OPTIONS.get("markdown")
-    register_chunker("markdown", lambda variant: chunker_from_spec(spec, variant))
+    register_chunker(
+        "markdown",
+        lambda variant: chunker_from_spec(spec, variant),
+        _STRATEGY_OPTIONS,
+    )
     try:
         if chunker.strategy == "parent":
             with parent_scoring():
@@ -998,6 +1006,22 @@ def manifest_strategy(argv: list[str]) -> str | None:
 _MANIFEST = _m.Manifest
 
 
+class _BenchmarkChunking(_m.ChunkingConfig):
+    """A ``chunking`` section whose spec names every ``max_depth`` that is set.
+
+    The package leaves its default of 3 out of the spec, but a strategy cuts at
+    5 when it is given no depth.
+    """
+
+    def spec(self) -> str:
+        spec = super().spec()
+        if "max_depth" not in self.model_fields_set or "max_depth=" in spec:
+            return spec
+        name, _, options = spec.partition(":")
+        depth = f"max_depth={self.max_depth}"
+        return f"{name}:{depth},{options}" if options else f"{name}:{depth}"
+
+
 class _BenchmarkManifest(_MANIFEST):
     """A manifest whose ``chunking`` section may hold the keys of the runner."""
 
@@ -1010,7 +1034,11 @@ class _BenchmarkManifest(_MANIFEST):
                 if key not in STRATEGY_KEYS
             }
             obj = {**obj, "chunking": chunking}
-        return _MANIFEST.model_validate(obj, *args, **kwargs)
+        manifest = _MANIFEST.model_validate(obj, *args, **kwargs)
+        manifest.chunking = _BenchmarkChunking(
+            **manifest.chunking.model_dump(exclude_unset=True)
+        )
+        return manifest
 
 
 @contextmanager
