@@ -280,7 +280,7 @@ The `indexing` object has these fields:
 {"audience": {"eq": "staff"}, "topics[*]": {"in": ["sql", "duckdb"]}}
 ```
 
-The [filters reference](filters-reference) gives the operators and the rules on values. Call `schema` and `stat` for the attributes and values that exist.
+The [filters reference](filters-reference) gives the operators and the rules on values. Call `schema` and `stat` for the attributes and values that exist. An unknown attribute returns an error with the valid names.
 
 ## The shape of a `schema` result
 

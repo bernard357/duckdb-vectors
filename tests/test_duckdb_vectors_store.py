@@ -183,6 +183,51 @@ def test_metadata_filter(db_path):
     store.close()
 
 
+@pytest.fixture
+def listed_store(db_path):
+    store = _store(db_path)
+    store.add_texts(
+        ids=["a", "b"],
+        texts=["shared words here", "shared words here too"],
+        metadatas=[
+            {"topics": ["sql", "duckdb"], "skos": {"broader": ["database"]}},
+            {"topics": ["python"], "skos": {"broader": ["language"]}},
+        ],
+        source="doc.md",
+    )
+    yield store
+    store.close()
+
+
+@pytest.mark.parametrize("hybrid", [True, False])
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {"topics": {"in": ["sql"]}},
+        {"topics[*]": {"in": ["sql"]}},
+        {"topics": {"all": ["sql", "duckdb"]}},
+        {"topics": "sql"},
+        {"skos.broader": {"in": ["database"]}},
+        {"skos.broader[*]": {"in": ["database"]}},
+    ],
+)
+def test_a_filter_matches_a_list_attribute(listed_store, filters, hybrid):
+    results = listed_store.query("shared words", filter=filters, hybrid=hybrid)
+    assert [hit.chunk.chunk_id for hit in results] == ["a"]
+
+
+def test_query_vectors_filters_on_a_list_attribute(listed_store):
+    embedding = listed_store.embedder.embed(["shared words"])[0]
+    results = listed_store.query_vectors(embedding, filter={"topics": "sql"})
+    assert [hit.chunk.chunk_id for hit in results] == ["a"]
+
+
+def test_an_unknown_attribute_matches_nothing_in_the_sdk(listed_store):
+    assert listed_store.query("shared words", filter={"audiance": "staff"}) == []
+    absent = listed_store.query("shared words", filter={"draft": {"exists": False}})
+    assert {hit.chunk.chunk_id for hit in absent} == {"a", "b"}
+
+
 def test_a_chunk_without_a_locator_is_rejected(db_path):
     store = _store(db_path)
     with pytest.raises(ValueError, match="'a' has no locator"):

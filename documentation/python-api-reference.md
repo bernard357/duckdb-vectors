@@ -403,6 +403,18 @@ locator_slugs() -> dict[str, str]
 
 <!-- end -->
 
+### attribute_paths
+
+Lists the metadata attributes that a [filter](filters-reference) can use. A list ends with `[*]`, such as `$.topics[*]`.
+
+<!-- signature: attribute_paths -->
+
+```text
+attribute_paths() -> list[str]
+```
+
+<!-- end -->
+
 ### count
 
 Counts the chunks.
