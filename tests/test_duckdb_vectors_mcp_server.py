@@ -429,6 +429,37 @@ def test_a_failed_indexing_job_is_reported_and_searches_go_on(tmp_path, monkeypa
     assert not result.meta
 
 
+def test_the_index_tool_keeps_the_index_when_the_folder_is_away(tmp_path):
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), foreground=True)
+    before = _report(server)["chunks"]
+    docs.rename(tmp_path / "away")
+
+    asyncio.run(server.call_tool("index", {}))
+
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "failed"
+    assert "does not exist" in indexing["error"]
+    assert _report(server)["chunks"] == before > 0
+
+
+def test_the_index_tool_keeps_the_index_when_the_folder_is_empty(tmp_path):
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), foreground=True)
+    before = _report(server)["chunks"]
+    for path in docs.iterdir():
+        path.unlink()
+
+    asyncio.run(server.call_tool("index", {}))
+
+    indexing = _wait_for(server, lambda item: item["state"] != "running")
+    assert indexing["state"] == "failed"
+    assert "holds 3 documents;" in indexing["error"]
+    assert _report(server)["chunks"] == before > 0
+
+
 def test_a_server_without_index_reports_an_idle_job(indexed_db):
     indexing = _report(_server(indexed_db))["indexing"]
     assert indexing["state"] == "idle"

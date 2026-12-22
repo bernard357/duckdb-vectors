@@ -202,6 +202,12 @@ Proposes a flat [list of topics](project-tags-in-embeddings-procedure#what-about
 
 With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
 
+The index is protected when documents are out of reach:
+
+- a folder that is missing or cannot be read stops the command with status 2, and the index is unchanged;
+- a folder with nothing left to index stops it with status 1, unless you give `--allow-empty`;
+- a file or a sub-folder that cannot be read keeps its passages, and `skipped.unreadable` counts it. A missing or unreadable folder exits 2. An unreadable file or sub-folder keeps its chunks and exits 0; `skipped.unreadable` counts it.
+
 <!-- options: index -->
 
 | Option | Value | Default | Meaning |
@@ -217,6 +223,7 @@ With a `batch` section and a `bedrock:` embeddings model, `index` exits with sta
 | `--drop-repeated-lines`, `--keep-repeated-lines` | flag | setting | Drop the running headers and footers of PDF pages (default: DUCKDB_VECTORS_DROP_REPEATED_LINES, then the manifest, then drop). |
 | `--no-batch` | flag | off | Send the requests online for this run. |
 | `--workers` | integer | `16` | Files read ahead of chunking, for network shares (default: 16). |
+| `--allow-empty` | flag | off | Accept a folder with nothing to index, and empty the index. |
 | `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
 
 <!-- end -->

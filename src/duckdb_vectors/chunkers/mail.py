@@ -302,7 +302,12 @@ class MailChunker(FilesystemChunker):
             return True
         if self._in_maildir(path):
             return True
-        return not suffix and self._looks_like_mbox(path)
+        try:
+            return not suffix and self._looks_like_mbox(path)
+        except OSError:
+            # Claimed, so that the walk reports it as unreadable: an archive
+            # indexed before must not read as a deleted file.
+            return True
 
     def _in_maildir(self, path: Path) -> bool:
         """Whether `path` is a message under a Maildir `cur/` or `new/`."""
@@ -316,11 +321,8 @@ class MailChunker(FilesystemChunker):
 
     def _looks_like_mbox(self, path: Path) -> bool:
         """Whether the file starts with an mbox `From ` separator line."""
-        try:
-            with path.open("rb") as handle:
-                first = handle.readline(200)
-        except OSError:
-            return False
+        with path.open("rb") as handle:
+            first = handle.readline(200)
         return bool(_MBOX_FIRST_LINE.match(first))
 
     def chunk_file(self, path: Path) -> Iterator[Chunk]:
@@ -350,6 +352,8 @@ class MailChunker(FilesystemChunker):
                 for key in box.keys():
                     try:
                         raw = box.get_bytes(key)
+                    except OSError:
+                        raise  # the archive is away, not one bad message
                     except Exception:  # noqa: BLE001 - one bad message, keep the rest
                         self.messages_skipped += 1
                         logger.warning(

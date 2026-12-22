@@ -71,6 +71,7 @@ These corrections change the results of `query`, `query_vectors` and the MCP too
 ## Index
 
 - __More files are read:__ Word, Excel and PowerPoint files, OpenDocument files, HTML and XML pages, and mail. Files up to 5 MiB are read, instead of 512 KiB. To keep the former limit, set `indexing.max_file_bytes: 524288`.
+- __Documents out of reach are kept.__ A missing folder, or a folder with nothing left to index, emptied the index with no error. `index` now stops with an error, and `index_folder` raises one. To empty the index on purpose, use `--allow-empty`, or `allow_empty=True` in Python. The passages of a file that cannot be read stay too.
 - __Code is cut on its functions and classes__, with no extra to install. The first `index` cuts the code files again, so the identifiers of their chunks change.
 
 ## Manifest

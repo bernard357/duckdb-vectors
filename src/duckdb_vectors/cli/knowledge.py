@@ -28,6 +28,7 @@ from duckdb_vectors.cli._common import (
     exit_with,
     first,
     pages_of,
+    require_pages,
     scheme_of,
     settings_for,
     state_of,
@@ -262,6 +263,11 @@ def index(
         min=1,
         help="Files read ahead of chunking, for network shares (default: 16).",
     ),
+    allow_empty: bool = typer.Option(
+        False,
+        "--allow-empty",
+        help="Accept a folder with nothing to index, and empty the index.",
+    ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
     output: OutputFormat = OUTPUT_OPTION,
@@ -288,6 +294,7 @@ def index(
     chunker = resolve_chunker(chunking_of(ctx, drop_repeated_lines).spec())
     manifest = state_of(ctx).manifest()
     pages = pages_of(ctx, folder)
+    require_pages(pages)
     if recursive is None:
         recursive = manifest.recursive if manifest else True
     skip = excluded(ctx, settings)
@@ -306,6 +313,7 @@ def index(
                 exclude=skip,
                 rules=rules,
                 workers=workers,
+                allow_empty=allow_empty,
             )
         else:
             report, code = batched(
@@ -317,6 +325,7 @@ def index(
                     exclude=skip,
                     rules=rules,
                     workers=workers,
+                    allow_empty=allow_empty,
                 )
             )
             if report is None:
@@ -734,6 +743,8 @@ def mcp(
         pages = str(pages_of(ctx))
     if recursive is None:
         recursive = manifest.recursive if manifest else True
+    if foreground and index is not None:
+        require_pages(index)
     chunker = resolve_chunker(chunking_of(ctx, None).spec()) if pages else None
     if http:
         run_http(

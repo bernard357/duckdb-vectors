@@ -31,7 +31,7 @@ Only the passages that changed are embedded again. Keep the name of the file whe
 
 You have two choices.
 
-__Remove it from the search.__ Delete the file, move it out of the folder, or put it in a sub-folder that the [manifest](settings-reference) ignores, then index again. `pruned` counts the passages that left the index.
+__Remove it from the search.__ Delete the file, move it out of the folder, or put it in a sub-folder that the [manifest](settings-reference) ignores, then index again. `pruned` counts the passages that left the index. To remove the last document, add `--allow-empty`.
 
 ```yaml
 indexing:
@@ -39,6 +39,8 @@ indexing:
 ```
 
 `status` still lists the ignored files under `not_indexed`. The report of `index` gives the reason, under `skipped_files`.
+
+A document that `index` cannot read, because it is damaged or because its sub-folder is not accessible, is not retired: its passages stay in the index as they were. The report names it under `skipped_files`, with the reason `unreadable`.
 
 __Keep it, and mark it.__ When people still ask what the rule was in 2019, keep the page and say so in its front matter:
 
@@ -73,7 +75,7 @@ The same two commands are the safest way to publish a large change: the old file
 
 ## Step 4: schedule the refresh
 
-__Protect the index from a missing folder first.__ If the folder does not exist, for example because a network drive is not connected, `index` takes it for an empty folder: it removes every document, and reports success. So put a marker file in the folder, and check it:
+__Check that the folder is there first.__ If the folder does not exist, or holds nothing to index, for example because a network drive is not connected, `index` stops with an error and keeps the index. A marker file also catches the wrong folder, or one that is only partly there. Put it in the folder, and check it:
 
 ```shell
 $ touch ~/knowledge/pages/.knowledge-base

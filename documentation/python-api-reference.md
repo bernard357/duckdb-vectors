@@ -181,6 +181,7 @@ index_folder(
     batch_size: int | None = None,
     progress: Callable[[IndexProgress], bool | None] | None = None,
     workers: int = 16,
+    allow_empty: bool = False,
 ) -> IndexReport
 ```
 
@@ -197,6 +198,7 @@ index_folder(
 | `batch_size` | `None` | Smallest number of chunks to write at once. |
 | `progress` | `None` | A function called at the start and after each batch. If it returns `False`, the run stops at the end of the batch. |
 | `workers` | `16` | Files read ahead, for a slow network folder. |
+| `allow_empty` | `False` | Accept a folder with nothing to index, and remove all its files from the index. |
 
 It returns an `IndexReport`:
 
@@ -206,8 +208,10 @@ It returns an `IndexReport`:
 | `embedded`, `reused` | Chunks embedded in this run, and chunks that kept their vector. |
 | `written`, `pruned` | Rows written, and rows removed. |
 | `skipped` | Number of files left out, for each reason. |
-| `skipped_files` | The first ones, as `SkippedFile` objects with `path`, `size` and `reason`. |
+| `skipped_files` | The first ones, as `SkippedFile` objects with `path`, `size` and `reason`. The path `.` is the folder itself. |
 | `pinned_clusters` | Groups set by hand in the front matter, which `cluster` keeps. |
+
+A file or a sub-folder that cannot be read keeps its passages in the index until a later run reads it, or finds it deleted. The report names it with the reason `unreadable`.
 
 ## Add and remove texts
 
@@ -556,6 +560,8 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | Error | Parent | When |
 | --- | --- | --- |
 | `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
+| `FileNotFoundError`, `NotADirectoryError`, or another `OSError` | | The folder given to `index_folder` is missing, is not a folder, or cannot be read. The index is unchanged. |
+| `EmptyFolderError` | `RuntimeError` | `index_folder` found nothing to index, and the database holds files. The index is unchanged. |
 | `ReadOnlyDatabaseError` | `PermissionError` | A write on a file that cannot be written, or a search whose keyword index is out of date on such a file. Close the store after the last write, before you ship the file. |
 | `DatabaseLockedError` | `TimeoutError` | [Another process](settings-reference#database-lock) holds the file for too long. |
 
@@ -575,6 +581,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `DatabaseLockedError` | this page, under [errors](#errors) |
 | `Embedder` | [Embedders reference](embedders-reference) |
 | `EmbeddingMismatchError` | this page, under [errors](#errors) |
+| `EmptyFolderError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
