@@ -13,7 +13,7 @@ A filter is not an access control: the caller chooses it. To keep readers apart,
 | Where | How | Short form `{"kind": "faq"}` | Unknown attribute |
 | --- | --- | --- | --- |
 | Python: `query`, `query_vectors` | `filter=` | Yes | No result, and no error |
-| MCP tools: `search`, `find`, `count` | `filters` | Yes | `find` and `count` answer with the valid names |
+| MCP tools: `search`, `find`, `count` | `filters` | Yes | An error with the valid names |
 | LangChain: `DuckDBVectorsStore` | `filter=` | Yes | As in Python |
 | Command line: `search` | __No option__ | | |
 | Command line: `sql` | `WHERE` | | SQL error, or no row |
@@ -32,11 +32,12 @@ To rank with a filter, use Python or the MCP tools.
 It is a mapping from an attribute to its conditions. All the conditions must hold: there is no "or" between two attributes. Use `in` for an "or" between values.
 
 ```json
-{"kind": {"eq": "faq"}, "topics[*]": {"in": ["Returns", "Billing"]}}
+{"kind": {"eq": "faq"}, "topics": {"in": ["Returns", "Billing"]}}
 ```
 
 - __Nested attribute:__ use dots, such as `product.name`.
-- __List:__ end the name with `[*]`, such as `topics[*]`. The condition holds when one item matches.
+- __List:__ write its name, such as `topics`. The condition holds when one item matches. `topics[*]` means the same.
+- __`ne` and `nin` on a list:__ one matching item is enough to leave the chunk out.
 - __Short form:__ `{"kind": "faq"}` means `{"kind": {"eq": "faq"}}`.
 
 ## Operators
@@ -84,7 +85,7 @@ GROUP BY path
 ORDER BY chunks DESC;
 ```
 
-SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leave out the `$.`.
+SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leave out the `$.`: write `topics`.
 
 ## Filters and ranking SQL
 

@@ -405,7 +405,7 @@ locator_slugs() -> dict[str, str]
 
 ### attribute_paths
 
-Lists the metadata attributes that a [filter](filters-reference) can use. A list ends with `[*]`, such as `$.topics[*]`.
+Lists the metadata attributes that a [filter](filters-reference) can use. A list ends with `[*]`, such as `$.topics[*]`. In a filter, leave out the `$.`.
 
 <!-- signature: attribute_paths -->
 

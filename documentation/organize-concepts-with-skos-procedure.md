@@ -132,10 +132,10 @@ Mermaid draws a broader concept above its narrower ones, a related pair with a d
 After `index`, each chunk carries its concepts in its metadata, under `skos`. `labels` holds the names of the concepts of the chunk, and `broader` the concepts one level up. With the MCP tools, the [filter](filters-reference) is:
 
 ```json
-{"skos.broader[*]": {"in": ["database"]}}
+{"skos.broader": {"in": ["database"]}}
 ```
 
-Keep the `[*]`, which says that the value is a list. Without it, `find` still works, and `search` returns nothing.
+The value is a list, and one matching item is enough.
 
 It finds the pages about DuckDB for someone who asks about databases, and leaves the ranking alone.
 

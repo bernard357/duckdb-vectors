@@ -58,6 +58,16 @@ __Index again after the upgrade.__ Until then, a file that is not found from the
 - Several threads can share one store.
 - ONNX Runtime no longer sends usage data. If your program loads `onnxruntime` before `duckdb_vectors`, set `ORT_DISABLE_TELEMETRY=1` yourself.
 
+## Filters
+
+These corrections change the results of `query`, `query_vectors` and the MCP tools. Remove any workaround.
+
+| Filter | Before | Now |
+| --- | --- | --- |
+| `ne`, `nin` | Kept the chunks that they should leave out | Leave them out |
+| A list written without `[*]`, such as `topics` | No result in Python and in the MCP `search` | Same as `topics[*]` |
+| An unknown attribute in the MCP `search` | No result | An error with the valid names |
+
 ## Index
 
 - __More files are read:__ Word, Excel and PowerPoint files, OpenDocument files, HTML and XML pages, and mail. Files up to 5 MiB are read, instead of 512 KiB. To keep the former limit, set `indexing.max_file_bytes: 524288`.
