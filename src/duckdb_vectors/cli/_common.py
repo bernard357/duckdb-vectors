@@ -276,6 +276,16 @@ def pages_of(ctx: typer.Context, folder: str | None = None) -> Path:
     return Path(resolved.value).expanduser()
 
 
+def require_pages(folder: str | Path) -> None:
+    """Exit with a usage error unless ``folder`` can be indexed."""
+    from duckdb_vectors.indexer import require_folder
+
+    try:
+        require_folder(folder)
+    except OSError as error:
+        raise typer.BadParameter(str(error)) from error
+
+
 def work_of(ctx: typer.Context, work: str | None = None) -> Path:
     """The work folder: the flag, the environment or the manifest."""
     manifest = state_of(ctx).manifest()

@@ -17,6 +17,7 @@ the database, so the file lock covers only the lookups and the writes. A row's
 import datetime
 import json
 import logging
+import os
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Iterator
@@ -199,6 +200,35 @@ def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
     return any(path == item or item in path.parents for item in skipped)
 
 
+def require_folder(folder: str | Path) -> None:
+    """Raise unless ``folder`` is a folder whose entries can be listed.
+
+    The walk skips what it cannot read, so a folder that is away, such as an
+    unmounted network drive, would look like one whose files were all deleted.
+
+    Raises:
+        FileNotFoundError: the folder does not exist.
+        NotADirectoryError: the path is not a folder.
+        OSError: the folder cannot be listed, such as ``PermissionError``.
+    """
+    try:
+        with os.scandir(folder):
+            pass
+    except FileNotFoundError as error:
+        raise FileNotFoundError(
+            f"the folder {folder} does not exist; the index is unchanged"
+        ) from error
+    except NotADirectoryError as error:
+        raise NotADirectoryError(
+            f"{folder} is not a folder; the index is unchanged"
+        ) from error
+    except OSError as error:
+        raise type(error)(
+            f"the folder {folder} cannot be read ({error.strerror}); "
+            "the index is unchanged"
+        ) from error
+
+
 def index_folder(
     store: VectorStore,
     folder: str | Path,
@@ -250,10 +280,18 @@ def index_folder(
     gone. The record is the only write of an otherwise unchanged re-index, so
     the chunks and the keyword index stay untouched.
 
+    A folder that is missing or cannot be listed raises before any write, so
+    the index keeps its documents. A folder that exists and holds no readable
+    file empties the index of its files.
+
     Raises:
+        FileNotFoundError: the folder does not exist.
+        NotADirectoryError: the path is not a folder.
+        OSError: the folder cannot be listed.
         ReadOnlyDatabaseError: the database file cannot be written.
         EmbeddingMismatchError: the model does not fit the stored vectors.
     """
+    require_folder(folder)
     chunker = chunker or resolve_chunker("composite")
     if workers < 1:
         raise ValueError("workers must be at least 1")

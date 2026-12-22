@@ -1,6 +1,7 @@
 """Folder indexer: all-embed, zero-reembed, single-change, prune."""
 
 import json
+import os
 import shutil
 import threading
 from pathlib import Path
@@ -181,6 +182,68 @@ def test_frontmatter_flows_through_query(tmp_path):
     assert hit.chunk.metadata["owner"] == "alice"
     assert "section_path" in hit.chunk.metadata
     store.close()
+
+
+@pytest.fixture
+def indexed(tmp_path):
+    """A store that holds one indexed document, and the folder it came from."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text(DOC_A)
+    store = _store(tmp_path)
+    index_folder(store, docs)
+    yield store, docs
+    store.close()
+
+
+def _contents(store) -> tuple:
+    """What an index run may change: the chunks and the job record."""
+    return store.list_vectors(), read_index_job(store)
+
+
+def test_a_missing_folder_raises_and_leaves_the_index_untouched(indexed):
+    """An unmounted drive must not read as a folder whose files were deleted."""
+    store, docs = indexed
+    before = _contents(store)
+    docs.rename(docs.with_name("away"))
+    with pytest.raises(FileNotFoundError, match="docs.*does not exist"):
+        index_folder(store, docs)
+    assert _contents(store) == before
+    assert store.count() > 0
+
+
+def test_a_file_given_as_the_folder_raises_and_leaves_the_index_untouched(indexed):
+    store, docs = indexed
+    before = _contents(store)
+    with pytest.raises(NotADirectoryError, match="a.md.*is not a folder"):
+        index_folder(store, docs / "a.md")
+    assert _contents(store) == before
+
+
+def test_a_folder_that_cannot_be_listed_raises_and_leaves_the_index_untouched(
+    indexed, monkeypatch
+):
+    """A refused or stale mount exists, yet its files cannot be seen."""
+    store, docs = indexed
+    before = _contents(store)
+    scandir = os.scandir
+
+    def refuse(path="."):
+        if Path(path) == docs:
+            raise PermissionError(13, "Permission denied", str(path))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    with pytest.raises(PermissionError, match="docs.*cannot be read"):
+        index_folder(store, docs)
+    assert _contents(store) == before
+
+
+def test_deleting_the_last_document_still_empties_the_index(indexed):
+    store, docs = indexed
+    (docs / "a.md").unlink()
+    assert index_folder(store, docs).pruned > 0
+    assert store.count() == 0
 
 
 def test_deleted_file_is_pruned(tmp_path):

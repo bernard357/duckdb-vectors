@@ -88,7 +88,7 @@ def test_rebuild_writes_vocabulary_from_a_scheme(tmp_path):
     )
     store = VectorStore(settings=settings)
     try:
-        index_folder(store, folder / "pages")
+        index_folder(store, folder)
         rows = store._con.execute(f"SELECT * FROM {VOCABULARY_TABLE}").fetchall()
     finally:
         store.close()

@@ -28,6 +28,7 @@ from duckdb_vectors.cli._common import (
     exit_with,
     first,
     pages_of,
+    require_pages,
     scheme_of,
     settings_for,
     state_of,
@@ -288,6 +289,7 @@ def index(
     chunker = resolve_chunker(chunking_of(ctx, drop_repeated_lines).spec())
     manifest = state_of(ctx).manifest()
     pages = pages_of(ctx, folder)
+    require_pages(pages)
     if recursive is None:
         recursive = manifest.recursive if manifest else True
     skip = excluded(ctx, settings)
@@ -734,6 +736,8 @@ def mcp(
         pages = str(pages_of(ctx))
     if recursive is None:
         recursive = manifest.recursive if manifest else True
+    if foreground and index is not None:
+        require_pages(index)
     chunker = resolve_chunker(chunking_of(ctx, None).spec()) if pages else None
     if http:
         run_http(

@@ -78,7 +78,7 @@ Deprecated: `duckdb-vectors report` prints the database path, backend, dimension
 | `--keep-repeated-lines` | Keep the running headers and footers of PDF pages. |
 | `--no-batch` | Embed online for one run, even with a `batch` section. |
 
-With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run.
+With a `batch` section and a `bedrock:` embeddings model, `index` exits with status 3 while batch jobs run. It exits with status 2, and changes nothing, when the folder is missing or unreadable.
 
 ### search
 `duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. `--output snippet|json|yaml` selects the format, JSON by default off a terminal. Options: `--database`, `--embeddings`, `--top-k` (default 20), `--output`, `--full`.

@@ -84,6 +84,74 @@ def test_index_report_search_flow_defaults_to_json(tmp_path):
     assert unknown.exit_code == 2
 
 
+def _documents(db: str) -> list[str]:
+    """The documents of the database, from the hidden `report` command."""
+    result = runner.invoke(app, ["report", "--db", db, "--backend", "hashing"])
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)["documents"]
+
+
+@pytest.mark.parametrize(
+    ("target", "message"),
+    [("away", "does not exist"), ("docs/intro.md", "is not a folder")],
+)
+@pytest.mark.parametrize("command", ["index", "mcp"])
+def test_indexing_a_path_that_is_no_folder_fails_and_keeps_the_index(
+    tmp_path, command, target, message
+):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "intro.md").write_text(DOC)
+    db = str(tmp_path / "cli.duckdb")
+    options = ["--db", db, "--backend", "hashing"]
+    runner.invoke(app, ["index", str(docs), *options])
+    path = str(tmp_path / target)
+    arguments = [path] if command == "index" else ["--index", path, "--foreground"]
+
+    result = runner.invoke(app, [command, *arguments, *options])
+
+    assert result.exit_code == 2, result.output
+    assert message in " ".join(result.output.replace("│", " ").split())
+    assert _documents(db) == ["file://intro.md"]
+
+
+def test_indexing_the_missing_pages_of_a_manifest_fails_and_keeps_the_index(
+    tmp_path,
+):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "intro.md").write_text(DOC)
+    db = str(tmp_path / "kb.duckdb")
+    manifest = tmp_path / "kb.yaml"
+    manifest.write_text(
+        yaml.safe_dump(
+            {
+                "version": 1,
+                "pages": str(pages),
+                "database": db,
+                "embeddings": {"model": "hashing"},
+            }
+        )
+    )
+    indexed = runner.invoke(app, ["--manifest", str(manifest), "index"])
+    assert indexed.exit_code == 0, indexed.output
+    pages.rename(tmp_path / "away")
+
+    result = runner.invoke(app, ["--manifest", str(manifest), "index"])
+
+    assert result.exit_code == 2, result.output
+    assert _documents(db) == ["file://intro.md"]
+
+
+def test_indexing_a_missing_folder_creates_no_database(tmp_path):
+    db = tmp_path / "new.duckdb"
+    result = runner.invoke(
+        app, ["index", str(tmp_path / "away"), "--db", str(db), "--backend", "hashing"]
+    )
+    assert result.exit_code == 2, result.output
+    assert not db.exists()
+
+
 def test_output_yaml(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
@@ -389,6 +457,7 @@ def test_mcp_indexes_in_the_background_unless_foreground(
     tmp_path, monkeypatch, flags, expected
 ):
     seen = {}
+    docs = str(tmp_path)
 
     def fake_run(settings, index_folder=None, foreground=False, **kwargs):
         seen.update(index=index_folder, foreground=foreground)
@@ -396,10 +465,10 @@ def test_mcp_indexes_in_the_background_unless_foreground(
     monkeypatch.setattr("duckdb_vectors.mcp_server.run_stdio", fake_run)
     result = runner.invoke(
         app,
-        ["mcp", "--database", str(tmp_path / "v.duckdb"), "--index", "docs", *flags],
+        ["mcp", "--database", str(tmp_path / "v.duckdb"), "--index", docs, *flags],
     )
     assert result.exit_code == 0, result.output
-    assert seen == {"index": "docs", "foreground": expected}
+    assert seen == {"index": docs, "foreground": expected}
 
 
 def test_mcp_with_a_manifest_configures_its_pages_for_the_index_tool(

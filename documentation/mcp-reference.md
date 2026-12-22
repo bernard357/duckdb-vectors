@@ -113,7 +113,9 @@ re-embedded or rewritten. The index report goes to stderr, because stdout
 carries the protocol.
 
 A failed indexing job does not stop the server: `report` shows the error, and
-searches keep working on what was indexed.
+searches keep working on what was indexed. A folder that does not exist fails
+the job and leaves the index unchanged. With `--foreground`, the command exits
+with status 2 instead of serving.
 
 ## Refresh the index from the agent
 
