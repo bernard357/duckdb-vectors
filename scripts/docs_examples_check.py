@@ -395,7 +395,7 @@ def check_all(root: Path) -> list[str]:
     with tempfile.TemporaryDirectory() as folder:
         database = build_database(Path(folder))
         return [
-            f"{path.relative_to(root.resolve().parent)}:{line}: {message}"
+            f"{path.relative_to(root.resolve().parent).as_posix()}:{line}: {message}"
             for path in map(Path.resolve, files(root))
             for line, message in check_text(
                 path.read_text(encoding="utf-8"), database, tools, commands
