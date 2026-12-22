@@ -59,10 +59,10 @@
 
 **Independent Test**: serve two knowledge bases, tell them apart from their instructions, then call `describe_database` on each.
 
-- [ ] T016 [US1] Bind `features/the-agent-decides-whether-a-knowledge-base-fits.feature` in `tests/test_features_data_surface.py` and write its steps
-- [ ] T017 [US1] Add the figures of the database to `src/duckdb_vectors/catalog.py`: counts, last indexing, folders, topics, sample titles, numbers of attributes and concepts (FR-011)
-- [ ] T018 [US1] Add `describe_database` to `src/duckdb_vectors/mcp_server.py`, with an answer on an empty or missing index
-- [ ] T019 [US1] Give the server the title of the manifest, or the name of the pages folder, and start the instructions with the title and the description, in `src/duckdb_vectors/mcp_server.py` (FR-010)
+- [X] T016 [US1] Bind `features/the-agent-decides-whether-a-knowledge-base-fits.feature` in `tests/test_features_data_surface.py` and write its steps. Two edge cases wait for the tools they call
+- [X] T017 [US1] Add the figures of the database to `src/duckdb_vectors/catalog.py`: counts, last indexing, folders, topics, sample titles, numbers of attributes and concepts (FR-011)
+- [X] T018 [US1] Add `describe_database` to `src/duckdb_vectors/mcp_server.py`, with an answer on an empty or missing index
+- [X] T019 [US1] Give the server the title of the manifest, or the name of the pages folder, and start the instructions with the title and the description, in `src/duckdb_vectors/mcp_server.py` (FR-010)
 
 **Checkpoint**: scenarios of story 1 pass.
 
@@ -74,7 +74,7 @@
 
 **Independent Test**: on the three documents of the background, compare every count and list with the known answer.
 
-- [ ] T020 [US2] Bind `features/the-agent-counts-and-lists-documents.feature` in `tests/test_features_data_surface.py` and write its steps
+- [ ] T020 [US2] Bind `features/the-agent-counts-and-lists-documents.feature` in `tests/test_features_data_surface.py` and write its steps. Bind the edge case of story 1 that calls `count_documents`
 - [ ] T021 [US2] Add the counting and the listing of documents, with the requested attributes and three orders, to `src/duckdb_vectors/catalog.py` (FR-014, FR-015)
 - [ ] T022 [US2] Add `count_documents` and `list_documents` to `src/duckdb_vectors/mcp_server.py`, with one sentence on document matching in each description
 
@@ -133,7 +133,7 @@
 
 **Independent Test**: on a scheme of three levels, `documents_under` equals the total of a filter `under` the same id, for every concept.
 
-- [ ] T035 [US6] Bind `features/the-agent-navigates-the-concepts.feature` in `tests/test_features_data_surface.py` and write its steps, with SC-006 checked on every concept of `fixtures/skos`
+- [ ] T035 [US6] Bind `features/the-agent-navigates-the-concepts.feature` in `tests/test_features_data_surface.py` and write its steps, with SC-006 checked on every concept of `fixtures/skos`. Bind the edge case of story 1 that calls `list_concepts`
 - [ ] T036 [US6] Add the concept tree with compact ids, own and subtree counts to `src/duckdb_vectors/catalog.py`, and the answer for a database without `graph_prefixes` (FR-018)
 - [ ] T037 [US6] Add `list_concepts` to `src/duckdb_vectors/mcp_server.py`
 

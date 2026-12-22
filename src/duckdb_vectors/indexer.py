@@ -162,6 +162,23 @@ def write_index_job(store: VectorStore, job: IndexJob) -> None:
     store.write_state(INDEX_JOB_KEY, job.model_dump_json())
 
 
+def settled(job: IndexJob | None) -> IndexJob | None:
+    """``job`` as it is, or ``interrupted`` when its run is gone."""
+    if job is None or job.status != "running":
+        return job
+    with _ACTIVE_LOCK:
+        active = job.run_id in _ACTIVE_RUNS
+    if active:
+        return job
+    return job.model_copy(
+        update={
+            "status": "interrupted",
+            "updated_at": _now(),
+            "error": job.error or "the process that ran this job is gone",
+        }
+    )
+
+
 def settle_index_job(store: VectorStore) -> IndexJob | None:
     """Mark a ``running`` record ``interrupted`` when its run is gone.
 
@@ -170,21 +187,10 @@ def settle_index_job(store: VectorStore) -> IndexJob | None:
     left a ``running`` record is dead. A run of this process stays untouched.
     The record of a read-only database is returned settled, and stays as it is.
     """
-    job = read_index_job(store)
-    if job is None or job.status != "running":
-        return job
-    with _ACTIVE_LOCK:
-        active = job.run_id in _ACTIVE_RUNS
-    if active:
-        return job
-    job = job.model_copy(
-        update={
-            "status": "interrupted",
-            "updated_at": _now(),
-            "error": job.error or "the process that ran this job is gone",
-        }
-    )
-    if not store.read_only:
+    # One read: a running job rewrites its record between two of them.
+    recorded = read_index_job(store)
+    job = settled(recorded)
+    if job is not None and job is not recorded and not store.read_only:
         write_index_job(store, job)
     return job
 

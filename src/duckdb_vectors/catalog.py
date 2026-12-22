@@ -15,11 +15,17 @@ from typing import Any
 
 import duckdb
 
+from duckdb_vectors import locator as locators
+from duckdb_vectors import provenance
 from duckdb_vectors.attribute_stats import ATTRIBUTES_TABLE, STATS_KEY
+from duckdb_vectors.clustering import STATE_KEY, parse_state
 from duckdb_vectors.skos import Scheme
 from duckdb_vectors.store import GRAPH_PREFIXES_KEY
+from duckdb_vectors.views import PROJECTION_KEY
 
 _CURSOR_VERSION = 3
+_OVERVIEW_ITEMS = 10
+_TITLE_CHARACTERS = 60
 
 
 class CatalogError(ValueError):
@@ -38,7 +44,8 @@ def _has_table(con: duckdb.DuckDBPyConnection, name: str) -> bool:
     return bool(row and row[0])
 
 
-def _state(con: duckdb.DuckDBPyConnection, key: str) -> str | None:
+def read_state(con: duckdb.DuckDBPyConnection, key: str) -> str | None:
+    """The value of ``key`` in ``index_state``, or ``None``."""
     if not _has_table(con, "index_state"):
         return None
     row = con.execute("SELECT value FROM index_state WHERE key = ?", [key]).fetchone()
@@ -63,7 +70,7 @@ def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
     ``None`` when the index has no scheme, or when an earlier release wrote it:
     the prefixes of the scheme come with the next indexing.
     """
-    prefixes = json.loads(_state(con, GRAPH_PREFIXES_KEY) or "{}")
+    prefixes = json.loads(read_state(con, GRAPH_PREFIXES_KEY) or "{}")
     if not prefixes or not _has_table(con, "concepts"):
         return None
     scheme = Scheme(path="", prefixes=prefixes)
@@ -71,9 +78,103 @@ def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
     return {scheme.compact(iri): iri for (iri,) in rows}
 
 
+def _largest(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
+    """The values of ``sql`` (value, locator) found in the most documents."""
+    rows = con.execute(
+        f"SELECT value, count(DISTINCT locator) AS documents FROM ({sql}) "
+        "GROUP BY value ORDER BY documents DESC, value LIMIT ?",
+        [_OVERVIEW_ITEMS],
+    ).fetchall()
+    return [{"value": value, "documents": documents} for value, documents in rows]
+
+
+def _sample_titles(con: duckdb.DuckDBPyConnection) -> list[str]:
+    """Titles of documents spread over the index, the same at each call."""
+    rows = con.execute(
+        """
+        SELECT picked.locator, any_value(a.value)
+        FROM (SELECT DISTINCT locator FROM chunks ORDER BY md5(locator), locator
+              LIMIT ?) AS picked
+        JOIN chunks AS c USING (locator)
+        LEFT JOIN chunk_attributes AS a
+          ON a.chunk_id = c.chunk_id AND a.path = '$.document.title'
+        GROUP BY picked.locator ORDER BY picked.locator
+        """,
+        [_OVERVIEW_ITEMS],
+    ).fetchall()
+    titles = [title or locators.local_path(name).split("/")[-1] for name, title in rows]
+    return [
+        title
+        if len(title) <= _TITLE_CHARACTERS
+        else title[: _TITLE_CHARACTERS - 1] + "…"
+        for title in titles
+    ]
+
+
+def overview(con: duckdb.DuckDBPyConnection | None) -> dict[str, Any]:
+    """What the index covers, in a size that does not grow with it.
+
+    ``con`` is ``None`` when the database does not exist yet.
+    """
+    answer: dict[str, Any] = {
+        "documents": 0,
+        "chunks": 0,
+        "indexed_at": None,
+        "folders": [],
+        "topics": [],
+        "sample_titles": [],
+        "attributes": 0,
+        "concepts": 0,
+        "embedding": None,
+        "prefix_fields": [],
+        "suffix_fields": [],
+        "clustering": None,
+    }
+    if con is None or not _has_table(con, "chunks"):
+        return answer
+    row = con.execute(
+        "SELECT count(DISTINCT locator), count(*), max(stamped_at) FROM chunks"
+    ).fetchone()
+    if row and row[1]:
+        answer |= {
+            "documents": row[0],
+            "chunks": row[1],
+            "indexed_at": utc_text(row[2]),
+            "sample_titles": _sample_titles(con),
+        }
+    # A folder is written as the start of a locator, to use it as a prefix.
+    answer["folders"] = _largest(
+        con,
+        "SELECT regexp_extract(locator, '^[a-z]+://(?:[^/]+/)?') AS value, locator "
+        "FROM chunks",
+    )
+    answer["topics"] = _largest(
+        con,
+        "SELECT a.value, c.locator FROM chunk_attributes AS a "
+        "JOIN chunks AS c USING (chunk_id) "
+        "WHERE a.path IN ('$.topics', '$.topics[*]') AND a.value <> ''",
+    )
+    counted = con.execute(
+        "SELECT count(DISTINCT replace(path, '[*]', '')) FROM chunk_attributes"
+    ).fetchone()
+    answer["attributes"] = counted[0] if counted else 0
+    if _has_table(con, "concepts"):
+        counted = con.execute("SELECT count(*) FROM concepts").fetchone()
+        answer["concepts"] = counted[0] if counted else 0
+    if record := provenance.read(con):
+        answer["embedding"] = {"model": record.model, "dimensions": record.dimensions}
+    projection = json.loads(read_state(con, PROJECTION_KEY) or "{}")
+    for field in projection.get("fields", []):
+        name = field["path"].removeprefix("$.").removesuffix("[*]")
+        answer[f"{field['placement']}_fields"].append(name)
+    if raw := read_state(con, STATE_KEY):
+        answer["clustering"] = parse_state(raw).state
+    return answer
+
+
 def _index_identity(con: duckdb.DuckDBPyConnection) -> str:
     """What changes with the index, including while a job writes chunks."""
-    parts: list[Any] = [_state(con, STATS_KEY)]
+    parts: list[Any] = [read_state(con, STATS_KEY)]
     if _has_table(con, ATTRIBUTES_TABLE):
         parts.append(
             con.execute(f"SELECT max(generated_at) FROM {ATTRIBUTES_TABLE}").fetchone()

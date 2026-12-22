@@ -549,6 +549,7 @@ def test_the_index_tool_is_registered_only_with_a_folder(indexed_db, tmp_path):
     settings = Settings(db_path=indexed_db, backend="hashing")
     expected = {
         "search",
+        "describe_database",
         "report",
         "schema",
         "stat",
@@ -1287,3 +1288,41 @@ def test_the_data_surface_only_reads():
     assert READ_ONLY.open_world_hint is False
     assert flagged({"documents": 1}, False) == {"documents": 1}
     assert flagged({"documents": 1}, True) == {"documents": 1, "indexing": "running"}
+
+
+@pytest.mark.parametrize("state", ["missing", "blank", "empty"])
+def test_describe_database_answers_without_an_index(tmp_path, state):
+    path = tmp_path / "handbook.duckdb"
+    settings = Settings(db_path=str(path), backend="hashing")
+    if state == "blank":
+        duckdb.connect(str(path)).close()
+    elif state == "empty":
+        with VectorStore(settings=settings) as store:
+            assert store.list_vectors() == []
+    answer = _json(build_server(settings), "describe_database")
+    assert (answer["documents"], answer["chunks"]) == (0, 0)
+    assert answer["title"] == "handbook"
+    assert answer["indexed_at"] is None
+    assert answer["folders"] == answer["topics"] == answer["sample_titles"] == []
+    assert path.exists() is (state != "missing")
+
+
+def test_describe_database_declares_that_it_only_reads(indexed_db):
+    server = _server(indexed_db)
+    tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+    assert tools["describe_database"].annotations.read_only_hint is True
+    result = asyncio.run(server.call_tool("describe_database", {}))
+    assert result.structured_content == json.loads(result.content[0].text)
+
+
+def test_two_servers_introduce_themselves(tmp_path):
+    seen = set()
+    for name in ("engines", "wings"):
+        (tmp_path / name).mkdir()
+        manifest = tmp_path / name / ".duckdb-vectors.yaml"
+        manifest.write_text(f"title: About {name}\nembeddings: hashing\n")
+        server = build_server(Settings(manifest=manifest))
+        assert server.title == f"About {name}"
+        assert f"About {name}" in server.instructions.splitlines()[0]
+        seen.add(server.instructions)
+    assert len(seen) == 2

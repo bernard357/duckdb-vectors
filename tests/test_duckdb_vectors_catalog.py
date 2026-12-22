@@ -159,3 +159,39 @@ def test_times_are_given_in_utc():
     stamp = datetime.datetime(2026, 12, 22, 21, 46, 47, 814422)
     assert catalog.utc_text(stamp) == "2026-12-22T21:46:47.814422Z"
     assert catalog.utc_text(None) is None
+
+
+def test_the_overview_counts_documents_and_keeps_to_ten(tmp_path):
+    with VectorStore(db_path=str(tmp_path / "o.duckdb"), backend="hashing") as big:
+        big.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{n}:{part}",
+                    text="passage",
+                    locator=f"file://f{n % 12:02}/d{n}.md" if n else "file://root.md",
+                    position=part,
+                    metadata={
+                        "topics": [f"t{n % 11:02}"],
+                        "document": {"title": "T" * 90},
+                    }
+                    if n
+                    else {},
+                )
+                for n in range(36)
+                for part in range(2)
+            ]
+        )
+        answer = catalog.overview(big._con)
+        assert (answer["documents"], answer["chunks"]) == (36, 72)
+        assert answer["folders"][0] == {"value": "file://f01/", "documents": 3}
+        assert len(answer["folders"]) == len(answer["topics"]) == 10
+        # 35 documents over 11 topics: t01 and t02 have four, the others three.
+        assert answer["topics"][:2] == [
+            {"value": "t01", "documents": 4},
+            {"value": "t02", "documents": 4},
+        ]
+        assert max(len(title) for title in answer["sample_titles"]) <= 60
+        assert answer["attributes"] == 2
+        assert answer["concepts"] == 0
+        assert answer["clustering"] is None
+        assert catalog.overview(big._con) == answer

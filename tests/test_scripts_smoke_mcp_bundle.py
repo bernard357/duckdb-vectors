@@ -76,6 +76,7 @@ def test_the_server_indexes_searches_and_reindexes(
         "cluster",
         "clusters",
         "count",
+        "describe_database",
         "documents",
         "find",
         "get",

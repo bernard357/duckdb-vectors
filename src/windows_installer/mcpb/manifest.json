@@ -43,6 +43,10 @@
       "description": "Search the documents for passages relevant to a question or to exact keywords."
     },
     {
+      "name": "describe_database",
+      "description": "Tell what the knowledge base covers, and the progress of indexing."
+    },
+    {
       "name": "report",
       "description": "Describe what the index contains, and the progress of indexing."
     },

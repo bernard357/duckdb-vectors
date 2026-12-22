@@ -16,13 +16,14 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes ten read-only tools, plus `cluster` to regroup the documents
+The server exposes eleven read-only tools, plus `cluster` to regroup the documents
 and `index` to refresh the index when a folder is configured. They are backed
 by a `VectorStore` resolved from the usual configuration (`--manifest`,
 `--database` / `--embeddings` or the `DUCKDB_VECTORS_*` environment variables):
 
 | Tool | Does |
 | --- | --- |
+| `describe_database` | What the knowledge base covers: title, description, counts, last indexing, folders, topics, sample titles and embedding model |
 | `search` | Hybrid semantic + keyword search over the knowledge base, with optional filters; one ranked set of chunks, no cursor |
 | `find` | Every chunk matching filters, in one of four stable orders (default most recent change), paged with an opaque cursor |
 | `get` | A whole document by reference, with line numbers and caps |

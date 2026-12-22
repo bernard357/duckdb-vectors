@@ -46,6 +46,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from duckdb_vectors import catalog
 from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_TABLE,
@@ -69,7 +70,13 @@ from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
-from duckdb_vectors.indexer import IndexProgress, index_folder, settle_index_job
+from duckdb_vectors.indexer import (
+    IndexProgress,
+    index_folder,
+    read_index_job,
+    settle_index_job,
+    settled,
+)
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.skos import load_scheme
@@ -216,6 +223,13 @@ _BUILDING_NOTICE = (
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
+class NoIndexError(ToolError):
+    """The database is missing, or nothing was ever written to it."""
+
+    def __init__(self) -> None:
+        super().__init__("there is no index yet: no document was indexed")
+
+
 @contextmanager
 def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
     """A locked read-only connection for one tool call.
@@ -226,8 +240,8 @@ def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
     """
     try:
         con = connect_locked(settings.db_path, settings.lock_timeout)
-    except FileNotFoundError as error:
-        raise ToolError("there is no index yet: no document was indexed") from error
+    except (FileNotFoundError, duckdb.CatalogException) as error:
+        raise NoIndexError from error
     except (TimeoutError, duckdb.Error) as error:
         raise ToolError(f"cannot open {settings.db_path}: {error}") from error
     try:
@@ -236,6 +250,31 @@ def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
         raise ToolError(str(error)) from error
     finally:
         con.close()
+
+
+class _StateOf:
+    """The ``index_state`` of a locked connection, as a ``StateReader``."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def read_state(self, key: str) -> str | None:
+        return catalog.read_state(self._con, key)
+
+
+def _title_of(settings: Settings, folder: str | None) -> str:
+    """The title of the manifest, else the name of the pages folder.
+
+    A server that knows neither takes the name of its database file.
+    """
+    manifest = settings.manifest
+    if manifest is not None and manifest.title:
+        return manifest.title
+    if folder is None and manifest is not None:
+        folder = str(settings.pages)
+    if folder is not None:
+        return Path(folder).resolve().name
+    return Path(settings.db_path).stem
 
 
 def flagged(answer: dict[str, Any], building: bool) -> dict[str, Any]:
@@ -503,10 +542,14 @@ def build_server(
     shared = _SharedEmbedder(embedder or _resolve(resolved))
     job = _IndexingJob(resolved, shared, chunker=chunker, exclude=exclude)
     folder = index_folder if index_folder is not None else pages
+    title = _title_of(resolved, folder)
+    about = resolved.manifest.description if resolved.manifest is not None else None
+    introduction = f"Knowledge base: {title}." + (f"\n{about}" if about else "")
     server: MCPServer = MCPServer(
         name="duckdb-vectors",
+        title=title,
         description=_SERVER_DESCRIPTION,
-        instructions=_SERVER_INSTRUCTIONS,
+        instructions=f"{introduction}\n\n{_SERVER_INSTRUCTIONS}",
         version=_resolve_version(),
     )
 
@@ -637,6 +680,31 @@ def build_server(
         if building:
             answer.meta = {"indexing": "running"}
         return answer
+
+    @server.tool(annotations=READ_ONLY)
+    def describe_database() -> dict[str, Any]:
+        """Tell what this knowledge base covers, to decide whether to use it.
+
+        Call it first. It returns the title and description, the numbers of
+        documents and chunks, ``indexed_at``, the ten largest ``folders`` and
+        ``topics`` with their documents, sample titles, the numbers of
+        attributes and SKOS concepts, the embedding model, and the attributes
+        embedded before and after the text. ``indexing`` is the state of the
+        indexing job: while it is ``running``, all results may be incomplete.
+        ``clustering`` is null, ``current`` or ``invalidated``.
+        """
+        # The live state first: a job writes its final record before it turns
+        # idle, so an idle state never comes with a record still running.
+        indexing = job.snapshot().model_dump()
+        indexing["last_job"] = None
+        try:
+            with open_catalog(resolved) as con:
+                figures = catalog.overview(con)
+                if last := settled(read_index_job(_StateOf(con))):
+                    indexing["last_job"] = last.model_dump()
+        except NoIndexError:
+            figures = catalog.overview(None)
+        return {"title": title, "description": about, **figures, "indexing": indexing}
 
     @server.tool()
     def report() -> dict:

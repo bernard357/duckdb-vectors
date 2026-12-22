@@ -1297,3 +1297,29 @@ def test_worker_count_does_not_change_the_index(tmp_path):
         finally:
             store.close()
     assert results[1] == results[16]
+
+
+def test_settling_reads_the_record_once(tmp_path):
+    """A running job rewrites its record: a second read must not look like a change."""
+    from duckdb_vectors import indexer
+
+    job = indexer.IndexJob(status="running", run_id="live")
+
+    class Store:
+        read_only = False
+        reads = 0
+
+        def read_state(self, key):
+            self.reads += 1
+            return job.model_copy(update={"chunks": self.reads}).model_dump_json()
+
+        def write_state(self, key, value):
+            raise AssertionError("the record of a running job was overwritten")
+
+    indexer._ACTIVE_RUNS.add("live")
+    try:
+        store = Store()
+        assert settle_index_job(store).status == "running"
+        assert store.reads == 1
+    finally:
+        indexer._ACTIVE_RUNS.discard("live")
