@@ -16,7 +16,7 @@ First, make sure that this is your problem. The [troubleshooting procedure](trou
 | 2 | Metadata that people name in their questions: product, company, contract, year | Up to +0.141 on contracts and +0.127 on filings, where questions name it. Nothing on code, where they do not, and nothing on filings with the default model | Filling it in, if the pages lack it | [Add the metadata you have](project-tags-in-embeddings-procedure#which-values-deserve-a-tag) |
 | 3 | A short context written by a model for each section | +0.037 to +0.124 on English pages; a loss on a French book | One model call per section, 17% to 21% more time to embed | [Add contexts written by a model](generate-contextual-tags-procedure) |
 
-The gain is on Pass@20: the share of questions whose right passage is in the first 20 results. A gain of +0.05 means 5 more questions answered out of 100. Not every gain in these ranges is large enough to be certain. The [results](tagged-retrieval-results-workbook) give each one with its interval.
+The gain is on Pass@20: the share of questions whose right passage is in the first 20 results. A gain of +0.05 means 5 more questions answered out of 100. Not every gain in these ranges is large enough to be certain. [What was measured](evidence-workbook) says how sure each one is.
 
 Between two steps, [measure the change on your own questions](evaluate-retrieval-procedure). No method helps everywhere, and none is on by default for this reason.
 
@@ -71,7 +71,7 @@ Perhaps, and it is a separate test. A larger model helps most with long chunks a
 
 ## Can an agent do this for me?
 
-Two agent skills are in the repository. `skills/annotate-duckdb-vectors/` looks at a folder, proposes the metadata, runs the commands and prepares the variants to compare. `skills/evaluate-duckdb-vectors/` compares them and prints the gains. A person still reviews the questions and the lists of terms. The [skills procedure](setup-skills-search-procedure) shows how to give skills to an agent.
+Two of the [agent skills](agents-reference#skills) of the repository help here. `skills/annotate-duckdb-vectors/` looks at a folder, proposes the metadata, runs the commands and prepares the variants to compare. `skills/evaluate-duckdb-vectors/` compares them and prints the gains. A person still reviews the questions and the lists of terms. The [skills procedure](setup-skills-search-procedure) shows how to give skills to an agent.
 
 ## Next steps
 

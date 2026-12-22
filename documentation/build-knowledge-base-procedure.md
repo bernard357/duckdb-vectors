@@ -32,7 +32,7 @@ Then collect documents from two kinds of sources, and take from both:
 
 Many formats can be considered. In the end you need a folder of files, and Markdown is the preferred format. You find it in git repositories, wikis, and documentation sites. In a corporate environment, office automation produces PDF files and editable documents such as Word, Excel, PowerPoint, or equivalents. Put everything in one folder tree, and keep a note of where each file comes from, so that you can refresh it later.
 
-The folder must be on disk when you index. It can come from a git checkout, an S3 sync or a wiki export.
+The folder must be on disk when you index. It can come from a git checkout, an S3 sync or a wiki export. For SharePoint and Confluence, follow [these steps](import-wiki-content-procedure).
 
 ## Step 2: transcode documents to Markdown
 

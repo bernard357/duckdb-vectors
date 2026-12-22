@@ -105,7 +105,7 @@ flowchart TD
 
 ## Next steps
 
-- [Performance workbook](performance-workbook): the measurements, and how to reproduce them.
+- [What was measured](evidence-workbook): all the measurements, and how far to trust them.
 - [Run in production](production-workbook): what these choices mean for operations.
 - [Evaluate retrieval](evaluate-retrieval-procedure): test a choice on your own questions.
 - [Developer workbook](developer-workbook): change the code.

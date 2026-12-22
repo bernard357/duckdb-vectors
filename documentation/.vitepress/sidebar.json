@@ -60,32 +60,12 @@
         "link": "/coding-agents-guide"
       },
       {
+        "text": "Connect a framework",
+        "link": "/frameworks-guide"
+      },
+      {
         "text": "Docker Agent",
         "link": "/docker-agent-guide"
-      },
-      {
-        "text": "Hermes",
-        "link": "/hermes-guide"
-      },
-      {
-        "text": "LangChain",
-        "link": "/langchain-guide"
-      },
-      {
-        "text": "LangGraph",
-        "link": "/langgraph-guide"
-      },
-      {
-        "text": "n8n",
-        "link": "/n8n-guide"
-      },
-      {
-        "text": "Pydantic AI",
-        "link": "/pydantic-ai-guide"
-      },
-      {
-        "text": "Strands Agents",
-        "link": "/strands-agent-guide"
       },
       {
         "text": "Set up Windows machines",
@@ -250,36 +230,46 @@
     "collapsed": true,
     "items": [
       {
-        "text": "Tagged retrieval results",
-        "link": "/tagged-retrieval-results-workbook"
+        "text": "What was measured",
+        "link": "/evidence-workbook"
       },
       {
-        "text": "Tagged retrieval background",
-        "link": "/tagged-retrieval-background-workbook"
-      },
-      {
-        "text": "Reproduce the tagged benchmark",
-        "link": "/reproduce-tagged-retrieval-procedure"
-      },
-      {
-        "text": "Free tags experiment",
-        "link": "/metainformation-evaluation-procedure"
-      },
-      {
-        "text": "Free tags results",
-        "link": "/metainformation-results-workbook"
-      },
-      {
-        "text": "Chunking results",
-        "link": "/chunking-results-workbook"
-      },
-      {
-        "text": "Footnotes results",
-        "link": "/footnotes-results-workbook"
-      },
-      {
-        "text": "Context prompt results",
-        "link": "/context-prompt-results-workbook"
+        "text": "Detailed results",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "Tagged retrieval results",
+            "link": "/tagged-retrieval-results-workbook"
+          },
+          {
+            "text": "Tagged retrieval background",
+            "link": "/tagged-retrieval-background-workbook"
+          },
+          {
+            "text": "Reproduce the tagged benchmark",
+            "link": "/reproduce-tagged-retrieval-procedure"
+          },
+          {
+            "text": "Free tags experiment",
+            "link": "/metainformation-evaluation-procedure"
+          },
+          {
+            "text": "Free tags results",
+            "link": "/metainformation-results-workbook"
+          },
+          {
+            "text": "Chunking results",
+            "link": "/chunking-results-workbook"
+          },
+          {
+            "text": "Footnotes results",
+            "link": "/footnotes-results-workbook"
+          },
+          {
+            "text": "Context prompt results",
+            "link": "/context-prompt-results-workbook"
+          }
+        ]
       }
     ]
   },

@@ -1,8 +1,8 @@
 """Check the structure of the documentation source.
 
 Fails when a page is missing from the sidebar, has no ``description``, or
-exceeds its word budget. Include fragments (``_*.md``) and pages with
-``redirect: true`` are exempt from the sidebar rule. The budgets are 600 words
+exceeds its word budget. Include fragments (``_*.md``) are not
+pages. The budgets are 600 words
 for ``index.md``, 1,200 for ``*-tutorial.md`` and 2,500 for other pages, unless
 the front matter sets ``budget:``. Words are counted on the body, with includes
 expanded and fenced code left out. A page also fails when three or more
@@ -15,8 +15,9 @@ with a colon. The last section of a reading page (tutorial, guide, procedure,
 workbook) is ``Next steps``, and that of a reference is ``See also``. The H1 of
 a page equals its sidebar label, without the badge, unless the front matter
 sets ``sidebar_label:`` to that label. Headings inside fenced code are ignored.
-A page without ``redirect: true`` also fails on a stub section, an H2 whose body
-is only a "Moved to" link: old anchors belong to ``.vitepress/redirects.json``.
+A page also fails on a stub section, an H2 whose body
+is only a "Moved to" link: old anchors and pages belong to
+``.vitepress/redirects.json``.
 """
 
 import argparse
@@ -129,8 +130,6 @@ def check_structure(root: Path = DEFAULT_ROOT) -> list[str]:
         name = page.path.name
         if not page.description:
             problems.append(f"{name}: no description in the front matter")
-        if page.redirect:
-            continue
         if stem != "index" and stem not in linked:
             problems.append(f"{name}: not in the sidebar")
         if longest_toc_run(page.body) >= TOC_LINKS:

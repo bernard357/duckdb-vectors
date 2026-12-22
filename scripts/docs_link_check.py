@@ -5,7 +5,8 @@ parses every HTML file of the built site with ``html.parser`` and fails on an
 internal link to a missing page, or to an ``id`` that the target page does not
 define. External links, mail links and the links to assets are left alone.
 It also checks ``documentation/.vitepress/redirects.json``: every target, a page
-and an optional ``#anchor``, must exist in the built site.
+and an optional ``#anchor``, must exist in the built site, and so must every old
+page, so that a published address never leads to a missing page.
 """
 
 import argparse
@@ -88,11 +89,14 @@ def check_links(dist: Path = DEFAULT_DIST, base: str = DEFAULT_BASE) -> list[str
 
 
 def check_redirects(redirects: Path, dist: Path = DEFAULT_DIST) -> list[str]:
-    """Return one message per redirect target missing from the built site."""
+    """Return one message per redirect whose old page or target is not built."""
     mapping = json.loads(redirects.read_text(encoding="utf-8"))
     scans: dict[Path, PageScan] = {}
     problems = []
     for old, new in mapping.items():
+        former = old.partition("#")[0]
+        if not (dist / f"{former}.html").is_file():
+            problems.append(f'{redirects.name}: {former} is not built, add "{former}"')
         page, _, anchor = new.partition("#")
         target = dist / f"{page}.html"
         if not target.is_file():

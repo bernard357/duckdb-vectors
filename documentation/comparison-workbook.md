@@ -95,4 +95,5 @@ Something wrong or out of date? [Open an issue](https://github.com/bernard357/du
 
 - [Is it for me?](fit-workbook): the decision, without the products.
 - [Design decisions](design-decisions-workbook): why we chose this way.
+- [What was measured](evidence-workbook): the quality and the speed, and how far to trust them.
 - [Evaluate retrieval](evaluate-retrieval-procedure): measure on your own questions, with any engine in mind.

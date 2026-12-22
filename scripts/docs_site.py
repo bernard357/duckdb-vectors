@@ -9,6 +9,7 @@ name starts with ``_`` is an include fragment, not a page.
 
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
@@ -28,7 +29,6 @@ class Page(BaseModel):
     path: Path
     description: str = ""
     budget: int | None = None
-    redirect: bool = False
     sidebar_label: str = ""
     body: str = ""
 
@@ -69,7 +69,6 @@ def read_pages(root: Path = DEFAULT_ROOT) -> dict[str, Page]:
             path=path,
             description=str(meta.get("description") or "").strip(),
             budget=meta.get("budget"),
-            redirect=bool(meta.get("redirect", False)),
             sidebar_label=str(meta.get("sidebar_label") or "").strip(),
             body=expand_includes(body, root),
         )
@@ -102,6 +101,14 @@ def sidebar_labels(root: Path = DEFAULT_ROOT) -> dict[str, str]:
     }
 
 
+def _links(items: list[dict]) -> Iterator[dict]:
+    """Yield the items that have a link, those of nested groups included."""
+    for item in items:
+        if "link" in item:
+            yield item
+        yield from _links(item.get("items", []))
+
+
 def read_sidebar(root: Path = DEFAULT_ROOT) -> list[SidebarGroup]:
     """Return the sidebar groups from ``.vitepress/sidebar.json``."""
     raw = json.loads((root / ".vitepress" / "sidebar.json").read_text())
@@ -109,7 +116,7 @@ def read_sidebar(root: Path = DEFAULT_ROOT) -> list[SidebarGroup]:
     for group in raw:
         items = [
             SidebarItem(text=item["text"], stem=item["link"].strip("/"))
-            for item in group["items"]
+            for item in _links(group["items"])
             if item["link"].startswith("/")
         ]
         groups.append(

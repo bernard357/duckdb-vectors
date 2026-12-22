@@ -159,7 +159,7 @@ $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three 
 ## Next steps
 
 - [Run in production](production-workbook): memory, threads and replicas, including `lock_timeout`.
-- [Tagged retrieval workbook](tagged-retrieval-workbook): questions and answers on tags, and the evidence behind them.
+- [What was measured](evidence-workbook): the quality of the results, beside their speed.
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.

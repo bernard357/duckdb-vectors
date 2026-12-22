@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
+import { writeMovedPages } from './moved'
+import redirects from './redirects.json'
 import sidebar from './sidebar.json'
 
 // https://vitepress.dev/reference/site-config
@@ -20,6 +22,8 @@ export default withMermaid(
     // Include fragments (_include-*.md) are never pages.
     srcExclude: ['_*.md'],
     lastUpdated: true,
+    // Published addresses of merged pages keep working.
+    buildEnd: ({ outDir, site }) => writeMovedPages(outDir, site.base, redirects),
     // Pre-bundle Mermaid's CommonJS dependencies so the Vite dev server
     // resolves their ESM interop; without this the dev page can render blank.
     // The production (Rollup) build already handles this.

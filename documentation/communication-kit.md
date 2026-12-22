@@ -20,7 +20,7 @@ duckdb-vectors is a small Python package that adds hybrid semantic and exact-tok
 In 1 paragraph:
 
 ```text
-duckdb-vectors indexes a modest, read-mostly corpus into a single DuckDB file and answers hybrid semantic and exact-token queries with a local function call in tens of milliseconds. The file bakes into the agent's own container image, so there is no external vector database to run, pay for, or keep alive. Embedding and chunking are pluggable, and an MCP-over-stdio server lets any MCP client call the read-only search tools.
+duckdb-vectors indexes a modest, read-mostly corpus into a single DuckDB file and answers hybrid semantic and exact-token queries with a local function call in tens of milliseconds. The file bakes into the agent's own container image, so there is no external vector database to run, pay for, or keep alive. Embedding and chunking are pluggable, and an MCP server lets any MCP client search, list and read the documents.
 ```
 
 ## Quotable facts
@@ -71,7 +71,7 @@ Two ways to add semantic search to an agent: the usual external vector database 
 [![Python](https://img.shields.io/pypi/pyversions/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![PyPI](https://img.shields.io/pypi/v/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![Tests](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml/badge.svg)](https://github.com/bernard357/duckdb-vectors/actions/workflows/integrate.yml)
-[![MCP](https://img.shields.io/badge/MCP-stdio-blue)](https://bernard357.github.io/duckdb-vectors/docker-agent-guide)
+[![MCP](https://img.shields.io/badge/MCP-stdio-blue)](https://bernard357.github.io/duckdb-vectors/coding-agents-guide)
 ```
 
 ## Snippets
@@ -103,7 +103,7 @@ A line for an awesome-list:
 | One-line pitch | A frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. |
 | Keywords | duckdb, vectors, embeddings, semantic-search, rag, bm25, agents, mcp, llm, vector-search |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or HTTP, with tools to search, list, count and read the documents of the index; the [MCP reference](mcp-reference) lists them all |
+| MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or local HTTP, with tools to search, list, count and read the documents of the index; the [MCP reference](mcp-reference) lists them all |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |
 | Documentation | <https://bernard357.github.io/duckdb-vectors/> |
@@ -124,4 +124,4 @@ Did you mention `duckdb-vectors` somewhere, or do you know a venue where it belo
 
 ## Automated discovery
 
-The project serves `llms.txt`, `AGENTS.md`, `server.json` and two agent skills for crawlers and agentic tools. The [agents reference](agents-reference) describes each one, so most venues can point at it rather than restate the content.
+The project serves `llms.txt`, `AGENTS.md`, `server.json` and four agent skills for crawlers and agentic tools. The [agents reference](agents-reference) describes each one, so most venues can point at it rather than restate the content.

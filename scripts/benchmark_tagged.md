@@ -3,7 +3,7 @@
 Measures whether embedding frontmatter-projected tags with each chunk, or
 matching them in the keyword index, changes retrieval quality. The design and
 the hypotheses H1 to H5 are in
-[the tagged retrieval workbook](../documentation/tagged-retrieval-workbook.md).
+[the evidence summary](../documentation/evidence-workbook.md).
 
 ## Run it
 

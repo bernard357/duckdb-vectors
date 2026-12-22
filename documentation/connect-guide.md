@@ -7,7 +7,7 @@ path: SDK or MCP
 
 # Connect to your agent or editor
 
-An agent reaches `duckdb-vectors` along one of two paths. With the __SDK path__, your code imports `VectorStore` and calls `query` as a function. With the __MCP path__, the agent or editor starts `duckdb-vectors mcp` as a subprocess and calls its `search` and `report` tools. This page compares the two once, so that each integration guide does not have to.
+An agent reaches `duckdb-vectors` along one of two paths. With the __SDK path__, your code imports `VectorStore` and calls `query` as a function. With the __MCP path__, the agent or editor starts `duckdb-vectors mcp` as a subprocess and calls its tools, such as `search`. This page compares the two once, so that the other pages do not have to.
 
 ## SDK or MCP?
 
@@ -21,19 +21,15 @@ An agent reaches `duckdb-vectors` along one of two paths. With the __SDK path__,
 
 The [performance workbook](performance-workbook#how-fast-is-search-through-the-mcp-server) has the measurements. The tools and the shape of their results are in the [MCP reference](mcp-reference), and the Python calls are in the [Python API reference](python-api-reference).
 
-## The integration guides
+## Which page covers my tool?
 
-| Guide | Path | What you wire |
+| Your tool | Path | Page |
 | --- | --- | --- |
-| [Coding agents](coding-agents-guide): Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Codex, Kilo Code, Kiro, OpenCode | MCP | An MCP server entry, online or offline. |
-| [Docker Agent](docker-agent-guide) | MCP | An MCP toolset in the agent YAML. |
-| [LangChain](langchain-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
-| [LangGraph](langgraph-guide) | SDK, or MCP in the last section | A retrieval node in a graph. |
-| [Hermes](hermes-guide) | SDK, or MCP in the last section | A plugin that imports the SDK. |
-| [n8n](n8n-guide) | MCP over HTTP | An MCP Client node that calls `search`. |
-| [Strands Agents](strands-agent-guide) | SDK, or MCP in the last section | A `@tool` that wraps `store.query`. |
-| [Pydantic AI](pydantic-ai-guide) | SDK, or MCP in the last section | A tool registered on an `Agent`. |
-| [Your first agent](containerized-agent-guide) | SDK | A plain Python agent in a container image. |
+| Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Codex, Kilo Code, Kiro, OpenCode | MCP | [Connect a coding agent](coding-agents-guide) |
+| LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes | SDK, or MCP | [Connect a framework](frameworks-guide) |
+| n8n | MCP over HTTP | [Connect a framework](frameworks-guide#n8n) |
+| Docker Agent | MCP | [Docker Agent](docker-agent-guide) |
+| A plain Python agent, in a container image | SDK | [Your first agent](containerized-agent-guide) |
 
 ## A generic SDK tool wrapper
 

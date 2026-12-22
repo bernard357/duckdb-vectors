@@ -21,13 +21,8 @@
 
 - [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): Choose between the SDK path and the MCP path to connect an agent or editor to duckdb-vectors.
 - [Connect a coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide): Give Claude Code, Claude Desktop, Cursor, VS Code Copilot, Codex, Kilo Code, Kiro or OpenCode a local knowledge base, online or offline.
+- [Connect a framework](https://bernard357.github.io/duckdb-vectors/frameworks-guide): Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors.
 - [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through the MCP search and report tools.
-- [Hermes](https://bernard357.github.io/duckdb-vectors/hermes-guide): Wire the Hermes agent framework to duckdb-vectors.
-- [LangChain](https://bernard357.github.io/duckdb-vectors/langchain-guide): Wire a LangChain agent to duckdb-vectors as a retrieval tool.
-- [LangGraph](https://bernard357.github.io/duckdb-vectors/langgraph-guide): Wire a LangGraph graph to duckdb-vectors as a retrieval tool.
-- [n8n](https://bernard357.github.io/duckdb-vectors/n8n-guide): Give an n8n workflow the search of duckdb-vectors, over HTTP.
-- [Pydantic AI](https://bernard357.github.io/duckdb-vectors/pydantic-ai-guide): Wire a Pydantic AI agent to duckdb-vectors as a tool.
-- [Strands Agents](https://bernard357.github.io/duckdb-vectors/strands-agent-guide): Wire a Strands Agents agent to duckdb-vectors as a tool.
 - [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
 - [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
 
@@ -76,6 +71,7 @@
 
 ## Explore the research
 
+- [What was measured](https://bernard357.github.io/duckdb-vectors/evidence-workbook): What was measured about duckdb-vectors, on which documents, with which result, and how far each result can be trusted.
 - [Tagged retrieval results](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-results-workbook): The published results and our own measurements of tagged retrieval.
 - [Tagged retrieval background](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-background-workbook): The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation.
 - [Reproduce the tagged benchmark](https://bernard357.github.io/duckdb-vectors/reproduce-tagged-retrieval-procedure): Rerun the tagged retrieval benchmark and compare your numbers with the published ones.

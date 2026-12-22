@@ -142,10 +142,10 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 - __Shared steps live in `_include-*.md` fragments.__ A fragment is not a page:
   it starts with no heading, is excluded from the build, and is pulled in with a
   VitePress include.
-- __Every page is in the sidebar__, in `documentation/.vitepress/sidebar.json`,
-  unless its front matter says `redirect: true`. A redirect stub is a page kept
-  only for old links. Its refresh waits one second, so that the theme can first
-  send an old anchor to its new section.
+- __Every page is in the sidebar__, in `documentation/.vitepress/sidebar.json`.
+- __One page owns each fact.__ A feature updates the page that owns the fact, and
+  others link to it. Add a page only for a new question of a reader, named in the
+  commit body.
 - __Every page has a one-line `description`__ in its front matter. It feeds the
   search, the social cards and the generated `documentation/public/llms.txt`.
   Never edit `llms.txt` by hand: run `scripts/docs_llms_txt.py`.
@@ -159,8 +159,8 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   matter and fenced code: 600 words for `index.md`, 1,200 for `*-tutorial.md`,
   2,500 for the others. `budget:` in the front matter sets an exception.
 - __No "Moved to" sections.__ When a section moves, delete it and add its old
-  anchor to `documentation/.vitepress/redirects.json`, as `"page#old": "page#new"`.
-  The theme sends a reader of the old anchor to the new one.
+  anchor to `documentation/.vitepress/redirects.json`, as `"page#old": "page#new"`,
+  or `"page": "page#new"` for a whole page.
   `make lint-documentation` fails on a section that holds only a "Moved to" link.
 - __The examples run.__ `scripts/docs_examples_check.py`, part of
   `make lint-documentation`, runs every `sql` block on a small database, loads
@@ -369,4 +369,5 @@ deletes anything.
 
 - [Design decisions](design-decisions-workbook): the building blocks you will touch.
 - [Python API reference](python-api-reference): the public surface to keep stable.
-- [Communication kit](communication-kit): how to talk about a release.
+- [Release the MCP server](release-mcp-procedure), [validate the Windows MSI](validate-windows-msi-procedure).
+- [Communication kit](communication-kit): talk about a release.

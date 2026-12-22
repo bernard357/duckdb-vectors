@@ -93,7 +93,7 @@ def test_structure_reports_a_page_missing_from_the_sidebar(site: Path) -> None:
     assert problems == ["orphan-guide.md: not in the sidebar"]
 
 
-def test_structure_skips_fragments_and_redirect_stubs(site: Path) -> None:
+def test_structure_skips_fragments(site: Path) -> None:
     (site / "_include-other.md").write_text(
         "Fragment without description.\n", encoding="utf-8"
     )
@@ -181,14 +181,6 @@ def test_structure_accepts_links_to_other_pages_and_lists_after_the_first_h2(
 ) -> None:
     others = "- [A](a)\n- [B](b)\n- [C](c)\n"
     write_connect(site, others + "## One\n" + TOC)
-    assert docs_structure_check.check_structure(site) == []
-
-
-def test_structure_skips_the_table_of_contents_of_a_redirect_stub(
-    site: Path,
-) -> None:
-    stub = site / "old-procedure.md"
-    stub.write_text(stub.read_text(encoding="utf-8") + TOC, encoding="utf-8")
     assert docs_structure_check.check_structure(site) == []
 
 
@@ -318,12 +310,6 @@ def test_structure_reports_a_stub_section(site: Path) -> None:
     ]
 
 
-def test_structure_accepts_stub_sections_on_a_redirect_page(site: Path) -> None:
-    stub = site / "old-procedure.md"
-    stub.write_text(stub.read_text(encoding="utf-8") + STUB, encoding="utf-8")
-    assert docs_structure_check.check_structure(site) == []
-
-
 def test_structure_accepts_a_moved_to_sentence_inside_a_real_section(
     site: Path,
 ) -> None:
@@ -339,21 +325,45 @@ def write_redirects(tmp_path: Path, mapping: dict[str, str]) -> Path:
 
 
 def test_redirects_pass_when_every_target_exists(tmp_path: Path) -> None:
-    redirects = write_redirects(tmp_path, {"gone#old": "other#details", "x": "other"})
+    redirects = write_redirects(
+        tmp_path, {"index#old": "other#details", "index": "other"}
+    )
     assert docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid") == []
 
 
+def test_redirects_report_an_old_page_that_is_not_built(tmp_path: Path) -> None:
+    redirects = write_redirects(tmp_path, {"gone#old": "other#details"})
+    problems = docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid")
+    assert problems == ['redirects.json: gone is not built, add "gone"']
+
+
+def test_sidebar_reads_the_items_of_nested_groups(site: Path) -> None:
+    nested = [
+        {
+            "text": "Research",
+            "items": [
+                {"text": "Summary", "link": "/first-tutorial"},
+                {"text": "More", "items": [{"text": "B", "link": "/connect-guide"}]},
+            ],
+        }
+    ]
+    path = site / ".vitepress" / "sidebar.json"
+    path.write_text(json.dumps(nested), encoding="utf-8")
+    (group,) = docs_site.read_sidebar(site)
+    assert [item.stem for item in group.items] == ["first-tutorial", "connect-guide"]
+
+
 def test_redirects_report_a_missing_page(tmp_path: Path) -> None:
-    redirects = write_redirects(tmp_path, {"gone#old": "missing#details"})
+    redirects = write_redirects(tmp_path, {"index#old": "missing#details"})
     problems = docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid")
     assert problems == [
-        "redirects.json: gone#old points to a missing page missing#details"
+        "redirects.json: index#old points to a missing page missing#details"
     ]
 
 
 def test_redirects_report_a_missing_anchor(tmp_path: Path) -> None:
-    redirects = write_redirects(tmp_path, {"gone#old": "other#nowhere"})
+    redirects = write_redirects(tmp_path, {"index#old": "other#nowhere"})
     problems = docs_link_check.check_redirects(redirects, FIXTURES / "dist-valid")
     assert problems == [
-        "redirects.json: gone#old points to a missing anchor other#nowhere"
+        "redirects.json: index#old points to a missing anchor other#nowhere"
     ]
