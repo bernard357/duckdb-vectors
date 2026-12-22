@@ -66,6 +66,7 @@ These corrections change the results of `query`, `query_vectors` and the MCP too
 | --- | --- | --- |
 | `ne`, `nin` | Kept the chunks that they should leave out | Leave them out |
 | A list written without `[*]`, such as `topics` | No result in Python and in the MCP `search` | Same as `topics[*]` |
+| A list of mixed types, such as `["staff", 3]` | A database error, or missing results | Each value matches by its own type |
 | An unknown attribute in the MCP `search` | No result | An error with the valid names |
 
 ## Index

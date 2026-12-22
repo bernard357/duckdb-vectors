@@ -142,3 +142,66 @@ def test_empty_filters_are_rejected():
 def test_string_values_are_escaped(value):
     sql = compile_filters({"title": {"eq": value}})
     assert value.replace("'", "''") in sql
+
+
+MIXED = {
+    "text": {"x": "staff"},
+    "digits": {"x": "3"},
+    "number": {"x": 3},
+    "one": {"x": 1},
+    "flag": {"x": True},
+    "other": {"x": "public"},
+    "absent": {"y": "staff"},
+}
+
+
+def select_mixed(filters):
+    """The ids in ``MIXED`` that the compiled predicate selects when executed."""
+    with duckdb.connect() as con:
+        con.execute("CREATE TABLE chunks (chunk_id TEXT)")
+        con.execute(
+            "CREATE TABLE chunk_attributes (chunk_id TEXT, path TEXT, value TEXT, "
+            "num DOUBLE, flag BOOLEAN, type TEXT)"
+        )
+        for chunk_id, metadata in MIXED.items():
+            con.execute("INSERT INTO chunks VALUES (?)", [chunk_id])
+            for row in attribute_rows(metadata):
+                con.execute(
+                    "INSERT INTO chunk_attributes VALUES (?, ?, ?, ?, ?, ?)",
+                    [chunk_id, *row],
+                )
+        found = con.execute(
+            f"SELECT chunk_id FROM chunks WHERE {compile_filters(filters)}"
+        )
+        return {chunk_id for (chunk_id,) in found.fetchall()}
+
+
+@pytest.mark.parametrize(
+    ("constraint", "expected"),
+    [
+        pytest.param({"in": ["staff", 3]}, {"text", "number"}, id="text-first"),
+        pytest.param({"in": [3, "staff"]}, {"text", "number"}, id="number-first"),
+        pytest.param({"in": [True, 3]}, {"flag", "number"}, id="boolean-is-not-1"),
+        pytest.param({"in": [1, "3"]}, {"one", "digits"}, id="number-is-not-text"),
+        pytest.param(
+            {"in": [3, "STAFF"], "caseInsensitive": True},
+            {"text", "number"},
+            id="case-insensitive",
+        ),
+        pytest.param({"all": ["staff", 3]}, set(), id="all"),
+    ],
+)
+def test_mixed_lists_match_each_value_by_its_own_type(constraint, expected):
+    assert select_mixed({"x": constraint}) == expected
+
+
+@pytest.mark.parametrize("values", [["staff", 3], [3, "staff"], [3, "staff", True]])
+def test_mixed_nin_excludes_each_value_by_its_own_type(values):
+    separately = [select_mixed({"x": {"nin": [value]}}) for value in values]
+    assert select_mixed({"x": {"nin": values}}) == set.intersection(*separately)
+
+
+@pytest.mark.parametrize("operator", ["in", "nin", "all"])
+def test_empty_lists_are_rejected(operator):
+    with pytest.raises(FilterError, match=f"'{operator}' needs at least one value"):
+        compile_filters({"x": {operator: []}})

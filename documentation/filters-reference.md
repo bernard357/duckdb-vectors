@@ -64,6 +64,7 @@ Add `"caseInsensitive": true` beside an operator to ignore the case of a text:
 ## Values
 
 - __Types count.__ The text `"3"` is not the number `3`.
+- __A list can mix types__, as in `{"in": ["staff", 3]}`, but it cannot be empty.
 - __Dates are text__, written `2026-05-30`. This order is also the order of time, so `{"date": {"gte": "2026-01-01"}}` works.
 - __A missing attribute does not match__, even with `ne` and `nin`. To find the pages that lack one, use `{"owner": {"exists": false}}`.
 - __An empty filter is refused.__ Leave the filter out instead.
