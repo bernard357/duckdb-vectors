@@ -10,6 +10,71 @@
 
 ### Removed
 
+## v261222
+
+Office documents, web pages, mail and legacy code are indexed with the core
+install, and documents get a `locator` in place of `source`. Filters return
+the right results, and `index` no longer drops content that it cannot read;
+read the [upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference)
+before you install.
+
+### Added
+
+- read Word, Excel, PowerPoint and OpenDocument files (#153), HTML and XHTML
+  pages (#156), XML by section (#155), and mail: `.eml`, Maildir, mbox and
+  Outlook `.msg`, one document per message, with attachments (#154)
+- cut C, C++, Fortran and Ada on their symbols (#150); index Assembly, JOVIAL
+  and PL/M as text (#158)
+- `cluster` groups documents by similarity, on the CLI (#149) and as the MCP
+  tools `cluster` and `clusters` (#159)
+- `index` names each skipped file, with its size and reason (#152)
+- `index --workers` reads files in parallel, 16 at a time by default (#151)
+- `index --allow-empty`, or `allow_empty=True`, empties an index on purpose
+
+### Changed
+
+- `source` becomes `locator`, such as `file://faq/billing.md`. Some old names
+  work for one more release; `chunk.source` does not (#160)
+- `index` and `index_folder` read sub-folders by default; `--no-recursive`
+  keeps the former behaviour (#161)
+- a search with another model than the one of the index raises
+  `EmbeddingMismatchError`; `index` with another model embeds everything again
+  (#161)
+- a database file that cannot be written opens read-only (#161)
+- the default file size cap is 5 MiB instead of 512 KiB, and `0` disables it
+  (#152)
+- the code chunker and the new readers are in the core install; chunk ids of
+  code files change at the next `index` (#150, #153, #154, #156)
+- the MCP `search` answers an unknown attribute with the valid names
+- ONNX Runtime telemetry is off by default (#164)
+- documentation: a Windows offline start, coding agents, a comparison,
+  production, filters and upgrade pages, one page for the agent frameworks; its
+  examples run in `make lint` (#162 to #167)
+
+### Fixed
+
+- filters: `ne` and `nin` returned the chunks that they should leave out; lists
+  of mixed types failed or missed results; empty lists crashed (#129)
+- filters: a list attribute matches without `[*]` in Python and in the MCP
+  `search`
+- `index` keeps the content of a missing folder, of a folder with nothing left
+  to index, and of files or messages that it cannot read (#141)
+- searches from several threads that share a store no longer fail or mix their
+  results; errors of the keyword ranking are raised (#169)
+- an interrupted `index` is recorded as cancelled, not failed
+- the chunking benchmark follows the `max_depth` of the manifest (#104)
+
+### Removed
+
+- the `code` extra, now part of the core install (#150)
+- the MCP tool `files`, renamed `documents` (#160)
+
+### Metrics
+
+- test coverage: 92% (2080 tests)
+- python: 42567 lines (262 files)
+- markdown: 9989 lines (273 files)
+
 ## v261216
 
 Agents get typed MCP tools over a described knowledge base, quotable fragments
