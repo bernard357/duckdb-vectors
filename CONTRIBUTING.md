@@ -61,7 +61,7 @@ Keep the table honest: mark a venue `complete` only once its public listing is l
 | Venue | Type | Status |
 | --- | --- | --- |
 | [PyPI](https://pypi.org/) | Package metadata | [complete](https://pypi.org/project/duckdb-vectors/) |
-| [Official MCP registry](https://registry.modelcontextprotocol.io/) | MCP server catalog | candidate |
+| [Official MCP registry](https://registry.modelcontextprotocol.io/) | MCP server catalog | [complete](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.bernard357/duckdb-vectors) |
 | [Docker MCP Catalog](https://github.com/docker/mcp-registry) | MCP server catalog | candidate |
 | [awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | Curated awesome-list | candidate |
 | [awesome-rag](https://github.com/coree/awesome-rag) | Curated awesome-list | candidate |
