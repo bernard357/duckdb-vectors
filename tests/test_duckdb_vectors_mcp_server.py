@@ -11,13 +11,21 @@ import json
 import threading
 from pathlib import Path
 
+import duckdb
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from duckdb_vectors.attribute_stats import rebuild
+from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.config import Settings
+from duckdb_vectors.filters import FilterError
 from duckdb_vectors.indexer import index_folder
-from duckdb_vectors.mcp_server import build_server
+from duckdb_vectors.mcp_server import (
+    READ_ONLY,
+    build_server,
+    flagged,
+    open_catalog,
+)
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
@@ -1253,3 +1261,29 @@ def test_the_index_tool_advertises_and_accepts_workers(tmp_path):
     )
     assert started["state"] == "running"
     _wait_for(server, lambda item: item["state"] != "running")
+
+
+def test_a_catalog_call_turns_errors_into_tool_errors(indexed_db, tmp_path):
+    missing = Settings(db_path=str(tmp_path / "missing.duckdb"), backend="hashing")
+    with pytest.raises(ToolError, match="no index yet"):
+        with open_catalog(missing):
+            pass
+    assert not (tmp_path / "missing.duckdb").exists()
+
+    settings = Settings(db_path=indexed_db, backend="hashing")
+    for error in (CatalogError("stale"), FilterError("stale")):
+        with pytest.raises(ToolError, match="stale"):
+            with open_catalog(settings):
+                raise error
+    with open_catalog(settings) as con:
+        with pytest.raises(duckdb.Error):
+            con.execute("DELETE FROM chunks")
+    # The file is free again: a writer can open it.
+    VectorStore(settings=settings).close()
+
+
+def test_the_data_surface_only_reads():
+    assert READ_ONLY.read_only_hint is True
+    assert READ_ONLY.open_world_hint is False
+    assert flagged({"documents": 1}, False) == {"documents": 1}
+    assert flagged({"documents": 1}, True) == {"documents": 1, "indexing": "running"}

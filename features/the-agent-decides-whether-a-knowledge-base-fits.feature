@@ -47,5 +47,11 @@ Feature: The agent decides whether a knowledge base fits the question
     When the agent calls count_documents
     Then the tool says that there is no index yet
 
-  # TODO a database written by an earlier release: the spec does not list which
-  # parts "need a new indexing", so the scenario cannot name them.
+  # Edge case
+  @FR-011 @FR-018
+  Scenario: A database of an earlier release needs a new indexing for its concepts
+    Given an indexed knowledge base with a scheme, written by an earlier release
+    When the agent calls describe_database
+    Then the answer has the numbers of documents and chunks
+    When the agent calls list_concepts
+    Then the answer says to index the knowledge base again

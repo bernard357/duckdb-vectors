@@ -29,18 +29,19 @@ import json
 import os
 import sys
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import duckdb
 import pydantic_core
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp_types import CallToolResult, ContentBlock, TextContent
+from mcp_types import CallToolResult, ContentBlock, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -51,6 +52,7 @@ from duckdb_vectors.attribute_stats import (
     STATS_KEY,
     VOCABULARY_TABLE,
 )
+from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.clustering import (
     NOISE,
@@ -207,6 +209,38 @@ _BUILDING_NOTICE = (
     "The index is being built: these results cover only the documents indexed "
     "so far and may be incomplete. Call `report` to see the progress."
 )
+
+
+# What the tools of the data surface declare: they only read, and they reach
+# nothing but the knowledge base.
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+
+@contextmanager
+def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
+    """A locked read-only connection for one tool call.
+
+    Raises:
+        ToolError: for an invalid request, a missing index or a database that
+            does not open, with a message for the agent.
+    """
+    try:
+        con = connect_locked(settings.db_path, settings.lock_timeout)
+    except FileNotFoundError as error:
+        raise ToolError("there is no index yet: no document was indexed") from error
+    except (TimeoutError, duckdb.Error) as error:
+        raise ToolError(f"cannot open {settings.db_path}: {error}") from error
+    try:
+        yield con
+    except (CatalogError, FilterError) as error:
+        raise ToolError(str(error)) from error
+    finally:
+        con.close()
+
+
+def flagged(answer: dict[str, Any], building: bool) -> dict[str, Any]:
+    """``answer``, saying that it may be incomplete while the index is built."""
+    return {**answer, "indexing": "running"} if building else answer
 
 
 def _resolve_version() -> str:

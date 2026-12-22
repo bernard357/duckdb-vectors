@@ -1,6 +1,7 @@
 """VectorStore CRUD, read-only guard, vector search, and hybrid fusion."""
 
 import datetime
+import json
 import os
 import subprocess
 import sys
@@ -769,28 +770,6 @@ def test_metadata_titles_and_positions_round_trip(db_path):
     store.close()
 
 
-def test_bulk_stamp_matches_previous_per_row_statement(db_path):
-    import datetime
-
-    store = _store(db_path)
-    stamp = datetime.datetime.now(datetime.UTC)
-    vector = store.embedder.embed(["x"])[0]
-    store._write_rows(
-        [(Chunk(chunk_id="bulk", text="x", locator="file://doc.md"), "e", vector)],
-        stamp,
-    )
-    store._con.execute(
-        "INSERT INTO chunks (chunk_id, text, stamped_at, embedding) "
-        f"VALUES (?, ?, ?, ?::FLOAT[{store.dimensions}])",
-        ["perrow", "x", stamp, vector],
-    )
-    stamps = dict(
-        store._con.execute("SELECT chunk_id, stamped_at FROM chunks").fetchall()
-    )
-    assert stamps["bulk"] == stamps["perrow"]
-    store.close()
-
-
 def test_add_texts_normalizes_date_metadata(db_path):
     store = _store(db_path)
     store.add_texts(
@@ -1140,3 +1119,35 @@ def test_custom_text_sql_cannot_rank_by_distance(db_path):
     with _store(db_path) as store:
         with pytest.raises(ValueError, match="only vector_sql"):
             store.query("passage", vector_sql=sql, text_sql=sql)
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Tokyo", "America/New_York"])
+def test_stamps_are_stored_in_utc_whatever_the_zone(tmp_path, zone):
+    import datetime
+
+    stamp = datetime.datetime(2026, 12, 22, 21, 46, 47, tzinfo=datetime.UTC)
+    chunk = Chunk(chunk_id="a", text="alpha", locator="file://a.md")
+    with VectorStore(db_path=str(tmp_path / "z.duckdb"), backend="hashing") as store:
+        store._con.execute(f"SET TimeZone = '{zone}'")
+        vector = store.embedder.embed(["alpha"])[0]
+        store._write_rows([(chunk, "etag", vector)], stamp)
+        row = store._con.execute("SELECT stamped_at FROM chunks").fetchone()
+    assert row == (stamp.replace(tzinfo=None),)
+
+
+def test_graph_prefixes_follow_the_graph(tmp_path):
+    rows = {
+        "concepts": [("urn:kb:a", "a", "", "")],
+        "concept_edges": [],
+        "chunk_subjects": [],
+    }
+    with VectorStore(db_path=str(tmp_path / "g.duckdb"), backend="hashing") as store:
+        # An earlier release wrote the graph without its prefixes.
+        assert store.refresh_graph(rows, "urn:kb:") is True
+        assert store.refresh_graph(rows, "urn:kb:", {"kb": "urn:kb:"}) is True
+        assert json.loads(store.read_state("graph_prefixes")) == {"kb": "urn:kb:"}
+        assert store.refresh_graph(rows, "urn:kb:", {"kb": "urn:kb:"}) is False
+        assert store.refresh_graph(rows, "urn:kb:", {"x": "urn:kb:"}) is True
+        assert json.loads(store.read_state("graph_prefixes")) == {"x": "urn:kb:"}
+        assert store.refresh_graph(None) is True
+        assert store.read_state("graph_prefixes") is None

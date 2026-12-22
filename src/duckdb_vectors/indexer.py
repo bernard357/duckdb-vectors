@@ -439,6 +439,7 @@ def index_folder(
         if not written and not kept and not allow_empty:
             _refuse_to_empty(store, folder)
         namespace = scheme.namespace if scheme is not None else ""
+        names = scheme.prefixes if scheme is not None else None
         graph = None
         if scheme is not None:
             stored = (
@@ -465,7 +466,7 @@ def index_folder(
         ):
             store._rebuild_fts()
         store.settle_embedding_model()
-        store.refresh_graph(graph, namespace)
+        store.refresh_graph(graph, namespace, names)
         report.pinned_clusters = invalidate(store, scheme, refresh=False)
         rebuild_stats(store, scheme, stamp)
         if status.files_done != report.files and progress is not None:

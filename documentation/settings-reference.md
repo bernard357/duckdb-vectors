@@ -19,6 +19,8 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | Key | Meaning | Default | Value | Environment variable | Option |
 | --- | --- | --- | --- | --- | --- |
 | `version` | Schema version. `1` is the only one. | `1` | number | none | none |
+| `title` | Name of the knowledge base: one line, at most 100 characters. | none | text | none | none |
+| `description` | What the knowledge base covers, in at most 1,000 characters. | none | text | none | none |
 | `pages` | The documents to index. | `.` | folder | `DUCKDB_VECTORS_PAGES` | `FOLDER` of `index` |
 | `recursive` | Read the sub-folders too. | `true` | boolean | none | `--recursive` |
 | `database` | The DuckDB file. | `vectors.duckdb` | file | `DUCKDB_VECTORS_DATABASE` | `--database` |

@@ -141,7 +141,7 @@ After files were edited, an agent refreshes the index, follows the job, and list
 - A scheme has a cycle, or a concept with two parents: the subtree is finite and each document is counted once.
 - A document is much larger than one answer: `list_chunks` and `read_document` stay bounded and say how to continue.
 - The source file is gone or newer than the index: `read_document` says so, as today.
-- A database was written by an earlier release: reading tools work on it; what needs a new indexing is reported as unavailable, not as zero.
+- A database was written by an earlier release: reading tools work on it; `list_concepts` and `under` need a new indexing first, and say so instead of answering zero.
 
 ## Requirements *(mandatory)*
 

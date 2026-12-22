@@ -19,9 +19,9 @@
 
 **Purpose**: one place for the queries, one for the steps, and no gap left in the spec
 
-- [ ] T001 Say in the edge cases of `specs/170-mcp-data-surface/spec.md` which parts need a new indexing on a database of an earlier release (`list_concepts` and `under`, research R4), then replace the `# TODO` of `features/the-agent-decides-whether-a-knowledge-base-fits.feature` with a scenario
-- [ ] T002 [P] Create `src/duckdb_vectors/catalog.py` with its module docstring, and `tests/test_duckdb_vectors_catalog.py` with a fixture that indexes, with `hashing`, the documents of the background of `features/the-agent-counts-and-lists-documents.feature`
-- [ ] T003 [P] Create `tests/test_features_data_surface.py` with the shared steps: index a folder, connect a client, call a tool, follow a cursor to the end. Bind each feature file in its own phase
+- [X] T001 Say in the edge cases of `specs/170-mcp-data-surface/spec.md` which parts need a new indexing on a database of an earlier release (`list_concepts` and `under`, research R4), then replace the `# TODO` of `features/the-agent-decides-whether-a-knowledge-base-fits.feature` with a scenario
+- [X] T002 [P] Create `src/duckdb_vectors/catalog.py` with its module docstring, and `tests/test_duckdb_vectors_catalog.py` with a fixture that indexes, with `hashing`, the documents of the background of `features/the-agent-counts-and-lists-documents.feature`
+- [X] T003 [P] Create `tests/test_features_data_surface.py` with the shared steps: index a folder, connect a client, call a tool, follow a cursor to the end. Bind each feature file in its own phase
 
 ---
 
@@ -33,21 +33,21 @@
 
 ### Tests
 
-- [ ] T004 [P] Test in `tests/test_duckdb_vectors_store.py` that a stamp is stored in UTC whatever the zone of the machine, that `graph_prefixes` is written, updated and dropped with the graph, and that an older database gets it at the next indexing
-- [ ] T005 [P] Test in `tests/test_duckdb_vectors_manifest.py` the two new keys: valid, absent, over their limits
-- [ ] T006 [P] Test in `tests/test_duckdb_vectors_filters.py`: document matching for each operator, built-in fields, `$.title`, `under`, times with and without offset, operators refused on a field, and closest names in errors. Leave the existing tests unchanged: they prove that the SDK keeps its results
-- [ ] T007 [P] Test in `tests/test_duckdb_vectors_catalog.py` the page function: each item once, same total, last page without cursor, and refusal when the tool, order, arguments or index change, including chunks written during a job
+- [X] T004 [P] Test in `tests/test_duckdb_vectors_store.py` that a stamp is stored in UTC whatever the zone of the machine, that `graph_prefixes` is written, updated and dropped with the graph, and that an older database gets it at the next indexing
+- [X] T005 [P] Test in `tests/test_duckdb_vectors_manifest.py` the two new keys: valid, absent, over their limits
+- [X] T006 [P] Test in `tests/test_duckdb_vectors_filters.py`: document matching for each operator, built-in fields, `$.title`, `under`, times with and without offset, operators refused on a field, and closest names in errors. Leave the existing tests unchanged: they prove that the SDK keeps its results
+- [X] T007 [P] Test in `tests/test_duckdb_vectors_catalog.py` the page function: each item once, same total, last page without cursor, and refusal when the tool, order, arguments or index change, including chunks written during a job
 
 ### Implementation
 
-- [ ] T008 Write UTC times in `src/duckdb_vectors/store.py`, per `chunks.stamped_at` of `data-model.md`, and check the other readers of the column in `src/duckdb_vectors/views.py` (FR-024)
-- [ ] T009 Store the prefixes of the scheme in `src/duckdb_vectors/store.py` and pass them from `src/duckdb_vectors/indexer.py`, per `index_state.graph_prefixes` of `data-model.md`; include them in the fingerprint of the graph
-- [ ] T010 [P] Add the keys to `src/duckdb_vectors/manifest.py`, per `Manifest.title` and `Manifest.description` of `data-model.md` (FR-009)
-- [ ] T011 Add `unit` and `fields` to `compile_filters` in `src/duckdb_vectors/filters.py`, both off by default, per research R2 and R3 (FR-002 to FR-004)
-- [ ] T012 Add `under` for `skos.subject` to `src/duckdb_vectors/filters.py`, with the recursive query of research R4 (FR-006)
-- [ ] T013 Name the closest valid alternatives in the errors of `src/duckdb_vectors/filters.py`, at most 20 (FR-008)
-- [ ] T014 Add the page function, the cursor and the identity of the index to `src/duckdb_vectors/catalog.py`, per research R5 (FR-019, FR-020)
-- [ ] T015 Add to `src/duckdb_vectors/mcp_server.py` the helpers that every new tool uses: open the database, turn errors into tool errors, say that there is no index yet, add `"indexing": "running"`, and the read-only annotations (FR-025, FR-027)
+- [X] T008 Write UTC times in `src/duckdb_vectors/store.py`, per `chunks.stamped_at` of `data-model.md`, and check the other readers of the column in `src/duckdb_vectors/views.py` (FR-024)
+- [X] T009 Store the prefixes of the scheme in `src/duckdb_vectors/store.py` and pass them from `src/duckdb_vectors/indexer.py`, per `index_state.graph_prefixes` of `data-model.md`; include them in the fingerprint of the graph
+- [X] T010 [P] Add the keys to `src/duckdb_vectors/manifest.py`, per `Manifest.title` and `Manifest.description` of `data-model.md` (FR-009)
+- [X] T011 Add `unit` and `fields` to `compile_filters` in `src/duckdb_vectors/filters.py`, both off by default, per research R2 and R3 (FR-002 to FR-004)
+- [X] T012 Add `under` for `skos.subject` to `src/duckdb_vectors/filters.py`, with the recursive query of research R4 (FR-006)
+- [X] T013 Name the closest valid alternatives in the errors of `src/duckdb_vectors/filters.py`, at most 20 (FR-008)
+- [X] T014 Add the page function, the cursor and the identity of the index to `src/duckdb_vectors/catalog.py`, per research R5 (FR-019, FR-020)
+- [X] T015 Add to `src/duckdb_vectors/mcp_server.py` the helpers that every new tool uses: open the database, turn errors into tool errors, say that there is no index yet, add `"indexing": "running"`, and the read-only annotations (FR-025, FR-027)
 
 **Checkpoint**: the gate passes, and the tool list is unchanged.
 
@@ -168,7 +168,7 @@
 - [ ] T047 [P] Call `describe_database` in `scripts/smoke_mcp_bundle.py` and its test, and check the names in `scripts/benchmark_attributes.py`
 - [ ] T048 [P] Rewrite `documentation/mcp-reference.md` and `documentation/filters-reference.md` from the contract, within their word budgets
 - [ ] T049 [P] Add to `documentation/upgrade-reference.md` the table of removed tools, the fields that left `search`, the need for a new indexing for concepts, and the change of times to UTC (FR-029)
-- [ ] T050 [P] Document the two manifest keys in `documentation/settings-reference.md`
+- [X] T050 [P] Document the two manifest keys in `documentation/settings-reference.md` (done with phase 2: the gate asks for it)
 - [ ] T051 [P] Replace the old names in `documentation/`: `coding-agents-guide.md`, `docker-agent-guide.md`, `cli-reference.md`, `sql-reference.md`, `document-clustering-workbook.md`, `performance-workbook.md`, `setup-windows-offline-procedure.md`, `validate-windows-msi-procedure.md`
 - [ ] T052 Run `make build-documentation`, then search the repository for the old names once more, outside `CHANGES.md`, `history/`, `notes/` and earlier specs
 

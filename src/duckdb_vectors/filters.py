@@ -7,16 +7,23 @@ the number ``3``. Array attributes are sets: one row per element is stored in
 value. A missing attribute never matches ``ne`` or ``nin``; use
 ``exists: false`` for absence.
 
-The compiler emits a SQL predicate over ``chunk_id``. Paths and values are
+Two extensions are opt-in, so that the SDK keeps its results. Built-in fields
+(``locator``, ``title``, ``position``, ``indexed_at``) are columns of the
+chunks. The unit ``document`` matches whole documents: a document has the
+values of all its chunks, and a negative condition means that none has it.
+
+The compiler emits a SQL predicate over ``chunk_id``, or over ``locator`` for
+documents, to use in the ``WHERE`` of a query on ``chunks``. Paths and values are
 validated and quoted before they reach SQL; operators come from a closed set.
 """
 
 from __future__ import annotations
 
 import datetime
+import difflib
 import re
 from collections.abc import Iterable, Iterator, Mapping
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import RootModel, ValidationError, field_validator
 
@@ -35,6 +42,7 @@ OPERATORS = frozenset(
         "prefix",
         "contains",
         "type",
+        "under",
         "caseInsensitive",
     }
 )
@@ -43,7 +51,23 @@ _ORDER_OPERATORS = frozenset({"gt", "gte", "lt", "lte"})
 _TEXT_OPERATORS = frozenset({"prefix", "contains"})
 _SQL_OPERATORS = {"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 
-_PATH = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*(?:\[\*\])?$")
+# The built-in fields: the column of ``chunks`` and the kind of its values.
+FIELDS = {
+    "locator": ("locator", "text"),
+    "title": ("title", "text"),
+    "position": ("position", "number"),
+    "indexed_at": ("stamped_at", "time"),
+}
+_EQUALITY = frozenset({"eq", "ne", "in", "nin"})
+_FIELD_OPERATORS = {
+    "text": _EQUALITY | _TEXT_OPERATORS,
+    "number": _EQUALITY | _ORDER_OPERATORS,
+    "time": _EQUALITY | _ORDER_OPERATORS,
+}
+SUBJECT_PATH = "skos.subject"
+_MAX_NAMES = 20
+
+_PATH = re.compile(r"^(?:\$\.)?[A-Za-z_][A-Za-z0-9_.-]*(?:\[\*\])?$")
 
 
 class FilterError(ValueError):
@@ -237,10 +261,108 @@ def _predicate(
     return f"chunk_id IN ({subquery})"
 
 
+def closest(name: str, valid: Iterable[str]) -> str:
+    """The valid names as a list; the closest to ``name`` first when many."""
+    names = sorted(set(valid))
+    if len(names) <= _MAX_NAMES:
+        return ", ".join(names)
+
+    def distance(item: str) -> float:
+        return -difflib.SequenceMatcher(None, name.lower(), item.lower()).ratio()
+
+    shown = sorted(names, key=distance)[:_MAX_NAMES]
+    return ", ".join(shown) + f", and {len(names) - _MAX_NAMES} more"
+
+
+def _field_literal(name: str, kind: str, value: Any) -> str:
+    if kind == "text":
+        if not isinstance(value, str):
+            raise FilterError(f"{name!r} takes a text, not {value!r}")
+        return _literal(value)
+    if kind == "number":
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise FilterError(f"{name!r} takes a number, not {value!r}")
+        return _literal(value)
+    try:
+        moment = datetime.datetime.fromisoformat(value)
+    except (TypeError, ValueError) as error:
+        raise FilterError(
+            f"{name!r} takes an ISO 8601 time such as '2026-12-22T21:00:00Z', "
+            f"not {value!r}"
+        ) from error
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(datetime.UTC).replace(tzinfo=None)
+    return f"TIMESTAMP '{moment.isoformat(sep=' ')}'"
+
+
+def _field_predicate(
+    name: str, operator: str, value: Any, case_insensitive: bool
+) -> str:
+    """One SQL predicate over ``chunk_id`` for one operator on a built-in field."""
+    column, kind = FIELDS[name]
+    if operator not in _FIELD_OPERATORS[kind]:
+        raise FilterError(
+            f"operator {operator!r} does not apply to {name!r}; "
+            f"valid operators: {', '.join(sorted(_FIELD_OPERATORS[kind]))}"
+        )
+    quoted = [_field_literal(name, kind, item) for item in _values(operator, value)]
+    if case_insensitive and kind == "text":
+        column = f"lower({column})"
+        quoted = [f"lower({item})" for item in quoted]
+    if operator in _TEXT_OPERATORS:
+        function = "starts_with" if operator == "prefix" else "contains"
+        condition = f"{function}({column}, {quoted[0]})"
+    elif operator in _ORDER_OPERATORS:
+        condition = f"{column} {_SQL_OPERATORS[operator]} {quoted[0]}"
+    else:
+        negation = "NOT " if operator in {"ne", "nin"} else ""
+        condition = f"{column} {negation}IN ({', '.join(quoted)})"
+    return f"chunk_id IN (SELECT chunk_id FROM chunks WHERE {condition})"
+
+
+def _under_predicate(path: str, value: Any, concepts: Mapping[str, str] | None) -> str:
+    """The chunks about a concept or a narrower one, at any depth.
+
+    ``UNION`` drops the concepts already seen, so a cycle ends.
+    """
+    if path.removeprefix("$.").removesuffix("[*]") != SUBJECT_PATH:
+        raise FilterError(
+            f"operator 'under' applies to {SUBJECT_PATH!r}, not to {path!r}"
+        )
+    if not isinstance(value, str):
+        raise FilterError("operator 'under' takes one concept id")
+    if concepts is None:
+        raise FilterError(
+            "operator 'under' needs the concepts of a SKOS scheme, and the index "
+            "has none: set a scheme, or index the knowledge base again if an "
+            "earlier release wrote it"
+        )
+    iri = concepts.get(value, value if value in concepts.values() else None)
+    if iri is None:
+        raise FilterError(
+            f"unknown concept {value!r}; valid concepts: {closest(value, concepts)}"
+        )
+    return (
+        "chunk_id IN (WITH RECURSIVE branch(iri) AS ("
+        f"SELECT {_literal(iri)} UNION SELECT e.from_iri FROM concept_edges AS e "
+        "JOIN branch ON e.to_iri = branch.iri WHERE e.kind = 'broader') "
+        "SELECT chunk_id FROM chunk_subjects WHERE iri IN (SELECT iri FROM branch))"
+    )
+
+
+def _documents(predicate: str) -> str:
+    """The locators of the chunks that match ``predicate``."""
+    return f"(SELECT locator FROM chunks WHERE {predicate})"
+
+
 def compile_filters(
     filters: Mapping[str, Any] | Filters | None,
     known: Iterable[str] | None = None,
     strict: bool = True,
+    *,
+    unit: Literal["chunk", "document"] = "chunk",
+    fields: bool = False,
+    concepts: Mapping[str, str] | None = None,
 ) -> str:
     """Return a SQL predicate over ``chunk_id``, or ``''`` for no filter.
 
@@ -250,6 +372,15 @@ def compile_filters(
     false: it then matches as an absent attribute. When ``known`` is omitted,
     any syntactically valid dotted path is accepted, and a list attribute
     matches only when written with ``[*]``.
+
+    With ``unit="document"``, the predicate is over ``locator`` and selects
+    every chunk of the documents that match as a whole. Each attribute may be
+    matched by another chunk, and so may each value of ``all``; the other
+    positive operators of one attribute hold together in one chunk.
+
+    With ``fields``, the names of :data:`FIELDS` are the built-in fields, and
+    ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
+    IRIs, for the operator ``under``.
     """
     if filters is None:
         return ""
@@ -274,19 +405,52 @@ def compile_filters(
     available = set(known) if known is not None else None
     if available is not None and strict:
         normalized = {item.removeprefix("$.").removesuffix("[*]") for item in available}
-        for path in model.root:
+        for path, constraint in model.root.items():
+            if fields and path in FIELDS:
+                continue
+            if set(constraint.root) == {"under"}:
+                continue  # answered by the graph tables, even for an unused scheme
             if path.removeprefix("$.").removesuffix("[*]") not in normalized:
+                valid = normalized | set(FIELDS) if fields else normalized
                 raise FilterError(
                     f"unknown attribute {path!r}; valid attributes: "
-                    + ", ".join(sorted(normalized))
+                    + closest(path, valid)
                 )
+
+    def predicate(path: str, operator: str, value: Any, lowered: bool) -> str:
+        if operator == "under":
+            return _under_predicate(path, value, concepts)
+        if fields and path in FIELDS:
+            return _field_predicate(path, operator, value, lowered)
+        return _predicate(path, operator, value, lowered, available)
+
     clauses: list[str] = []
     for path, constraint in model.root.items():
-        case_insensitive = bool(constraint.root.get("caseInsensitive", False))
+        lowered = bool(constraint.root.get("caseInsensitive", False))
+        together: list[str] = []
         for operator, value in constraint.root.items():
             if operator == "caseInsensitive":
                 continue
-            clauses.append(
-                _predicate(path, operator, value, case_insensitive, available)
-            )
+            clause = predicate(path, operator, value, lowered)
+            if unit == "chunk":
+                clauses.append(clause)
+            elif operator == "all":
+                clauses += [
+                    f"locator IN {_documents(predicate(path, 'eq', item, lowered))}"
+                    for item in value
+                ]
+            elif operator in {"ne", "nin"}:
+                same = "eq" if operator == "ne" else "in"
+                excluded = _documents(predicate(path, same, value, lowered))
+                if not (fields and path in FIELDS):  # a built-in field has a value
+                    present = _documents(predicate(path, "exists", True, lowered))
+                    clauses.append(f"locator IN {present}")
+                clauses.append(f"locator NOT IN {excluded}")
+            elif operator == "exists" and not value:
+                present = _documents(predicate(path, "exists", True, lowered))
+                clauses.append(f"locator NOT IN {present}")
+            else:
+                together.append(f"({clause})")
+        if together:
+            clauses.append(f"locator IN {_documents(' AND '.join(together))}")
     return " AND ".join(f"({clause})" for clause in clauses)

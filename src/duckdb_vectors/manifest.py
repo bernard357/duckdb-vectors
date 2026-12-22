@@ -352,6 +352,9 @@ class Manifest(_Strict):
     """The manifest of a knowledge base, schema version 1."""
 
     version: Literal[1] = 1
+    # What agents read to choose a knowledge base among several.
+    title: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=1000)
     pages: str = "."
     recursive: bool = True
     database: str = "vectors.duckdb"
@@ -384,6 +387,18 @@ class Manifest(_Strict):
         if isinstance(data, dict) and isinstance(data.get("embeddings"), str):
             data = {**data, "embeddings": {"model": data["embeddings"]}}
         return data
+
+    @field_validator("title", "description", mode="before")
+    @classmethod
+    def _trimmed(cls, value: Any) -> Any:
+        return value.strip() or None if isinstance(value, str) else value
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        if value is not None and len(value.splitlines()) > 1:
+            raise ValueError("must be one line")
+        return value
 
     @field_validator("top_k")
     @classmethod

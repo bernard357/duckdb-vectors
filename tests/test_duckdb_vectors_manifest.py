@@ -458,3 +458,28 @@ def test_indexing_rejects_a_negative_size_cap(tmp_path):
     (tmp_path / MANIFEST_NAME).write_text("indexing:\n  max_file_bytes: -1\n")
     with pytest.raises(ManifestError, match="indexing.max_file_bytes"):
         load_manifest(tmp_path, env={})
+
+
+def test_a_knowledge_base_has_a_title_and_a_description(tmp_path):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text("version: 1\n")
+    bare = load_manifest(path, env={})
+    assert (bare.title, bare.description) == (None, None)
+    path.write_text("title: ' Engine handbook '\ndescription: |\n  Two\n  lines\n")
+    named = load_manifest(path, env={})
+    assert (named.title, named.description) == ("Engine handbook", "Two\nlines")
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        (f"title: {'t' * 101}", "title"),
+        ('title: "two\\nlines"', "one line"),
+        (f"description: {'d' * 1001}", "description"),
+    ],
+)
+def test_a_title_or_description_over_its_limit_is_refused(tmp_path, line, message):
+    path = tmp_path / MANIFEST_NAME
+    path.write_text(line + "\n")
+    with pytest.raises(ManifestError, match=message):
+        load_manifest(path, env={})

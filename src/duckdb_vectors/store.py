@@ -84,6 +84,7 @@ _WRITE_BATCH = 5_000
 _KEYWORD_INDEX_KEY = "keyword_index"
 _GRAPH_KEY = "graph"
 _GRAPH_NAMESPACE_KEY = "graph_namespace"
+GRAPH_PREFIXES_KEY = "graph_prefixes"
 GRAPH_TABLES = {
     "concepts": "iri TEXT, label TEXT, definition TEXT, scheme TEXT",
     "concept_edges": "from_iri TEXT, to_iri TEXT, kind TEXT",
@@ -783,8 +784,8 @@ class VectorStore:
         of two statements per row, about 6x faster, and the whole call runs in
         one transaction, so a failure leaves no partial batch. An id repeated
         within the call keeps its last occurrence, as row-by-row upserts did.
-        ``stamp`` is passed through unchanged so stored ``stamped_at`` values
-        match what the per-row statements stored.
+        ``stamp`` is stored in UTC: the column has no time zone, and DuckDB
+        would convert an aware time to the zone of the machine.
         """
         latest: dict[str, tuple[Chunk, str, list[float]]] = {}
         for row in rows:
@@ -792,6 +793,8 @@ class VectorStore:
         unique = list(latest.values())
         if not unique:
             return
+        if stamp.tzinfo is not None:
+            stamp = stamp.astimezone(datetime.UTC).replace(tzinfo=None)
         self._require_locators([row[0] for row in unique])
         prefixes = self.tag_blocks([row[0] for row in unique])
         with self.writing():
@@ -1380,13 +1383,18 @@ class VectorStore:
         return len(removed)
 
     def refresh_graph(
-        self, rows: dict[str, list[tuple[str, ...]]] | None, namespace: str = ""
+        self,
+        rows: dict[str, list[tuple[str, ...]]] | None,
+        namespace: str = "",
+        prefixes: dict[str, str] | None = None,
     ) -> bool:
         """Write the graph tables of a SKOS scheme; returns whether they changed.
 
         ``rows`` maps ``concepts``, ``concept_edges`` and ``chunk_subjects`` to
         their rows (see :func:`duckdb_vectors.skos.graph_rows`), or is ``None``
-        when no scheme is set, which drops the tables. The tables are rewritten
+        when no scheme is set, which drops the tables. ``prefixes`` maps the
+        prefixes of the scheme to their namespaces: chunks store the prefixed
+        name of a concept, and the tables its IRI. The tables are rewritten
         only when the fingerprint of their rows differs from the stored one, so
         an unchanged knowledge base writes nothing.
         """
@@ -1397,11 +1405,11 @@ class VectorStore:
             for table in GRAPH_TABLES:
                 self._con.execute(f"DROP TABLE IF EXISTS {table}")
             self._con.execute(
-                "DELETE FROM index_state WHERE key IN (?, ?)",
-                [_GRAPH_KEY, _GRAPH_NAMESPACE_KEY],
+                "DELETE FROM index_state WHERE key IN (?, ?, ?)",
+                [_GRAPH_KEY, _GRAPH_NAMESPACE_KEY, GRAPH_PREFIXES_KEY],
             )
             return True
-        payload = json.dumps([namespace, rows], sort_keys=True)
+        payload = json.dumps([namespace, prefixes, rows], sort_keys=True)
         fingerprint = hashlib.sha256(payload.encode()).hexdigest()
         if fingerprint == stored:
             return False
@@ -1417,7 +1425,11 @@ class VectorStore:
                     )
             self._con.executemany(
                 "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
-                [[_GRAPH_KEY, fingerprint], [_GRAPH_NAMESPACE_KEY, namespace]],
+                [
+                    [_GRAPH_KEY, fingerprint],
+                    [_GRAPH_NAMESPACE_KEY, namespace],
+                    [GRAPH_PREFIXES_KEY, json.dumps(prefixes or {})],
+                ],
             )
             self._con.execute("COMMIT")
         except BaseException:

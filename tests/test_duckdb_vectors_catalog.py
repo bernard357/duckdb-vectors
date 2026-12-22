@@ -1,0 +1,161 @@
+"""Tests for the read-only queries of the MCP data surface (issue #170)."""
+
+import datetime
+
+import duckdb
+import pytest
+
+from duckdb_vectors import catalog
+from duckdb_vectors.attribute_stats import rebuild
+from duckdb_vectors.models import Chunk
+from duckdb_vectors.store import VectorStore
+
+# The background of features/the-agent-counts-and-lists-documents.feature.
+SECTIONS = [
+    ("a.md", "One", ["x"]),
+    ("a.md", "Two", ["y"]),
+    ("b.md", "One", ["x"]),
+    ("b.md", "Two", []),
+    ("c.md", "One", []),
+]
+
+
+def _chunks():
+    positions: dict[str, int] = {}
+    for name, title, topics in SECTIONS:
+        position = positions[name] = positions.get(name, -1) + 1
+        yield Chunk(
+            chunk_id=f"{name}:{position}",
+            text=f"section {title} of {name}",
+            locator=f"file://{name}",
+            position=position,
+            title=title,
+            metadata={"topics": topics} if topics else {},
+        )
+
+
+@pytest.fixture
+def store(tmp_path):
+    with VectorStore(db_path=str(tmp_path / "kb.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(list(_chunks()))
+        rebuild(opened)
+        yield opened
+
+
+def _page(store, **changes):
+    options = {
+        "tool": "list_chunks",
+        "order": "reading",
+        "arguments": {"filters": None},
+        "limit": 2,
+        "cursor": None,
+    } | changes
+    return catalog.page(
+        store._con,
+        "SELECT chunk_id, locator, position FROM chunks",
+        "locator, position, chunk_id",
+        **options,
+    )
+
+
+@pytest.mark.parametrize("limit", [1, 2, 4, 5, 50])
+def test_following_the_cursor_returns_each_item_once(store, limit):
+    seen, totals, cursor = [], set(), None
+    while True:
+        rows, page = _page(store, limit=limit, cursor=cursor)
+        assert page["returned"] == len(rows) <= limit
+        seen += [row[0] for row in rows]
+        totals.add(page["total"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == ["a.md:0", "a.md:1", "b.md:0", "b.md:1", "c.md:0"]
+    assert totals == {5}
+
+
+def test_an_empty_list_has_no_cursor(store):
+    rows, page = catalog.page(
+        store._con,
+        "SELECT chunk_id FROM chunks WHERE false",
+        "chunk_id",
+        tool="list_chunks",
+        order="reading",
+        arguments={},
+        limit=2,
+        cursor=None,
+    )
+    assert rows == []
+    assert page == {"returned": 0, "total": 0, "next_cursor": None}
+
+
+def test_the_page_size_may_change_between_pages(store):
+    _, first = _page(store, limit=1)
+    rows, _ = _page(store, limit=3, cursor=first["next_cursor"])
+    assert [row[0] for row in rows] == ["a.md:1", "b.md:0", "b.md:1"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"tool": "list_documents"},
+        {"order": "indexed_at"},
+        {"arguments": {"filters": {"topics": "x"}}},
+    ],
+    ids=["tool", "order", "arguments"],
+)
+def test_a_cursor_is_refused_when_the_request_changes(store, change):
+    _, first = _page(store)
+    with pytest.raises(catalog.CatalogError, match="start again"):
+        _page(store, cursor=first["next_cursor"], **change)
+
+
+def test_a_cursor_is_refused_when_a_job_wrote_chunks(store):
+    # The statistics are rebuilt at the end of a job: they do not tell yet.
+    _, first = _page(store)
+    store.put_vectors([next(_chunks())])
+    with pytest.raises(catalog.CatalogError, match="start again"):
+        _page(store, cursor=first["next_cursor"])
+
+
+def test_a_cursor_is_refused_when_a_chunk_is_gone(store):
+    _, first = _page(store)
+    store._con.execute("DELETE FROM chunks WHERE chunk_id = 'a.md:0'")
+    with pytest.raises(catalog.CatalogError, match="start again"):
+        _page(store, cursor=first["next_cursor"])
+
+
+@pytest.mark.parametrize("cursor", ["", "x", "bm90IGpzb24=", "W10=", "e30="])
+def test_a_malformed_cursor_is_refused(store, cursor):
+    with pytest.raises(catalog.CatalogError, match="cursor"):
+        _page(store, cursor=cursor)
+
+
+def test_an_index_without_chunk_is_not_an_index(tmp_path, store):
+    catalog.require_index(store._con)
+    with duckdb.connect() as con:
+        with pytest.raises(catalog.CatalogError, match="no index yet"):
+            catalog.require_index(con)
+    with VectorStore(
+        db_path=str(tmp_path / "empty.duckdb"), backend="hashing"
+    ) as empty:
+        with pytest.raises(catalog.CatalogError, match="no index yet"):
+            catalog.require_index(empty._con)
+
+
+def test_concepts_have_the_name_that_chunks_store(store):
+    assert catalog.concept_iris(store._con) is None
+    rows = {
+        "concepts": [("urn:kb:database", "database", "", "")],
+        "concept_edges": [],
+        "chunk_subjects": [("a.md:0", "urn:kb:database")],
+    }
+    store.refresh_graph(rows, "urn:kb:")
+    assert catalog.concept_iris(store._con) is None, "no prefix: an earlier release"
+    store.refresh_graph(rows, "urn:kb:", {"kb": "urn:kb:"})
+    assert catalog.concept_iris(store._con) == {"kb:database": "urn:kb:database"}
+
+
+def test_times_are_given_in_utc():
+    stamp = datetime.datetime(2026, 12, 22, 21, 46, 47, 814422)
+    assert catalog.utc_text(stamp) == "2026-12-22T21:46:47.814422Z"
+    assert catalog.utc_text(None) is None

@@ -205,3 +205,174 @@ def test_mixed_nin_excludes_each_value_by_its_own_type(values):
 def test_empty_lists_are_rejected(operator):
     with pytest.raises(FilterError, match=f"'{operator}' needs at least one value"):
         compile_filters({"x": {operator: []}})
+
+
+# The surface of issue #170: documents, built-in fields and concepts.
+
+STAMP = "2026-12-22 21:00:00"
+PASSAGES = [
+    # chunk, locator, position, title, stamp, metadata
+    ("a0", "file://a.md", 0, "One", STAMP, {"topics": ["x"], "effort": 1}),
+    ("a1", "file://a.md", 1, "Two", STAMP, {"topics": ["y"], "effort": 9}),
+    ("b0", "file://b.md", 0, "One", "2026-12-22 22:00:00", {"topics": ["x"]}),
+    ("b1", "file://b.md", 1, "Two", "2026-12-22 22:00:00", {"effort": 5}),
+    ("c0", "file://c.md", 0, "One", "2026-12-23 00:00:00", {"title": "Alpha"}),
+]
+CONCEPTS = {f"kb:{name}": f"urn:kb:{name}" for name in ("top", "mid", "low", "other")}
+# "low" has two parents, and "top" is under "low": a cycle.
+EDGES = [("mid", "top"), ("low", "mid"), ("low", "top"), ("top", "low")]
+SUBJECTS = [("a0", "low"), ("a1", "mid"), ("b0", "other")]
+
+
+@pytest.fixture(scope="module")
+def surface():
+    with duckdb.connect() as con:
+        con.execute(
+            "CREATE TABLE chunks (chunk_id TEXT, locator TEXT, position INTEGER, "
+            "title TEXT, stamped_at TIMESTAMP)"
+        )
+        con.execute(
+            "CREATE TABLE chunk_attributes (chunk_id TEXT, path TEXT, value TEXT, "
+            "num DOUBLE, flag BOOLEAN, type TEXT)"
+        )
+        con.execute(
+            "CREATE TABLE concept_edges (from_iri TEXT, to_iri TEXT, kind TEXT)"
+        )
+        con.execute("CREATE TABLE chunk_subjects (chunk_id TEXT, iri TEXT)")
+        for *columns, metadata in PASSAGES:
+            con.execute("INSERT INTO chunks VALUES (?, ?, ?, ?, ?)", columns)
+            for row in attribute_rows(metadata):
+                con.execute(
+                    "INSERT INTO chunk_attributes VALUES (?, ?, ?, ?, ?, ?)",
+                    [columns[0], *row],
+                )
+        for low, high in EDGES:
+            con.execute(
+                "INSERT INTO concept_edges VALUES (?, ?, 'broader')",
+                [f"urn:kb:{low}", f"urn:kb:{high}"],
+            )
+        con.execute(
+            "INSERT INTO concept_edges VALUES ('urn:kb:other', 'urn:kb:top', 'related')"
+        )
+        for chunk_id, name in SUBJECTS:
+            con.execute(
+                "INSERT INTO chunk_subjects VALUES (?, ?)", [chunk_id, f"urn:kb:{name}"]
+            )
+        yield con
+
+
+def selected(con, filters, unit="chunk"):
+    """The chunks, or the documents, that the predicate selects."""
+    known = [
+        row[0] for row in con.execute("SELECT path FROM chunk_attributes").fetchall()
+    ]
+    where = compile_filters(filters, known, unit=unit, fields=True, concepts=CONCEPTS)
+    rows = con.execute(f"SELECT chunk_id, locator FROM chunks WHERE {where}").fetchall()
+    if unit == "chunk":
+        return {row[0] for row in rows}
+    return {row[1].removeprefix("file://").removesuffix(".md") for row in rows}
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        ({"topics": {"eq": "x"}}, "ab"),
+        ({"topics": "x"}, "ab"),
+        ({"topics": {"all": ["x", "y"]}}, "a"),
+        ({"topics": {"in": ["y", "z"]}}, "a"),
+        ({"topics": {"ne": "y"}}, "b"),
+        ({"topics": {"nin": ["y", "z"]}}, "b"),
+        ({"topics": {"nin": ["y", 3]}}, "b"),
+        ({"topics": {"exists": True}}, "ab"),
+        ({"topics": {"exists": False}}, "c"),
+        ({"topics": {"eq": "x"}, "effort": {"eq": 9}}, "a"),
+        ({"effort": {"gt": 3, "lt": 7}}, "b"),
+        ({"topics": {"eq": "X", "caseInsensitive": True}}, "ab"),
+        ({"topics": {"ne": "Y", "caseInsensitive": True}}, "b"),
+        ({"title": {"eq": "Two"}, "topics": {"eq": "x"}}, "ab"),
+        ({"title": {"ne": "Two"}}, "c"),
+    ],
+)
+def test_documents_match_as_a_whole(surface, filters, expected):
+    assert selected(surface, filters, "document") == set(expected)
+
+
+def test_every_chunk_of_a_matching_document_is_selected(surface):
+    where = compile_filters({"topics": {"eq": "y"}}, ["$.topics[*]"], unit="document")
+    rows = surface.execute(f"SELECT chunk_id FROM chunks WHERE {where}").fetchall()
+    assert {row[0] for row in rows} == {"a0", "a1"}
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        ({"locator": {"in": ["file://a.md", "file://c.md"]}}, {"a0", "a1", "c0"}),
+        ({"locator": {"prefix": "file://b"}}, {"b0", "b1"}),
+        ({"locator": {"ne": "file://a.md"}}, {"b0", "b1", "c0"}),
+        ({"title": "One"}, {"a0", "b0", "c0"}),
+        ({"title": {"contains": "TW", "caseInsensitive": True}}, {"a1", "b1"}),
+        ({"title": {"eq": "Alpha"}}, set()),
+        ({"$.title": {"eq": "Alpha"}}, {"c0"}),
+        ({"position": {"gte": 1}}, {"a1", "b1"}),
+        ({"position": {"nin": [1]}}, {"a0", "b0", "c0"}),
+        ({"indexed_at": {"gte": "2026-12-22T22:00:00Z"}}, {"b0", "b1", "c0"}),
+        ({"indexed_at": {"gte": "2026-12-22T22:00:00"}}, {"b0", "b1", "c0"}),
+        ({"indexed_at": {"gt": "2026-12-22T23:00:00+01:00"}}, {"c0"}),
+        ({"indexed_at": {"lt": "2026-12-22T22:00:00Z"}}, {"a0", "a1"}),
+        ({"indexed_at": {"gte": "2026-12-23"}}, {"c0"}),
+    ],
+)
+def test_built_in_fields(surface, filters, expected):
+    assert selected(surface, filters) == expected
+
+
+def test_built_in_fields_are_opt_in():
+    known = ["$.title"]
+    assert "a.path = '$.title'" in compile_filters({"title": {"eq": "Alpha"}}, known)
+    with pytest.raises(FilterError, match="unknown attribute 'locator'"):
+        compile_filters({"locator": {"eq": "file://a.md"}}, known)
+
+
+@pytest.mark.parametrize(
+    ("filters", "message"),
+    [
+        ({"locator": {"exists": True}}, "'exists'.*'locator'.*valid operators: .*eq"),
+        ({"title": {"gt": "a"}}, "'gt'.*'title'"),
+        ({"position": {"prefix": "1"}}, "'prefix'.*'position'"),
+        ({"position": {"eq": "1"}}, "'position' takes a number"),
+        ({"position": {"eq": True}}, "'position' takes a number"),
+        ({"title": {"eq": 3}}, "'title' takes a text"),
+        ({"locator": {"in": []}}, "at least one value"),
+        ({"indexed_at": {"gte": "yesterday"}}, "'indexed_at' takes an ISO 8601 time"),
+        ({"indexed_at": {"gte": 3}}, "'indexed_at' takes an ISO 8601 time"),
+    ],
+)
+def test_a_built_in_field_refuses_what_it_cannot_compare(filters, message):
+    with pytest.raises(FilterError, match=message):
+        compile_filters(filters, ["$.topics[*]"], fields=True)
+
+
+@pytest.mark.parametrize("name", ["kb:top", "urn:kb:top"])
+def test_under_matches_a_branch_and_ends_on_a_cycle(surface, name):
+    assert selected(surface, {"skos.subject": {"under": name}}) == {"a0", "a1"}
+    assert selected(surface, {"skos.subject": {"under": name}}, "document") == {"a"}
+
+
+def test_under_needs_a_known_concept():
+    def refuse(filters, message, concepts=CONCEPTS):
+        with pytest.raises(FilterError, match=message):
+            compile_filters(filters, ["$.topics[*]"], concepts=concepts)
+
+    refuse({"skos.subject": {"under": "kb:topp"}}, "unknown concept 'kb:topp'.*kb:top")
+    refuse({"skos.subject": {"under": ["kb:top"]}}, "takes one concept id")
+    refuse({"topics": {"under": "kb:top"}}, "'under' applies to 'skos.subject'")
+    refuse({"skos.subject": {"under": "kb:top"}}, "index .* again", concepts=None)
+
+
+def test_errors_give_the_closest_names_when_there_are_many():
+    known = [f"$.attribute_{number:03}" for number in range(60)] + ["$.topics[*]"]
+    with pytest.raises(FilterError) as caught:
+        compile_filters({"topik": {"eq": "x"}}, known, fields=True)
+    names = str(caught.value).partition("valid attributes: ")[2]
+    assert names.startswith("topics, ")
+    assert names.count(",") == 20 and names.endswith("and 45 more")
