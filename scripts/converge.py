@@ -1,11 +1,12 @@
 """Assess a feature's code, documentation and spec for drift.
 
 The converge loop compares three artifacts: the spec is the intent, the
-feature files and the CLI are the executable truth, and ``documentation/``
+tests, the feature files and the CLI are the executable truth, and ``documentation/``
 is the durable prose. It runs four detectors:
 
-- coverage: ``FR-xxx`` requirements of the spec against the ``@FR-xxx`` tags
-  of the feature files, scoped by the ``# Source:`` line of each file;
+- coverage: ``FR-xxx`` requirements of the spec against the unit tests marked
+  ``@pytest.mark.requirement("<spec folder>", "FR-xxx")``, and the ``@FR-xxx``
+  tags of the feature files, scoped by the ``# Source:`` line of each file;
 - generated surfaces: the manifest schema, ``llms.txt`` and the CLI reference
   against what the code produces;
 - vocabulary: each requirement against the documentation pages that search
@@ -24,6 +25,7 @@ Run it with ``python -m scripts.converge``, or ``make converge``.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import subprocess
@@ -42,6 +44,7 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FEATURES = ROOT / "features"
+DEFAULT_TESTS = ROOT / "tests"
 DEFAULT_DOCUMENTATION = ROOT / "documentation"
 FEATURE_FILE = ROOT / ".specify" / "feature.json"
 REPORT_NAME = "convergence.md"
@@ -93,7 +96,7 @@ STOPWORDS = {
 
 
 class Scenario(BaseModel):
-    """One Gherkin scenario, with the file and source it comes from."""
+    """One Gherkin scenario, or one marked test, with its file and its source."""
 
     feature: str
     name: str
@@ -135,6 +138,7 @@ class Assessment(BaseModel):
     criteria: int
     scenarios: int
     scoped: int
+    tests: int = 0
     findings: list[Finding] = Field(default_factory=list)
     accepted: dict[str, str] = Field(default_factory=dict)
 
@@ -190,6 +194,38 @@ def parse_features(root: Path) -> list[Scenario]:
     return scenarios
 
 
+def parse_tests(root: Path) -> list[Scenario]:
+    """Return the requirements that the tests under ``root`` cite.
+
+    A test cites them with ``@pytest.mark.requirement("<spec folder>", "FR-xxx")``.
+    The mark names the spec, because every spec numbers its requirements from 1.
+    """
+    cited: list[Scenario] = []
+    for path in sorted(root.rglob("test_*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "requirement"
+            ):
+                continue
+            values = [
+                item.value
+                for item in node.args
+                if isinstance(item, ast.Constant) and isinstance(item.value, str)
+            ]
+            if len(values) > 1:
+                cited.append(
+                    Scenario(
+                        feature=path.relative_to(root).as_posix(),
+                        name=f"line {node.lineno}",
+                        source=values[0],
+                        tags=values[1:],
+                    )
+                )
+    return cited
+
+
 def scope_keys(spec: Path) -> set[str]:
     """Return the tokens that name a spec in a ``# Source:`` line."""
     folder = spec.parent.name
@@ -211,7 +247,7 @@ def is_scoped(source: str | None, keys: set[str]) -> bool:
 def coverage_findings(
     requirements: list[str], scenarios: list[Scenario], spec: Path
 ) -> list[Finding]:
-    """Compare the spec's FR ids with the tags of the feature files."""
+    """Compare the spec's FR ids with those that tests and scenarios cite."""
     keys = scope_keys(spec)
     scoped = [scenario for scenario in scenarios if is_scoped(scenario.source, keys)]
     scoped_tags = {tag for s in scoped for tag in s.tags if tag.startswith("FR-")}
@@ -235,10 +271,10 @@ def coverage_findings(
                     authority="spec",
                     source_ref=requirement,
                     evidence=(
-                        "tagged only by feature files whose Source does not "
-                        "name this spec"
+                        "cited only by tests or feature files that name "
+                        "another spec, or none"
                     ),
-                    target="features/ (add a Source line or a scoped scenario)",
+                    target="tests/ (mark a unit test with this spec)",
                 )
             )
             continue
@@ -249,8 +285,11 @@ def coverage_findings(
                 severity="HIGH",
                 authority="spec",
                 source_ref=requirement,
-                evidence="no scenario carries the tag",
-                target=f"features/ (draft from {spec.parent.name}/spec.md)",
+                evidence="no unit test and no scenario cites it",
+                target=(
+                    "tests/ (mark a unit test), or features/ when it is about "
+                    "what an agent does"
+                ),
             )
         )
     for tag in sorted(scoped_tags - set(requirements)):
@@ -262,10 +301,10 @@ def coverage_findings(
                 authority="spec",
                 source_ref=tag,
                 evidence=(
-                    "tagged in a feature file sourced from this spec, but the "
+                    "cited by a test or a feature file of this spec, but the "
                     "spec does not define it"
                 ),
-                target="features/ (retag or renumber)",
+                target="tests/ or features/ (retag or renumber)",
             )
         )
     return findings
@@ -752,6 +791,7 @@ def render(assessment: Assessment) -> str:
         f"| Success criteria (SC) | {assessment.criteria} |",
         f"| Scenarios scanned | {assessment.scenarios} |",
         f"| Scenarios sourced from this spec | {assessment.scoped} |",
+        f"| Unit tests that cite this spec | {assessment.tests} |",
         f"| Findings | {len(assessment.findings)} |",
         f"| Accepted | {len(assessment.accepted)} |",
         "",
@@ -804,15 +844,18 @@ def assess(
     run: Callable[[list[str]], CommandResult] = run_command,
     embeddings: str | None = None,
     database: Path | None = None,
+    tests: Path = DEFAULT_TESTS,
 ) -> Assessment:
     """Assess one feature folder and merge what a previous run accepted."""
     spec = feature_dir / "spec.md"
     requirements, criteria = spec_ids(spec)
     scenarios = parse_features(features)
+    cited = parse_tests(tests)
+    keys = scope_keys(spec)
     chosen = detectors or {"coverage", "generated", "vocabulary", "contradiction"}
     findings: list[Finding] = []
     if "coverage" in chosen:
-        findings += coverage_findings(requirements, scenarios, spec)
+        findings += coverage_findings(requirements, [*scenarios, *cited], spec)
     if "generated" in chosen:
         findings += generated_findings(documentation, run)
     if chosen & {"vocabulary", "contradiction"}:
@@ -833,7 +876,8 @@ def assess(
         requirements=len(requirements),
         criteria=len(criteria),
         scenarios=len(scenarios),
-        scoped=sum(1 for s in scenarios if is_scoped(s.source, scope_keys(spec))),
+        scoped=sum(1 for s in scenarios if is_scoped(s.source, keys)),
+        tests=sum(1 for s in cited if is_scoped(s.source, keys)),
         findings=merge_accepted(findings, accepted),
         accepted=accepted,
     )
@@ -846,6 +890,7 @@ def main(argv: list[str] | None = None) -> int:
         "feature_dir", nargs="?", type=Path, help="spec folder; default: the active one"
     )
     parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES)
+    parser.add_argument("--tests", type=Path, default=DEFAULT_TESTS)
     parser.add_argument("--documentation", type=Path, default=DEFAULT_DOCUMENTATION)
     parser.add_argument(
         "--docs-db",
@@ -874,6 +919,7 @@ def main(argv: list[str] | None = None) -> int:
     assessment = assess(
         feature_dir,
         features=args.features,
+        tests=args.tests,
         documentation=args.documentation,
         detectors=set(args.only) if args.only else None,
         embeddings=args.embeddings,

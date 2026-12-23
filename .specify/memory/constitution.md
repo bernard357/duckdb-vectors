@@ -1,6 +1,6 @@
 # duckdb-vectors Constitution
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-18
+**Version**: 1.3.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-23
 
 ## Core Principles
 
@@ -56,9 +56,13 @@ restating. `documentation/public/llms.txt` is never hand-edited.
   `documentation/` pages stay the durable truth.
 - The installed Spec Kit commands are listed in `.opencode/commands/`; the
   agent-bdd commands come from the agent-bdd extension
-  (bernard357/pytest-agent-bdd#36). Acceptance scenarios become feature files in
-  `features/`, bound by `tests/test_features_*.py` and run under `make test`; a
-  spec area left unclear stays a `# TODO`, never a guessed step.
+  (bernard357/pytest-agent-bdd#36). A spec area left unclear stays a `# TODO`,
+  never a guessed step.
+- A scenario needs an agent in the loop. Feature files in `features/` describe
+  what a coding agent does with the MCP tools, one file per journey, bound by
+  `tests/test_features_*.py`. Every deterministic check is a plain unit test.
+- A requirement is covered by a unit test that cites it, or by a scenario.
+  `make converge` accepts both.
 
 ## Governance
 

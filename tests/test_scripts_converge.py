@@ -17,6 +17,7 @@ from scripts.converge import (
     main,
     merge_accepted,
     parse_features,
+    parse_tests,
     read_accepted,
     render,
     schema_findings,
@@ -128,6 +129,67 @@ def test_coverage_reports_every_requirement_without_a_scenario(feature, tmp_path
         "COV-FR-003",
     ]
     assert all(finding.severity == "HIGH" for finding in findings)
+
+
+@pytest.fixture
+def unit_tests(tmp_path):
+    folder = tmp_path / "tests"
+    folder.mkdir()
+    (folder / "test_demo.py").write_text(
+        "import pytest\n"
+        "\n"
+        'TEXT = \'pytest.mark.requirement("141-demo", "FR-001")\'\n'
+        "\n"
+        '@pytest.mark.requirement("141-demo", "FR-002", "FR-003")\n'
+        "def test_two_and_three(): ...\n"
+        "\n"
+        '@pytest.mark.requirement("110-other", "FR-001")\n'
+        "def test_elsewhere(): ...\n",
+        encoding="utf-8",
+    )
+    return folder
+
+
+def test_parse_tests_reads_the_marks_and_not_the_strings(unit_tests):
+    cited = parse_tests(unit_tests)
+    assert [(item.feature, item.source, item.tags) for item in cited] == [
+        ("test_demo.py", "141-demo", ["FR-002", "FR-003"]),
+        ("test_demo.py", "110-other", ["FR-001"]),
+    ]
+
+
+def test_a_unit_test_is_evidence_for_a_requirement(feature, features, unit_tests):
+    requirements, _ = spec_ids(feature / "spec.md")
+    evidence = [*parse_features(features), *parse_tests(unit_tests)]
+    findings = coverage_findings(requirements, evidence, feature / "spec.md")
+    assert [finding.id for finding in findings] == ["TAG-ORPHAN-FR-099"]
+
+
+def test_a_mark_for_another_spec_is_no_evidence(feature, unit_tests):
+    findings = coverage_findings(
+        ["FR-001"], parse_tests(unit_tests), feature / "spec.md"
+    )
+    assert "COV-SHARED-FR-001" in {finding.id for finding in findings}
+
+
+def test_a_mark_for_an_undefined_requirement_is_an_orphan(feature, unit_tests):
+    findings = coverage_findings(
+        ["FR-002"], parse_tests(unit_tests), feature / "spec.md"
+    )
+    assert [finding.id for finding in findings] == ["TAG-ORPHAN-FR-003"]
+
+
+def test_a_missing_requirement_points_to_the_unit_tests_first(feature):
+    (finding,) = coverage_findings(["FR-001"], [], feature / "spec.md")
+    assert finding.target.startswith("tests/")
+
+
+def test_main_counts_the_unit_tests(feature, features, unit_tests):
+    folders = ["--features", str(features), "--tests", str(unit_tests)]
+    main([str(feature), *folders, "--only", "coverage"])
+    report = (feature / "convergence.md").read_text(encoding="utf-8")
+    assert "**Verdict**: 1 open" in report
+    assert "| Unit tests that cite this spec | 1 |" in report
 
 
 def test_cli_findings_reports_every_kind_of_drift():

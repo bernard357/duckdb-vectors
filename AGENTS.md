@@ -52,11 +52,19 @@ restate them here. The binding principles are in the
   `/speckit.tasks` → `/speckit.implement`, with `/speckit.converge` to
   reconcile drift. Specs live in `specs/<issue>-<slug>/`. Never create a git
   branch for a feature.
-- Acceptance scenarios: `/speckit.agent-bdd.draft` writes one feature file
-  per user story to `features/`, tagged `@FR-xxx`;
+- A requirement is checked by a plain unit test, marked
+  `@pytest.mark.requirement("<spec folder>", "FR-xxx")`. `make converge`
+  reports the requirements that nothing cites.
+- A scenario needs an agent in the loop: write a feature file only for what a
+  coding agent does with the MCP tools, one file per journey, never one per
+  user story. When a function call, a command or a tool call can check it,
+  write a unit test instead.
+- For such a journey, `/speckit.agent-bdd.draft` writes the feature file to
+  `features/`, tagged `@FR-xxx`: drop what a unit test can check;
   `/speckit.agent-bdd.scaffold` stubs the unbound steps in
   `tests/test_features_*.py` and registers the tags;
-  `/speckit.agent-bdd.verify` reports requirements without a scenario.
+  `/speckit.agent-bdd.verify` reports requirements without a scenario, which
+  is no gap when a unit test cites them.
   Leave an unclear step as a `# TODO`, never a guessed step.
 - Small, single-module changes don't need the loop: edit, pass the gate,
   commit.

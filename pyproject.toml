@@ -198,6 +198,7 @@ markers = [
     "slow: tests that take more than 200ms",
     "model: downloads a real model; deselected by default",
     "wip: work in progress; run alone with make test-wip",
+    "requirement(spec, *ids): the FR ids of specs/<spec>/ that a unit test checks",
     # FR tags name a requirement of the spec in the # Source line of the feature.
     "FR-001: requirement 1 of specs/103-footnote-chunking/spec.md",
     "FR-002: requirement 2 of specs/103-footnote-chunking/spec.md",
