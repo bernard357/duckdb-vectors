@@ -17,9 +17,9 @@ The two are independent. Neither changes your documents, and neither changes the
 | --- | --- | --- |
 | `categories` | Families of documents. Each document is in one group at most | The runbooks, the contracts, the meeting notes |
 | `facets` | Subjects that recur in sections of many documents | The security sections of all the design documents |
-| `revisions` | Versions of the same document | Three copies of one procedure |
+| `revisions` | Versions of the same document | Three copies of one procedure, the yearly editions of a report |
 
-Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart.
+Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart. When all the documents have the same form, such as annual reports, go to `facets` at once: `categories` says little about them.
 
 ## How does an agent use a draft?
 

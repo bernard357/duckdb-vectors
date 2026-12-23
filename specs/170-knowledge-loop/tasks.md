@@ -76,12 +76,12 @@
 ## Phase 8: Polish and checks
 
 - [X] T027 Test the size of the definitions, at most 4,000 tokens, in `tests/test_duckdb_vectors_mcp_server.py`
-- [ ] T028 [P] Update the lists of tools in `src/windows_installer/mcpb/manifest.json`, `fixtures/docker-agent/` and `fixtures/hol-guard/`
-- [ ] T029 [P] Update `documentation/`: clustering, tags, SKOS, topics, settings, filters, MCP reference and upgrade notes
-- [ ] T030 [P] Align the skill for annotating a knowledge base with the loop
+- [X] T028 [P] Update the lists of tools in `src/windows_installer/mcpb/manifest.json`, `fixtures/docker-agent/` and `fixtures/hol-guard/`
+- [X] T029 [P] Update `documentation/`: clustering, tags, SKOS, topics, settings, filters, MCP reference and upgrade notes
+- [X] T030 [P] Align the skill for annotating a knowledge base with the loop
 - [X] T031 Test that the ranking is the same before and after an assignment, in `tests/test_duckdb_vectors_labels.py`
-- [ ] T032 Measure SC-001 to SC-005 on the reference corpus, on a corpus with PDF files and with a second model, and record them in `quickstart.md`
-- [ ] T033 Run the steps of `quickstart.md`, `make lint`, `make test` and `make build-documentation`
+- [X] T032 Measure SC-001 to SC-005 on the reference corpus, on a corpus with PDF files and with a second model, and record them in `quickstart.md`
+- [X] T033 Run the steps of `quickstart.md`, `make lint`, `make test` and `make build-documentation`
 - [ ] T034 Run the recipe with a real agent and a person on a public corpus (SC-009). It needs the maintainer
 
 ## Dependencies
