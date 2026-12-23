@@ -1,7 +1,10 @@
 """CLI smoke tests for index / report / search via CliRunner."""
 
+import contextlib
 import importlib.metadata
+import io
 import json
+import socket
 import subprocess
 from pathlib import Path
 
@@ -431,6 +434,38 @@ def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
         and block["documents"] == old["documents"]
     )
     assert status["next"] == "duckdb-vectors search QUERY"
+
+
+def test_status_without_a_database_says_to_index_and_creates_nothing(tmp_path):
+    base = _knowledge_base(tmp_path)
+    result = runner.invoke(app, ["--manifest", str(base), "status"])
+    assert result.exit_code == 0, result.output
+    status = json.loads(result.output)
+    assert status["database"]["exists"] is False
+    assert "chunks" not in status["database"]
+    assert status["next"] == "duckdb-vectors index"
+    assert not (base / "vectors.duckdb").exists()
+
+
+def test_offline_search_without_the_model_says_how_to_fetch_it(tmp_path, monkeypatch):
+    models = tmp_path / "models"
+    models.mkdir()
+    monkeypatch.setenv("DUCKDB_VECTORS_MODELS_FOLDER", str(models))
+    monkeypatch.setenv("DUCKDB_VECTORS_OFFLINE", "true")
+
+    def refuse(_socket, address):
+        raise AssertionError(f"a connection to {address} was attempted")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["duckdb-vectors", "search", "hello"])
+    stderr = io.StringIO()
+    with contextlib.redirect_stderr(stderr), pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 1
+    message = stderr.getvalue()
+    assert "is not in the model folder" in message and "fetch-models" in message
+    assert str(models) in message
 
 
 def test_index_and_search_use_the_manifest_found_by_walking_up(tmp_path, monkeypatch):

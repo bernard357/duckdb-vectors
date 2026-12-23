@@ -14,7 +14,7 @@ from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 
-# The background of features/the-agent-counts-and-lists-documents.feature.
+# Three documents with topics at section level: some sections have none.
 SECTIONS = [
     ("a.md", "One", ["x"]),
     ("a.md", "Two", ["y"]),

@@ -1,6 +1,7 @@
 """evaluate-campaign: one baseline, many scenarios, one correction."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -100,6 +101,18 @@ def test_a_divergent_scenario_is_refused_before_anything_runs(kb, scenarios, tmp
     assert "embeddings.model" in done.output
     assert "local:other" in done.output and "local:hashing" in done.output
     assert not (tmp_path / "r").exists()
+
+
+def test_without_a_results_folder_the_campaign_goes_to_the_work_folder(
+    kb, scenarios, tmp_path
+):
+    for name in ("path.yaml", "breadcrumbs.yaml"):
+        (scenarios / name).unlink()
+    done = run(kb, "--scenarios", str(scenarios), "--split", "all")
+    assert done.exit_code == 0, done.output
+    (written,) = tmp_path.rglob("campaign.json")
+    assert written.parent.parent.name == "results"
+    assert re.fullmatch(r"campaign-\w+-[0-9a-f]{8}-all", written.parent.name)
 
 
 def test_the_time_of_embedding_is_recorded(kb, scenarios, tmp_path):

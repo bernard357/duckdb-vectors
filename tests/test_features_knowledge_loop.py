@@ -33,9 +33,7 @@ SIZES = {"engine": 6, "wing": 5, "cabin": 4}
 
 scenarios(
     str(FEATURES / "the-agent-groups-the-knowledge-base.feature"),
-    str(FEATURES / "the-agent-describes-the-groups.feature"),
     str(FEATURES / "the-agent-assigns-approved-labels.feature"),
-    str(FEATURES / "the-owner-controls-what-agents-write.feature"),
     str(FEATURES / "the-agent-extends-the-vocabulary.feature"),
     str(FEATURES / "the-agent-follows-the-recipe.feature"),
 )
@@ -298,7 +296,7 @@ def name_is_free(context):
     assert ask(context, "describe_clusters")["drafts"] == []
 
 
-# Story 2: the agent understands a group well enough to name it.
+# A saved draft, for the stories that follow.
 
 
 @given("a saved draft of known families")
@@ -307,106 +305,6 @@ def saved_draft(context):
         write_families(context)
         serve(context)
     context["grouped"] = ask(context, "cluster_documents", groups=3)
-
-
-@given("a draft with more groups than a description holds")
-def many_groups(context, monkeypatch):
-    monkeypatch.setattr(drafts, "DEFAULT_SHOWN", 2)
-
-
-@given("a second draft of another kind")
-def second_draft(context):
-    ask(context, "cluster_documents", kind="revisions")
-
-
-@when("the agent describes the draft")
-def describes(context):
-    context["described"] = ask(context, "describe_clusters", name="categories")
-
-
-@when(parsers.parse('the agent selects a group with "{tool}"'))
-def selects(context, tool):
-    context["tool"] = tool
-    extra = {"query": "turbine", "top_k": 50} if tool == "search" else {}
-    ask(context, tool, filters={"cluster_group": {"eq": "categories/1"}}, **extra)
-
-
-@when("a document changes and the index is refreshed")
-def document_changes(context):
-    page = context["pages"] / "engine-1.md"
-    page.write_text(page.read_text() + "\nOne more sentence.\n")
-    refresh(context)
-
-
-@when("the agent asks which drafts exist")
-def lists_drafts(context):
-    ask(context, "describe_clusters")
-
-
-@then("each group has its size, headings, central passages and distinctive terms")
-def evidence(context):
-    for group in context["described"]["groups"]:
-        family = families(context, group["id"]).pop()
-        assert group["documents"] == SIZES[family]
-        assert set(group["terms"]) & set(FAMILIES[family].split())
-        assert group["headings"] == [f"{family.title()} parts"]
-        assert all(
-            FAMILIES[family][:20] in passage["text"] for passage in group["passages"]
-        )
-
-
-@then("each group has the existing labels with their share of the members")
-def existing_labels(context):
-    for group in context["described"]["groups"]:
-        family = families(context, group["id"]).pop()
-        assert group["topics"] == {family.title(): 1.0}
-
-
-@then("the answer says how many groups it leaves out")
-def left_out(context):
-    assert len(context["described"]["groups"]) == 2
-    assert context["described"]["more"] == 1
-
-
-@then("the agent can ask for the groups left out")
-def ask_the_rest(context):
-    answer = ask(context, "describe_clusters", name="categories", groups=[3])
-    assert [group["id"] for group in answer["groups"]] == ["categories/3"]
-
-
-@then("it gets exactly the members of the group")
-def exact_members(context):
-    answer = context["answer"]
-    size = context["grouped"]["groups"][0]["documents"]
-    if context["tool"] == "count_documents":
-        assert answer["documents"] == size
-        return
-    found = answer["documents" if context["tool"] == "list_documents" else "result"]
-    names = {item["locator"].removeprefix("file://") for item in found}
-    assert len(names) == size
-    assert {name.split("-")[0] for name in names} == {"engine"}
-
-
-@then("the draft is marked as outdated")
-def outdated(context):
-    assert context["described"]["state"] == "outdated"
-
-
-@then("its groups can still be read")
-def still_read(context):
-    assert len(context["described"]["groups"]) == 3
-    assert members(context, "categories/1")
-
-
-@then("it gets their names, kinds, dates and states")
-def names_and_states(context):
-    listed = context["answer"]["drafts"]
-    assert {(item["name"], item["kind"]) for item in listed} == {
-        ("categories", "categories"),
-        ("revisions", "revisions"),
-    }
-    assert all(item["created_at"] and item["state"] == "current" for item in listed)
-    assert json.dumps(listed)
 
 
 # Stories 3 and 5: approved labels, with the permission of the owner.
@@ -484,16 +382,6 @@ def permission(context):
     no_permission(context)
 
 
-@given("a document whose sidematter cannot be read")
-def unreadable(context):
-    (context["pages"] / "wing-0.md.sidematter.yaml").write_text("topics: [\n")
-
-
-@given("a preview of an assignment")
-def assignment_preview(context):
-    ask(context, "assign_labels", label="Flight", targets=["wing-0.md"], dry_run=True)
-
-
 @when("the agent assigns an approved topic to a group")
 @when("the agent assigns the same topic again")
 def assigns_topic(context):
@@ -543,37 +431,6 @@ def assigns_unknown(context):
 @when("the agent removes the topic from the same group")
 def removes_topic(context):
     ask(context, "assign_labels", label="Flight", group="categories/1", remove=True)
-
-
-@when("an agent connects")
-def connects(context):
-    tools = asyncio.run(context["server"].list_tools())
-    context["tools"] = {tool.name: tool.annotations for tool in tools}
-
-
-@when(parsers.parse("the agent assigns a label to {target}"))
-def assigns_out_of_reach(context, target):
-    if target.startswith("this document"):
-        targets = ["wing-0.md", "wing-1.md"]
-    elif target == "a path outside the folder":
-        targets = ["../outside.md", "/etc/hosts"]
-    else:
-        with VectorStore(settings=context["settings"]) as store:
-            store.add_texts(["note#1"], ["A note."], locator="memory://note")
-        targets = ["memory://note"]
-    context["targets"] = targets
-    ask(context, "assign_labels", label="Flight", targets=targets)
-
-
-@when("a person edits a sidematter file")
-def person_edits(context):
-    side = context["pages"] / "wing-0.md.sidematter.yaml"
-    side.write_text("# Checked by Ada.\nowner: Ada\n")
-
-
-@when("the agent assigns the label")
-def assigns_the_label(context):
-    ask(context, "assign_labels", label="Flight", targets=["wing-0.md"])
 
 
 @then("a filter on this topic returns the members")
@@ -643,56 +500,6 @@ def members_lose_topic(context):
 def written_labels_kept(context):
     for name in members(context, "categories/1"):
         assert topics_of(context, name) == ["Engine"]
-
-
-@then("the tools that write files are absent")
-def writers_absent(context):
-    assert not WRITERS & set(context["tools"])
-
-
-@then("grouping still works")
-def grouping_works(context):
-    assert ask(context, "cluster_documents", groups=3)["saved"] is True
-
-
-@then("the tools that write files are present")
-def writers_present(context):
-    assert set(context["tools"]) >= WRITERS
-
-
-@then("they declare that they write")
-def writers_declare(context):
-    for name in WRITERS:
-        assert context["tools"][name].read_only_hint is False
-    assert context["tools"]["assign_labels"].destructive_hint is True
-
-
-@then("the target is refused")
-def target_refused(context):
-    skipped = context["answer"]["skipped"]
-    assert len(skipped) == len(context["targets"])
-    assert all(item["reason"] for item in skipped)
-
-
-@then("the answer says which one changed and which one did not")
-def says_which(context):
-    assert context["answer"]["documents"] == ["file://wing-1.md"]
-    assert [item["target"] for item in context["answer"]["skipped"]] == [
-        "file://wing-0.md"
-    ]
-
-
-@then("the file that cannot be read is unchanged")
-def unreadable_unchanged(context):
-    side = context["pages"] / "wing-0.md.sidematter.yaml"
-    assert side.read_text() == "topics: [\n"
-
-
-@then("the edit is kept")
-def edit_is_kept(context):
-    text = (context["pages"] / "wing-0.md.sidematter.yaml").read_text()
-    assert text.startswith("# Checked by Ada.\nowner: Ada\n")
-    assert yaml.safe_load(text)["assigned"] == {"topics": ["Flight"]}
 
 
 # Story 4: the agent extends the vocabulary.

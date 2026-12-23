@@ -664,6 +664,127 @@ def test_hf_offline_without_a_snapshot_names_the_model(tmp_path):
         embedder.embed(["text"])
 
 
+GEMMA = "onnx-community/embeddinggemma-2-ONNX"
+
+
+class _GemmaTokenizer:
+    def __init__(self):
+        self.texts: list[str] = []
+
+    def encode_batch(self, texts):
+        self.texts.extend(texts)
+        return [_StubTokenizerEncoding([1, 2, 3], [1, 1, 1]) for _ in texts]
+
+
+class _GemmaSession:
+    """The inputs and outputs of the EmbeddingGemma 2 export, in miniature."""
+
+    def __init__(self):
+        self.feeds: list[dict] = []
+
+    def get_inputs(self):
+        return [
+            _StubInput("input_ids", ["batch", "seq"], "tensor(int64)"),
+            _StubInput("attention_mask", ["batch", "seq"], "tensor(int64)"),
+            _StubInput("image_features", ["images", 512], "tensor(float)"),
+            _StubInput("audio_features", ["audios", "width"], "tensor(float)"),
+        ]
+
+    def get_outputs(self):
+        return [
+            _StubOutput("last_hidden_state", ["batch", "seq", 768]),
+            _StubOutput("sentence_embedding", ["batch", 768]),
+        ]
+
+    def run(self, _names, feeds):
+        self.feeds.append(feeds)
+        batch, width = feeds["input_ids"].shape
+        pooled = np.tile(np.arange(1, 769, dtype=np.float32), (batch, 1))
+        return [np.ones((batch, width, 768), np.float32), pooled]
+
+
+@pytest.fixture
+def gemma():
+    return HuggingFaceEmbedder(
+        repo_id=GEMMA, session=_GemmaSession(), tokenizer=_GemmaTokenizer()
+    )
+
+
+def test_embeddinggemma_2_reads_the_prompts_it_was_trained_with(gemma):
+    gemma.embed(["soil carbon"])
+    gemma.embed_query(["soil carbon"])
+    assert gemma._tokenizer.texts == [
+        "title: none | text: soil carbon",
+        "task: search result | query: soil carbon",
+    ]
+
+
+def test_embeddinggemma_2_cuts_the_pooled_vector_at_unit_length(gemma):
+    (vector,) = gemma.embed(["soil carbon"])
+    expected = np.arange(1, 257, dtype=np.float32)
+    assert np.allclose(vector, expected / np.linalg.norm(expected), atol=1e-6)
+    assert len(vector) == gemma.dimensions == 256
+
+
+def test_embeddinggemma_2_gets_empty_images_and_sounds(gemma):
+    gemma.embed(["soil carbon"])
+    (feeds,) = gemma._session.feeds
+    assert feeds["image_features"].shape == (0, 512)
+    assert feeds["audio_features"].shape == (0, 1), "a dynamic width counts as 1"
+
+
+def test_embeddinggemma_2_embeds_in_batches_of_8(gemma):
+    assert len(gemma.embed([f"passage {n}" for n in range(20)])) == 20
+    assert [len(feeds["input_ids"]) for feeds in gemma._session.feeds] == [8, 8, 4]
+
+
+def test_the_tokenizer_cuts_at_the_window_of_the_model(tmp_path):
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+
+    words = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+    words.save(str(tmp_path / "tokenizer.json"))
+    embedder = HuggingFaceEmbedder(repo_id=GEMMA, model_dir=str(tmp_path))
+    truncation = embedder._build_tokenizer().truncation
+    assert truncation["max_length"] == embedder.input_window == 2048
+
+
+@pytest.mark.parametrize("offline", [True, False])
+@pytest.mark.parametrize(
+    ("present", "missing"),
+    [
+        ("tokenizer.json", "model_quantized.onnx"),
+        ("onnx/model_quantized.onnx", "tokenizer.json"),
+    ],
+)
+def test_a_partial_download_names_the_missing_file(
+    tmp_path, monkeypatch, present, missing, offline
+):
+    from duckdb_vectors.embedders.base import ModelNotAvailableError
+
+    (tmp_path / present).parent.mkdir(exist_ok=True)
+    (tmp_path / present).write_text("{}")
+    embedder = HuggingFaceEmbedder(
+        repo_id=GEMMA, cache_dir=str(tmp_path), local_files_only=offline
+    )
+    monkeypatch.setattr(embedder, "_snapshot_dir", lambda: str(tmp_path))
+    build = (
+        embedder._build_session
+        if missing.endswith(".onnx")
+        else embedder._build_tokenizer
+    )
+    error = ModelNotAvailableError if offline else FileNotFoundError
+    with pytest.raises(error, match=re.escape(missing)):
+        build()
+
+
+def test_fastembed_probes_the_dimensions_of_an_unknown_model():
+    embedder, _ = _loaded("some/unknown-model")
+    assert embedder.known_dimensions is None
+    expected = len(embedder.embed(["text"])[0])
+    assert embedder.dimensions == embedder.known_dimensions == expected
+
+
 def test_files_under_counts_snapshot_files_once(tmp_path):
     from duckdb_vectors.embedders.base import files_under, folder_bytes
 

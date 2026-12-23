@@ -8,6 +8,7 @@ server's own ``call_tool`` / ``list_tools`` API, as in the unit tests.
 import asyncio
 import json
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -15,14 +16,44 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from duckdb_vectors.config import Settings
+from duckdb_vectors.embedders.hashing import HashingEmbedder
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.mcp_server import build_server
-from tests.test_features_background_indexing import _HeldEmbedder
 
 FEATURES = Path(__file__).resolve().parent.parent / "features"
 
 scenarios(str(FEATURES / "the-agent-refreshes-the-index.feature"))
 scenarios(str(FEATURES / "the-agent-refreshes-and-sees-what-changed.feature"))
+
+
+class _HeldEmbedder:
+    """Hashing embedder whose passages wait, or fail, after the first batch."""
+
+    def __init__(self, mode: str) -> None:
+        self._inner = HashingEmbedder()
+        self.mode = mode
+        self.batches = 0
+        self.release = threading.Event()
+
+    @property
+    def model_identifier(self) -> str:
+        return self._inner.model_identifier
+
+    @property
+    def dimensions(self) -> int:
+        return self._inner.dimensions
+
+    def embed(self, texts):
+        if texts != ["warm-up"]:
+            self.batches += 1
+            if self.batches > 1 and self.mode == "fails":
+                raise RuntimeError("the model went away")
+            if self.batches > 1 and self.mode == "is held":
+                assert self.release.wait(30), "the scenario never released indexing"
+        return self._inner.embed(texts)
+
+    def embed_query(self, texts):
+        return self._inner.embed(texts)
 
 
 @pytest.fixture

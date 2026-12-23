@@ -196,3 +196,30 @@ def test_check_reports_an_assigned_label_that_left_the_vocabulary(pages):
         result = run(command, str(pages), "--check")
         assert result.exit_code == 1
         assert f"is assigned '{label}'" in result.output
+
+
+def test_a_manifest_that_has_the_section_is_left_unchanged(pages):
+    manifest = pages / ".duckdb-vectors.yaml"
+    text = "version: 1\nembeddings: local:hashing\ntopics:\n  scheme: .topics.yaml\n"
+    manifest.write_text(text)
+    result = run("--manifest", str(manifest), "assess-topics", str(pages))
+    assert result.exit_code == 0, result.output
+    assert "already has a topics section" in result.output
+    assert manifest.read_text() == text
+
+
+def test_check_topics_reports_a_vocabulary_that_does_not_parse(pages):
+    (pages / ".topics.yaml").write_text("topics: [\n")
+    result = run("assess-topics", str(pages), "--check")
+    assert result.exit_code == 1
+    assert ".topics.yaml" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_check_skos_of_a_folder_without_pages(pages, tmp_path):
+    assert run("assess-skos", str(pages)).exit_code == 0
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    scheme = str(pages / ".skos.ttl")
+    result = run("assess-skos", str(empty), "--check", "--skos-scheme", scheme)
+    assert result.exit_code == 0, result.output

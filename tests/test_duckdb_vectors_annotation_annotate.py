@@ -464,6 +464,17 @@ def test_annotate_moves_legacy_contexts_without_a_model_call(kb, tmp_path, targe
     assert {p: e["context"] for p, e in sections.items()} == contexts[page.name]
 
 
+def test_the_check_lists_a_page_with_a_legacy_context(kb, tmp_path):
+    _run(kb, tmp_path, "one")
+    kb_context.annotate_derived(kb, tmp_path / "work")
+    assert kb_context.stale_derived(kb) == []
+    page = kb / "deploy-runbook.md"
+    side = read_sidematter(page)
+    _to_legacy(side["sections"])
+    write_sidematter(page, side)
+    assert kb_context.stale_derived(kb) == [page.name]
+
+
 def test_annotate_moves_legacy_pdf_contexts_without_a_model_call(kb_pdf, tmp_path):
     contexts, _ = _run(kb_pdf, tmp_path, "one")
     side = read_sidematter(kb_pdf / PDF)

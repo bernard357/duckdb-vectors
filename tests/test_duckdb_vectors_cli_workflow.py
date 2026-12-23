@@ -234,6 +234,23 @@ def test_a_concept_scheme_runs_from_init_to_graph(skos_kb):
     assert graph.exit_code == 0 and graph.stdout.startswith("flowchart TD")
 
 
+def test_graph_exports_the_concepts_and_the_subjects_as_turtle(skos_kb):
+    import rdflib
+
+    run(skos_kb, "annotate", "--no-context")
+    run(skos_kb, "index")
+    result = run(skos_kb, "graph", "--format", "turtle")
+    graph = rdflib.Graph().parse(data=result.stdout, format="turtle")
+    concept = rdflib.URIRef("http://www.w3.org/2004/02/skos/core#Concept")
+    assert len(set(graph.subjects(rdflib.RDF.type, concept))) == 10
+    base = "urn:local:fixture:"
+    assert (
+        rdflib.URIRef(f"{base}page/extensions.md"),
+        rdflib.URIRef("http://purl.org/dc/terms/subject"),
+        rdflib.URIRef(f"{base}extension"),
+    ) in graph
+
+
 def test_graph_needs_an_index_built_with_a_scheme(base):
     (base / ".skos.ttl").unlink()
     run(base, "index")

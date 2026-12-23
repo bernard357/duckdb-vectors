@@ -24,6 +24,7 @@ from duckdb_vectors.indexer import (
     IndexProgress,
     index_folder,
     read_index_job,
+    resolve_concepts,
     settle_index_job,
     write_index_job,
 )
@@ -893,6 +894,26 @@ def _skos_index(folder, manifest=".duckdb-vectors.yaml"):
 
     store = VectorStore(settings=Settings(manifest=folder / manifest))
     return store, index_folder(store, folder, recursive=True)
+
+
+def test_an_unknown_subject_is_kept_and_reported_once_per_document(skos_kb, caplog):
+    from duckdb_vectors.skos import load_scheme
+
+    chunks = [
+        Chunk(
+            chunk_id=f"a.md:{n}",
+            text="text",
+            locator="file://a.md",
+            position=n,
+            metadata={"skos": {"subject": ["kb:duckdb", "kb:nowhere"]}},
+        )
+        for n in range(2)
+    ]
+    resolve_concepts(chunks, load_scheme(skos_kb / ".skos.ttl"))
+    assert chunks[0].metadata["skos"]["subject"] == ["kb:duckdb", "kb:nowhere"]
+    assert [record.getMessage() for record in caplog.records] == [
+        "file://a.md: subjects not in the SKOS scheme: kb:nowhere"
+    ]
 
 
 def test_graph_tables_are_written_once_then_dropped_without_a_scheme(skos_kb):
