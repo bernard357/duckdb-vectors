@@ -426,7 +426,7 @@ topics:
 
 def write_vocabulary(context) -> None:
     pytest.importorskip("rdflib")
-    (context["pages"] / ".topics.yaml").write_text(TOPICS)
+    (context["pages"] / ".topics.yaml").write_bytes(TOPICS.encode())
     for name in (".skos.ttl", ".skos.yaml"):
         shutil.copyfile(FIXTURES / "skos" / name, context["pages"] / name)
 
