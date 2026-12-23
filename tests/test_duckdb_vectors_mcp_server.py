@@ -1490,3 +1490,26 @@ def test_an_identifier_goes_from_one_tool_to_the_next(surface):
         for reference in (chunk["chunk_id"], chunk["fragment"]):
             read = ask("read_document", reference=reference)
             assert read["locator"] == chunk["locator"]
+
+
+def _recipe(server):
+    answer = asyncio.run(server.get_prompt("organise_knowledge_base", {}))
+    return " ".join(answer.messages[0].content.text.split())
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-033")
+def test_the_recipe_reads_the_sections_before_it_labels_them(tmp_path):
+    recipe = _recipe(_writing_server(tmp_path))
+    read = recipe.index("read all the sections")
+    assert read < recipe.index("Ask the person to approve")
+    assert recipe.index("Ask the person to approve") < recipe.index("`targets`")
+    # The cut of a group remains, for the groups that are too large to read.
+    assert "too large to read" in recipe
+    assert recipe.index("`targets`") < recipe.index("`examples`")
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-033")
+def test_the_recipe_without_writing_still_reads_the_sections(surface):
+    recipe = _recipe(surface)
+    assert "read all the sections" in recipe
+    assert "`targets`" not in recipe

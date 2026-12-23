@@ -21,7 +21,7 @@ The two are independent. Neither changes your documents, and neither changes the
 
 Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart. When all the documents have the same form, such as annual reports, go to `facets` at once: `categories` says little about them.
 
-`facets` is experimental: k-means puts every section in a group, even one that fits none. On a private corpus of 213 documents, 37% of the sections of a group fitted the name of the group. So `assign_labels` labels only the quarter that fits best, where about seven in ten did. Read some of these sections before you approve a name.
+`facets` is experimental: k-means puts every section in a group, even one that fits none. On a private corpus of 213 documents, 37% of the sections of a group fitted the name of the group. So a group is a hint, not a label: let the agent read the sections and pick those that fit. When a group is too large to read, `assign_labels` labels only the quarter that fits best, where about seven in ten did.
 
 ## How does an agent use a draft?
 
@@ -64,17 +64,18 @@ mcp:
 
 The server must also know the folder of the documents: start it with `--index`, or with a manifest that names its `pages`. Your client can then offer the prompt `organise_knowledge_base`, with a subject if you want to organise a part only. It leads the agent through these steps:
 
-1. Read the topics and the concepts that exist, group the documents, and describe the groups.
+1. Read the topics and the concepts that exist, group the documents, and describe the groups. For `facets`, read the sections and pick those that fit.
 2. Show you a table: each group, its size, and a proposed name. You approve, rename, merge or reject.
 3. Add the new names to the vocabulary with `update_vocabulary`.
-4. Give each label to its group with `assign_labels`, without the documents that you left out. For `facets`, it first shows you sections from the best to the weakest.
+4. Give each label to its group with `assign_labels`, without the documents that you left out. For `facets`, only the sections that it picked get the label.
 5. Refresh the index, and count the documents of each label.
 
 | Prompt | Agent tool sequence |
 | --- | --- |
 | "Call the first group Runbooks, and keep it." | `update_vocabulary(changes=[{"add": "topic", "label": "Runbooks"}])`, `assign_labels(label="Runbooks", group="categories/1")`, `index()` |
 | "Not the page about holidays." | `assign_labels(label="Runbooks", group="categories/1", exclude=["file://holidays.md"])` |
-| "Some of these sections do not fit." | `assign_labels(label="kb:security", group="facets/1", share=0.1, dry_run=true)` |
+| "Label the sections that you picked." | `assign_labels(label="kb:security", targets=["file://api.md#api/tokens"])` |
+| "That group is too large to read." | `assign_labels(label="kb:security", group="facets/1", share=0.1, dry_run=true)` |
 | "What would change?" | The same calls, with `dry_run=true` |
 | "Take that label away." | `assign_labels(label="Runbooks", group="categories/1", remove=true)`, `index()` |
 

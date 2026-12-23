@@ -133,9 +133,13 @@ Organise {scope} together with the person you work for.
 3. Call `describe_clusters`, and read a few members of each group with
    `list_chunks` when its evidence is not clear. If the groups are too broad or
    too narrow, group again with another number of groups.
+   A `facets` group is only a hint, and mixes subjects: read all the sections of
+   each promising group, and pick those that fit one clear name. Add those that
+   you met in other groups.
 4. Show the person one table: group, size, proposed name, an existing label or a
    new one, and what does not fit. Prefer a few clear names. Say which groups
-   you would merge, split or leave out.
+   you would merge, split or leave out. For `facets`, say how many sections you
+   picked, and which groups you did not read.
 """
 
 _KEEP = """\
@@ -145,9 +149,11 @@ _KEEP = """\
    `dry_run: true` first, and show the text to be added.
 7. For each approved group, call `assign_labels` with `dry_run: true`, tell how
    many documents change, then call it again without. Leave out with `exclude`
-   the members that the person rejected. A `facets` group gets the label on its
-   best sections only: show the person the `examples` of the dry run, down to the
-   weakest, and lower `share` if some do not fit. Drop a group with many misfits.
+   the members that the person rejected. For `facets`, give the sections that you
+   picked as `targets`, written `locator#section_path`. Give the `group` only when
+   it is too large to read: the label then goes to its best sections. Show the
+   person the `examples` of the dry run, down to the weakest, and lower `share`,
+   or drop the group, if some do not fit.
 8. Call `index`, then `describe_database` until `indexing.state` is `idle`.
    Check each label with `count_documents`, and report what changed and what was
    skipped.

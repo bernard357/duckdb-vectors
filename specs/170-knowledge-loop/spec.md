@@ -167,6 +167,7 @@ A person starts "organise this knowledge base" from their client. The agent foll
 - **FR-016**: The same assignment done twice MUST leave the files unchanged the second time.
 - **FR-031**: For a group of sections, an assignment MUST give the label by default to the quarter of the sections that fit it best, by their closeness to the centre of the group and to the name and description of the label. It MUST say how many sections it leaves out, and accept another share. Taking a label away MUST apply to the whole group. Added on 2026-12-23, after a [trial](quickstart.md#trial).
 - **FR-032**: The preview of such an assignment MUST show sections taken at regular intervals, from the best to the weakest that would get the label, so that a person sees more than the best ones.
+- **FR-033**: For groups of sections, the recipe MUST lead the agent to read the sections, to propose those that fit, and to label these sections only. It MUST keep the default selection of the best sections for groups that are too large to read. Added on 2026-12-23, after a [second trial](quickstart.md#second-trial).
 
 **Vocabulary**
 

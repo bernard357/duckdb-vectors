@@ -82,11 +82,13 @@
 - [X] T031 Test that the ranking is the same before and after an assignment, in `tests/test_duckdb_vectors_labels.py`
 - [X] T032 Measure SC-001 to SC-005 on the reference corpus, on a corpus with PDF files and with a second model, and record them in `quickstart.md`
 - [X] T033 Run the steps of `quickstart.md`, `make lint`, `make test` and `make build-documentation`
-- [ ] T034 Run the recipe with a real agent and a person on a public corpus (SC-009). It needs the maintainer
+- [X] T034 Run the recipe with a real agent and a person on a public corpus (SC-009). It needs the maintainer
 - [X] T035 Test that a group of sections is labelled in part, and that the preview shows examples (FR-031, FR-032), in `tests/test_duckdb_vectors_strength.py`
 - [X] T036 Choose the sections that fit a label best in `src/duckdb_vectors/strength.py`, and use it in `assign_labels`
 - [X] T037 Show the examples in the recipe, and mark `facets` as experimental in the documentation
 - [X] T038 Measure SC-012 on a new random draw, and record it in `quickstart.md`
+- [X] T039 Test that the recipe reads the sections of `facets` before it labels them (FR-033), in `tests/test_duckdb_vectors_mcp_server.py`
+- [X] T040 Change the recipe in `src/duckdb_vectors/mcp_server.py`, the workbook and the skill, and record the second trial in `quickstart.md`
 
 ## Dependencies
 

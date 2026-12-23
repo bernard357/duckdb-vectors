@@ -70,7 +70,7 @@ An earlier run on a sample, five passages per document at most, gave 0.45 and 0.
 
 ### Trial
 
-On 2026-12-23, an agent and the maintainer ran the recipe on a copy of the reference corpus without its topics. The corpus is private, and the person also split a group and added a topic, so SC-009 stays open. `categories` gave 12 topics to 195 of 213 documents. `facets` gave 5 concepts, but many of their sections did not fit.
+On 2026-12-23, an agent and the maintainer ran the recipe on a copy of the reference corpus without its topics. The corpus is private, and the person also split a group and added a topic, so this trial does not answer SC-009. `categories` gave 12 topics to 195 of 213 documents. `facets` gave 5 concepts, but many of their sections did not fit.
 
 Sections were then drawn at random and judged without knowing their place in the group. The judge was the agent alone, on excerpts, with one corpus and one model.
 
@@ -82,6 +82,24 @@ Sections were then drawn at random and judged without knowing their place in the
 | Closest quarter by both ranks | 75% | 67% |
 
 The last three lines use the sample that served to choose between them. SC-012 was checked on a new draw of 85 other sections, with the final code: 43 of the 60 selected sections fit (72%, 95% interval 59 to 81%), and 6 of the 25 left out (24%). The target of two thirds is met, with little margin: without 8 doubtful cases, 36 of 60 fit (60%). Concepts differ much, from 11 of 12 for APIs to 5 of 12 for databases. This is why `facets` is experimental, and why the preview shows the weakest sections.
+
+### Second trial
+
+On 2026-12-23, the recipe ran again on the 60 public documentation pages of this repository, at commit `dbcbe05`, without any label. The agent used Claude Opus 5.6. It took 11 minutes and 2.09 dollars.
+
+- `categories`: 8 topics on the 60 pages. The agent moved many pages by hand after it read their descriptions. The person approved in one word.
+- `facets`: 7 concepts and a parent, on 78 sections of 34 pages. The person approved in one word.
+- Nothing was written before the approvals, and every filter returns the pages of the files. SC-009 is met, on pages that the person wrote and that are all about one product.
+
+The agent did not label whole groups. It read 13 of 40 groups, and picked the sections. Compared with these picks, the selection of FR-031 on the same groups gives:
+
+| Part of the group | Sections that the agent also picked | Part of its picks that are kept |
+| --- | --- | --- |
+| Best quarter | 24 of 35 (69%) | 24 of 61 (39%) |
+| Best half | 42 of 64 (66%) | 42 of 61 (69%) |
+| Whole group | 61 of 125 (49%) | 100% |
+
+In five groups, the 17 sections of the best quarter were all picks of the agent. In the two subjects that merge mixed groups, 7 of 18 were. The agent also gave 18 labels to sections outside of these groups, which no selection inside a group can find. FR-033 follows from this. No person has judged the picks yet, and these groups are small: 8 to 21 sections each, against more than 200 in the first trial.
 
 ### Size and time
 
@@ -96,4 +114,4 @@ The last three lines use the sample that served to choose between them. SC-012 w
 - Tied terms are ranked by their number of uses. They were in alphabetical order, which said nothing about a small group.
 - The PDF reader let several threads use PDFium at once, and lost readable documents. It is fixed.
 
-SC-009, the recipe with an agent and a person, is not measured yet.
+SC-009, the recipe with an agent and a person, was measured in the [second trial](#second-trial).
