@@ -309,6 +309,9 @@ def test_every_chunk_of_a_matching_document_is_selected(surface):
         ({"locator": {"in": ["file://a.md", "file://c.md"]}}, {"a0", "a1", "c0"}),
         ({"locator": {"prefix": "file://b"}}, {"b0", "b1"}),
         ({"locator": {"ne": "file://a.md"}}, {"b0", "b1", "c0"}),
+        # A path without scheme, as ``clusters`` gives it.
+        ({"locator": {"eq": "a.md"}}, {"a0", "a1"}),
+        ({"locator": {"nin": ["a.md", "file://c.md"]}}, {"b0", "b1"}),
         ({"title": "One"}, {"a0", "b0", "c0"}),
         ({"title": {"contains": "TW", "caseInsensitive": True}}, {"a1", "b1"}),
         ({"title": {"eq": "Alpha"}}, set()),

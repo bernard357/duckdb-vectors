@@ -12,8 +12,9 @@ import hashlib
 import json
 import re
 from collections import deque
-from collections.abc import Container, Iterable, Mapping
-from itertools import groupby
+from collections.abc import Container, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from itertools import chain, groupby
 from typing import Any, Literal
 
 import duckdb
@@ -63,6 +64,13 @@ class CatalogError(ValueError):
     """A request that cannot be answered, with a message for the agent."""
 
 
+class EmptyIndexError(CatalogError):
+    """Nothing was indexed yet."""
+
+    def __init__(self) -> None:
+        super().__init__("there is no index yet: no document was indexed")
+
+
 def utc_text(stamp: datetime.datetime | None) -> str | None:
     """A stored time, which is in UTC without saying so, in ISO 8601."""
     return None if stamp is None else f"{stamp.isoformat()}Z"
@@ -87,12 +95,12 @@ def require_index(con: duckdb.DuckDBPyConnection) -> None:
     """Refuse a database that holds no chunk.
 
     Raises:
-        CatalogError: nothing was indexed.
+        EmptyIndexError: nothing was indexed.
     """
     if _has_table(con, "chunks"):
         if con.execute("SELECT 1 FROM chunks LIMIT 1").fetchone():
             return
-    raise CatalogError("there is no index yet: no document was indexed")
+    raise EmptyIndexError
 
 
 def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
@@ -505,19 +513,44 @@ def list_values(
     return {"attribute": attribute, "values": values, **answer}
 
 
-def _level(con: duckdb.DuckDBPyConnection, paths: list[str], where: str) -> str:
+@contextmanager
+def _held(
+    con: duckdb.DuckDBPyConnection, where: str, paths: Iterable[str]
+) -> Iterator[None]:
+    """The chunks of ``where`` in ``matching``, their ``paths`` in ``held``.
+
+    Describing an attribute takes several queries. These temporary tables, which
+    a read-only connection accepts, save it from filtering and joining each time.
+    """
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE matching AS "
+        f"SELECT chunk_id, locator FROM chunks {where}"
+    )
+    try:
+        con.execute(
+            "CREATE OR REPLACE TEMP TABLE held AS "
+            "SELECT c.locator, a.* FROM chunk_attributes AS a "
+            "JOIN matching AS c USING (chunk_id) WHERE a.path IN (SELECT unnest(?))",
+            [list(paths)],
+        )
+        yield
+    finally:
+        con.execute("DROP TABLE IF EXISTS temp.held")
+        con.execute("DROP TABLE IF EXISTS temp.matching")
+
+
+def _level(con: duckdb.DuckDBPyConnection, paths: list[str]) -> str:
     """``document`` when the chunks of each document all have the same values."""
     row = con.execute(
-        f"""
-        WITH held AS (
-            SELECT chunk_id, list(value ORDER BY type, value) AS held
-            FROM chunk_attributes WHERE path IN (SELECT unnest(?)) GROUP BY chunk_id
+        """
+        WITH carried AS (
+            SELECT chunk_id, list(value ORDER BY type, value) AS items
+            FROM temp.held WHERE path IN (SELECT unnest(?)) GROUP BY chunk_id
         )
-        SELECT 1 FROM (SELECT chunk_id, locator FROM chunks {where}) AS c
-        LEFT JOIN held USING (chunk_id)
+        SELECT 1 FROM temp.matching AS c LEFT JOIN carried USING (chunk_id)
         GROUP BY c.locator
-        HAVING count(DISTINCT held.held) > 1
-            OR (count(held.held) > 0 AND count(held.held) < count(*))
+        HAVING count(DISTINCT carried.items) > 1
+            OR (count(carried.items) > 0 AND count(carried.items) < count(*))
         LIMIT 1
         """,
         [paths],
@@ -526,17 +559,15 @@ def _level(con: duckdb.DuckDBPyConnection, paths: list[str], where: str) -> str:
 
 
 def _describe(
-    con: duckdb.DuckDBPyConnection, bare: str, paths: list[str], where: str, total: int
+    con: duckdb.DuckDBPyConnection, bare: str, paths: list[str], total: int
 ) -> dict[str, Any]:
-    """One attribute in detail, over the documents of ``where``."""
+    """One attribute in detail, over the ``total`` documents of ``matching``."""
     figures = con.execute(
-        f"""
-        SELECT count(DISTINCT c.locator), count(DISTINCT (a.type, a.value)),
-               list_sort(list(DISTINCT a.type)),
-               min(a.num), median(a.num), max(a.num), min(a.value), max(a.value)
-        FROM chunk_attributes AS a
-        JOIN (SELECT chunk_id, locator FROM chunks {where}) AS c USING (chunk_id)
-        WHERE a.path IN (SELECT unnest(?))
+        """
+        SELECT count(DISTINCT locator), count(DISTINCT (type, value)),
+               list_sort(list(DISTINCT type)),
+               min(num), median(num), max(num), min(value), max(value)
+        FROM temp.held WHERE path IN (SELECT unnest(?))
         """,
         [paths],
     ).fetchone()
@@ -556,8 +587,10 @@ def _describe(
             "last": last[:_CATEGORY_CHARACTERS],
         }
     rows = con.execute(
-        f"SELECT * FROM ({_values_sql(where)}) WHERE length(value) <= ? "
-        "ORDER BY documents DESC, value, type LIMIT ?",
+        "SELECT type, any_value(num), any_value(flag), value, "
+        "count(DISTINCT locator) AS documents FROM temp.held "
+        "WHERE path IN (SELECT unnest(?)) AND length(value) <= ? "
+        "GROUP BY type, value ORDER BY documents DESC, value, type LIMIT ?",
         [paths, _CATEGORY_CHARACTERS, _OVERVIEW_ITEMS],
     ).fetchall()
     top = [{"value": _typed(*row[:4]), "documents": row[4]} for row in rows]
@@ -571,7 +604,7 @@ def _describe(
         "name": name,
         "type": kind if documents else None,
         "list": listed,
-        "level": _level(con, paths, where),
+        "level": _level(con, paths),
         "documents": documents,
         "missing": total - documents,
         "distinct": distinct,
@@ -596,9 +629,10 @@ def describe_attributes(
         for path, name in _attribute_paths(_paths(con), names).items():
             bare = name.removeprefix("$.").removesuffix("[*]")
             wanted.setdefault(bare, []).append(path)
-        described = [
-            _describe(con, bare, paths, where, total) for bare, paths in wanted.items()
-        ]
+        with _held(con, where, chain.from_iterable(wanted.values())):
+            described = [
+                _describe(con, bare, paths, total) for bare, paths in wanted.items()
+            ]
         return {"attributes": described}
     rows, answer = page(
         con,
@@ -672,7 +706,9 @@ def describe_documents(
     Raises:
         CatalogError: a locator that is not in the index.
     """
-    asked = list(dict.fromkeys(locators_))
+    # A path without scheme is a file, as in the results of ``clusters``.
+    spelled = {locators.as_locator(name): name for name in locators_}
+    asked = list(spelled)
     figures = {
         row[0]: row[1:]
         for row in con.execute(
@@ -685,7 +721,7 @@ def describe_documents(
         if locator not in figures:
             rows = con.execute("SELECT DISTINCT locator FROM chunks").fetchall()
             raise CatalogError(
-                f"unknown locator {locator!r}; valid locators: "
+                f"unknown locator {spelled[locator]!r}; valid locators: "
                 + closest(locator, (row[0] for row in rows))
             )
     titles = dict(

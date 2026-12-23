@@ -1002,6 +1002,51 @@ def test_the_index_tool_advertises_and_accepts_workers(tmp_path):
     _wait_for(server, lambda item: item["state"] != "running")
 
 
+READING_CALLS = {
+    "count_documents": {},
+    "list_documents": {},
+    "list_chunks": {},
+    "list_values": {"attribute": "topics"},
+    "list_concepts": {},
+    "describe_attributes": {},
+    "describe_documents": {"locators": ["file://a.md"]},
+    "read_document": {"reference": "file://a.md"},
+}
+
+
+def test_a_first_indexing_is_not_mistaken_for_an_empty_base(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder(free=0)
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    try:
+        _wait_for(server, lambda item: item["files_total"] == 3)
+        for name, arguments in READING_CALLS.items():
+            with pytest.raises(ToolError, match="no index yet.*being indexed"):
+                asyncio.run(server.call_tool(name, arguments))
+    finally:
+        embedder.release.set()
+    _wait_for(server, lambda item: item["state"] != "running")
+
+
+def test_an_answer_read_before_the_job_ended_is_flagged(tmp_path, monkeypatch):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+
+    def read_then_wait(con, *_arguments):
+        con.close()  # the job needs the file to end
+        embedder.release.set()
+        _wait_for(server, lambda item: item["state"] != "running")
+        return {"documents": []}
+
+    monkeypatch.setattr(
+        "duckdb_vectors.mcp_server.catalog.list_documents", read_then_wait
+    )
+    try:
+        _wait_for(server, lambda item: item["files_done"] >= 1)
+        assert _structured(server, "list_documents")["indexing"] == "running"
+    finally:
+        embedder.release.set()
+
+
 def test_a_catalog_call_turns_errors_into_tool_errors(indexed_db, tmp_path):
     missing = Settings(db_path=str(tmp_path / "missing.duckdb"), backend="hashing")
     with pytest.raises(ToolError, match="no index yet"):

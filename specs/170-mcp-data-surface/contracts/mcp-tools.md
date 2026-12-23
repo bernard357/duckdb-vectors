@@ -10,7 +10,8 @@ Eleven tools replace eight. `cluster` and `clusters` keep their contract of [#15
 - `filters` is optional everywhere. An empty object is refused.
 - A list returns `returned`, `total` and `next_cursor`, which is null on the last page. `limit` is 50 by default, from 1 to 200, except for `list_chunks`: 20 by default, up to 100.
 - `attributes` takes up to 20 names. Without it, no metadata is returned. A name that no chunk carries is an error.
-- While the folder is being indexed, results carry `"indexing": "running"`.
+- While the folder is being indexed, results carry `"indexing": "running"`, and the error about a missing index says that the first documents are being indexed. `clusters` keeps its result, without this field.
+- A path without scheme, as `clusters` returns it, is accepted where a locator is expected.
 - Errors name what is wrong and what is valid, with at most 20 alternatives, the closest first.
 
 ## Filters

@@ -36,6 +36,33 @@ Index it with the `hashing` backend, connect an MCP client, then check:
 
 On a corpus of about 200 documents, compare with the targets of SC-002, SC-003 and SC-004. A test checks SC-007 on the tool definitions.
 
+### Results of 2026-12-23
+
+The end-to-end steps pass in a real session over stdio. The sizes are those of the corpus of the spike:
+
+| Criterion | Target | Measured |
+| --- | --- | --- |
+| SC-002, `describe_database` | 1,000 tokens | 528, and 656 for 10,000 documents |
+| SC-003, `count_documents` | 50 tokens | 9 |
+| SC-004, `list_chunks` on the document of 21 chunks | 5,544 tokens | 4,981 |
+| SC-007, definitions of the eleven tools | 3,000 tokens | 2,931 |
+
+SC-004 depends on the length of the text. On the ten documents of 21 chunks, `list_chunks` costs 33 to 59% of the former `find`, and more than half on two of them, whose text is the longest.
+
+Median times on a synthetic database of 10,000 documents, 200,000 chunks and 2.8 million attribute rows, with the `hashing` backend. The goal is one second:
+
+| Tool | Time |
+| --- | --- |
+| `count_documents`, two attributes | 39 ms |
+| `describe_documents`, 20 documents | 56 ms |
+| `describe_database` | 61 ms |
+| `list_concepts`, 200 concepts | 63 ms |
+| `list_documents` | 67 to 112 ms |
+| `list_chunks` | 78 to 95 ms |
+| `describe_attributes`, all names | 88 ms |
+| `list_values` | 91 ms |
+| `describe_attributes`, ten names and a filter | 852 ms |
+
 ## With an agent
 
 Before the release, by hand, with the same model on both surfaces:

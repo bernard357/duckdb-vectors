@@ -94,6 +94,7 @@ SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leav
 The MCP tools accept four built-in fields beside the attributes: `locator`, `title`, `position` and `indexed_at`.
 
 - __`title` is the heading of the section.__ The title of the document is `document.title`, and a front matter attribute named `title` is `$.title`.
+- __`locator` accepts the path of a file alone__ when the whole value is compared, as in `{"locator": {"eq": "faq/billing.md"}}`.
 - __`indexed_at` is a time in UTC__, such as `{"indexed_at": {"gte": "2026-12-01"}}`. It is the last write in the index, not the last edit of the file.
 
 `count_documents`, `list_documents`, `list_values` and `describe_attributes` match whole documents, while `search` and `list_chunks` match passages one by one:

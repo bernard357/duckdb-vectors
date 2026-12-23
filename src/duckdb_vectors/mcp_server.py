@@ -127,8 +127,13 @@ REGROUP = REFRESH
 class NoIndexError(ToolError):
     """The database is missing, or nothing was ever written to it."""
 
-    def __init__(self) -> None:
-        super().__init__("there is no index yet: no document was indexed")
+    def __init__(self, building: bool = False) -> None:
+        super().__init__(
+            "there is no index yet: the first documents are being indexed. Call "
+            "describe_database until indexing.state is idle"
+            if building
+            else "there is no index yet: no document was indexed"
+        )
 
 
 @contextmanager
@@ -147,6 +152,8 @@ def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
         raise ToolError(f"cannot open {settings.db_path}: {error}") from error
     try:
         yield con
+    except catalog.EmptyIndexError as error:
+        raise NoIndexError from error
     except (CatalogError, FilterError) as error:
         raise ToolError(str(error)) from error
     finally:
@@ -467,6 +474,20 @@ def build_server(
 
         return register
 
+    def read(query: Callable[[duckdb.DuckDBPyConnection], dict]) -> dict[str, Any]:
+        """The answer of ``query``, saying if it may be incomplete.
+
+        A job may start or end during the call: its state counts at both ends.
+        """
+        building = job.running
+        try:
+            with open_catalog(resolved) as con:
+                catalog.require_index(con)
+                answer = query(con)
+        except NoIndexError as error:
+            raise NoIndexError(building or job.running) from error
+        return flagged(answer, building or job.running)
+
     @server.custom_route("/health", methods=["GET"])
     async def health(_request: Request) -> JSONResponse:
         """Answer a liveness probe without touching the knowledge base."""
@@ -521,6 +542,7 @@ def build_server(
             raise ToolError(str(error)) from error
         finally:
             store.close()
+        building = building or job.running
         hits = []
         for result in results:
             hit = {
@@ -591,9 +613,7 @@ def build_server(
                 also has ``locator``, ``title`` (of a section), ``position`` and
                 ``indexed_at``.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            return flagged(catalog.count_documents(con, filters), job.running)
+        return read(lambda con: catalog.count_documents(con, filters))
 
     @tool(READ_ONLY)
     def list_documents(
@@ -611,12 +631,11 @@ def build_server(
             order: ``indexed_at`` gives the latest first.
             cursor: ``next_cursor`` of the previous page of the same request.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.list_documents(
+        return read(
+            lambda con: catalog.list_documents(
                 con, filters, attributes or (), order, limit, cursor
             )
-        return flagged(answer, job.running)
+        )
 
     @tool(READ_ONLY)
     def describe_attributes(
@@ -635,10 +654,9 @@ def build_server(
             filters: as in ``count_documents``.
             cursor: ``next_cursor`` of the previous page, without ``names``.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.describe_attributes(con, names, filters, cursor)
-        return flagged(answer, job.running)
+        return read(
+            lambda con: catalog.describe_attributes(con, names, filters, cursor)
+        )
 
     @tool(READ_ONLY)
     def list_values(
@@ -659,10 +677,11 @@ def build_server(
             prefix: keep the values that start with it, whatever the case.
             cursor: ``next_cursor`` of the previous page of the same request.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.list_values(con, attribute, filters, prefix, limit, cursor)
-        return flagged(answer, job.running)
+        return read(
+            lambda con: catalog.list_values(
+                con, attribute, filters, prefix, limit, cursor
+            )
+        )
 
     @tool(READ_ONLY)
     def describe_documents(
@@ -677,10 +696,7 @@ def build_server(
         Args:
             locators: as ``list_documents`` returns them.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.describe_documents(con, locators)
-        return flagged(answer, job.running)
+        return read(lambda con: catalog.describe_documents(con, locators))
 
     @tool(READ_ONLY)
     def list_chunks(
@@ -701,12 +717,11 @@ def build_server(
             order: ``indexed_at`` gives the latest first.
             cursor: ``next_cursor`` of the previous page of the same request.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.list_chunks(
+        return read(
+            lambda con: catalog.list_chunks(
                 con, filters, attributes or (), order, limit, cursor
             )
-        return flagged(answer, job.running)
+        )
 
     @tool(READ_ONLY)
     def read_document(
@@ -732,8 +747,8 @@ def build_server(
         """
         if not reference:
             raise ToolError("pass a reference: a locator, slug, fragment or chunk id")
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
+        building = job.running
+        read(lambda _con: {})  # refuse an empty index
         # Reading needs no query vector: do not wait for the model.
         store = VectorStore(settings=resolved, embedder=shared.for_store())
         try:
@@ -748,7 +763,7 @@ def build_server(
             raise ToolError(str(error)) from error
         finally:
             store.close()
-        return flagged(text.model_dump(), job.running)
+        return flagged(text.model_dump(), building or job.running)
 
     @tool(READ_ONLY)
     def list_concepts(
@@ -766,10 +781,7 @@ def build_server(
             root: id of the concept to start from; the top ones by default.
             depth: number of levels, the root included.
         """
-        with open_catalog(resolved) as con:
-            catalog.require_index(con)
-            answer = catalog.list_concepts(con, root, depth, limit)
-        return flagged(answer, job.running)
+        return read(lambda con: catalog.list_concepts(con, root, depth, limit))
 
     @tool(REGROUP)
     def cluster(

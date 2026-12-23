@@ -560,3 +560,27 @@ def test_a_concept_keeps_its_shortest_level(tmp_path):
     assert levels == {"k:top": 1, "k:leaf": 2, "k:middle": 2}
     (leaf,) = [item for item in answer["concepts"] if item["id"] == "k:leaf"]
     assert leaf["broader"] == ["k:middle", "k:top"]
+
+
+def test_a_path_without_scheme_names_its_document(store):
+    named = catalog.describe_documents(store._con, ["a.md", "file://b.md"])
+    assert [item["locator"] for item in named["documents"]] == [
+        "file://a.md",
+        "file://b.md",
+    ]
+    with pytest.raises(catalog.CatalogError, match="unknown locator 'z.md'"):
+        catalog.describe_documents(store._con, ["z.md"])
+
+
+def test_attributes_described_together_are_those_described_alone(library):
+    listed = catalog.describe_attributes(library)["attributes"]
+    names = [item["name"] for item in listed]
+    for filters in (None, {"locator": {"prefix": "file://"}}):
+        together = catalog.describe_attributes(library, names[:10], filters)[
+            "attributes"
+        ]
+        alone = [
+            catalog.describe_attributes(library, [name], filters)["attributes"][0]
+            for name in names[:10]
+        ]
+        assert together == alone

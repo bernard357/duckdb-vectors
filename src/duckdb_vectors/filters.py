@@ -27,6 +27,8 @@ from typing import Any, Literal
 
 from pydantic import RootModel, ValidationError, field_validator
 
+from duckdb_vectors.locator import as_locator
+
 OPERATORS = frozenset(
     {
         "eq",
@@ -315,7 +317,11 @@ def _field_predicate(
             f"operator {operator!r} does not apply to {name!r}; "
             f"valid operators: {', '.join(sorted(_FIELD_OPERATORS[kind]))}"
         )
-    quoted = [_field_literal(name, kind, item) for item in _values(operator, value)]
+    values = _values(operator, value)
+    if name == "locator" and operator in _EQUALITY:
+        # ``clusters`` gives the path of a file without its scheme.
+        values = [as_locator(v) if isinstance(v, str) else v for v in values]
+    quoted = [_field_literal(name, kind, item) for item in values]
     if case_insensitive and kind == "text":
         column = f"lower({column})"
         quoted = [f"lower({item})" for item in quoted]

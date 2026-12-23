@@ -178,10 +178,10 @@
 
 ## Phase 11: Checks before the release
 
-- [ ] T053 Run the end-to-end steps of `specs/170-mcp-data-surface/quickstart.md` in a real MCP session
-- [ ] T054 Measure SC-002 to SC-004 on a corpus of about 200 documents, and time each tool on a synthetic database of 10,000 documents; record the results in `specs/170-mcp-data-surface/quickstart.md`
+- [X] T053 Run the end-to-end steps of `specs/170-mcp-data-surface/quickstart.md` in a real MCP session
+- [X] T054 Measure SC-002 to SC-004 on a corpus of about 200 documents, and time each tool on a synthetic database of 10,000 documents; record the results in `specs/170-mcp-data-surface/quickstart.md`
 - [ ] T055 Compare both surfaces with an agent, by hand, per `specs/170-mcp-data-surface/quickstart.md` (SC-001, SC-008). It needs a model and the approval of the maintainer
-- [ ] T056 Run `/speckit.converge` and `/speckit.agent-bdd.verify`, and correct what they find in `specs/170-mcp-data-surface/` or in the code
+- [X] T056 Run `/speckit.converge` and `/speckit.agent-bdd.verify`, and correct what they find in `specs/170-mcp-data-surface/` or in the code
 
 ---
 
@@ -214,3 +214,13 @@ Phase 10: T043 to T051              after T041 and T042
 4. **No release between phase 3 and phase 10**: users would see two surfaces.
 
 Suggested commits: one for phase 2, one per story, one for the switch. Each uses `refs #170`. The issue stays open for the second increment.
+
+---
+
+## Phase 12: Convergence
+
+- [X] T057 Say that the first indexing is under way when no document is written yet, in the error of each reading tool, `src/duckdb_vectors/mcp_server.py` per FR-025 (partial)
+- [X] T058 Read the state of the job before the data as well, so that an answer read during a job that ends meanwhile still says it may be incomplete, `src/duckdb_vectors/mcp_server.py` per FR-025 (partial)
+- [X] T059 Accept a file path without scheme, as `clusters` returns it, in `describe_documents` and in the filters on `locator`, `src/duckdb_vectors/catalog.py` and `src/duckdb_vectors/filters.py` per FR-007 (partial)
+- [X] T060 Answer in less than one second when ten attributes are described with a filter, on 10,000 documents and 200,000 chunks, `src/duckdb_vectors/catalog.py` per plan: performance goals (partial)
+- [X] T061 Record in `specs/170-mcp-data-surface/convergence.md` which tests cover FR-026 to FR-029, which have no scenario, per FR-026 (partial)
