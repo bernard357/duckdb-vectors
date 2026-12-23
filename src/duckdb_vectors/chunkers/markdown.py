@@ -360,11 +360,12 @@ class MarkdownChunker(FilesystemChunker):
 
         The parser reads from a path, so the text is staged to a temp file for
         the duration of the parse. The parse runs on the pooled connection.
+        Its line ends are written as they are, on Windows too.
         """
         directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
         path = os.path.join(directory, "document.md")
         try:
-            with open(path, "w", encoding="utf-8") as handle:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
             return self._query(Path(path))
         finally:
@@ -446,13 +447,13 @@ class MarkdownChunker(FilesystemChunker):
                 if parsed is not None:
                     directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
                     target = Path(directory) / "document.md"
-                    with target.open("w", encoding="utf-8") as sink:
+                    with target.open("w", encoding="utf-8", newline="") as sink:
                         shutil.copyfileobj(source, sink)
                     return parsed, target, directory
                 break
             directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
             target = Path(directory) / "document.md"
-            with target.open("w", encoding="utf-8") as sink:
+            with target.open("w", encoding="utf-8", newline="") as sink:
                 sink.write("".join(head))
                 shutil.copyfileobj(source, sink)
             return {}, target, directory

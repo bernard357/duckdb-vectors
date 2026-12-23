@@ -1078,3 +1078,18 @@ def test_the_walk_loses_no_page_without_heading_or_with_an_impossible_date(tmp_p
         "file://side.md",
     }
     assert chunker.skipped == {}
+
+
+def test_the_line_ends_of_a_text_reach_the_parser_unchanged_on_windows(monkeypatch):
+    text = "---\r\nowner: [\r\n---\r\nLead.\r\n\r\n# A\r\n\r\nalpha.\r\n"
+    expected = MarkdownChunker().chunk(text, "note.md")
+
+    def windows_open(file, mode, encoding, newline=None):
+        """``open`` as on Windows, where a text file ends its lines with CRLF."""
+        newline = "\r\n" if newline is None else newline
+        return open(file, mode, encoding=encoding, newline=newline)
+
+    monkeypatch.setattr(
+        "duckdb_vectors.chunkers.markdown.open", windows_open, raising=False
+    )
+    assert MarkdownChunker().chunk(text, "note.md") == expected
