@@ -364,6 +364,18 @@ def test_an_uncommented_prompt_line_runs_the_packaged_prompt(tmp_path):
     assert prompt == entry.default() and prompt.label == "relevance-judge.v1"
 
 
+@pytest.mark.parametrize(
+    "broken", [b"date: 2026-13-45\n", b"owner: [\n", b"owner: \xe9\n"]
+)
+def test_init_ignores_a_sidematter_file_that_cannot_be_read(tmp_path, broken):
+    (tmp_path / "a.md.sidematter.yaml").write_bytes(broken)
+    (tmp_path / "b.md.sidematter.yaml").write_text("sections: {b: {notes: One.}}\n")
+    result = runner.invoke(app, ["init", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    text = (tmp_path / ".duckdb-vectors.yaml").read_text(encoding="utf-8")
+    assert '    - "notes: $.notes"' in text.splitlines()
+
+
 def test_config_reports_the_origin_of_each_value_and_the_active_provider(
     tmp_path, monkeypatch
 ):

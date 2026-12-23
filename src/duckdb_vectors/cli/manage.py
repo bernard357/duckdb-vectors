@@ -95,7 +95,7 @@ def reserved_fields(folder: Path) -> tuple[list[str], list[str]]:
     for side in sorted(folder.rglob("*.sidematter.yaml")):
         try:
             data = yaml.safe_load(side.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError):
+        except (OSError, yaml.YAMLError, ValueError):
             continue
         if not isinstance(data, dict):
             continue
