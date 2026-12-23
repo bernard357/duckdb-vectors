@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from duckdb_vectors import locator as locators
-from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, orphans
+from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, Assigned, orphans
 from duckdb_vectors.indexing import (
     MAX_REPORTED_SKIPS,
     RepositoryWalk,
@@ -359,9 +359,11 @@ class FilesystemChunker:
                     self.begin_file(path)
                     source = path.relative_to(folder).as_posix()
                     locator = str(locators.for_path(source))
+                    assigned = Assigned.of(path)
                     try:
                         for chunk in self.chunk_file(path):
                             chunk.locator = locator
+                            chunk.metadata = assigned.add_to(chunk.metadata)
                             reserve(
                                 chunk.metadata,
                                 DOCUMENT_KEY,
@@ -445,8 +447,10 @@ class FilesystemChunker:
             self._record_damaged(folder, path)
             source = path.relative_to(folder).as_posix()
             locator = str(locators.for_path(source))
+            assigned = Assigned.of(path)
             for chunk in chunks:
                 chunk.locator = locator
+                chunk.metadata = assigned.add_to(chunk.metadata)
                 reserve(
                     chunk.metadata,
                     DOCUMENT_KEY,

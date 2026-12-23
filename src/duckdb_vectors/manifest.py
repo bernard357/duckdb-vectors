@@ -348,6 +348,13 @@ class BatchConfig(_Strict):
     bedrock_role_arn: str | None = None
 
 
+class McpConfig(_Strict):
+    """The ``mcp`` section: what agents may do through the MCP server."""
+
+    # Whether they may write sidematter and vocabulary files under the pages.
+    write: bool = False
+
+
 class Manifest(_Strict):
     """The manifest of a knowledge base, schema version 1."""
 
@@ -372,6 +379,7 @@ class Manifest(_Strict):
     annotation: AnnotationConfig = AnnotationConfig()
     skos: SkosConfig = SkosConfig()
     topics: TopicsConfig = TopicsConfig()
+    mcp: McpConfig = McpConfig()
     prompts: PromptsConfig = PromptsConfig()
     batch: BatchConfig | None = None
 

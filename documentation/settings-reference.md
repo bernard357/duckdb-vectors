@@ -58,6 +58,7 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | `annotation.max_document_chars` | For a longer page, send its opening and the neighbours of the section only. | none | integer | none | `--max-document-chars` |
 | `skos.scheme` | The [concept scheme](organize-concepts-with-skos-procedure). Without it, `.skos.ttl` at the root of `pages` is used if it exists. | none | Turtle file | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
 | `topics.scheme` | The [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics). Without it, `.topics.yaml` at the root of `pages` is used if it exists. | none | YAML file | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
+| `mcp.write` | Lets the agents connected with MCP write labels and vocabulary entries in files under `pages`. They never change a document. Without it, the tools that write files do not exist. | `false` | boolean | none | none |
 | `prompts.generate-section-context` | Prompt of the contexts of `annotate`. | none | text or file | none | none |
 | `prompts.generate-local-questions` | Prompt of `generate-questions --local`. | none | text or file | none | none |
 | `prompts.generate-contextual-questions` | Prompt of `generate-questions --contextual`. | none | text or file | none | none |
@@ -124,6 +125,8 @@ skos:
   scheme: .skos.ttl             # SKOS concept scheme, proposed by assess-skos
 topics:
   scheme: .topics.yaml          # topic vocabulary, proposed by assess-topics
+mcp:
+  write: false                  # agents may write labels and vocabulary
 prompts:                        # init lists every key, commented out
   generate-local-questions: prompts/local-questions.md   # a copy, tuned
   generate-section-context: |   # or the text itself

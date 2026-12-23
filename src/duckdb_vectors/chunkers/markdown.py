@@ -50,6 +50,7 @@ from duckdb_vectors.chunkers.sidematter import (
     union_topics,
     with_subjects,
     with_topics,
+    without_assigned,
 )
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
@@ -499,5 +500,9 @@ class MarkdownChunker(FilesystemChunker):
             if directory is not None:
                 shutil.rmtree(directory, ignore_errors=True)
         yield from self._build(
-            parsed, titles, frontmatter, str(path), read_sidematter(path)
+            parsed,
+            titles,
+            frontmatter,
+            str(path),
+            without_assigned(read_sidematter(path)),
         )

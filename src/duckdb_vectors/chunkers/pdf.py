@@ -53,6 +53,7 @@ from duckdb_vectors.chunkers.sidematter import (
     union_topics,
     with_subjects,
     with_topics,
+    without_assigned,
 )
 from duckdb_vectors.chunkers.windowing import split_windows
 from duckdb_vectors.models import Chunk
@@ -273,7 +274,7 @@ class PdfChunker(FilesystemChunker):
 
         source = str(path)
         reader = pypdf.PdfReader(str(path))
-        side = read_sidematter(path)
+        side = without_assigned(read_sidematter(path))
         entries = page_entries(side.pop("pages", None), source)
         native = _document_info(reader)
         total = len(reader.pages)

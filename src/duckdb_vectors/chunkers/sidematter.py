@@ -25,6 +25,8 @@ SKOS_KEY = "skos"
 SUBJECT = "subject"
 # The topics of a page, a section or a PDF page, from ``.topics.yaml``.
 TOPICS_KEY = "topics"
+# The labels that the MCP tool ``assign_labels`` writes, apart from the others.
+ASSIGNED_KEY = "assigned"
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +56,78 @@ def read_sidematter(document: Path) -> dict:
         logger.warning("%s: sidematter is not a mapping and is ignored", path)
         return {}
     return parsed
+
+
+def without_assigned(sidematter: dict) -> dict:
+    """``sidematter`` without the assigned labels, which are not metadata.
+
+    A value that is not a mapping is one of the owner, and stays.
+    """
+    if not isinstance(sidematter.get(ASSIGNED_KEY), dict):
+        return sidematter
+    return {key: value for key, value in sidematter.items() if key != ASSIGNED_KEY}
+
+
+class Assigned:
+    """The labels assigned to one document, to its sections and to its pages.
+
+    They add to the labels that the document and its sidematter give, for every
+    format, and never replace one.
+    """
+
+    def __init__(self, mapping: Any = None) -> None:
+        whole = mapping if isinstance(mapping, dict) else {}
+        self._whole = whole
+        sections = whole.get("sections")
+        self._sections = sections if isinstance(sections, dict) else {}
+        self._slugs: dict[str, list[str]] = {}
+        for key in self._sections:
+            self._slugs.setdefault(normalize_slug(str(key)), []).append(key)
+        pages = whole.get("pages")
+        self._pages = (
+            {str(key): entry for key, entry in pages.items()}
+            if isinstance(pages, dict)
+            else {}
+        )
+
+    @classmethod
+    def of(cls, document: Path) -> "Assigned":
+        """The labels assigned to the document at ``document``."""
+        path = sidematter_path(document)
+        try:
+            if not path.is_file() or ASSIGNED_KEY.encode() not in path.read_bytes():
+                return cls()
+        except OSError:
+            return cls()
+        return cls(read_sidematter(document).get(ASSIGNED_KEY))
+
+    def _entries(self, metadata: dict) -> list[dict]:
+        entries = [self._whole]
+        section = metadata.get("section_path")
+        if isinstance(section, str) and self._sections:
+            key = section
+            if key not in self._sections:
+                slug = normalize_slug(section)
+                named = self._slugs.get(slug, []) if slug else []
+                key = named[0] if len(named) == 1 else ""
+            entries.append(self._sections.get(key, {}))
+        if "page" in metadata:
+            entries.append(self._pages.get(str(metadata["page"]), {}))
+        return [entry for entry in entries if isinstance(entry, dict)]
+
+    def add_to(self, metadata: dict) -> dict:
+        """``metadata`` of a chunk, with the labels assigned to it added."""
+        if not self._whole:
+            return metadata
+        added: dict = {TOPICS_KEY: [], SKOS_KEY: {SUBJECT: []}}
+        for entry in self._entries(metadata):
+            added[TOPICS_KEY] += _topics(entry)
+            added[SKOS_KEY][SUBJECT] += _subjects(entry)
+        if added[TOPICS_KEY]:
+            metadata = with_topics(metadata, union_topics(metadata, added))
+        if added[SKOS_KEY][SUBJECT]:
+            metadata = with_subjects(metadata, union_subjects(metadata, added))
+        return metadata
 
 
 def normalize_slug(path: str) -> str:

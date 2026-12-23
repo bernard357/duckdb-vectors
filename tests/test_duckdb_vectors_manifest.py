@@ -8,6 +8,7 @@ import yaml
 
 from duckdb_vectors.manifest import (
     MANIFEST_NAME,
+    Manifest,
     ManifestError,
     find_manifest,
     json_schema,
@@ -483,3 +484,8 @@ def test_a_title_or_description_over_its_limit_is_refused(tmp_path, line, messag
     path.write_text(line + "\n")
     with pytest.raises(ManifestError, match=message):
         load_manifest(path, env={})
+
+
+def test_agents_write_no_file_by_default():
+    assert Manifest().mcp.write is False
+    assert Manifest.model_validate({"mcp": {"write": True}}).mcp.write is True
