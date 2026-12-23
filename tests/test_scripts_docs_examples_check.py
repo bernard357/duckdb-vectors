@@ -194,7 +194,8 @@ def test_the_word_source_and_the_real_payload_pass(problems) -> None:
 def test_the_tools_and_commands_come_from_the_code() -> None:
     tools = {tool.name: tool for tool in check.mcp_tools()}
     assert tools["search"].defaults["top_k"] == 20
-    assert [name for name, tool in tools.items() if tool.conditional] == ["index"]
+    conditional = {name for name, tool in tools.items() if tool.conditional}
+    assert conditional == {"index", "assign_labels", "update_vocabulary"}
     assert check.WRITERS <= set(tools)
     assert "report" in check.deprecated_commands()
 

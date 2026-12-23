@@ -88,7 +88,7 @@ kb:alpha: is in a cycle of broader: kb:alpha > kb:beta > kb:alpha
 1 findings
 ```
 
-The check reports a concept with no preferred label, two preferred labels in one language, a concept outside the scheme or the namespace, a relation that the policy does not allow, a reference to a concept that does not exist, a cycle of `broader`, and a tree deeper than `max_depth`. It exits with status 1 on a finding, so it fits a CI job. `status` shows the same findings. Keep the scheme in git and review its changes like code.
+The check reports a document that was given a concept that no longer exists, a concept with no preferred label, two preferred labels in one language, a concept outside the scheme or the namespace, a relation that the policy does not allow, a reference to a concept that does not exist, a cycle of `broader`, and a tree deeper than `max_depth`. It exits with status 1 on a finding, so it fits a CI job. `status` shows the same findings. Keep the scheme in git and review its changes like code.
 
 ## Step 3: annotate the pages
 
@@ -113,6 +113,7 @@ Matching needs no model: labels are matched on whole words, with no regard to ca
 
 - A page-level list, under the top-level `skos.subject` of the front matter or the sidematter, applies to every chunk of the page. Write it when the whole page is about a concept that its text does not name.
 - A section whose subjects the front matter of the page sets is left out of the sidematter: the front matter wins.
+- The concepts under the `assigned` key of the sidematter were [given by an agent](document-clustering-workbook#how-do-groups-become-labels), with your approval. They add to the others.
 
 `annotate --check` lists the pages whose stored subjects differ from what the scheme and the page give now, so a renamed label shows up like a renamed heading. Run it in CI next to `assess-skos --check`, or `make lint-skos` in this repository.
 

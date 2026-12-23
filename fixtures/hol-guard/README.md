@@ -29,7 +29,9 @@ and is published in the HOL Guard Extensions Directory:
   (`local-file-read`). `search` and `read_document` open a store that connects
   writable and ensures schema (`local-file-write`), and `search` embeds via the
   configured backend, a network call under the opt-in Bedrock backend
-  (`external-network-read`). `cluster` writes groups on the indexed chunks.
+  (`external-network-read`). `cluster_documents` writes drafts of groups in the database. `index`,
+  `update_vocabulary` and `assign_labels` need a folder, so this launch has none
+  of them.
   The server publishes MCP annotations, and the classification is still
   justified from the source.
 

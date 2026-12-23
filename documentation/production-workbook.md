@@ -140,7 +140,7 @@ The MCP server depends on how you start it:
 
 To serve other machines, put your own proxy in front, on the same machine, with authentication and TLS. We ship none, and have not tested one.
 
-No MCP tool changes your documents. `index` refreshes only the folder chosen at start-up, and `cluster_documents` changes only the drafts of groups stored in the index.
+No MCP tool changes your documents. `index` refreshes only the folder chosen at start-up, and `cluster_documents` changes only the drafts of groups stored in the index. With `mcp.write: true` in the manifest, which is off by default, an agent can also write [labels and vocabulary](mcp-reference#write-approved-labels) in files next to the documents. Do not allow it on a server that several people share.
 
 ## Can a document attack my agent?
 

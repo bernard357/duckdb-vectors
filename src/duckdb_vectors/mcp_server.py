@@ -18,7 +18,9 @@ The tools that describe, count and list open the file read-only instead, locked
 down so no statement reaches the file system or the network, for one call only.
 Their queries live in :mod:`duckdb_vectors.catalog`.
 When a folder is configured, the ``index`` tool re-indexes that folder, and
-only that folder, in a background job. No tool ever changes the documents.
+only that folder, in a background job. With ``mcp.write`` in the manifest, two
+tools write approved labels and vocabulary next to the documents. No tool ever
+changes the documents.
 """
 
 import datetime
@@ -47,6 +49,7 @@ from duckdb_vectors import catalog, drafts
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
+from duckdb_vectors.edits import LabelError
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
@@ -58,10 +61,26 @@ from duckdb_vectors.indexer import (
     read_index_job,
     settled,
 )
+from duckdb_vectors.labels import (
+    Target,
+    assign,
+    parse_target,
+    read_members,
+    read_sections,
+    without,
+)
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
+from duckdb_vectors.vocabulary import (
+    MAX_CHANGES,
+    Change,
+    Vocabulary,
+    extend_vocabulary,
+    read_vocabulary,
+    resolve_label,
+)
 
 ToolFunction = TypeVar("ToolFunction", bound=Callable[..., Any])
 
@@ -84,7 +103,7 @@ knowledge, or contains acronyms, product codes or identifiers.
   among them, then `list_chunks` to read their text.
 - Organise the documents: `cluster_documents` finds groups, `describe_clusters`
   tells what they are about.
-- Documents were added or changed: `index`, when the server has it.
+{keep}- Documents were added or changed: `index`, when the server has it.
 
 The same `filters` work in every tool that has them, and what one tool returns
 (locator, chunk id, value, concept id) is accepted as is by the others. Search
@@ -94,6 +113,50 @@ returns the best passages, not all of them: count and list to be complete. While
 The tools never change your documents, and none of them uses the network by
 default: `search` embeds the query with the configured model, which is local
 unless the settings say otherwise."""
+
+
+_KEEP_INSTRUCTIONS = """\
+- Keep what a person approved: `update_vocabulary` adds topics and concepts,
+  `assign_labels` gives them to a group or to documents, then `index`.
+"""
+
+_PROPOSE = """\
+Organise {scope} together with the person you work for.
+
+1. Call `describe_database`. If it has topics or concepts, read them with
+   `list_values` and `list_concepts`: reuse them before you invent new ones.
+2. Call `cluster_documents`{filtered}. Use `kind: "categories"` for families of
+   documents, `"facets"` for subjects found in many of them, `"revisions"` for
+   versions of the same document.
+3. Call `describe_clusters`, and read a few members of each group with
+   `list_chunks` when its evidence is not clear. If the groups are too broad or
+   too narrow, group again with another number of groups.
+4. Show the person one table: group, size, proposed name, an existing label or a
+   new one, and what does not fit. Prefer a few clear names. Say which groups
+   you would merge, split or leave out.
+"""
+
+_KEEP = """\
+5. Ask the person to approve, rename, merge or reject. Wait for the answer, and
+   write nothing before it.
+6. Add the approved new names with `update_vocabulary`: call it with
+   `dry_run: true` first, and show the text to be added.
+7. For each approved group, call `assign_labels` with `dry_run: true`, tell how
+   many documents change, then call it again without. Leave out with `exclude`
+   the members that the person rejected.
+8. Call `index`, then `describe_database` until `indexing.state` is `idle`.
+   Check each label with `count_documents`, and report what changed and what was
+   skipped.
+"""
+
+_KEEP_NOTHING = """\
+5. Stop at these proposals: this server cannot write labels. Tell the person
+   that the owner of the knowledge base can allow it with these lines in
+   `.duckdb-vectors.yaml`, for a server that has the folder of the documents:
+
+   mcp:
+     write: true
+"""
 
 
 _BUILDING_NOTICE = (
@@ -113,6 +176,19 @@ REFRESH = ToolAnnotations(
 )
 # Clustering replaces a draft of the same name, which can be made again.
 REGROUP = REFRESH
+EXTEND = ToolAnnotations(
+    read_only_hint=False,
+    destructive_hint=False,
+    idempotent_hint=False,
+    open_world_hint=False,
+)
+# With ``remove``, it takes labels away.
+LABEL = ToolAnnotations(
+    read_only_hint=False,
+    destructive_hint=True,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
 
 
 class NoIndexError(ToolError):
@@ -354,9 +430,8 @@ class _IndexingJob:
             # Resolve the dimension before loading the model, so that a
             # caller that needs only the dimension does not wait for the load.
             self._shared.for_store()
-            store = VectorStore(
-                settings=self._settings, embedder=self._shared.for_query()
-            )
+            settings = self._settings.with_vocabulary()
+            store = VectorStore(settings=settings, embedder=self._shared.for_query())
             try:
                 manifest = self._settings.manifest
                 report = index_folder(
@@ -452,19 +527,24 @@ def build_server(
     """
     resolved = settings or Settings()
     if recursive is None:
-        manifest = resolved.manifest
-        recursive = manifest.recursive if manifest is not None else True
+        held = resolved.manifest
+        recursive = held.recursive if held is not None else True
     shared = _SharedEmbedder(embedder or _resolve(resolved))
     job = _IndexingJob(resolved, shared, chunker=chunker, exclude=exclude)
     folder = index_folder if index_folder is not None else pages
+    manifest = resolved.manifest
+    writes = folder is not None and manifest is not None and manifest.mcp.write
     title = _title_of(resolved, folder)
     about = resolved.manifest.description if resolved.manifest is not None else None
     introduction = f"Knowledge base: {title}." + (f"\n{about}" if about else "")
+    instructions = _SERVER_INSTRUCTIONS.replace(
+        "{keep}", _KEEP_INSTRUCTIONS if writes else ""
+    )
     server: MCPServer = MCPServer(
         name="duckdb-vectors",
         title=title,
         description=_SERVER_DESCRIPTION,
-        instructions=f"{introduction}\n\n{_SERVER_INSTRUCTIONS}",
+        instructions=f"{introduction}\n\n{instructions}",
         version=_resolve_version(),
     )
 
@@ -869,6 +949,25 @@ def build_server(
             return read(drafts.listing)
         return read(lambda con: drafts.describe(con, name, groups))
 
+    @server.prompt(
+        title="Organise the knowledge base",
+        description="Find groups of documents, agree on their names, and keep them.",
+    )
+    def organise_knowledge_base(
+        subject: Annotated[
+            str, Field(description="Part to organise; everything by default")
+        ] = "",
+    ) -> str:
+        """The recipe, whose last steps depend on the permission to write."""
+        part = " ".join(subject.split())
+        scope = f"the documents about {part!r}" if part else "this knowledge base"
+        filtered = (
+            ", with `filters` for this part: see `describe_attributes`" if part else ""
+        )
+        return _PROPOSE.format(scope=scope, filtered=filtered) + (
+            _KEEP if writes else _KEEP_NOTHING
+        )
+
     if folder is not None:
         configured = folder
 
@@ -890,6 +989,89 @@ def build_server(
             if workers < 1:
                 raise ValueError("workers must be at least 1")
             return job.start(configured, recursive, workers).model_dump()
+
+    if writes and folder is not None and manifest is not None:
+        root, owner = Path(folder), manifest
+        writing = threading.Lock()
+
+        def vocabulary() -> Vocabulary:
+            """The vocabulary as its files are now."""
+            return read_vocabulary(
+                owner.vocabulary_folder, resolved.topics_scheme, resolved.skos_scheme
+            )
+
+        @tool(EXTEND)
+        def update_vocabulary(
+            changes: Annotated[
+                list[Change], Field(min_length=1, max_length=MAX_CHANGES)
+            ],
+            dry_run: bool = False,
+        ) -> dict[str, Any]:
+            """Add topics, concepts or aliases that a person approved.
+
+            Existing entries stay as they are. All the changes are applied, or
+            none.
+
+            Args:
+                dry_run: return the text to be added, and write nothing.
+            """
+            try:
+                with writing:
+                    return extend_vocabulary(vocabulary(), changes, title, dry_run)
+            except LabelError as error:
+                raise ToolError(str(error)) from error
+
+        @tool(LABEL)
+        def assign_labels(
+            label: str,
+            group: str | None = None,
+            targets: Annotated[
+                list[str] | None, Field(min_length=1, max_length=200)
+            ] = None,
+            exclude: Annotated[list[str] | None, Field(max_length=200)] = None,
+            remove: bool = False,
+            dry_run: bool = False,
+        ) -> dict[str, Any]:
+            """Give a label that a person approved to documents or sections.
+
+            It is written next to the documents, which do not change. Filters
+            see it after the next ``index``.
+
+            Args:
+                label: a topic, or a concept id, of the vocabulary.
+                group: id of a group of a draft; or give ``targets``.
+                targets: locators, or ``locator#section_path``.
+                exclude: members to leave out, written as ``targets``.
+                remove: take the label away; only one given by this tool.
+                dry_run: return what would change, and write nothing.
+            """
+            if (group is None) == (targets is None):
+                raise ToolError("give either `group` or `targets`")
+            try:
+                with writing:
+                    kind, name = resolve_label(vocabulary(), label)
+                    with open_catalog(resolved) as con:
+                        catalog.require_index(con)
+                        known = read_sections(con)
+                        chosen: list[Target] = (
+                            read_members(con, group)
+                            if group is not None
+                            else [parse_target(item, known) for item in targets or []]
+                        )
+                    left_out = [parse_target(item, known) for item in exclude or []]
+                    chosen = without(chosen, left_out)
+                    result = assign(root, known, chosen, kind, name, remove, dry_run)
+            except LabelError as error:
+                raise ToolError(str(error)) from error
+            answer = {
+                "label": name,
+                "kind": kind,
+                "written": bool(result["changed"]) and not dry_run,
+                **result,
+            }
+            if answer["written"]:
+                answer["next"] = "call index: filters do not see this change yet"
+            return answer
 
     if index_folder is not None:
         if foreground:

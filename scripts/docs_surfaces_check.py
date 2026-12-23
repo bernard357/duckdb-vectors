@@ -108,15 +108,14 @@ def sdk_exports() -> list[str]:
 
 
 def mcp_tools() -> list[str]:
-    """Return the MCP tools, including the conditional ``index`` tool."""
+    """Return the MCP tools, with those that need a folder and a permission."""
     from duckdb_vectors.config import Settings
     from duckdb_vectors.mcp_server import build_server
 
     with tempfile.TemporaryDirectory() as folder:
-        db_path = str(Path(folder) / "vectors.duckdb")
-        server = build_server(
-            Settings(db_path=db_path, backend="hashing"), pages=folder
-        )
+        manifest = Path(folder) / ".duckdb-vectors.yaml"
+        manifest.write_text("embeddings: hashing\nmcp:\n  write: true\n")
+        server = build_server(Settings(manifest=manifest), pages=folder)
         return sorted(tool.name for tool in asyncio.run(server.list_tools()))
 
 

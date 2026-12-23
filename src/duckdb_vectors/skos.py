@@ -675,9 +675,9 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain).strip("-") or "knowledge-base"
 
 
-def scheme_template(name: str) -> str:
-    """The Turtle of a new scheme, with one example concept."""
-    return f"""\
+def scheme_template(name: str, example: bool = True) -> str:
+    """The Turtle of a new scheme, with or without an example concept."""
+    header = f"""\
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix kb: <urn:local:{name}:> .
@@ -687,7 +687,11 @@ def scheme_template(name: str) -> str:
 # suffix.fields. Check it with `duckdb-vectors assess-skos --check`.
 
 kb:scheme a skos:ConceptScheme ;
-  dct:title "{name} concepts"@en ;
+  dct:title "{name} concepts"@en"""
+    if not example:
+        return f"{header} .\n"
+    return f"""\
+{header} ;
   skos:hasTopConcept kb:example .
 
 kb:example a skos:Concept ;

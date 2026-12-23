@@ -93,7 +93,7 @@
       },
       {
         "name": "describe_database",
-        "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, and the state of ``indexing`` and ``clustering``.",
+        "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, and the state of ``indexing``.",
         "inputSchema": {
           "properties": {},
           "title": "describe_databaseArguments",
@@ -561,40 +561,76 @@
         }
       },
       {
-        "name": "cluster",
-        "description": "Group the documents of the knowledge base by similarity.\n\nIt writes the attributes ``cluster`` and ``cluster_label`` on the\nchunks, in place of the groups of the previous run, whose ids may\nchange. The documents themselves do not change. An ``index`` makes the\ngroups out of date: run ``index`` first, then ``cluster``, then read\nthe result with ``clusters``. A document whose group was set by hand,\nin front matter for instance, is skipped and listed.\n\nArgs:\n    threshold: maximum cosine distance between two documents of one\n        group, from 0 to 2.\n    min_size: smaller groups become noise.\n    force: also regroup the documents whose group was set by hand.\n    dry_run: return the groups without writing anything.\n\nReturns the parameters, the counts, the skipped documents, and for each\ngroup its id, label, medoid (its most central document) and numbers of\ndocuments and chunks.",
+        "name": "cluster_documents",
+        "description": "Group similar documents into a named draft, to organise them.\n\nThe draft changes no document. Read it with ``describe_clusters``, and\nselect a group in any filter with ``{\"cluster_group\": {\"eq\": id}}``,\nwhere number 0 is for the members in no group.\n\nArgs:\n    kind: ``categories`` for families of documents, ``facets`` for\n        subjects found in sections across documents, ``revisions`` for\n        versions of the same document.\n    filters: as in ``count_documents``, to group a part only.\n    groups: maximum number of groups; not for ``revisions``.\n    name: name of the draft, replaced if it exists; ``kind`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
         "inputSchema": {
           "properties": {
-            "threshold": {
-              "default": 0.25,
-              "maximum": 2.0,
-              "minimum": 0.0,
-              "title": "Threshold",
-              "type": "number"
+            "kind": {
+              "default": "categories",
+              "enum": [
+                "categories",
+                "facets",
+                "revisions"
+              ],
+              "title": "Kind",
+              "type": "string"
             },
-            "min_size": {
-              "default": 3,
-              "minimum": 1,
-              "title": "Min Size",
-              "type": "integer"
+            "filters": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Filters"
             },
-            "force": {
-              "default": false,
-              "title": "Force",
-              "type": "boolean"
+            "groups": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 2,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Groups"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
             },
             "dry_run": {
               "default": false,
               "title": "Dry Run",
               "type": "boolean"
+            },
+            "delete": {
+              "default": false,
+              "title": "Delete",
+              "type": "boolean"
             }
           },
-          "title": "clusterArguments",
+          "title": "cluster_documentsArguments",
           "type": "object"
         },
         "outputSchema": {
           "additionalProperties": true,
-          "title": "clusterDictOutput",
+          "title": "cluster_documentsDictOutput",
           "type": "object"
         },
         "annotations": {
@@ -605,11 +641,11 @@
         }
       },
       {
-        "name": "clusters",
-        "description": "List the groups of documents that ``cluster`` made, and their state.\n\nAfter an ``index``, ``state`` is ``invalidated`` and only the groups set\nby hand (``pinned``) remain: call ``cluster`` again. To select the\ndocuments of a group in another tool, filter with\n``{\"cluster\": {\"eq\": id}}``, or with ``noise`` for those left out.\n\nArgs:\n    cluster: one group id, to get its ``members`` too.\n    prefix: keep the group ids that start with it.\n    limit: maximum number of groups.\n\nReturns ``available`` (at least one group exists), ``state``\n(``current``, ``invalidated`` or ``unknown``), the ``parameters`` of the\nlatest run, and for each group its id, label, medoid (its most central\ndocument), numbers of documents and chunks, and ``pinned``.",
+        "name": "describe_clusters",
+        "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages and members, and\nthe topics and concepts that its members have, with their share. A\ndraft is ``outdated`` when the text it was made from has changed.\n\nArgs:\n    name: a draft of ``cluster_documents``.\n    groups: ids to describe; the ten largest by default.",
         "inputSchema": {
           "properties": {
-            "cluster": {
+            "name": {
               "anyOf": [
                 {
                   "type": "string"
@@ -619,27 +655,39 @@
                 }
               ],
               "default": null,
-              "title": "Cluster"
+              "title": "Name"
             },
-            "prefix": {
-              "default": "",
-              "title": "Prefix",
-              "type": "string"
-            },
-            "limit": {
-              "default": 100,
-              "maximum": 1000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
+            "groups": {
+              "anyOf": [
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "maxItems": 20,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Groups"
             }
           },
-          "title": "clustersArguments",
+          "title": "describe_clustersArguments",
           "type": "object"
         },
         "outputSchema": {
           "additionalProperties": true,
-          "title": "clustersDictOutput",
+          "title": "describe_clustersDictOutput",
           "type": "object"
         },
         "annotations": {

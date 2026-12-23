@@ -293,6 +293,15 @@ class Settings(BaseModel):
             manifest=manifest,
         )
 
+    def with_vocabulary(self) -> "Settings":
+        """These settings, with a vocabulary file created since they were read."""
+        found = {
+            name: _convention(None, self.manifest, name.removesuffix("_scheme"))
+            for name in ("skos_scheme", "topics_scheme")
+            if getattr(self, name) is None
+        }
+        return self.model_copy(update=found) if any(found.values()) else self
+
     @property
     def embeddings(self) -> str:
         """The embeddings model string; the same value as ``backend``."""

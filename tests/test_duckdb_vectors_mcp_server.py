@@ -9,6 +9,7 @@ import asyncio
 import json
 import re
 import threading
+import time
 from pathlib import Path
 
 import duckdb
@@ -1196,6 +1197,82 @@ def test_the_definitions_stay_small(surface):
         if name in DATA_TOOLS
     }
     assert sum(sizes.values()) <= 3000, sizes
+
+
+def test_every_definition_stays_small_with_the_permission_to_write(tmp_path):
+    definitions = _definitions(_writing_server(tmp_path))
+    assert set(definitions) >= DATA_TOOLS | GROUP_TOOLS | WRITING_TOOLS
+    size = sum(
+        len(json.dumps([name, tool.description, tool.input_schema]))
+        for name, tool in definitions.items()
+    )
+    assert size // 4 <= 4000
+
+
+WRITING_TOOLS = {"assign_labels", "update_vocabulary"}
+
+
+def _writing_server(tmp_path, folder=True, text="embeddings: hashing\n"):
+    manifest = tmp_path / ".duckdb-vectors.yaml"
+    manifest.write_text(text + "mcp:\n  write: true\n")
+    pages = str(tmp_path) if folder else None
+    return build_server(Settings(manifest=manifest), pages=pages)
+
+
+def test_a_server_without_a_folder_writes_no_file(tmp_path):
+    server = _writing_server(tmp_path, folder=False)
+    assert not WRITING_TOOLS & set(_definitions(server))
+    assert "assign_labels" not in server.instructions
+
+
+def test_the_instructions_name_the_writing_tools_when_allowed(tmp_path):
+    instructions = _writing_server(tmp_path).instructions
+    assert all(name in instructions for name in WRITING_TOOLS)
+    assert "{keep}" not in instructions
+
+
+@pytest.mark.parametrize("arguments", [{}, {"group": "a/1", "targets": ["a.md"]}])
+def test_labels_need_a_group_or_targets(tmp_path, arguments):
+    server = _writing_server(tmp_path)
+    with pytest.raises(ToolError, match="either `group` or `targets`"):
+        asyncio.run(server.call_tool("assign_labels", {"label": "x", **arguments}))
+
+
+def test_labels_reach_the_filters_without_a_restart(tmp_path):
+    """The server starts without any vocabulary, and its own job reads the new one."""
+    pytest.importorskip("rdflib")
+    (tmp_path / "a.md").write_text("# A\n\nOne.\n\n## B\n\nTwo.\n")
+    (tmp_path / "plain.txt").write_text("Some text without a heading.\n")
+    server = _writing_server(tmp_path)
+
+    def call(tool, **arguments):
+        return asyncio.run(server.call_tool(tool, arguments)).structured_content
+
+    def index():
+        call("index")
+        for _ in range(200):
+            state = call("describe_database")["indexing"]
+            if state["state"] != "running":
+                break
+            time.sleep(0.05)
+        assert state["state"] == "idle", state
+
+    index()
+    changes = [
+        {"add": "concept", "label": "Parent"},
+        {"add": "concept", "label": "Child", "broader": "parent"},
+    ]
+    call("update_vocabulary", changes=changes)
+    answer = call("assign_labels", label="kb:child", targets=["a.md#a/b", "plain.txt"])
+    assert (answer["changed"], answer["written"]) == (2, True)
+    assert "index" in answer["next"]
+    index()
+    under = {"skos.subject": {"under": "kb:parent"}}
+    assert call("count_documents", filters=under)["documents"] == 2
+    call("cluster_documents", kind="facets", groups=2, name="parts")
+    with pytest.raises(ToolError, match="unknown group 'parts/99'"):
+        call("assign_labels", label="kb:child", group="parts/99")
+    call("assign_labels", label="kb:child", group="parts/0", dry_run=True)
 
 
 def test_no_text_for_agents_names_a_removed_tool(surface):

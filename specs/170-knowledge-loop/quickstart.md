@@ -10,7 +10,7 @@ Run after the implementation, on public documents only. See the [contract](contr
 
 ## Steps
 
-1. List the tools: 16 with the permission, 14 without. Neither `cluster` nor `clusters` is there.
+1. List the tools: 15 with the permission, 13 without. Neither `cluster` nor `clusters` is there.
 2. `cluster_documents` with the defaults: several groups, none with most of the pages. The same call gives the same groups.
 3. `describe_clusters("categories")`: terms and headings that a person can name.
 4. `count_documents` with `cluster_group`: the size given by the description.

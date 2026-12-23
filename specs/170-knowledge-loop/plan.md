@@ -51,7 +51,9 @@ No violation to justify.
 src/duckdb_vectors/
 ├── grouping.py              # new: vectors, k-means, linkage, evidence
 ├── drafts.py                # new: tables, fingerprint, description
-├── labels.py                # new: assigned labels, additions to the vocabulary
+├── edits.py                 # new: edits of YAML files in place
+├── labels.py                # new: assigned labels
+├── vocabulary.py            # new: additions to the vocabulary
 ├── chunkers/sidematter.py   # merge of `assigned`
 ├── chunkers/filesystem.py   # applies it to every format
 ├── filters.py               # `cluster_group`

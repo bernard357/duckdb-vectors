@@ -56,6 +56,7 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 - __`search` returns no `metadata` nor `source`.__ Name the `attributes` that you need, and read `locator`.
 - __In MCP filters, `title` is the heading of the section.__ A front matter attribute named `title` is `$.title`.
 - __`describe_database` has `cluster_drafts`__ in place of `clustering`.
+- __An agent can write labels, only if you allow it.__ `update_vocabulary` and `assign_labels` exist with [`mcp.write: true`](mcp-reference#write-approved-labels) in the manifest. An older release does not read these labels as topics or concepts: it shows them as an attribute named `assigned`.
 - __Counts are about documents.__ `count_documents` matches a document as a whole, so two conditions can hold in two sections. The number of chunks is that of the matching documents, not of the matching chunks.
 - __`list_concepts` and `under` need a new `index`.__ Until then, they say so.
 - __Times are in UTC.__ `indexed_at` was in the local time of the machine. The time of a document is corrected when it is indexed again.

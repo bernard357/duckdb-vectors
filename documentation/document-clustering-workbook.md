@@ -6,10 +6,10 @@ description: "Find families of documents, recurring subjects and versions by emb
 
 A large archive is a flat list until something says which documents belong together. There are two ways to group them:
 
-- __From an agent__, with the MCP tools `cluster_documents` and `describe_clusters`. The groups are a draft, to explore the archive and to find the labels that it lacks.
+- __From an agent__, with the MCP tools `cluster_documents` and `describe_clusters`. The groups are a draft, to explore the archive and to find the labels that it lacks. The names that you approve can [become labels](#how-do-groups-become-labels).
 - __From the command line__, with `dv cluster`. The groups are attributes of the documents, `$.cluster` and `$.cluster_label`, for your SQL reports and your filters.
 
-The two are independent. Neither changes your files, and neither changes the search.
+The two are independent. Neither changes your documents, and neither changes the search.
 
 ## Which kind of group does an agent need?
 
@@ -49,6 +49,35 @@ A description gives facts, not a name: distinctive terms, frequent headings, typ
 Then use the group in a filter: `{"cluster_group": {"eq": "categories/1"}}`. It works in every tool that has `filters`, with the operators `eq`, `ne`, `in` and `nin`. The number 0, as in `categories/0`, is for the documents in no group.
 
 A draft stays until you delete it, or until you make it again under the same name. When the grouped text changes, the draft becomes `outdated`: you can still read it, and it may miss the latest documents.
+
+## How do groups become labels?
+
+A draft helps once. A label stays: it goes to a file next to the document, and every later filter can use it. By default an agent cannot write these files. Allow it in the manifest, then start the server again:
+
+```yaml
+# .duckdb-vectors.yaml
+mcp:
+  write: true
+```
+
+The server must also know the folder of the documents: start it with `--index`, or with a manifest that names its `pages`. Your client can then offer the prompt `organise_knowledge_base`, with a subject if you want to organise a part only. It leads the agent through these steps:
+
+1. Read the topics and the concepts that exist, group the documents, and describe the groups.
+2. Show you a table: each group, its size, and a proposed name. You approve, rename, merge or reject.
+3. Add the new names to the vocabulary with `update_vocabulary`.
+4. Give each label to its group with `assign_labels`, without the documents that you left out.
+5. Refresh the index, and count the documents of each label.
+
+| Prompt | Agent tool sequence |
+| --- | --- |
+| "Call the first group Runbooks, and keep it." | `update_vocabulary(changes=[{"add": "topic", "label": "Runbooks"}])`, `assign_labels(label="Runbooks", group="categories/1")`, `index()` |
+| "Not the page about holidays." | `assign_labels(label="Runbooks", group="categories/1", exclude=["file://holidays.md"])` |
+| "What would change?" | The same calls, with `dry_run=true` |
+| "Take that label away." | `assign_labels(label="Runbooks", group="categories/1", remove=true)`, `index()` |
+
+The approval in step 2 is a rule for the agent, not a lock: once writing is allowed, the server cannot check that you were asked. Keep the pages and their sidematter files in git, and review the changes as you review code.
+
+An agent writes in two places only: the `assigned` key of the [sidematter](tags-reference#where-can-tags-live-besides-the-front-matter), and new entries of `.topics.yaml` and `.skos.ttl`. It cannot rename or delete an entry of the vocabulary. If you do it by hand, `assess-topics --check` and `assess-skos --check` list the documents that still have the old label.
 
 ## How are the groups of an agent made?
 

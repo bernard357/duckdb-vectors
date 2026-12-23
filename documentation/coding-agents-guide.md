@@ -362,7 +362,7 @@ Edit `~/.kiro/settings/mcp.json`, which Kiro IDE and Kiro CLI share, or `.kiro/s
 
 :::
 
-`autoApprove` lets the agent call these tools without asking, because they only read. Add the others that you want; `index` and `cluster_documents` write the index.
+`autoApprove` lets the agent call these tools without asking, because they only read. Add the others that you want; `index` and `cluster_documents` write the index. Leave out `update_vocabulary` and `assign_labels`, which write files.
 
 A custom agent of Kiro CLI also needs `"includeMcpJson": true`. Vendor page: [MCP configuration](https://kiro.dev/docs/mcp/configuration/).
 

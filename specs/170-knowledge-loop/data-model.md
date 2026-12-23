@@ -48,8 +48,8 @@ A chunk has the labels of its page, then those of its section, then the assigned
 
 ## In the vocabulary
 
-| Change | Fields | Rules |
+| `add` | Fields | Rules |
 | --- | --- | --- |
-| Topic | `label`, `id?`, `aliases?`, `description?` | `id` made from the label; at most 50 topics |
-| Concept | `label`, `id?`, `broader?`, `aliases?`, `definition?` | `broader` exists already, or earlier in the same request |
-| Alias | `alias_of`, `aliases` | `alias_of` is a topic or a concept |
+| `topic` | `label`, `id?`, `aliases?`, `description?` | `id` made from the label; at most 50 topics |
+| `concept` | `label`, `id?`, `broader?`, `aliases?`, `description?` | `broader` exists already, or earlier in the same request; `description` is written as `skos:definition` |
+| `aliases` | `of`, `aliases` | `of` is a topic or a concept |

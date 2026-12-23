@@ -51,8 +51,8 @@ TOOL_COUNT = re.compile(
 )
 # Keys of the files that sit next to a manifest and share some of its keys.
 SIDEMATTER_KEYS = {"crc", "sections"}
-# The tools that write the index; every other tool only reads it.
-WRITERS = {"cluster_documents", "index"}
+# The tools that write the index or files; every other tool only reads.
+WRITERS = {"assign_labels", "cluster_documents", "index", "update_vocabulary"}
 
 
 class Block(BaseModel):
@@ -223,14 +223,14 @@ def manifest_problem(text: str) -> str | None:
 
 
 def mcp_tools() -> list[Tool]:
-    """Return the MCP tools; ``index`` is there only when a folder is given."""
+    """Return the MCP tools; some need a folder, and the permission to write."""
     from duckdb_vectors.config import Settings
     from duckdb_vectors.mcp_server import build_server
 
     with tempfile.TemporaryDirectory() as folder:
-        settings = Settings(
-            db_path=str(Path(folder) / "vectors.duckdb"), backend="hashing"
-        )
+        manifest = Path(folder) / ".duckdb-vectors.yaml"
+        manifest.write_text("embeddings: hashing\nmcp:\n  write: true\n")
+        settings = Settings(manifest=manifest)
         always = asyncio.run(build_server(settings).list_tools())
         every = asyncio.run(build_server(settings, pages=folder).list_tools())
     names = {tool.name for tool in always}

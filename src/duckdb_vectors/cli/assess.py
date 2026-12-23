@@ -87,6 +87,7 @@ def _check_scheme(
     ctx: typer.Context, flag: str | None, root: Path, output: OutputFormat
 ) -> None:
     """Load the scheme in use, or the one of ``root``, and report its findings."""
+    from duckdb_vectors.labels import assigned_labels
     from duckdb_vectors.skos import (
         SCHEME_NAME,
         SkosError,
@@ -110,6 +111,11 @@ def _check_scheme(
         exit_with(1)
         return
     findings = [str(finding) for finding in scheme.check()]
+    findings += [
+        f"{page}: is assigned {name!r}, which the scheme does not define"
+        for page, name in (assigned_labels(root, "concept") if root.is_dir() else ())
+        if scheme.expand(name) not in scheme.concepts
+    ]
     for finding in findings:
         say(finding)
     sections, frequent = _frequent_concepts(ctx, scheme, root)
@@ -427,6 +433,7 @@ def _check_topics(ctx: typer.Context, root: Path, output: OutputFormat) -> None:
         load_topics,
         topics_of,
     )
+    from duckdb_vectors.labels import assigned_labels
 
     manifest = state_of(ctx).manifest()
     path = resolve_setting("topics_scheme", None, manifest).value
@@ -459,6 +466,11 @@ def _check_topics(ctx: typer.Context, root: Path, output: OutputFormat) -> None:
                     f"{page}: topics names {value!r}, which the vocabulary "
                     "does not define"
                 )
+    findings += [
+        f"{page}: is assigned {label!r}, which the vocabulary does not define"
+        for page, label in assigned_labels(root, "topic")
+        if " ".join(label.lower().split()) not in known
+    ]
     for finding in findings:
         say(finding)
     say(f"{len(topics.topics)} topics, {len(findings)} findings")

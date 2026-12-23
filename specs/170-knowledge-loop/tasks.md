@@ -47,11 +47,11 @@
 
 **Independent test**: assign, index, annotate, filter, remove; the same without the permission
 
-- [ ] T016 [US3] Test the replacement of the `assigned` block, with comments, a file that does not parse and an atomic rename, in `tests/test_duckdb_vectors_labels.py`
-- [ ] T017 [US3] Write the assignment in `src/duckdb_vectors/labels.py`
-- [ ] T018 [US5] Add `assign_labels`, present only with `mcp.write` and a served folder, in `src/duckdb_vectors/mcp_server.py`
-- [ ] T019 [US3] Bind `features/the-agent-assigns-approved-labels.feature`
-- [ ] T020 [US5] Bind `features/the-owner-controls-what-agents-write.feature`
+- [X] T016 [US3] Test the replacement of the `assigned` block, with comments, a file that does not parse and an atomic rename, in `tests/test_duckdb_vectors_labels.py`
+- [X] T017 [US3] Write the assignment in `src/duckdb_vectors/labels.py`
+- [X] T018 [US5] Add `assign_labels`, present only with `mcp.write` and a served folder, in `src/duckdb_vectors/mcp_server.py`
+- [X] T019 [US3] Bind `features/the-agent-assigns-approved-labels.feature`
+- [X] T020 [US5] Bind `features/the-owner-controls-what-agents-write.feature`
 
 ## Phase 6: User Story 4 - Vocabulary (P2)
 
@@ -59,10 +59,10 @@
 
 **Independent test**: a vocabulary with comments receives entries, and refuses wrong ones
 
-- [ ] T021 [US4] Test the insertions for each layout of the topic list, the statements added to the scheme, and the refusals, in `tests/test_duckdb_vectors_labels.py`
-- [ ] T022 [US4] Write the additions (`data-model.md`, Topic `id`, Concept `broader`, Alias `alias_of`) in `src/duckdb_vectors/labels.py`
-- [ ] T023 [US4] Add `update_vocabulary` in `src/duckdb_vectors/mcp_server.py`
-- [ ] T024 [US4] Bind `features/the-agent-extends-the-vocabulary.feature`
+- [X] T021 [US4] Test the insertions for each layout of the topic list, the statements added to the scheme, and the refusals, in `tests/test_duckdb_vectors_vocabulary.py`
+- [X] T022 [US4] Write the additions (`data-model.md`, topic `id`, concept `broader`, aliases `of`) in `src/duckdb_vectors/vocabulary.py`
+- [X] T023 [US4] Add `update_vocabulary` in `src/duckdb_vectors/mcp_server.py`
+- [X] T024 [US4] Bind `features/the-agent-extends-the-vocabulary.feature`
 
 ## Phase 7: User Story 6 - Recipe (P2)
 
@@ -70,16 +70,16 @@
 
 **Independent test**: the prompt with and without the permission
 
-- [ ] T025 [US6] Add the prompt `organise_knowledge_base` and update the instructions in `src/duckdb_vectors/mcp_server.py`
-- [ ] T026 [US6] Bind `features/the-agent-follows-the-recipe.feature`
+- [X] T025 [US6] Add the prompt `organise_knowledge_base` and update the instructions in `src/duckdb_vectors/mcp_server.py`
+- [X] T026 [US6] Bind `features/the-agent-follows-the-recipe.feature`
 
 ## Phase 8: Polish and checks
 
-- [ ] T027 Test the size of the definitions, at most 4,000 tokens, in `tests/test_duckdb_vectors_mcp_server.py`
+- [X] T027 Test the size of the definitions, at most 4,000 tokens, in `tests/test_duckdb_vectors_mcp_server.py`
 - [ ] T028 [P] Update the lists of tools in `src/windows_installer/mcpb/manifest.json`, `fixtures/docker-agent/` and `fixtures/hol-guard/`
 - [ ] T029 [P] Update `documentation/`: clustering, tags, SKOS, topics, settings, filters, MCP reference and upgrade notes
 - [ ] T030 [P] Align the skill for annotating a knowledge base with the loop
-- [ ] T031 Test that the ranking is the same before and after an assignment, in `tests/test_duckdb_vectors_labels.py`
+- [X] T031 Test that the ranking is the same before and after an assignment, in `tests/test_duckdb_vectors_labels.py`
 - [ ] T032 Measure SC-001 to SC-005 on the reference corpus, on a corpus with PDF files and with a second model, and record them in `quickstart.md`
 - [ ] T033 Run the steps of `quickstart.md`, `make lint`, `make test` and `make build-documentation`
 - [ ] T034 Run the recipe with a real agent and a person on a public corpus (SC-009). It needs the maintainer

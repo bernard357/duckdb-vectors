@@ -1,6 +1,6 @@
 ---
 description: "The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index."
-budget: 3300
+budget: 3800
 ---
 # MCP
 
@@ -17,7 +17,8 @@ $ duckdb-vectors mcp                       # serve over stdio (reads a baked ind
 ```
 
 The server exposes eleven read-only tools, plus `cluster_documents` to
-group the documents and `index` to refresh the index when a folder is configured. Its settings come
+group the documents. With a configured folder, `index` refreshes the index, and
+two more can write approved labels when the manifest allows it. Its settings come
 from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
@@ -36,12 +37,15 @@ from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `describe_clusters` | What is each group of similar documents about? |
 | `cluster_documents` | Group similar documents, sections or versions into a named draft |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
+| `update_vocabulary` | Add approved topics, concepts and aliases; present only with a folder and [`mcp.write`](#write-approved-labels) |
+| `assign_labels` | Give an approved label to documents or sections; same conditions |
 
 At the `initialize` handshake, the server introduces the knowledge base with the
 `title` and `description` of the [manifest](settings-reference#the-manifest), so
 that an agent connected to several servers can choose. It then tells which tool
-answers which question. Each tool declares whether it only reads: only `index` and
-`cluster_documents` write, and they write the index, never your documents. Every answer is a
+answers which question. Each tool declares whether it only reads: `index` and
+`cluster_documents` write the index, `update_vocabulary` and `assign_labels` write
+files next to your documents, and none changes a document. Every answer is a
 JSON object, given as text and as structured content.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
@@ -162,6 +166,20 @@ groups and how to choose.
 Unlike `index`, both tools are always registered. `cluster_documents` needs a
 writable database, except with `dry_run`, and refuses to run while an index job is
 running.
+
+## Write approved labels
+
+With `mcp.write: true` in the [manifest](settings-reference#the-manifest) and a
+configured folder, the server can keep what a person approved.
+`update_vocabulary` adds entries to `.topics.yaml` and `.skos.ttl`, and
+`assign_labels` writes the `assigned` key of the
+[sidematter](tags-reference#which-keys-are-reserved). Your comments and
+your own entries stay. Filters see new labels after the next `index`.
+
+The prompt `organise_knowledge_base`, with an optional `subject`, gives an agent
+the whole recipe. It is always there: without the permission, it ends with
+proposals. The [clustering workbook](document-clustering-workbook#how-do-groups-become-labels)
+tells the steps.
 
 ## The shape of a `search` result
 
@@ -324,6 +342,31 @@ With a `name`, it returns the same fields, the `request`, the number of `ungroup
 | `members` | The three most typical members. For `facets`, a locator and a section |
 
 To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
+
+## The shape of an `update_vocabulary` result
+
+`update_vocabulary` takes 1 to 50 `changes`, and `dry_run`. Each change has an `add`:
+
+| `add` | Other fields |
+| --- | --- |
+| `topic` | `label`, and optional `id`, `aliases`, `description` |
+| `concept` | `label`, and optional `id`, `broader` (its parent), `aliases`, `description` |
+| `aliases` | `of`, a topic or a concept, and `aliases` |
+
+It returns `written`, the `files` concerned and the ids of the `entries`. With `dry_run`, `text` has the lines to be added to each file. When one change breaks a rule of the vocabulary, nothing is written and the error says why. The first concept creates the scheme, and needs the `skos` extra.
+
+## The shape of an `assign_labels` result
+
+| Argument | Meaning |
+| --- | --- |
+| `label` | A topic, or a concept id, of the vocabulary. Another label is refused, with the closest ones |
+| `group` | A group of a draft, such as `categories/1` |
+| `targets` | Instead of `group`: up to 200 locators, or `locator#section_path`, or `locator#page` for a PDF |
+| `exclude` | Members to leave out, written as `targets` |
+| `remove` | Take away a label given by this tool |
+| `dry_run` | Return what would change, and write nothing |
+
+It returns the `label`, its `kind`, `written`, the numbers of documents `changed` and `unchanged`, and the first 50 `documents` that change. `skipped` has a `target` and a `reason` for each one that could not change, such as a sidematter file that does not parse: that file stays as it is, and the others go on.
 
 ## The shape of an `index` result
 

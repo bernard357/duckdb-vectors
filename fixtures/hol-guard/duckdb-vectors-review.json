@@ -77,16 +77,16 @@
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/store.py"
     },
     {
-      "name": "clusters",
+      "name": "describe_clusters",
       "state": "review",
-      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses the groups of documents and the paths of their members (local-file-read).",
+      "rationale": "Opens the database read-only, never creates the file, and locks the connection down (enable_external_access = false, lock_configuration = true) for that call only. No network and no embedding on this path. Not auto-allowed: it discloses short passages, headings and the paths of members of each group (local-file-read).",
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
     },
     {
-      "name": "cluster",
+      "name": "cluster_documents",
       "state": "review",
-      "rationale": "Writes the attributes cluster and cluster_label on the indexed chunks, in place of those of the previous run (local-file-write). It never changes the documents, and the groups can be made again. dry_run writes nothing. Not auto-allowed because it writes.",
-      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/clustering.py"
+      "rationale": "Writes a named draft of groups in its own tables of the database, in place of a draft of the same name (local-file-write). It never changes the documents nor their attributes, and the groups can be made again. dry_run writes nothing. Not auto-allowed because it writes.",
+      "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/drafts.py"
     },
     {
       "name": "other",
@@ -95,5 +95,5 @@
       "evidence": "https://github.com/bernard357/duckdb-vectors/blob/main/src/duckdb_vectors/mcp_server.py"
     }
   ],
-  "notExposedOverMcp": "Deletes, SQL, and embedding/model configuration are CLI/SDK-level. The `index` tool is registered only when the server is started with a folder (`--index`, or a manifest that names its pages); the uvx launch of this listing starts with neither, so it exposes the twelve tools above."
+  "notExposedOverMcp": "Deletes, SQL, and embedding/model configuration are CLI/SDK-level. The `index` tool is registered only when the server is started with a folder (`--index`, or a manifest that names its pages), and `update_vocabulary` and `assign_labels` also need `mcp.write: true` in the manifest; the uvx launch of this listing starts with neither, so it exposes the twelve tools above."
 }

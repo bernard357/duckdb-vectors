@@ -70,13 +70,23 @@ it.
    one scenario per method, plus `--combine` for the union. Hand the printed
    `evaluate-campaign` command to `evaluate-duckdb-vectors`.
 
+## Label groups of documents over MCP
+
+When a duckdb-vectors MCP server is connected and the user wants to organise the
+documents rather than change the ranking, follow its prompt
+`organise_knowledge_base`: group, describe, propose names, wait for the user's
+approval, then `update_vocabulary`, `assign_labels` and `index`. The last three
+write; if the first two are missing, the owner has not set `mcp.write: true` in
+the manifest: tell the user, and stop at the proposals.
+
 ## Rules
 
 - Never claim a gain. A method whose page says "not measured" is a hypothesis
   until a campaign on the user's questions says otherwise.
 - Never write over `.topics.yaml`, `.skos.ttl` or `.skos.yaml` with `--force`
   unless the user asked for it in those words.
-- Never edit the pages themselves; annotations go to the sidematter.
+- Never edit the pages themselves; annotations go to the sidematter. Leave its
+  `assigned` key alone: it holds labels that a person approved.
 - Report the exact commands you ran, so the user can replay them.
 
 ## Links

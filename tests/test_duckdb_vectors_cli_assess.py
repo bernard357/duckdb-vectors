@@ -180,3 +180,19 @@ def test_check_is_quiet_on_an_excluded_frequent_concept(tmp_path):
     result = run("assess-skos", str(folder), "--check")
     assert result.exit_code == 0, result.output
     assert "tags 75%" not in result.output
+
+
+def test_check_reports_an_assigned_label_that_left_the_vocabulary(pages):
+    """A person renamed or removed an entry after an agent assigned it."""
+    pytest.importorskip("rdflib")
+    side = pages / "assigned.md.sidematter.yaml"
+    side.write_text(
+        "assigned:\n  topics: [Gone]\n  sections:\n"
+        "    a: {skos: {subject: ['kb:gone']}}\n"
+    )
+    assert run("assess-topics", str(pages)).exit_code == 0
+    assert run("assess-skos", str(pages)).exit_code == 0
+    for command, label in (("assess-topics", "Gone"), ("assess-skos", "kb:gone")):
+        result = run(command, str(pages), "--check")
+        assert result.exit_code == 1
+        assert f"is assigned '{label}'" in result.output

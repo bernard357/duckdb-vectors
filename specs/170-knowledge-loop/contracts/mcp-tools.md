@@ -43,7 +43,7 @@ Writes the topic list or the concept scheme.
 | `changes` | 1 to 50 changes, see the [data model](../data-model.md) | required |
 | `dry_run` | boolean | `false` |
 
-Returns `written`, `files`, and `added`, the ids of the entries. With `dry_run`, also `text`, what would be added. All the changes are applied, or none: an error lists every finding.
+Returns `written`, `files`, and `entries`, the ids of the entries concerned. With `dry_run`, also `text`, what would be added to each file. All the changes are applied, or none: an error lists every finding.
 
 ## `assign_labels`
 
@@ -51,14 +51,16 @@ Writes sidematter files.
 
 | Parameter | Type | Default |
 | --- | --- | --- |
-| `label` | id or label of a topic, or id of a concept | required |
+| `label` | id or label of a topic, or id of a concept, in the vocabulary | required |
 | `group` | a group id | one of `group` or `targets` |
 | `targets` | locators, or `locator#section`, at most 200 | |
 | `exclude` | same form as `targets` | none |
 | `remove` | boolean | `false` |
 | `dry_run` | boolean | `false` |
 
-Returns `label`, `kind` (`topic` or `concept`), `changed` (locators), `unchanged` (a number), `skipped` (`target` and `reason`), and `next`, which says to run `index`.
+Returns `label`, `kind` (`topic` or `concept`), `written`, `changed` and `unchanged` (numbers of documents), `documents` (the first 50 that change), `skipped` (the first 50, each with `target` and `reason`), `skipped_total`, and, when something was written, `next`, which says to run `index`.
+
+Declared as destructive, because `remove` takes labels away.
 
 ## Filters
 

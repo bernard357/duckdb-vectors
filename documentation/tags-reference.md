@@ -138,6 +138,7 @@ These keys mean something to the chunkers and the scripts; use them for nothing 
 | `sections` | Front matter or sidematter of a Markdown page | Metadata for the chunks of one section, keyed by `section_path`. Never copied into chunk metadata as such. |
 | `pages` | Sidematter of a PDF file | Metadata for the chunks of one page, keyed by the 1-based page number. |
 | `retrieval` | Front matter or sidematter | Values derived by a model or a script, such as a product; contexts sit at `context`. They stay apart from the tags that people wrote. |
+| `assigned` | `assign_labels` | Approved `topics` and `skos.subject`, added to the others. |
 | `crc` | Front matter or sidematter | Fingerprint of the page text, written by the curation scripts to tell whether the tags are current. |
 | `document.title` | Added by the Markdown and PDF chunkers | The `title` of the front matter, else the first H1 of the page, else the file name without extension. For a PDF, the title of the document information, else the file name without extension. |
 | `document.locator` | Added by every chunker | The scheme-prefixed locator of the file, such as `file://faq/billing.md`; `memory://` names content injected by software. |
