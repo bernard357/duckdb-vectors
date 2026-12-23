@@ -180,7 +180,7 @@
 
 - [X] T053 Run the end-to-end steps of `specs/170-mcp-data-surface/quickstart.md` in a real MCP session
 - [X] T054 Measure SC-002 to SC-004 on a corpus of about 200 documents, and time each tool on a synthetic database of 10,000 documents; record the results in `specs/170-mcp-data-surface/quickstart.md`
-- [ ] T055 Compare both surfaces with an agent, by hand, per `specs/170-mcp-data-surface/quickstart.md` (SC-001, SC-008). It needs a model and the approval of the maintainer
+- [X] T055 Compare both surfaces with an agent, by hand, per `specs/170-mcp-data-surface/quickstart.md` (SC-001, SC-008). It needs a model and the approval of the maintainer
 - [X] T056 Run `/speckit.converge` and `/speckit.agent-bdd.verify`, and correct what they find in `specs/170-mcp-data-surface/` or in the code
 
 ---

@@ -69,3 +69,5 @@ Before the release, by hand, with the same model on both surfaces:
 
 1. **SC-001**: connect two knowledge bases, ask ten questions, five for each. Count the calls to the wrong one.
 2. **SC-008**: run the tasks of the spike that this increment covers, on the last release and on the new surface: judge the scope, list and count by topic, find documents without owner, read a whole document, compare two folders, browse the concepts. Record the success, the number of calls and the tokens.
+
+Results of 2026-12-23: SC-008 is met, with the same success and 34% fewer tokens. SC-001 is missed on one question out of ten. See the [comparison](agent-comparison.md#results).
