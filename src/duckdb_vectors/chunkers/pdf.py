@@ -60,6 +60,10 @@ from duckdb_vectors.models import Chunk
 
 logger = logging.getLogger(__name__)
 
+# PDFium is not thread-safe, whatever the document: two threads in the library
+# make it fail to load pages, and readable files are then left out of the index.
+_PDFIUM_LOCK = threading.Lock()
+
 DEFAULT_TARGET_WORDS = 300
 DEFAULT_OVERLAP_WORDS = 0
 DEFAULT_MIN_CHARS = 16
@@ -198,12 +202,17 @@ class PdfChunker(FilesystemChunker):
         self._build_engine()
         import pypdfium2 as pdfium
 
-        document = pdfium.PdfDocument(str(path))
-        try:
-            bitmap = document[index].render(scale=self._ocr_scale)
-            image = bitmap.to_numpy()
-        finally:
-            document.close()
+        with _PDFIUM_LOCK:
+            document = pdfium.PdfDocument(str(path))
+            try:
+                page = document[index]
+                bitmap = page.render(scale=self._ocr_scale)
+                # A copy, since the array is a view of the memory of the bitmap.
+                image = bitmap.to_numpy().copy()
+                bitmap.close()
+                page.close()
+            finally:
+                document.close()
         with self._engine_lock:
             result, _ = self._engine(image)
         if not result:

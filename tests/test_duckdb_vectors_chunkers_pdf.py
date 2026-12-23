@@ -413,3 +413,43 @@ def test_digital_pdfs_are_chunked_in_parallel(tmp_path, monkeypatch):
     overlap_chunker.end_indexing()
     assert overlap == serial
     assert len(threads) > 1
+
+
+def test_one_thread_at_a_time_renders_pages(tmp_path, monkeypatch, counting_engine):
+    """PDFium is not thread-safe: two threads in it lose readable documents."""
+    import numpy
+    import pypdfium2
+
+    inside, most = [], []
+
+    class Slow:
+        """A document, a page and a bitmap that notice another thread."""
+
+        def __init__(self, *_arguments):
+            self.enter()
+
+        def enter(self):
+            inside.append(1)
+            most.append(len(inside))
+            time.sleep(0.005)
+            inside.pop()
+            return self
+
+        def __getitem__(self, _index):
+            return self.enter()
+
+        def render(self, scale):
+            return self.enter()
+
+        def to_numpy(self):
+            return numpy.zeros((1, 1))
+
+        def close(self):
+            self.enter()
+
+    monkeypatch.setattr(pypdfium2, "PdfDocument", Slow)
+    for number in range(4):
+        _write_scanned(tmp_path / f"{number}.pdf", page_count=2)
+    list(PdfChunker().chunk_folder(tmp_path, workers=4))
+    assert len(most) > 8
+    assert max(most) == 1
