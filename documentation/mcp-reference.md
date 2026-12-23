@@ -339,7 +339,7 @@ With a `name`, it returns the same fields, the `request`, the number of `ungroup
 | `headings` | The most frequent headings |
 | `passages` | The start of the two most typical passages, with their `chunk_id` |
 | `topics`, `concepts` | The labels that its members have now, with the share of members |
-| `members` | The three most typical members. For `facets`, a locator and a section |
+| `members` | The three most typical members. For `facets`, the most typical section |
 
 To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
 

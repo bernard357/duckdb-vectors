@@ -37,7 +37,8 @@ MAX_SHOWN = 20
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _NAME_CHARACTERS = 50
 _PASSAGE_CHARACTERS = 120
-_CENTRAL_MEMBERS = 3
+# A section path is long, and the passages of a facet already locate it.
+_CENTRAL_MEMBERS = {"categories": 3, "facets": 1, "revisions": 3}
 _LABELS = 4
 _LABEL_PATHS = {
     "topics": ("$.topics", "$.topics[*]"),
@@ -401,7 +402,7 @@ def describe(
     for number, locator, section in con.execute(
         "SELECT number, locator, section FROM cluster_members WHERE draft = ? "
         "AND rank <= ? ORDER BY number, rank",
-        [name, _CENTRAL_MEMBERS],
+        [name, _CENTRAL_MEMBERS[row["kind"]]],
     ).fetchall():
         if number in central:
             central[number].append(f"{locator}#{section}" if section else locator)

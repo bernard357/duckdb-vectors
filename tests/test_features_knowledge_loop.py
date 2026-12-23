@@ -525,7 +525,8 @@ def index_refreshed(context):
 def annotates(context, monkeypatch):
     monkeypatch.chdir(context["pages"])
     base = ["annotate", "--no-context"]
-    context["annotated"] = CliRunner().invoke(app, base)
+    for _ in range(3):
+        context["annotated"] = CliRunner().invoke(app, base)
     context["checked"] = CliRunner().invoke(app, [*base, "--check"])
 
 

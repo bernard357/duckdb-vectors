@@ -32,7 +32,7 @@ Reads only.
 
 Without `name`: `drafts`, each with `name`, `kind`, `created_at`, `state` and `groups`.
 
-With `name`: the same fields for the draft, its `request`, `ungrouped`, and `groups`, each with `id`, `documents`, `sections`, `terms`, `headings`, `passages` (`chunk_id`, `title`, `text` cut), `topics` and `concepts` (the share of the members that have each), and `members` (the three most central). `more` gives the number of groups left out. Every member comes from `list_documents` with `{"cluster_group": {"eq": id}}`.
+With `name`: the same fields for the draft, its `request`, `ungrouped`, and `groups`, each with `id`, `documents`, `sections`, `terms`, `headings`, `passages` (`chunk_id`, `title`, `text` cut), `topics` and `concepts` (the share of the members that have each), and `members` (the three most central, or one for `facets`). `more` gives the number of groups left out. Every member comes from `list_documents` with `{"cluster_group": {"eq": id}}`.
 
 ## `update_vocabulary`
 

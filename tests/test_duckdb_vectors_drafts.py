@@ -242,23 +242,27 @@ def test_a_store_without_draft(store):
         documents(store, "categories/1")
 
 
-def test_ten_groups_fit_in_a_short_answer(store):
+@pytest.mark.parametrize("kind", ["categories", "facets"])
+def test_ten_groups_fit_in_a_short_answer(store, kind):
     """SC-005: at most 3,000 tokens for ten groups."""
     words = [[f"w{group}x{word}" for word in range(40)] for group in range(12)]
     rows = [
         {
-            "chunk_id": f"g{group}-{number}.md:0",
+            "chunk_id": f"g{group}-{number}.md:{group if kind == 'facets' else 0}",
             "text": " ".join(words[group]) + " long text" * 50,
             "metadata": {
-                "locator": f"file://folder/of/documents/g{group}-{number}.md",
+                "locator": f"file://folder/of/documents/{page}.md",
+                "section_path": f"a-long-title-of-the-document/section-{group}/"
+                "and-the-long-title-of-one-of-its-parts",
                 "topics": [f"Topic {label} of the group" for label in range(6)],
             },
         }
         for group in range(12)
         for number in range(4)
+        for page in [f"n{number}" if kind == "facets" else f"g{group}-{number}"]
     ]
     write(store, rows)
-    saved(store, "categories", {"locator": {"prefix": "file://folder"}}, 12)
-    answer = drafts.describe(store._con, "categories")
+    saved(store, kind, {"locator": {"prefix": "file://folder"}}, 12)
+    answer = drafts.describe(store._con, kind)
     assert len(answer["groups"]) == 10
     assert len(json.dumps(answer, indent=2)) // 4 <= 3000
