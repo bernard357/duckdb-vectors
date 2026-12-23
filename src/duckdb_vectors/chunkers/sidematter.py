@@ -40,14 +40,15 @@ def read_sidematter(document: Path) -> dict:
     """The sidematter mapping of ``document``, or ``{}`` when there is none.
 
     A file that does not parse, or does not hold a mapping, is ignored with a
-    warning, so one malformed file never breaks indexing.
+    warning, so one malformed file never breaks indexing. An impossible value,
+    such as the date ``2026-13-45``, does not parse either.
     """
     path = sidematter_path(document)
     if not path.is_file():
         return {}
     try:
         parsed = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (yaml.YAMLError, UnicodeDecodeError):
+    except (yaml.YAMLError, ValueError):  # a wrong encoding is a ValueError
         logger.warning("%s: sidematter does not parse and is ignored", path)
         return {}
     if parsed is None:

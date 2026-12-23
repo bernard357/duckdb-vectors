@@ -951,3 +951,130 @@ def test_markdown_files_are_chunked_in_parallel(tmp_path, monkeypatch):
     overlap_chunker.end_indexing()
     assert overlap == serial
     assert len(threads) > 1
+
+
+def _of_file(folder, text, name="note.md"):
+    """The chunks of a page, read from a file as the walk does."""
+    page = folder / name
+    page.write_text(text, encoding="utf-8", newline="")
+    chunker = MarkdownChunker()
+    try:
+        return list(chunker.chunk_file(page))
+    finally:
+        chunker.end_indexing()
+
+
+def test_a_page_without_heading_is_indexed():
+    chunks = MarkdownChunker().chunk("Call the desk.\n\nAsk for Ann.\n", "a/note.md")
+    assert [(c.chunk_id, c.position, c.title, c.text) for c in chunks] == [
+        ("a/note.md:0", 0, "note", "Call the desk.\n\nAsk for Ann.")
+    ]
+    assert chunks[0].metadata["section_path"] == ""
+
+
+def test_text_before_the_first_heading_keeps_the_ids_of_the_sections():
+    chunks = MarkdownChunker().chunk("Read this first.\n\n" + SAMPLE, "doc.md")
+    before = MarkdownChunker().chunk(SAMPLE, "doc.md")
+    assert (chunks[0].chunk_id, chunks[0].position) == ("doc.md:-1", -1)
+    assert chunks[0].text == "Read this first."
+    assert chunks[1:] == before
+
+
+@pytest.mark.parametrize(
+    ("head", "title"),
+    [
+        ("---\ntitle: Desk\n---\n", "Desk"),
+        ("---\nowner: ann\n---\n", "note"),
+        ("", "note"),
+    ],
+)
+def test_text_before_the_first_heading_has_the_title_of_the_document(head, title):
+    chunks = MarkdownChunker().chunk(f"{head}Lead.\n\n## Hours\n\nNine.\n", "note.md")
+    assert [(c.title, c.text) for c in chunks] == [(title, "Lead."), ("Hours", "Nine.")]
+
+
+def test_long_text_before_the_first_heading_is_windowed_in_reading_order():
+    words = [f"w{n}" for n in range(25)]
+    chunks = MarkdownChunker(target_words=10).chunk(
+        " ".join(words) + "\n\n# A\n\nalpha.\n", "doc.md"
+    )
+    assert [c.position for c in chunks] == [-3, -2, -1, 0]
+    assert " ".join(c.text for c in chunks[:3]).split() == words
+    assert len({c.chunk_id for c in chunks}) == 4
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Lead.\n\n# A\n\nalpha.\n",
+        "---\nowner: ann\n---\n\nLead.\n\n# A\n\nalpha.\n",
+        "---\nowner: ann\n---\nLead.\n\nA\n===\n\nalpha.\n",
+        "```\n# code\n```\n\nLead.\n\n# A\n\nalpha.\n",
+        "---\nowner: [\n---\n\n\nLead.\n\n# A\n\nalpha.\n",
+        "---\nowner: [\n---\nLead.\n\n# A\n\nalpha.\n",
+        "---\nowner: [\n...\nLead.\n\n# A\n\nalpha.\n",
+        "---\nJust text between rules.\n---\n\nLead.\n\n# A\n\nalpha.\n",
+        "---\n---\nLead.\n\n# A\n\nalpha.\n",
+        "---\n\n---\n\nLead.\n\n# A\n\nalpha.\n",
+        "---\nnever closed\n\nLead.\n\n# A\n\nalpha.\n",
+    ],
+)
+def test_the_text_before_the_first_heading_stops_at_the_heading(tmp_path, text, end):
+    text = text.replace("\n", end)
+    chunks = _of_file(tmp_path, text)
+    assert [c.position for c in chunks] == [-1, 0]
+    assert chunks[0].text.endswith("Lead.")
+    assert (chunks[1].title, chunks[1].text) == ("A", "alpha.")
+    from_text = MarkdownChunker().chunk(text, str(tmp_path / "note.md"))
+    assert [c.model_dump() for c in from_text] == [c.model_dump() for c in chunks]
+
+
+def test_the_text_of_a_malformed_front_matter_is_not_lost():
+    text = "---\nowner: [ann\n---\n\nLead.\n\n# A\n\nalpha.\n"
+    chunks = MarkdownChunker().chunk(text, "note.md")
+    assert chunks[0].text == "owner: [ann\n\nLead."
+
+
+@pytest.mark.parametrize(
+    "lead", ["<!-- a comment -->\n\n", "[toc]: http://x\n\n", "\n\n"]
+)
+def test_nothing_is_added_when_no_text_precedes_the_first_heading(lead):
+    chunks = MarkdownChunker().chunk(lead + SAMPLE, "doc.md")
+    assert chunks == MarkdownChunker().chunk(SAMPLE, "doc.md")
+
+
+def test_the_outline_names_the_text_before_the_first_heading_with_an_empty_path():
+    outline = MarkdownChunker().outline("Lead.\n\n# A\n\nalpha.\n")
+    assert [(s.path, s.title, s.body, s.breadcrumbs) for s in outline] == [
+        ("", "", "Lead.", []),
+        ("a", "A", "alpha.", ["A"]),
+    ]
+
+
+def test_an_impossible_date_in_the_front_matter_is_ignored_with_a_warning(
+    tmp_path, caplog
+):
+    text = "---\ntitle: Report\ndate: 2026-13-45\n---\n\nLead.\n\n# A\n\nalpha.\n"
+    chunks = _of_file(tmp_path, text)
+    assert "note.md: front matter does not parse and is ignored" in caplog.text
+    assert [c.text.splitlines()[-1] for c in chunks] == ["Lead.", "alpha."]
+    assert all("date" not in c.metadata for c in chunks)
+    caplog.clear()
+    assert len(MarkdownChunker().chunk(text, "note.md")) == 2
+    assert "note.md: front matter does not parse and is ignored" in caplog.text
+
+
+def test_the_walk_loses_no_page_without_heading_or_with_an_impossible_date(tmp_path):
+    (tmp_path / "plain.md").write_text("Only text.\n")
+    (tmp_path / "dated.md").write_text("---\ndate: 2026-13-45\n---\n# A\n\nalpha.\n")
+    (tmp_path / "side.md").write_text("# B\n\nbeta.\n")
+    (tmp_path / "side.md.sidematter.yaml").write_text("date: 2026-13-45\n")
+    chunker = resolve_chunker("composite")
+    chunks = list(chunker.chunk_folder(tmp_path))
+    assert {c.locator for c in chunks} == {
+        "file://plain.md",
+        "file://dated.md",
+        "file://side.md",
+    }
+    assert chunker.skipped == {}

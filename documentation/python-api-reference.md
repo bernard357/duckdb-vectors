@@ -163,8 +163,8 @@ A `Chunk` has these fields:
 | `chunk_id` | Its identifier in the database. |
 | `text` | The text. |
 | `locator` | The document: `file://faq/billing.md`, or `memory://notes`. |
-| `position` | Its rank in the document, from 0. |
-| `title` | The heading of the section, or `Page N` for a PDF file. |
+| `position` | Its place in the document, in reading order. Sections count from 0, and the text before the first heading of a Markdown page is below 0. |
+| `title` | The heading of the section, the title of the document for text before the first heading, or `Page N` for a PDF file. |
 | `metadata` | The front matter of the page, and what `index` adds. |
 | `etag` | A digest of the text and the model, used to skip what has not changed. |
 

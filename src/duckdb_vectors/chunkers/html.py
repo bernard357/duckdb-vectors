@@ -161,9 +161,8 @@ class HtmlChunker(FilesystemChunker):
     def _lead(self, markdown: str, source: str) -> str:
         """Start the Markdown with a heading, so no text precedes a section.
 
-        The Markdown chunker drops the text before the first heading, so a
-        page whose title is empty and whose body has no heading would index
-        nothing. The file name opens a section instead.
+        A page whose title is empty and whose body has no heading gets the file
+        name as its heading, so that its text has a ``section_path``.
         """
         if _LEADING_HEADING.match(markdown):
             return markdown

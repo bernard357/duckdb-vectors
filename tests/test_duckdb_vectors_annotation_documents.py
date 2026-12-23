@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from duckdb_vectors.annotation import documents as curation
 from duckdb_vectors.annotation.documents import (
     read_front_matter,
@@ -109,3 +111,16 @@ def test_the_markdown_chunker_ignores_the_pdf_options():
     )
     assert chunker._max_depth == 5
     assert chunker._overlap_words == 0
+
+
+def test_an_impossible_date_in_the_front_matter_is_ignored():
+    assert read_front_matter("---\ndate: 2026-13-45\n---\n# A\n") == {}
+
+
+@pytest.mark.parametrize("text", ["owner: ann\ndate: 2026-13-45\n", "owner: [ann\n"])
+def test_a_sidematter_file_that_cannot_be_read_is_never_replaced(tmp_path, text):
+    side = tmp_path / "a.md.sidematter.yaml"
+    side.write_text(text)
+    with pytest.raises(ValueError, match="a.md.sidematter.yaml"):
+        curation.write_sidematter(tmp_path / "a.md", {"crc": "0"})
+    assert side.read_text() == text

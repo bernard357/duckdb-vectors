@@ -27,7 +27,8 @@ _SLUG_SEPARATORS = re.compile(r"[^a-z0-9]+")
 _HASH_LENGTHS = (4, 6, 8, 12, 16, 32, 64)
 FALLBACK_SLUG = "chunk"
 # The tail of a chunk id after its locator: ":position", or "#p<page>:<pos>".
-_CHUNK_SUFFIX = re.compile(r"^(?::\d+|#p\d+:\d+)$")
+# The position is below 0 for the text before the first heading of a page.
+_CHUNK_SUFFIX = re.compile(r"^(?::-?\d+|#p\d+:\d+)$")
 _FRAGMENT = re.compile(r"^(?P<slug>.+)#(?P<number>\d+)$")
 _WORD = re.compile(r"[^\W_]+")
 _LINK_TARGET = re.compile(r"\]\([^()\s]*\)")

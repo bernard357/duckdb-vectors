@@ -191,7 +191,7 @@ tells the steps.
 | `fragment` | string | Readable alias, `document-slug#N`: N is the 1-based rank of the chunk in its document. A re-chunk or a rename changes it; `chunk_id` stays the durable key. |
 | `text` | string | The passage itself, to read or quote as grounding. |
 | `locator` | string | The scheme-prefixed locator of the document the chunk came from: `file://faq/billing.md`, or `memory://` for injected content. |
-| `title` | string | The section heading for Markdown, or `Page N` for a PDF page. |
+| `title` | string | The section heading for Markdown, the document title for text before the first heading, or `Page N` for a PDF page. |
 | `attributes` | object | The attributes named in the request, when the chunk carries them. Absent when none is named. |
 | `score` | number | The fused Reciprocal Rank Fusion score, higher is better. It is not a probability: compare scores within one result set only. |
 

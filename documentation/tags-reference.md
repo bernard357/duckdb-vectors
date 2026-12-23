@@ -1,6 +1,6 @@
 ---
 description: "What a tag is, how the prefix is built, how metadata is merged and which keys are reserved."
-budget: 2600
+budget: 2650
 ---
 # Tags
 
@@ -118,7 +118,7 @@ sections:
     context: How to roll back a failed Cedar release, after the canary step.
 ```
 
-The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. Every field expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
+The metadata of a document is read in this order: the native metadata (the front matter of a Markdown page, the document information of a PDF file), then the sidematter, then the entry of `sections` for the chunk's section, or of `pages` for a PDF page. The native metadata wins on a collision: when the same key path holds a different value in both places, the native value is kept and a warning names the document and the key. A sidematter file whose document is missing is reported as a warning. So is a front matter or a sidematter file that does not parse, or that holds an impossible value such as `date: 2026-13-45`: it gives no metadata, and the text of the document is indexed. Every field expression and every SQL filter then works the same, whichever file the value came from. The [generation procedure](generate-contextual-tags-procedure) writes its tags to sidematter files by default. This is the only definition of sidematter in the documentation: the other pages link here.
 
 ## How are breadcrumbs and notes derived?
 

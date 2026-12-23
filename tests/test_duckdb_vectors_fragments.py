@@ -9,6 +9,7 @@ from duckdb_vectors.fragments import (
     nearest_slugs,
     ordinals,
     parse_fragment,
+    resolve_reference,
     slug_registry,
     slugify,
     start_lines,
@@ -197,3 +198,9 @@ def test_locator_slugs_is_recomputed_after_a_write(store):
 )
 def test_passages_are_located_by_their_words(text, passages, expected):
     assert start_lines(text, passages) == expected
+
+
+def test_a_chunk_id_below_zero_names_the_text_before_the_first_heading():
+    known = ["file://guide.md"]
+    found = resolve_reference("guide.md:-1", known, slug_registry(known))
+    assert (found.locator, found.chunk_id) == ("file://guide.md", "guide.md:-1")

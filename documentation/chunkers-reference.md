@@ -1,6 +1,6 @@
 ---
 description: "The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour."
-budget: 3550
+budget: 3600
 ---
 # Chunkers
 
@@ -33,6 +33,8 @@ Custom chunkers subclass `FilesystemChunker` and implement only the `mimetypes` 
 | CompositeChunker | dispatches by MIME type | default; dispatches a mixed folder to the matching chunker per file in one pass |
 
 The markdown chunker opens one section per heading of level 1 to `max_depth` (3 by default), and its `section_path` is the chain of heading slugs. The text under a deeper heading is appended to the nearest enclosing section, in page order, after a line with that heading's text, so a `####` or `#####` part is indexed and searched with its parent. A page whose first heading is deeper than `max_depth` starts a section at that heading.
+
+The text before the first heading, or of a page without heading, has an empty `section_path` and takes `document.title` as its `title`. Above a heading, its positions are below 0, such as `guide.md:-1`, so it never changes the ids of the sections.
 
 The markdown chunker copies a page's front matter into each chunk's metadata, except the reserved `sections` key: a mapping from a `section_path` to metadata for that section's chunks only, merged into them key by key. An entry that matches no section is logged as a warning. The [tagged retrieval guide](tags-reference#how-to-give-each-section-its-own-context) shows how to index it as a tag.
 

@@ -5,6 +5,11 @@ becomes one chunk, carrying its heading breadcrumb (``section_path``) as the
 title so the embedded text keeps its context. Chunk ids are stable per source
 position (``{source}:{position}``) so re-indexing a document upserts in place.
 
+The text before the first heading is a section too, with an empty
+``section_path`` and the title of the document. The sections under a heading
+count from 0, so this text takes the positions below: ``-1``, or ``-2`` and
+``-1`` for two windows. A page with no heading has only this text, from 0.
+
 Sections longer than a soft word budget are split into word windows with a
 small overlap, keeping each chunk near the target size for good embedding
 differentiation.
@@ -29,6 +34,7 @@ import shutil
 import tempfile
 import threading
 from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 
 import duckdb
@@ -59,8 +65,12 @@ DEFAULT_TARGET_WORDS = 300
 DEFAULT_OVERLAP_WORDS = 0
 MIN_CHARS = 1
 FRONTMATTER_FENCE = "---"
+FRONTMATTER_ENDS = (FRONTMATTER_FENCE, "...")
+"""What closes a block that the ``markdown`` extension takes for front matter."""
 FRONTMATTER_SCAN_LIMIT = 1024 * 1024
 """How far into a file the frontmatter is searched before the rest is body."""
+LEAD_PATH = ""
+"""The ``section_path`` of the text before the first heading."""
 SECTIONS_KEY = "sections"
 REMOVED_OPTIONS = {
     "footnotes": (
@@ -77,7 +87,22 @@ REMOVED_OPTIONS = {
 logger = logging.getLogger(__name__)
 
 
-def _split_frontmatter(text: str) -> tuple[dict, str]:
+def _parse_frontmatter(block: str, source: str | None = None) -> dict | None:
+    """The mapping of a YAML block, or ``None`` when the block is body text.
+
+    A block that does not parse, or that holds an impossible value such as the
+    date ``2026-13-45``, is reported as a warning when ``source`` names the page.
+    """
+    try:
+        parsed = yaml.safe_load(block)
+    except (yaml.YAMLError, ValueError):
+        if source is not None:
+            logger.warning("%s: front matter does not parse and is ignored", source)
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _split_frontmatter(text: str, source: str | None = None) -> tuple[dict, str]:
     """Split a leading YAML frontmatter block from the body.
 
     Returns the parsed mapping and the body with the block stripped. If there
@@ -92,12 +117,8 @@ def _split_frontmatter(text: str) -> tuple[dict, str]:
     for index in range(1, len(lines)):
         if lines[index].rstrip("\r\n") != FRONTMATTER_FENCE:
             continue
-        block = "".join(lines[1:index])
-        try:
-            parsed = yaml.safe_load(block)
-        except yaml.YAMLError:
-            return {}, text
-        if not isinstance(parsed, dict):
+        parsed = _parse_frontmatter("".join(lines[1:index]), source)
+        if parsed is None:
             return {}, text
         return parsed, "".join(lines[index + 1 :])
     return {}, text
@@ -192,6 +213,38 @@ def _fold_deep_sections(
         sections.append((section_path, title, [text] if text else []))
     merged = [(path, title, "\n\n".join(parts)) for path, title, parts in sections]
     return [item for item in merged if len(item[2]) >= MIN_CHARS]
+
+
+def _after_fenced_block(path: Path) -> int:
+    """How many lines of ``path`` the parser removes before it counts the lines.
+
+    The parser takes a block between two fences at the top for front matter, and
+    removes it with the empty lines that follow. The front matter of the page is
+    already gone, so such a block did not parse, is empty, or is text between
+    two horizontal rules.
+    """
+    with path.open(encoding="utf-8", errors="replace", newline="") as lines:
+        if next(lines, "").rstrip() != FRONTMATTER_FENCE:
+            return 0
+        removed = 0
+        for number, line in enumerate(lines, start=2):
+            if removed and line != "\n":
+                break
+            if removed or line.rstrip() in FRONTMATTER_ENDS:
+                removed = number
+        return removed
+
+
+def _text_before(path: Path, first_heading: int | None) -> str:
+    """The Markdown of the body at ``path`` that precedes its first heading.
+
+    ``first_heading`` is the line of the heading as the parser counts it, or
+    ``None`` for a page without heading.
+    """
+    start = _after_fenced_block(path)
+    stop = None if first_heading is None else start + first_heading - 1
+    with path.open(encoding="utf-8", errors="replace", newline="") as lines:
+        return "".join(islice(lines, start, stop))
 
 
 def _document_title(page: dict, titles: dict[str, tuple[int, str]], source: str) -> str:
@@ -323,25 +376,45 @@ class MarkdownChunker(FilesystemChunker):
         """Parse the markdown file at ``path`` on the pooled connection.
 
         Returns the folded sections and the ``{section_path: (level, title)}``
-        of every heading, including those whose own body is empty.
+        of every heading, including those whose own body is empty. The text
+        before the first heading comes first, with an empty path and title: the
+        path of a heading is never empty.
         """
         con = self._connect()
-        rows = con.execute(
+        found = con.execute(
             """
             SELECT COALESCE(section_path, '') AS section_path,
                    level,
                    COALESCE(title, '') AS title,
-                   COALESCE(md_to_text(content), '') AS body
+                   COALESCE(md_to_text(content), '') AS body,
+                   start_line
             FROM read_markdown_sections(?)
-            WHERE level >= 1
             ORDER BY start_line
             """,
             [str(path)],
         ).fetchall()
+        # Level 0 is the text of a block described in _after_fenced_block.
+        fenced = [body.strip() for _, level, _, body, _ in found if level < 1]
+        rows = [row[:4] for row in found if row[1] >= 1]
+        first_heading = next((row[4] for row in found if row[1] >= 1), None)
+        lead = [*fenced, self._plain(_text_before(path, first_heading))]
+        text = "\n\n".join(part for part in lead if part)
         titles: dict[str, tuple[int, str]] = {}
         for section_path, level, title, _ in rows:
             titles.setdefault(section_path, (level, title))
-        return _fold_deep_sections(rows, self._max_depth), titles
+        sections = _fold_deep_sections(rows, self._max_depth)
+        if len(text) >= MIN_CHARS:
+            sections.insert(0, (LEAD_PATH, "", text))
+        return sections, titles
+
+    def _plain(self, markdown: str) -> str:
+        """``markdown`` as plain text, the way the sections are rendered."""
+        markdown = markdown.lstrip("\ufeff")
+        if not markdown.strip():
+            return ""
+        # After an empty line, a leading rule is not read as front matter.
+        row = self._connect().execute("SELECT md_to_text(?)", ["\n" + markdown])
+        return ((row.fetchone() or ("",))[0] or "").strip()
 
     def _stage(self, path: Path) -> tuple[dict, Path, str | None]:
         """The frontmatter of ``path`` and a file holding its markdown body.
@@ -369,11 +442,8 @@ class MarkdownChunker(FilesystemChunker):
                 if line.rstrip("\r\n") != FRONTMATTER_FENCE:
                     continue
                 block = "".join(head[1:-1])
-                try:
-                    parsed = yaml.safe_load(block)
-                except yaml.YAMLError:
-                    parsed = None
-                if isinstance(parsed, dict):
+                parsed = _parse_frontmatter(block, str(path))
+                if parsed is not None:
                     directory = tempfile.mkdtemp(prefix="duckdb_vectors_")
                     target = Path(directory) / "document.md"
                     with target.open("w", encoding="utf-8") as sink:
@@ -395,7 +465,8 @@ class MarkdownChunker(FilesystemChunker):
         for them. They come in page order; ``max_depth`` bounds the headings
         that open a section and deeper ones are folded into their parent. The
         ``path`` is the key a ``sections`` entry must use. Sections with an
-        empty body are skipped.
+        empty body are skipped. The text before the first heading has an empty
+        path, an empty title and no breadcrumbs.
         """
         _, body_text = _split_frontmatter(text)
         parsed, titles = self._parse(body_text)
@@ -432,7 +503,7 @@ class MarkdownChunker(FilesystemChunker):
         reported as a warning. ``sidematter`` is merged into the frontmatter first,
         which wins on a collision.
         """
-        frontmatter, body_text = _split_frontmatter(text)
+        frontmatter, body_text = _split_frontmatter(text, source)
         parsed, titles = self._parse(body_text)
         return self._build(parsed, titles, frontmatter, source, sidematter)
 
@@ -452,7 +523,11 @@ class MarkdownChunker(FilesystemChunker):
         section_paths = [path for path, _, body in parsed if body]
         per_section, unknown = resolve_sections(per_section, section_paths)
         chunks: list[Chunk] = []
+        # The ids of the sections do not depend on the text above them.
+        above = [body for path, _, body in parsed if path == LEAD_PATH]
         position = 0
+        if len(above) < len(parsed):
+            position = -sum(len(self._windows(body)) for body in above)
         for section_path, title, body in parsed:
             if not body:
                 continue
@@ -470,7 +545,7 @@ class MarkdownChunker(FilesystemChunker):
                         text=window,
                         locator=source,
                         position=position,
-                        title=title or section_path,
+                        title=title or section_path or document_title,
                         metadata=metadata,
                     )
                 )

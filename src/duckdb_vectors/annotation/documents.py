@@ -137,11 +137,15 @@ def split_front_matter(text: str) -> tuple[str, str]:
 
 
 def read_front_matter(text: str) -> dict:
-    """The parsed front matter of a page, or an empty mapping."""
+    """The parsed front matter of a page, or an empty mapping.
+
+    It is empty as well when the block does not parse, or holds an impossible
+    value such as the date ``2026-13-45``.
+    """
     front, _ = split_front_matter(text)
     try:
         parsed = yaml.safe_load(front) if front else {}
-    except yaml.YAMLError:
+    except (yaml.YAMLError, ValueError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
 
@@ -220,8 +224,18 @@ def write_sidematter(path: Path, values: dict[str, Any]) -> bool:
 
     Other keys are kept. The file is created when needed and deleted when it
     ends up empty. Returns whether the file changed.
+
+    Raises:
+        ValueError: the file does not parse, so its other keys would be lost.
     """
     side = sidematter_path(path)
+    if side.is_file():
+        try:
+            yaml.safe_load(side.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, ValueError) as error:
+            raise ValueError(
+                f"{side}: the file does not parse, correct it first: {error}"
+            ) from error
     current = read_sidematter(path)
     updated = dict(current)
     for key, value in values.items():

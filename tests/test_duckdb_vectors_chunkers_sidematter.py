@@ -10,7 +10,11 @@ from duckdb_vectors.annotation.annotate import annotate_derived, stale_derived
 from duckdb_vectors.annotation.move_tags import migrate
 from duckdb_vectors.annotation.topics import validate_topics
 from duckdb_vectors.chunkers.registry import resolve_chunker
-from duckdb_vectors.chunkers.sidematter import Assigned, sidematter_path
+from duckdb_vectors.chunkers.sidematter import (
+    Assigned,
+    read_sidematter,
+    sidematter_path,
+)
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 PAGE = """\
@@ -111,3 +115,10 @@ def test_annotate_and_move_tags_leave_assigned_labels_alone(tmp_path):
     migrate(tmp_path)
     migrate(tmp_path, reverse=True)
     assert yaml.safe_load(side.read_text())["assigned"] == ASSIGNED
+
+
+def test_an_impossible_date_is_ignored_with_a_warning(tmp_path, caplog):
+    page = tmp_path / "a.md"
+    sidematter_path(page).write_text("owner: ann\ndate: 2026-13-45\n")
+    assert read_sidematter(page) == {}
+    assert "a.md.sidematter.yaml: sidematter does not parse" in caplog.text
