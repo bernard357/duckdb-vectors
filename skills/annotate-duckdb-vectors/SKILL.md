@@ -75,7 +75,9 @@ it.
 When a duckdb-vectors MCP server is connected and the user wants to organise the
 documents rather than change the ranking, follow its prompt
 `organise_knowledge_base`: group, describe, propose names, wait for the user's
-approval, then `update_vocabulary`, `assign_labels` and `index`. The last three
+approval, then `update_vocabulary`, `assign_labels` and `index`. Groups of kind
+`facets` are experimental: show the user the `examples` of a dry run of
+`assign_labels` before you write. The last three
 write; if the first two are missing, the owner has not set `mcp.write: true` in
 the manifest: tell the user, and stop at the proposals.
 

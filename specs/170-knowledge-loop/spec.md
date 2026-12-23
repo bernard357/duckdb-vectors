@@ -165,6 +165,8 @@ A person starts "organise this knowledge base" from their client. The agent foll
 - **FR-014**: After an indexing, filters, counts and lists MUST treat an assigned label as any other topic or concept.
 - **FR-015**: The system MUST refuse a label that is not in the vocabulary, and name the closest ones.
 - **FR-016**: The same assignment done twice MUST leave the files unchanged the second time.
+- **FR-031**: For a group of sections, an assignment MUST give the label by default to the quarter of the sections that fit it best, by their closeness to the centre of the group and to the name and description of the label. It MUST say how many sections it leaves out, and accept another share. Taking a label away MUST apply to the whole group. Added on 2026-12-23, after a [trial](quickstart.md#trial).
+- **FR-032**: The preview of such an assignment MUST show sections taken at regular intervals, from the best to the weakest that would get the label, so that a person sees more than the best ones.
 
 **Vocabulary**
 
@@ -212,12 +214,13 @@ Sizes are in tokens, estimated as characters divided by four. The reference corp
 - **SC-003**: SC-001 is also measured on a second corpus that contains PDF files, and with a second embedding model. The results are recorded, good or bad, before the release.
 - **SC-004**: Grouping 1,000 documents takes less than 5 seconds.
 - **SC-005**: Describing ten groups takes one call and at most 3,000 tokens.
-- **SC-006**: After an assignment and an indexing, a filter on the label returns all the targets and nothing else, for every case of the test suite.
+- **SC-006**: After an assignment and an indexing, a filter on the label returns all the targets that got it and nothing else, for every case of the test suite.
 - **SC-007**: After the automatic annotation has run three times, all the labels written by people and all the assigned labels are still there.
 - **SC-008**: Without the permission, no request of the test suite changes a file of the served folder.
 - **SC-009**: With the recipe, an agent and a person take a public corpus of at least 50 documents from no label to filters that work, without a command line. The person only approves, renames, merges or drops.
 - **SC-010**: The definitions of all the MCP tools take at most 4,000 tokens, with the permission to write.
 - **SC-011**: The ranking of the reference questions is the same before and after an assignment, when the manifest does not project labels into the text.
+- **SC-012**: On a new random draw from the corpus of the trial, at least two thirds of the sections that get a label by default fit it. Without a selection, 37% did.
 
 ## Assumptions
 

@@ -50,7 +50,7 @@ from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
 from duckdb_vectors.edits import LabelError
-from duckdb_vectors.embedders.base import Embedder
+from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
@@ -73,6 +73,7 @@ from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
+from duckdb_vectors.strength import SHARE, Selection, is_cut, select
 from duckdb_vectors.vocabulary import (
     MAX_CHANGES,
     Change,
@@ -80,6 +81,7 @@ from duckdb_vectors.vocabulary import (
     extend_vocabulary,
     read_vocabulary,
     resolve_label,
+    words_of,
 )
 
 ToolFunction = TypeVar("ToolFunction", bound=Callable[..., Any])
@@ -143,7 +145,9 @@ _KEEP = """\
    `dry_run: true` first, and show the text to be added.
 7. For each approved group, call `assign_labels` with `dry_run: true`, tell how
    many documents change, then call it again without. Leave out with `exclude`
-   the members that the person rejected.
+   the members that the person rejected. A `facets` group gets the label on its
+   best sections only: show the person the `examples` of the dry run, down to the
+   weakest, and lower `share` if some do not fit. Drop a group with many misfits.
 8. Call `index`, then `describe_database` until `indexing.state` is `idle`.
    Check each label with `count_documents`, and report what changed and what was
    skipped.
@@ -1029,6 +1033,7 @@ def build_server(
                 list[str] | None, Field(min_length=1, max_length=200)
             ] = None,
             exclude: Annotated[list[str] | None, Field(max_length=200)] = None,
+            share: Annotated[float | None, Field(gt=0, le=1)] = None,
             remove: bool = False,
             dry_run: bool = False,
         ) -> dict[str, Any]:
@@ -1042,24 +1047,40 @@ def build_server(
                 group: id of a group of a draft; or give ``targets``.
                 targets: locators, or ``locator#section_path``.
                 exclude: members to leave out, written as ``targets``.
+                share: part of a ``facets`` group to label, the sections that fit
+                    best; 0.25 by default, since many of the others do not fit.
                 remove: take the label away; only one given by this tool.
                 dry_run: return what would change, and write nothing.
             """
             if (group is None) == (targets is None):
                 raise ToolError("give either `group` or `targets`")
+            chosen: list[Target]
+            selection: Selection | None = None
             try:
                 with writing:
-                    kind, name = resolve_label(vocabulary(), label)
+                    held = vocabulary()
+                    kind, name = resolve_label(held, label)
                     with open_catalog(resolved) as con:
                         catalog.require_index(con)
                         known = read_sections(con)
-                        chosen: list[Target] = (
-                            read_members(con, group)
-                            if group is not None
-                            else [parse_target(item, known) for item in targets or []]
-                        )
+                        if group is None:
+                            chosen = [parse_target(at, known) for at in targets or []]
+                        else:
+                            chosen = read_members(con, group)
+                        cut = group is not None and is_cut(con, group) and not remove
+                        if share is not None and not cut:
+                            raise LabelError(
+                                "`share` is for giving a label to a `facets` group"
+                            )
+                        if group is not None and cut:
+                            words = words_of(held, kind, name)
+                            vector = embed_queries(shared.for_query(), [words])[0]
+                            selection = select(con, group, vector, share or SHARE)
                     left_out = [parse_target(item, known) for item in exclude or []]
                     chosen = without(chosen, left_out)
+                    if selection is not None:
+                        kept = set(selection.kept)
+                        chosen = [target for target in chosen if target in kept]
                     result = assign(root, known, chosen, kind, name, remove, dry_run)
             except LabelError as error:
                 raise ToolError(str(error)) from error
@@ -1069,6 +1090,10 @@ def build_server(
                 "written": bool(result["changed"]) and not dry_run,
                 **result,
             }
+            if selection is not None:
+                answer["left_out"] = selection.left_out
+                if dry_run:
+                    answer["examples"] = selection.examples
             if answer["written"]:
                 answer["next"] = "call index: filters do not see this change yet"
             return answer

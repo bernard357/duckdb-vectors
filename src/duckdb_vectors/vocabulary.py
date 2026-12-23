@@ -128,6 +128,18 @@ def resolve_label(
     raise LabelError("; ".join([reason, *vocabulary.problems]))
 
 
+def words_of(vocabulary: Vocabulary, kind: str, name: str) -> str:
+    """The name and the description of a label, to compare them with a text."""
+    if kind == "concept" and vocabulary.scheme is not None:
+        iri = vocabulary.scheme.expand(name)
+        words = [vocabulary.scheme.label(iri), vocabulary.scheme.definition(iri)]
+    else:
+        topics = vocabulary.topics.topics if vocabulary.topics else []
+        about = next((item.description for item in topics if item.label == name), "")
+        words = [name, about]
+    return ". ".join(word for word in words if word)
+
+
 class Change(BaseModel):
     """One addition to the vocabulary."""
 

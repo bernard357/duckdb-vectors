@@ -68,6 +68,21 @@ An earlier run on a sample, five passages per document at most, gave 0.45 and 0.
 | `facets` | 29 groups, 36 documents for the median group. The groups are clear subjects: pensions, risk factors, securities. One document gives 60% of one group, and 11% of the median group |
 | `revisions` | 7 groups, all of one company each. They gather the reports of several years, which share most of their words |
 
+### Trial
+
+On 2026-12-23, an agent and the maintainer ran the recipe on a copy of the reference corpus without its topics. The corpus is private, and the person also split a group and added a topic, so SC-009 stays open. `categories` gave 12 topics to 195 of 213 documents. `facets` gave 5 concepts, but many of their sections did not fit.
+
+Sections were then drawn at random and judged without knowing their place in the group. The judge was the agent alone, on excerpts, with one corpus and one model.
+
+| Sections that get the label | Fit | Part of the fitting sections kept |
+| --- | --- | --- |
+| All (120 judged) | 37% | 100% |
+| Closest quarter to the centre | 70% | 47% |
+| Closest quarter to the name of the label | 71% | 53% |
+| Closest quarter by both ranks | 75% | 67% |
+
+The last three lines use the sample that served to choose between them. SC-012 was checked on a new draw of 85 other sections, with the final code: 43 of the 60 selected sections fit (72%, 95% interval 59 to 81%), and 6 of the 25 left out (24%). The target of two thirds is met, with little margin: without 8 doubtful cases, 36 of 60 fit (60%). Concepts differ much, from 11 of 12 for APIs to 5 of 12 for databases. This is why `facets` is experimental, and why the preview shows the weakest sections.
+
 ### Size and time
 
 | Criterion | Target | Result |

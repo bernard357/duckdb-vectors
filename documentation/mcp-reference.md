@@ -316,7 +316,7 @@ With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when
 
 | Argument | Meaning |
 | --- | --- |
-| `kind` | `categories` (default), `facets` or `revisions` |
+| `kind` | `categories` (default), `facets` (experimental) or `revisions` |
 | `filters` | The documents to group, all by default |
 | `groups` | Maximum number of groups, from 2 to 100. By default, it depends on the size. Not for `revisions` |
 | `name` | Name of the draft, `kind` by default. A draft of the same name is replaced |
@@ -363,10 +363,13 @@ It returns `written`, the `files` concerned and the ids of the `entries`. With `
 | `group` | A group of a draft, such as `categories/1` |
 | `targets` | Instead of `group`: up to 200 locators, or `locator#section_path`, or `locator#page` for a PDF |
 | `exclude` | Members to leave out, written as `targets` |
+| `share` | For a `facets` group only: the part of its sections that gets the label, the best first. 0.25 by default, 1 for all |
 | `remove` | Take away a label given by this tool |
 | `dry_run` | Return what would change, and write nothing |
 
 It returns the `label`, its `kind`, `written`, the numbers of documents `changed` and `unchanged`, and the first 50 `documents` that change. `skipped` has a `target` and a `reason` for each one that could not change, such as a sidematter file that does not parse: that file stays as it is, and the others go on.
+
+For a `facets` group, `left_out` is the number of sections that did not get the label. With `dry_run`, `examples` shows up to six sections that would get it, from the best to the weakest, each with its `target` and the start of its `text`. With `remove`, the whole group loses the label.
 
 ## The shape of an `index` result
 

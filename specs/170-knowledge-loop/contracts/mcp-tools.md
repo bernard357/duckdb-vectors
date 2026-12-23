@@ -56,9 +56,12 @@ Writes sidematter files.
 | `targets` | locators, or `locator#section`, at most 200 | |
 | `exclude` | same form as `targets` | none |
 | `remove` | boolean | `false` |
+| `share` | more than 0, at most 1: the part of a `facets` group that gets the label | 0.25 |
 | `dry_run` | boolean | `false` |
 
 Returns `label`, `kind` (`topic` or `concept`), `written`, `changed` and `unchanged` (numbers of documents), `documents` (the first 50 that change), `skipped` (the first 50, each with `target` and `reason`), `skipped_total`, and, when something was written, `next`, which says to run `index`.
+
+For a group of a `facets` draft, the sections are ranked by the sum of two ranks: closeness to the centre of the group, and closeness to the name and description of the label. The first `share` of them get the label. The answer adds `left_out`, the number of other sections, and with `dry_run`, `examples`: up to 6 sections at regular intervals, from the best to the weakest kept, each with `target` and `text`. `exclude` applies afterwards: an excluded section is not replaced. With `remove`, or with `share: 1`, the whole group is taken. `share` with `targets`, with `remove` or with a group of documents is refused.
 
 Declared as destructive, because `remove` takes labels away.
 

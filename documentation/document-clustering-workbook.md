@@ -16,10 +16,12 @@ The two are independent. Neither changes your documents, and neither changes the
 | Kind | What it finds | Example |
 | --- | --- | --- |
 | `categories` | Families of documents. Each document is in one group at most | The runbooks, the contracts, the meeting notes |
-| `facets` | Subjects that recur in sections of many documents | The security sections of all the design documents |
+| `facets` (experimental) | Subjects that recur in sections of many documents | The security sections of all the design documents |
 | `revisions` | Versions of the same document | Three copies of one procedure, the yearly editions of a report |
 
 Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart. When all the documents have the same form, such as annual reports, go to `facets` at once: `categories` says little about them.
+
+`facets` is experimental: k-means puts every section in a group, even one that fits none. On a private corpus of 213 documents, 37% of the sections of a group fitted the name of the group. So `assign_labels` labels only the quarter that fits best, where about seven in ten did. Read some of these sections before you approve a name.
 
 ## How does an agent use a draft?
 
@@ -65,13 +67,14 @@ The server must also know the folder of the documents: start it with `--index`, 
 1. Read the topics and the concepts that exist, group the documents, and describe the groups.
 2. Show you a table: each group, its size, and a proposed name. You approve, rename, merge or reject.
 3. Add the new names to the vocabulary with `update_vocabulary`.
-4. Give each label to its group with `assign_labels`, without the documents that you left out.
+4. Give each label to its group with `assign_labels`, without the documents that you left out. For `facets`, it first shows you sections from the best to the weakest.
 5. Refresh the index, and count the documents of each label.
 
 | Prompt | Agent tool sequence |
 | --- | --- |
 | "Call the first group Runbooks, and keep it." | `update_vocabulary(changes=[{"add": "topic", "label": "Runbooks"}])`, `assign_labels(label="Runbooks", group="categories/1")`, `index()` |
 | "Not the page about holidays." | `assign_labels(label="Runbooks", group="categories/1", exclude=["file://holidays.md"])` |
+| "Some of these sections do not fit." | `assign_labels(label="kb:security", group="facets/1", share=0.1, dry_run=true)` |
 | "What would change?" | The same calls, with `dry_run=true` |
 | "Take that label away." | `assign_labels(label="Runbooks", group="categories/1", remove=true)`, `index()` |
 
