@@ -12,6 +12,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import re
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import PurePosixPath
@@ -28,6 +29,13 @@ FALLBACK_SLUG = "chunk"
 # The tail of a chunk id after its locator: ":position", or "#p<page>:<pos>".
 _CHUNK_SUFFIX = re.compile(r"^(?::\d+|#p\d+:\d+)$")
 _FRAGMENT = re.compile(r"^(?P<slug>.+)#(?P<number>\d+)$")
+_WORD = re.compile(r"[^\W_]+")
+_LINK_TARGET = re.compile(r"\]\([^()\s]*\)")
+# To locate a passage: how many of its first words are compared, how many of them
+# can start the search, and how many words of markup may stand between two.
+_COMPARED = 40
+_ANCHORS = 12
+_GAP = 12
 
 
 class Reference(NamedTuple):
@@ -238,3 +246,86 @@ def chunk_ordinals(
         wanted,
     ).fetchall()
     return ordinals(rows)
+
+
+def _words(text: str) -> list[str]:
+    """The words of ``text`` in lower case, without the addresses of links."""
+    return _WORD.findall(_LINK_TARGET.sub("] ", text).lower())
+
+
+def start_lines(text: str, passages: Iterable[str]) -> list[int]:
+    """The 1-based line of ``text`` where each passage starts, in order.
+
+    A chunker joins lines and drops links, fences and other markup, so the text
+    of a passage is seldom found as it is. Its words are, in the same order: the
+    place that holds the most of its first words wins. A passage starts after the
+    start of the previous one, and may overlap it. A passage that is not found
+    takes the line of the previous one, so a reading never starts too late.
+    """
+    words: list[str] = []
+    lines: list[int] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        found = _words(line)
+        words += found
+        lines += [number] * len(found)
+    places: dict[tuple[str, ...], list[int]] = {}
+    for size in (1, 2, 3):
+        for index in range(len(words) - size + 1):
+            places.setdefault(tuple(words[index : index + size]), []).append(index)
+
+    starts: list[int] = []
+    cursor = end = 0
+    current = 1
+    for passage in passages:
+        everything = _words(passage)
+        start = None
+        # Shorter runs of words, more frequent, only when the longer ones fail.
+        for size in (3, 2, 1):
+            if start is None:
+                start = _locate(
+                    everything[:_COMPARED], size, words, places, cursor, end
+                )
+        if start is not None:
+            current = lines[start]
+            cursor, end = start + 1, start + len(everything)
+        starts.append(current)
+    return starts
+
+
+def _locate(
+    wanted: list[str],
+    size: int,
+    words: list[str],
+    places: dict[tuple[str, ...], list[int]],
+    cursor: int,
+    end: int,
+) -> int | None:
+    """The index in ``words`` where ``wanted`` starts, from ``cursor`` on.
+
+    The search starts from the runs of ``size`` words that both have.
+    Among equal places, one after ``end``, where the previous passage stops, is
+    better, then the most compact, then the first.
+    """
+    best: tuple[int, bool, int, int] | None = None
+    for offset in range(min(_ANCHORS, max(0, len(wanted) - size + 1))):
+        positions = places.get(tuple(wanted[offset : offset + size]), [])
+        for position in positions[bisect_left(positions, cursor) :]:
+            start, before = position, 0
+            for word in reversed(wanted[:offset]):
+                nearby = words[max(cursor, start - _GAP) : start]
+                if word in nearby:
+                    start -= nearby[::-1].index(word) + 1
+                    before += 1
+            last, after = position - 1, 0
+            for word in wanted[offset:]:
+                nearby = words[last + 1 : last + 1 + _GAP]
+                if word in nearby:
+                    last += nearby.index(word) + 1
+                    after += 1
+            place = (before + after, start >= end, start - last, -start)
+            best = place if best is None else max(best, place)
+            if best[:3] == (len(wanted), True, 1 - len(wanted)):
+                return -best[3]
+    if best is None or best[0] * 2 < len(wanted):
+        return None
+    return -best[3]

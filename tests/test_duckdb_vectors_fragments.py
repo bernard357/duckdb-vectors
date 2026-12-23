@@ -11,6 +11,7 @@ from duckdb_vectors.fragments import (
     parse_fragment,
     slug_registry,
     slugify,
+    start_lines,
 )
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locator import local_path
@@ -154,3 +155,45 @@ def test_locator_slugs_is_recomputed_after_a_write(store):
     assert store.locator_slugs() == {"file://a.md": "a"}
     store.put_vectors([Chunk(chunk_id="b.md:0", text="b", locator="file://b.md")])
     assert store.locator_slugs() == {"file://a.md": "a", "file://b.md": "b"}
+
+
+@pytest.mark.parametrize(
+    ("text", "passages", "expected"),
+    [
+        # Wrapped lines, a link and emphasis that the passage lost.
+        (
+            "one two\nthree\nsee [the page](a.md) **now** then\n",
+            ["one two three", "see the page now then"],
+            [1, 3],
+        ),
+        # The same words twice: each passage takes the next place.
+        (
+            "same words here\n\nother\n\nsame words here\n",
+            ["same words here", "other", "same words here"],
+            [1, 3, 5],
+        ),
+        # Passages that overlap.
+        ("a b c\nd e f\ng h i\n", ["a b c d e f", "d e f g h i"], [1, 2]),
+        # A start that also occurs inside the passage before.
+        (
+            "intro\nto run it type x\nmiddle\nto run it type y\n",
+            ["intro to run it type x middle", "to run it type y"],
+            [1, 4],
+        ),
+        # Bold with underscores, after a line that ends with the same word.
+        (
+            "x y the\n\n__The ones that restore__ it\n",
+            ["x y the", "The ones that restore it"],
+            [1, 3],
+        ),
+        # Nothing to find: the place of the passage before.
+        (
+            "alpha beta\ngamma delta\n",
+            ["alpha beta", "gamma delta", "unknown text"],
+            [1, 2, 2],
+        ),
+        ("alpha\n", ["", "alpha"], [1, 1]),
+    ],
+)
+def test_passages_are_located_by_their_words(text, passages, expected):
+    assert start_lines(text, passages) == expected

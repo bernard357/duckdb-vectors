@@ -1194,22 +1194,21 @@ class VectorStore:
         start_chunk = self._start_chunk(chunks, resolved, slugs)
         text, reassembled, stale = self._document_text(resolved.locator, chunks)
         lines = text.splitlines()
-        start = (
-            from_line
-            if from_line is not None
-            else self._start_line(text, chunks, start_chunk)
-        )
+        if from_line is None and start_chunk == 0:
+            start = 1
+        else:
+            starts = fragments.start_lines(text, [chunk.text for chunk in chunks])
+            start = starts[start_chunk] if from_line is None else from_line
         available = lines[start - 1 :]
         chosen, reason = self._read_bounded(available, start, max_lines, max_bytes)
         truncated = len(chosen) < len(available)
         rendered = "\n".join(
             f"{number:>6}  {line}" if line_numbers else line for number, line in chosen
         )
-        number = (
-            self._chunk_at_line(text, chunks, start)
-            if from_line is not None
-            else start_chunk + 1
-        )
+        number = start_chunk + 1
+        if from_line is not None:
+            # The last chunk that starts at this line or before.
+            number = max(1, sum(line <= from_line for line in starts))
         return DocumentText(
             locator=resolved.locator,
             slug=slugs[resolved.locator],
@@ -1298,44 +1297,6 @@ class VectorStore:
         if parsed.scheme != locators.FILE_SCHEME:
             return None
         return self.settings.pages / parsed.path
-
-    def _start_line(self, text: str, chunks: list[Chunk], index: int) -> int:
-        """The 1-based line where chunk ``index`` starts in ``text``.
-
-        Walks the chunks in order with a cursor, so an overlapping chunk is
-        found after the previous one instead of at its first occurrence. A
-        chunk the text no longer holds (a dropped PDF line, stripped
-        frontmatter) falls back to the line count of the chunks before it.
-        """
-        if index <= 0:
-            return 1
-        cursor = 0
-        start: int | None = None
-        for i, chunk in enumerate(chunks[: index + 1]):
-            found = text.find(chunk.text, cursor) if chunk.text else cursor
-            if found < 0:
-                break
-            if i == index:
-                start = found
-            cursor = found + len(chunk.text)
-        if start is None:
-            before = "\n".join(chunk.text for chunk in chunks[:index])
-            return len(before.splitlines()) + 1
-        return text.count("\n", 0, start) + 1
-
-    def _chunk_at_line(self, text: str, chunks: list[Chunk], line: int) -> int:
-        """The 1-based number of the first chunk at or before ``line``."""
-        cursor = 0
-        number = 1
-        for i, chunk in enumerate(chunks):
-            found = text.find(chunk.text, cursor) if chunk.text else cursor
-            if found < 0:
-                break
-            if text.count("\n", 0, found) + 1 > line:
-                break
-            number = i + 1
-            cursor = found + len(chunk.text)
-        return number
 
     def _read_bounded(
         self,

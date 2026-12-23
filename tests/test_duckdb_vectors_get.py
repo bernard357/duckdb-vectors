@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 from duckdb_vectors import fragments
 from duckdb_vectors.cli import app
 from duckdb_vectors.config import Settings
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk
@@ -345,3 +346,60 @@ def test_the_cli_get_can_emit_json(db):
     payload = json.loads(result.output)
     assert payload["locator"] == "file://guide/intro.md"
     assert payload["total_lines"] == 5
+
+
+MARKED_UP = """\
+---
+title: Retry policy
+description: How the client retries a request.
+---
+# Retry policy
+
+How the client retries a request, wrapped
+over two lines.
+
+## When does it retry?
+
+The [client](https://example.com/a/very/long/link) retries **three** times, as
+the [settings](settings.md#retries) say.
+
+```python
+client = Client(retries=3)
+```
+
+## When does it stop?
+
+- after a `400` status
+- after the [deadline](deadline.md)
+
+## See also
+
+The [client](https://example.com/a/very/long/link) page.
+"""
+
+
+def test_reading_starts_at_the_passage_of_a_marked_up_page(tmp_path):
+    folder = tmp_path / "pages"
+    folder.mkdir()
+    (folder / "retry.md").write_text(MARKED_UP)
+    settings = Settings(
+        db_path=str(tmp_path / "kb.duckdb"),
+        backend="hashing",
+        manifest=Manifest(pages=str(folder)),
+    )
+    first_lines = {
+        "Retry policy": "How the client retries a request, wrapped",
+        "When does it retry?": "The [client](https://example.com/a/very/long/link)",
+        "When does it stop?": "- after a `400` status",
+        "See also": "The [client](https://example.com/a/very/long/link) page.",
+    }
+    with VectorStore(settings=settings) as opened:
+        index_folder(opened, str(folder))
+        chunks = opened.chunks_of_locator("file://retry.md")
+        assert [chunk.title for chunk in chunks] == list(first_lines)
+        for chunk in chunks[1:]:
+            document = opened.get_document(chunk.chunk_id, line_numbers=False)
+            assert document.text.startswith(first_lines[chunk.title])
+            line = MARKED_UP.splitlines().index(document.text.splitlines()[0]) + 1
+            by_line = opened.get_document("retry", from_line=line)
+            assert by_line.fragment == document.fragment
