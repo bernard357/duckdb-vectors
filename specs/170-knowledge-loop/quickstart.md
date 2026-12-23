@@ -34,21 +34,29 @@ Taken on 2026-12-23, on a computer with 8 cores.
 | SC-001, largest group of `categories` | at most 25% of the documents | 15%, in 10 groups |
 | SC-001, pairs of a group that share a topic | at least 0.50 | 0.51, just above |
 | SC-002, documents of the median `facets` group | at least 50 | 86, in 30 groups |
-| SC-002, share of one document in a group | at most 10% | 10% at most, 5% for the median group |
+| SC-002, share of one document in a group | at most 10% | 5% for the median group. One group of 30 is just over, at 10.5% |
 | SC-005, description of ten groups | at most 3,000 tokens | 2,924 for `categories`, 2,914 for `facets` |
 
 The same corpus has no two versions of a document, and `revisions` finds none.
 
 ### Second model
 
-A sample of 1,061 passages, five per document at most, since the second model takes 0.4 s per passage.
+The same 4,866 chunks, embedded with `embeddinggemma-300m`, which took 12 minutes.
 
-| Model | Largest group | Pairs that share a topic |
-| --- | --- | --- |
-| The default, `potion-multilingual-128M` | 15% | 0.45 |
-| `embeddinggemma-300m` | 14% | 0.58 |
+| Kind | Measure | `potion-multilingual-128M`, the default | `embeddinggemma-300m` |
+| --- | --- | --- | --- |
+| `categories` | Largest group | 15% | 15% |
+| `categories` | Pairs that share a topic | 0.51 | 0.60 |
+| `facets` | Documents of the median group | 86 | 88 |
+| `facets` | Documents of the smallest group | 57 | 42 |
+| `facets` | Share of one document, median group | 5% | 5% |
+| `facets` | Groups where one document gives more than 10% | 1 of 30, at 10.5% | 4 of 30, up to 16.5% |
 
-A better model gives better groups. With a sample only, the default model is below the target.
+- For `categories`, the second model gives better groups.
+- For `facets`, both models meet the target for the median group. The second one spreads its groups a little less well.
+- The two models do not find the same facets: their groups agree little more than by chance (adjusted Rand index of 0.09). The figures tell how groups spread over documents, not which facets are the right ones. A person has to judge that.
+
+An earlier run on a sample, five passages per document at most, gave 0.45 and 0.58 for the pairs of `categories`. The whole corpus replaces it.
 
 ### PDF files
 
