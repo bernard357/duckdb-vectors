@@ -43,24 +43,15 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from duckdb_vectors import catalog
-from duckdb_vectors import locator as locators
+from duckdb_vectors import catalog, drafts
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
-from duckdb_vectors.clustering import (
-    NOISE,
-    STATE_KEY,
-    ClusteringError,
-    group_rows,
-    has_groups,
-    parse_state,
-)
-from duckdb_vectors.clustering import run as cluster_documents
 from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
+from duckdb_vectors.grouping import MAX_GROUPS, MIN_GROUPS, Kind
 from duckdb_vectors.indexer import (
     IndexProgress,
     index_folder,
@@ -69,7 +60,6 @@ from duckdb_vectors.indexer import (
 )
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.provenance import EmbeddingMismatchError
-from duckdb_vectors.skos import load_scheme
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
 
@@ -92,7 +82,8 @@ knowledge, or contains acronyms, product codes or identifiers.
   one attribute, and `list_concepts` for the hierarchy of subjects.
 - Everything about a subject: `list_documents`, `describe_documents` to choose
   among them, then `list_chunks` to read their text.
-- Groups of similar documents: `cluster` makes them, `clusters` lists them.
+- Organise the documents: `cluster_documents` finds groups, `describe_clusters`
+  tells what they are about.
 - Documents were added or changed: `index`, when the server has it.
 
 The same `filters` work in every tool that has them, and what one tool returns
@@ -120,7 +111,7 @@ REFRESH = ToolAnnotations(
     idempotent_hint=True,
     open_world_hint=False,
 )
-# Clustering replaces the groups of the previous run, which can be made again.
+# Clustering replaces a draft of the same name, which can be made again.
 REGROUP = REFRESH
 
 
@@ -158,6 +149,22 @@ def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
         raise ToolError(str(error)) from error
     finally:
         con.close()
+
+
+@contextmanager
+def _writable(settings: Settings, shared: "_SharedEmbedder") -> Iterator[VectorStore]:
+    """A store for one short write.
+
+    Raises:
+        ToolError: an invalid request, or a database that cannot be written.
+    """
+    store = VectorStore(settings=settings, embedder=shared.for_store())
+    try:
+        yield store
+    except (CatalogError, ReadOnlyDatabaseError) as error:
+        raise ToolError(str(error)) from error
+    finally:
+        store.close()
 
 
 class _StateOf:
@@ -526,12 +533,20 @@ def build_server(
             if not paths and not building and store.count() == 0:
                 raise NoIndexError
             concepts = catalog.concept_iris(store._con) if filters else None
+            groups = catalog.group_ids(store._con) if filters else None
             # The store accepts an attribute that no chunk carries; an agent
             # needs the valid names instead. An empty index has none to give.
             if filters is not None and paths:
-                compile_filters(filters, paths, fields=True, concepts=concepts)
+                compile_filters(
+                    filters, paths, fields=True, concepts=concepts, groups=groups
+                )
             results = store.query(
-                query, top_k=top_k, filter=filters, fields=True, concepts=concepts
+                query,
+                top_k=top_k,
+                filter=filters,
+                fields=True,
+                concepts=concepts,
+                groups=groups,
             )
             values = {}
             if names and paths:
@@ -583,7 +598,7 @@ def build_server(
 
         It returns the numbers of documents and chunks, the largest folders
         and topics, sample titles, how many attributes and concepts exist, the
-        embedding model, and the state of ``indexing`` and ``clustering``.
+        embedding model, the drafts of groups, and the state of ``indexing``.
         """
         # The live state first: a job writes its final record before it turns
         # idle, so an idle state never comes with a record still running.
@@ -784,129 +799,75 @@ def build_server(
         return read(lambda con: catalog.list_concepts(con, root, depth, limit))
 
     @tool(REGROUP)
-    def cluster(
-        threshold: Annotated[float, Field(ge=0.0, le=2.0)] = 0.25,
-        min_size: Annotated[int, Field(ge=1)] = 3,
-        force: bool = False,
+    def cluster_documents(
+        kind: Kind = "categories",
+        filters: dict[str, Any] | None = None,
+        groups: Annotated[int | None, Field(ge=MIN_GROUPS, le=MAX_GROUPS)] = None,
+        name: str | None = None,
         dry_run: bool = False,
+        delete: bool = False,
     ) -> dict[str, Any]:
-        """Group the documents of the knowledge base by similarity.
+        """Group similar documents into a named draft, to organise them.
 
-        It writes the attributes ``cluster`` and ``cluster_label`` on the
-        chunks, in place of the groups of the previous run, whose ids may
-        change. The documents themselves do not change. An ``index`` makes the
-        groups out of date: run ``index`` first, then ``cluster``, then read
-        the result with ``clusters``. A document whose group was set by hand,
-        in front matter for instance, is skipped and listed.
+        The draft changes no document. Read it with ``describe_clusters``, and
+        select a group in any filter with ``{"cluster_group": {"eq": id}}``,
+        where number 0 is for the members in no group.
 
         Args:
-            threshold: maximum cosine distance between two documents of one
-                group, from 0 to 2.
-            min_size: smaller groups become noise.
-            force: also regroup the documents whose group was set by hand.
-            dry_run: return the groups without writing anything.
-
-        Returns the parameters, the counts, the skipped documents, and for each
-        group its id, label, medoid (its most central document) and numbers of
-        documents and chunks.
+            kind: ``categories`` for families of documents, ``facets`` for
+                subjects found in sections across documents, ``revisions`` for
+                versions of the same document.
+            filters: as in ``count_documents``, to group a part only.
+            groups: maximum number of groups; not for ``revisions``.
+            name: name of the draft, replaced if it exists; ``kind`` by default.
+            dry_run: return the groups without saving them.
+            delete: delete the draft ``name`` instead.
         """
         if job.running:
             raise ToolError(
                 "an index job is running: call describe_database until "
-                "indexing.state is idle, then cluster"
+                "indexing.state is idle, then try again"
             )
-        scheme = load_scheme(resolved.skos_scheme) if resolved.skos_scheme else None
-        store = VectorStore(settings=resolved, embedder=shared.for_query())
-        try:
-            report = cluster_documents(
-                store,
-                threshold=threshold,
-                min_size=min_size,
-                force=force,
-                dry_run=dry_run,
-                scheme=scheme,
-            )
-        except (ClusteringError, ReadOnlyDatabaseError) as error:
-            raise ToolError(str(error)) from error
-        finally:
-            store.close()
-        return report.model_dump()
+        if delete:
+            if name is None:
+                raise ToolError("give the name of the draft to delete")
+            if not dry_run:
+                with _writable(resolved, shared) as store, store.writing():
+                    drafts.delete(store._con, name)
+            else:
+                read(lambda con: drafts.describe(con, name, []))
+            return {"name": name, "deleted": not dry_run}
+        with open_catalog(resolved) as con:
+            catalog.require_index(con)
+            draft = drafts.make(con, kind, filters, groups, name)
+        answer = drafts.summary(draft)
+        if dry_run:
+            return {"saved": False, **answer}
+        with _writable(resolved, shared) as store, store.writing():
+            replaced = drafts.save(store._con, draft)
+        return {"saved": True, "replaced": replaced, **answer}
 
     @tool(READ_ONLY)
-    def clusters(
-        cluster: str | None = None,
-        prefix: str = "",
-        limit: Annotated[int, Field(ge=1, le=1000)] = 100,
+    def describe_clusters(
+        name: str | None = None,
+        groups: Annotated[
+            list[str | int] | None, Field(min_length=1, max_length=drafts.MAX_SHOWN)
+        ] = None,
     ) -> dict[str, Any]:
-        """List the groups of documents that ``cluster`` made, and their state.
+        """Learn what each group of a draft is about, to name it.
 
-        After an ``index``, ``state`` is ``invalidated`` and only the groups set
-        by hand (``pinned``) remain: call ``cluster`` again. To select the
-        documents of a group in another tool, filter with
-        ``{"cluster": {"eq": id}}``, or with ``noise`` for those left out.
+        Without ``name``: the saved drafts. With it, for each group:
+        distinctive terms, frequent headings, central passages and members, and
+        the topics and concepts that its members have, with their share. A
+        draft is ``outdated`` when the text it was made from has changed.
 
         Args:
-            cluster: one group id, to get its ``members`` too.
-            prefix: keep the group ids that start with it.
-            limit: maximum number of groups.
-
-        Returns ``available`` (at least one group exists), ``state``
-        (``current``, ``invalidated`` or ``unknown``), the ``parameters`` of the
-        latest run, and for each group its id, label, medoid (its most central
-        document), numbers of documents and chunks, and ``pinned``.
+            name: a draft of ``cluster_documents``.
+            groups: ids to describe; the ten largest by default.
         """
-        with open_catalog(resolved) as con:
-            record = parse_state(catalog.read_state(con, STATE_KEY))
-            assigned = set(record.assignments.values())
-            if cluster == NOISE:
-                raise ToolError(
-                    "noise is not a group: read it with list_documents and "
-                    '{"cluster": {"eq": "noise"}}'
-                )
-            rows = group_rows(
-                con,
-                prefix="" if cluster is not None else prefix,
-                limit=limit if cluster is None else None,
-                cluster=cluster,
-            )
-            kept = rows if cluster is not None else rows[:limit]
-            entries = [
-                {
-                    **group,
-                    "medoid": (
-                        locators.local_path(record.medoids[group["id"]])
-                        if group["id"] in record.medoids
-                        else None
-                    ),
-                    "pinned": group["id"] not in assigned,
-                }
-                for group in kept
-            ]
-            if cluster is not None:
-                if not entries:
-                    raise ToolError(f"unknown cluster id {cluster!r}")
-                entries[0]["members"] = [
-                    locators.local_path(value)
-                    for (value,) in con.execute(
-                        "SELECT DISTINCT c.locator FROM kb_chunks AS c "
-                        "JOIN kb_annotations AS a USING (chunk_id) "
-                        "WHERE a.path = '$.cluster' AND a.value = ? "
-                        "ORDER BY c.locator",
-                        [cluster],
-                    ).fetchall()
-                ]
-            available = has_groups(con)
-        return {
-            "available": available,
-            "state": record.state,
-            "invalidated_at": record.invalidated_at,
-            "parameters": (
-                record.parameters.model_dump() if record.parameters else None
-            ),
-            "clusters": entries,
-            "returned": len(entries),
-            "truncated": cluster is None and len(rows) > limit,
-        }
+        if name is None:
+            return read(drafts.listing)
+        return read(lambda con: drafts.describe(con, name, groups))
 
     if folder is not None:
         configured = folder
@@ -917,8 +878,7 @@ def build_server(
 
             It returns at once. Call ``describe_database`` until ``indexing.state`` is
             ``idle`` or ``failed``. To see what was indexed again, call
-            ``list_documents`` with ``{"indexed_at": {"gte": started_at}}``. Groups
-            become out of date: renew them with ``cluster``.
+            ``list_documents`` with ``{"indexed_at": {"gte": started_at}}``.
 
             Args:
                 cancel: stop the running job; the next ``index`` continues it.

@@ -91,11 +91,16 @@ SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leav
 
 ## Filters of the MCP tools
 
-The MCP tools accept four built-in fields beside the attributes: `locator`, `title`, `position` and `indexed_at`.
+### Built-in fields
+
+The MCP tools accept five built-in fields beside the attributes: `locator`, `title`, `position`, `indexed_at` and `cluster_group`.
 
 - __`title` is the heading of the section.__ The title of the document is `document.title`, and a front matter attribute named `title` is `$.title`.
 - __`locator` accepts the path of a file alone__ when the whole value is compared, as in `{"locator": {"eq": "faq/billing.md"}}`.
 - __`indexed_at` is a time in UTC__, such as `{"indexed_at": {"gte": "2026-12-01"}}`. It is the last write in the index, not the last edit of the file.
+- __`cluster_group` is a group of a [draft](document-clustering-workbook#how-does-an-agent-use-a-draft)__, such as `{"cluster_group": {"eq": "facets/3"}}`, with `eq`, `ne`, `in` or `nin`. For a group of sections, `search` and `list_chunks` give the sections, and the other tools give the documents that contain them.
+
+### A document or a passage
 
 `count_documents`, `list_documents`, `list_values` and `describe_attributes` match whole documents, while `search` and `list_chunks` match passages one by one:
 

@@ -16,8 +16,8 @@ as the SDK and CLI, exposed as callable tools.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes eleven read-only tools, plus `cluster` to regroup the documents
-and `index` to refresh the index when a folder is configured. Its settings come
+The server exposes eleven read-only tools, plus `cluster_documents` to
+group the documents and `index` to refresh the index when a folder is configured. Its settings come
 from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
@@ -33,15 +33,15 @@ from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `list_chunks` | What do they say? Every passage that matches, paged |
 | `search` | Which passages answer this question best? |
 | `read_document` | What is the exact text of this document? |
-| `clusters` | Which documents are alike? |
-| `cluster` | Regroup the documents by similarity, replacing the previous groups |
+| `describe_clusters` | What is each group of similar documents about? |
+| `cluster_documents` | Group similar documents, sections or versions into a named draft |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
 
 At the `initialize` handshake, the server introduces the knowledge base with the
 `title` and `description` of the [manifest](settings-reference#the-manifest), so
 that an agent connected to several servers can choose. It then tells which tool
 answers which question. Each tool declares whether it only reads: only `index` and
-`cluster` write, and they write the index, never your documents. Every answer is a
+`cluster_documents` write, and they write the index, never your documents. Every answer is a
 JSON object, given as text and as structured content.
 
 A client wires it in by command, not by discovery. For example, a Docker Agent
@@ -148,23 +148,20 @@ folder. Indexing is incremental, so a refresh after a few new files embeds
 those files only. `index` writes the database, so leave it out of the tools a
 client approves automatically and confirm each call.
 
-A successful index invalidates every derived cluster: the values set by hand
-survive, the state record becomes `invalidated`, and `clusters` reports it.
-Call `cluster` afterwards to regroup the archive.
+The drafts of groups survive an index. A draft whose text changed is `outdated`:
+make it again with `cluster_documents`.
 
-## Regroup the archive from the agent
+## Group documents from the agent
 
-`cluster` groups documents by embedding similarity, with the same contract as
-`duckdb-vectors cluster`: `threshold`, `min_size`, `force` and `dry_run`. It
-writes `$.cluster` and `$.cluster_label` and replaces the groups of the previous
-run, so only the latest parameters are kept and a group id may change. Unlike
-`index` it is always registered: it needs a writable database, not a folder to
-index. It refuses to run while an index job is running.
+`cluster_documents` finds groups and saves them as a draft, which has a name.
+`describe_clusters` gives what is needed to name each group. A draft changes
+neither the documents nor the search. The
+[clustering workbook](document-clustering-workbook) explains the three kinds of
+groups and how to choose.
 
-`clusters` reads the result back and tells the agent whether the groups it
-holds are still current: the state, the parameters of the latest run, and the
-groups with their document and chunk counts. A group set in front matter
-survives an index and carries `pinned: true`.
+Unlike `index`, both tools are always registered. `cluster_documents` needs a
+writable database, except with `dry_run`, and refuses to run while an index job is
+running.
 
 ## The shape of a `search` result
 
@@ -222,7 +219,7 @@ When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), 
 | `attributes`, `concepts` | How many there are: zero means that the matching tools have nothing to say. |
 | `embedding` | The `model` that built the index, and its `dimensions`. |
 | `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
-| `clustering` | `current`, `invalidated`, or null without groups. |
+| `cluster_drafts` | The names of the saved drafts of groups. |
 | `indexing` | The indexing job, described below. |
 
 The `indexing` object, which `index` also returns, has these fields:
@@ -297,26 +294,36 @@ With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when
 
 `read_document` takes a `reference` (a locator, slug, fragment or chunk id), and optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator`, `slug`, `fragment`, `text` (with line numbers unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` (the file was gone, so its chunks were joined) and `stale` (the file is newer than the index). The byte cap defaults to `get_max_bytes`, within `get_hard_max_bytes`; the text is cut at the end of a line.
 
-## The shape of a `cluster` result
+## The shape of a `cluster_documents` result
 
-`cluster` takes optional `threshold` (0 to 2, default 0.25), `min_size`
-(minimum 1, default 3), `force` and `dry_run`. It returns the `ClusterReport`
-of the CLI: `threshold`, `min_size`, `documents`, `chunks`,
-`clustered_documents`, `noise_documents`, `noise_chunks`, `skipped` (the
-documents whose cluster was set by hand), `clusters` (each with `id`, `label`,
-`medoid`, `documents` and `chunks`) and `written`, false on a dry run.
+| Argument | Meaning |
+| --- | --- |
+| `kind` | `categories` (default), `facets` or `revisions` |
+| `filters` | The documents to group, all by default |
+| `groups` | Maximum number of groups, from 2 to 100. By default, it depends on the size. Not for `revisions` |
+| `name` | Name of the draft, `kind` by default. A draft of the same name is replaced |
+| `dry_run` | Return the groups without saving them |
+| `delete` | Delete the draft `name` instead |
 
-## The shape of a `clusters` result
+It returns `saved`, `replaced`, `name`, `kind`, `members`, `ungrouped` (the members in no group) and `groups`, the largest first. Each group has its `id`, such as `categories/1`, its numbers of `documents` and, for `facets`, of `sections`, and its distinctive `terms`.
 
-`clusters` takes optional `cluster` (one group id), `prefix` (on the id) and
-`limit` (1 to 1000, default 100). It returns `available`, `state` (`current`,
-`invalidated` or `unknown`), `invalidated_at`, `parameters` (the latest run:
-`threshold`, `min_size`, `generated_at`, `documents`, `noise_documents`, or
-null), `clusters` (each with `id`, `label`, `medoid`, `documents`, `chunks` and
-`pinned`; the one selected by id also has `members`), `returned` and
-`truncated`. An unknown id is an error. To select the documents of a group in
-another tool, filter with `{"cluster": {"eq": "c-7f3a2b1e"}}`, or `noise` for
-those left out.
+Up to 100,000 chunks can be grouped at once, and up to 5,000 documents for `revisions`. Beyond, select a part with `filters`.
+
+## The shape of a `describe_clusters` result
+
+Without `name`, it returns the `drafts`, the latest first, each with `name`, `kind`, `created_at`, `state` and its number of `groups`. The `state` is `current`, or `outdated` when the text of the grouped documents has changed since, or when documents came or left.
+
+With a `name`, it returns the same fields, the `request`, the number of `ungrouped` members, and up to 20 `groups`: those you ask by id, or the ten largest. `more` is the number of groups left out.
+
+| Field of a group | Meaning |
+| --- | --- |
+| `terms` | Words that its members share, and that are rare elsewhere |
+| `headings` | The most frequent headings |
+| `passages` | The start of the two most typical passages, with their `chunk_id` |
+| `topics`, `concepts` | The labels that its members have now, with the share of members |
+| `members` | The three most typical members. For `facets`, a locator and a section |
+
+To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
 
 ## The shape of an `index` result
 

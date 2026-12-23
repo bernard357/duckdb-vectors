@@ -199,7 +199,7 @@ def test_the_overview_counts_documents_and_keeps_to_ten(tmp_path):
         assert max(len(title) for title in answer["sample_titles"]) <= 60
         assert answer["attributes"] == 2
         assert answer["concepts"] == 0
-        assert answer["clustering"] is None
+        assert answer["cluster_drafts"] == []
         assert catalog.overview(big._con) == answer
 
 

@@ -11,7 +11,6 @@
 | `created_at` | timestamp, UTC | |
 | `request` | JSON | `filters` and `groups`, as asked |
 | `fingerprint` | text | Of the scope, see [R5](research.md) |
-| `summary` | JSON | Numbers of members, of groups and of ungrouped members |
 | `evidence` | JSON | For each group: `terms`, `headings`, `passages` (chunk ids) |
 
 Saving a draft under an existing name replaces its rows in both tables, in one transaction.
@@ -23,7 +22,7 @@ Saving a draft under an existing name replaces its rows in both tables, in one t
 | `draft` | text | A name of `cluster_drafts` |
 | `number` | integer | From 1, the largest group first; 0 for ungrouped members |
 | `locator` | text | |
-| `section` | text | Empty for a document; else the `section_path`, or the page number of a PDF |
+| `section` | text | Null for a whole document; else the `section_path`, or the page number of a PDF, or an empty text |
 | `rank` | integer | From 1, the most central member first |
 
 A group is named `<draft>/<number>`.

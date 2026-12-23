@@ -52,7 +52,7 @@ TOOL_COUNT = re.compile(
 # Keys of the files that sit next to a manifest and share some of its keys.
 SIDEMATTER_KEYS = {"crc", "sections"}
 # The tools that write the index; every other tool only reads it.
-WRITERS = {"cluster", "index"}
+WRITERS = {"cluster_documents", "index"}
 
 
 class Block(BaseModel):

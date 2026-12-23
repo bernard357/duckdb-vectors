@@ -378,4 +378,4 @@ def test_errors_give_the_closest_names_when_there_are_many():
         compile_filters({"topik": {"eq": "x"}}, known, fields=True)
     names = str(caught.value).partition("valid attributes: ")[2]
     assert names.startswith("topics, ")
-    assert names.count(",") == 20 and names.endswith("and 45 more")
+    assert names.count(",") == 20 and names.endswith("and 46 more")

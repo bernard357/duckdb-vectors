@@ -8,14 +8,14 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Declare `numpy` as a direct dependency in `pyproject.toml` and refresh `uv.lock`
-- [ ] T002 [P] Test then add the key `mcp.write` (`data-model.md`, manifest `mcp.write`) in `tests/test_duckdb_vectors_manifest.py` and `src/duckdb_vectors/manifest.py`
+- [X] T001 Declare `numpy` as a direct dependency in `pyproject.toml` and refresh `uv.lock`
+- [X] T002 [P] Test then add the key `mcp.write` (`data-model.md`, manifest `mcp.write`) in `tests/test_duckdb_vectors_manifest.py` and `src/duckdb_vectors/manifest.py`
 
 ## Phase 2: Foundational
 
-- [ ] T003 Test the merge of `assigned` for Markdown sections, PDF pages, an office page and a page without other sidematter, and its absence from the metadata, in `tests/test_duckdb_vectors_chunkers_sidematter.py`
-- [ ] T004 Merge `assigned` in `src/duckdb_vectors/chunkers/sidematter.py` and apply it in `src/duckdb_vectors/chunkers/filesystem.py`
-- [ ] T005 Test that `annotate`, `annotate --check` and `move-tags` leave `assigned` alone, in `tests/test_duckdb_vectors_labels.py`
+- [X] T003 Test the merge of `assigned` for Markdown sections, PDF pages, an office page and a page without other sidematter, and its absence from the metadata, in `tests/test_duckdb_vectors_chunkers_sidematter.py`
+- [X] T004 Merge `assigned` in `src/duckdb_vectors/chunkers/sidematter.py` and apply it in `src/duckdb_vectors/chunkers/filesystem.py`
+- [X] T005 Test that `annotate`, `annotate --check` and `move-tags` leave `assigned` alone, in `tests/test_duckdb_vectors_chunkers_sidematter.py`
 
 ## Phase 3: User Story 1 - Groups (P1)
 
@@ -23,12 +23,12 @@
 
 **Independent test**: known families and a known recurring subject are found again
 
-- [ ] T006 [US1] Test vectors, k-means, linkage, small groups, repeatability and terms in `tests/test_duckdb_vectors_grouping.py`
-- [ ] T007 [US1] Write `src/duckdb_vectors/grouping.py`
-- [ ] T008 [US1] Test saving, replacing, deleting, the limit and the read-only database in `tests/test_duckdb_vectors_drafts.py`
-- [ ] T009 [US1] Write the tables (`data-model.md`, `cluster_drafts.name`, `cluster_drafts.kind`, `cluster_members.section`) in `src/duckdb_vectors/drafts.py`
-- [ ] T010 [US1] Add `cluster_documents` in place of `cluster` in `src/duckdb_vectors/mcp_server.py`
-- [ ] T011 [US1] Bind `features/the-agent-groups-the-knowledge-base.feature` in `tests/test_features_knowledge_loop.py`
+- [X] T006 [US1] Test vectors, k-means, linkage, small groups, repeatability and terms in `tests/test_duckdb_vectors_grouping.py`
+- [X] T007 [US1] Write `src/duckdb_vectors/grouping.py`
+- [X] T008 [US1] Test saving, replacing, deleting, the limit and the read-only database in `tests/test_duckdb_vectors_drafts.py`
+- [X] T009 [US1] Write the tables (`data-model.md`, `cluster_drafts.name`, `cluster_drafts.kind`, `cluster_members.section`) in `src/duckdb_vectors/drafts.py`
+- [X] T010 [US1] Add `cluster_documents` in place of `cluster` in `src/duckdb_vectors/mcp_server.py`
+- [X] T011 [US1] Bind `features/the-agent-groups-the-knowledge-base.feature` in `tests/test_features_knowledge_loop.py`
 
 ## Phase 4: User Story 2 - Evidence (P1)
 
@@ -36,10 +36,10 @@
 
 **Independent test**: each piece of evidence is found in the documents
 
-- [ ] T012 [US2] Test then add the field `cluster_group` in `tests/test_duckdb_vectors_filters.py`, `src/duckdb_vectors/filters.py`, `src/duckdb_vectors/catalog.py` and `src/duckdb_vectors/store.py`
-- [ ] T013 [US2] Test then add the fingerprint, the states and the description in `tests/test_duckdb_vectors_drafts.py` and `src/duckdb_vectors/drafts.py`
-- [ ] T014 [US2] Add `describe_clusters` in place of `clusters`, and the drafts in the overview, in `src/duckdb_vectors/mcp_server.py` and `src/duckdb_vectors/catalog.py`
-- [ ] T015 [US2] Bind `features/the-agent-describes-the-groups.feature`
+- [X] T012 [US2] Test then add the field `cluster_group` in `tests/test_duckdb_vectors_filters.py`, `src/duckdb_vectors/filters.py`, `src/duckdb_vectors/catalog.py` and `src/duckdb_vectors/store.py`
+- [X] T013 [US2] Test then add the fingerprint, the states and the description in `tests/test_duckdb_vectors_drafts.py` and `src/duckdb_vectors/drafts.py`
+- [X] T014 [US2] Add `describe_clusters` in place of `clusters`, and the drafts in the overview, in `src/duckdb_vectors/mcp_server.py` and `src/duckdb_vectors/catalog.py`
+- [X] T015 [US2] Bind `features/the-agent-describes-the-groups.feature`
 
 ## Phase 5: User Stories 3 and 5 - Labels, with the permission (P1)
 

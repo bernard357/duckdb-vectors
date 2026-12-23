@@ -79,12 +79,12 @@
       "description": "Walk the concepts of the knowledge base, with their numbers of documents."
     },
     {
-      "name": "clusters",
-      "description": "List the document groups, their state, the latest parameters and the members of one group."
+      "name": "describe_clusters",
+      "description": "Tell what each group of similar documents is about."
     },
     {
-      "name": "cluster",
-      "description": "Regroup the documents by embedding similarity after an index."
+      "name": "cluster_documents",
+      "description": "Group similar documents, sections or versions into a named draft."
     },
     {
       "name": "index",

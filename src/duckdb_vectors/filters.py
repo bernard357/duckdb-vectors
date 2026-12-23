@@ -9,8 +9,9 @@ value. A missing attribute never matches ``ne`` or ``nin``; use
 
 Two extensions are opt-in, so that the SDK keeps its results. Built-in fields
 (``locator``, ``title``, ``position``, ``indexed_at``) are columns of the
-chunks. The unit ``document`` matches whole documents: a document has the
-values of all its chunks, and a negative condition means that none has it.
+chunks, and ``cluster_group`` is a group of a saved draft. The unit
+``document`` matches whole documents: a document has the values of all its
+chunks, and a negative condition means that none has it.
 
 The compiler emits a SQL predicate over ``chunk_id``, or over ``locator`` for
 documents, to use in the ``WHERE`` of a query on ``chunks``. Paths and values are
@@ -59,12 +60,15 @@ FIELDS = {
     "title": ("title", "text"),
     "position": ("position", "number"),
     "indexed_at": ("stamped_at", "time"),
+    # Not a column: the members of a group are in their own table.
+    "cluster_group": ("", "group"),
 }
 _EQUALITY = frozenset({"eq", "ne", "in", "nin"})
 _FIELD_OPERATORS = {
     "text": _EQUALITY | _TEXT_OPERATORS,
     "number": _EQUALITY | _ORDER_OPERATORS,
     "time": _EQUALITY | _ORDER_OPERATORS,
+    "group": _EQUALITY,
 }
 SUBJECT_PATH = "skos.subject"
 _MAX_NAMES = 20
@@ -336,6 +340,41 @@ def _field_predicate(
     return f"chunk_id IN (SELECT chunk_id FROM chunks WHERE {condition})"
 
 
+def section_key(alias: str) -> str:
+    """The SQL text that names the section of a chunk: its path, or its page."""
+    return (
+        f"coalesce({alias}.metadata ->> '$.section_path', "
+        f"{alias}.metadata ->> '$.page', '')"
+    )
+
+
+def _group_predicate(operator: str, value: Any, groups: Iterable[str] | None) -> str:
+    """The chunks of the members of one or several groups of a draft."""
+    if operator not in _FIELD_OPERATORS["group"]:
+        raise FilterError(
+            f"operator {operator!r} does not apply to 'cluster_group'; "
+            f"valid operators: {', '.join(sorted(_FIELD_OPERATORS['group']))}"
+        )
+    known = set(groups or ())
+    if not known:
+        raise FilterError("there is no group yet: call cluster_documents first")
+    pairs = []
+    for item in _values(operator, value):
+        if item not in known:
+            raise FilterError(
+                f"unknown group {item!r}; valid groups: {closest(str(item), known)}"
+            )
+        draft, number = item.rsplit("/", 1)
+        pairs.append(f"({_literal(draft)}, {int(number)})")
+    negation = "NOT " if operator in {"ne", "nin"} else ""
+    return (
+        f"chunk_id {negation}IN (SELECT c.chunk_id FROM chunks AS c "
+        "JOIN cluster_members AS m ON m.locator = c.locator AND "
+        f"(m.section IS NULL OR m.section = {section_key('c')}) "
+        f"WHERE (m.draft, m.number) IN ({', '.join(pairs)}))"
+    )
+
+
 def _under_predicate(path: str, value: Any, concepts: Mapping[str, str] | None) -> str:
     """The chunks about a concept or a narrower one, at any depth.
 
@@ -379,6 +418,7 @@ def compile_filters(
     unit: Literal["chunk", "document"] = "chunk",
     fields: bool = False,
     concepts: Mapping[str, str] | None = None,
+    groups: Iterable[str] | None = None,
 ) -> str:
     """Return a SQL predicate over ``chunk_id``, or ``''`` for no filter.
 
@@ -396,7 +436,8 @@ def compile_filters(
 
     With ``fields``, the names of :data:`FIELDS` are the built-in fields, and
     ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
-    IRIs, for the operator ``under``.
+    IRIs, for the operator ``under``. ``groups`` holds the group ids of the
+    drafts, for ``cluster_group``.
     """
     if filters is None:
         return ""
@@ -436,6 +477,8 @@ def compile_filters(
     def predicate(path: str, operator: str, value: Any, lowered: bool) -> str:
         if operator == "under":
             return _under_predicate(path, value, concepts)
+        if fields and path == "cluster_group":
+            return _group_predicate(operator, value, groups)
         if fields and path in FIELDS:
             return _field_predicate(path, operator, value, lowered)
         return _predicate(path, operator, value, lowered, available, merged=fields)

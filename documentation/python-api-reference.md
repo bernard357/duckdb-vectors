@@ -73,6 +73,7 @@ query(
     text_sql: str | None = None,
     fields: bool = False,
     concepts: Mapping[str, str] | None = None,
+    groups: Iterable[str] | None = None,
 ) -> list[SearchResult]
 ```
 
@@ -88,6 +89,7 @@ query(
 | `text_sql` | `None` | Your own ranking SQL for the keyword search. It replaces `filter`. |
 | `fields` | `False` | `True` reads `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
 | `concepts` | `None` | The IRI of each SKOS concept id, for the operator `under` in `filter`. |
+| `groups` | `None` | The ids of the groups of the saved drafts, for `cluster_group` in `filter`. |
 
 ```python
 hits = store.query("refund window", top_k=5, filter={"kind": "faq"})

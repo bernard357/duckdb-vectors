@@ -4,7 +4,7 @@ Measured on 2026-12-23 with throwaway scripts. The reference corpus is a private
 
 ## R1. How to group by `categories` and `facets`
 
-**Decision**: k-means on unit vectors, with a fixed start: the vector closest to the centre of all, then each time the vector farthest from those chosen. `categories` subtracts the mean of all documents, `facets` subtracts from each section the mean of its document.
+**Decision**: k-means on unit vectors, with fixed starts: a member far from the centre of all, then each time the member farthest from those chosen. `categories` subtracts the mean of all documents, `facets` subtracts from each section the mean of its document.
 
 **Rationale**: it gives groups at least as good as the average linkage of the issue, and much better facets.
 
@@ -17,7 +17,7 @@ Measured on 2026-12-23 with throwaway scripts. The reference corpus is a private
 | `facets` | 30 | Average linkage | 968 sections | median group: 41 documents, 11% from one document |
 | `facets` | 30 | k-means | 375 sections | median group: 76 documents, 5% from one document |
 
-Random pairs share a topic in 0.26 of the cases. k-means takes 0.1 s for 4,683 sections, where average linkage takes 1.8 s with a linear memory, and more than 5 s for 2,000 documents as the issue wrote it. The fixed start keeps the result repeatable, with no seed.
+Random pairs share a topic in 0.26 of the cases. k-means takes 0.1 s for 4,683 sections, where average linkage takes 1.8 s with a linear memory, and more than 5 s for 2,000 documents as the issue wrote it. Several starts are tried, and the closest groups win. A fixed start keeps the result repeatable, with no seed.
 
 **Alternatives considered**: average linkage (above); single linkage, which puts 210 documents of 213 in one group.
 
@@ -33,13 +33,13 @@ Random pairs share a topic in 0.26 of the cases. k-means takes 0.1 s for 4,683 s
 
 ## R3. `revisions`
 
-**Decision**: keep single linkage on the vectors as they are, from two documents, with a distance of at most 0.05. No number of groups.
+**Decision**: keep single linkage on the vectors as they are, from two documents, with a distance of at most 0.1 and at least 60% of the words in common. No number of groups.
 
-**Rationale**: versions form chains, which is what single linkage finds. The query exists in `clustering.py`.
+**Rationale**: versions form chains, which is what single linkage finds. The vectors alone also bring together two pages on the same subject; the words tell them apart.
 
 ## R4. Size limit
 
-**Decision**: 20,000 members for `categories` and `facets`, 5,000 documents for `revisions`, whose cost grows with the square.
+**Decision**: 100,000 chunks, and 5,000 documents for `revisions`, whose cost grows with the square.
 
 **Rationale**: the time and the memory stay small on a laptop. The error gives the size found and suggests a filter.
 
@@ -92,7 +92,7 @@ assigned:
 
 ## R10. Evidence of a group
 
-**Decision**: terms, headings and central passages are computed when the draft is saved. Existing labels are counted when it is read. A term is ranked by its share of the members times its rarity elsewhere, and a word found in more than half of the scope is left out.
+**Decision**: terms, headings and central passages are computed when the draft is saved. Existing labels are counted when it is read. A term is ranked by its share of the members times its rarity elsewhere, and a word found in more than half of the documents is left out, unless it is three times more frequent in the group.
 
 **Rationale**: the texts are in memory at that time, and reading stays fast. Labels change as the loop advances.
 

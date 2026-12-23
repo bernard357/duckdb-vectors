@@ -24,6 +24,7 @@ from duckdb_vectors.locator import local_path
 from duckdb_vectors.mcp_server import (
     _BUILDING_NOTICE,
     READ_ONLY,
+    _IndexingJob,
     build_server,
     flagged,
     open_catalog,
@@ -818,86 +819,42 @@ def test_list_chunks_keeps_the_filter_on_every_page(tmp_path, order):
 
 
 def test_the_cluster_tools_round_trip(tmp_path):
-    db = str(tmp_path / "clustered.duckdb")
-    writer = VectorStore(db_path=db, backend="hashing")
-    try:
-        index_folder(writer, CLUSTER_PAGES)
-    finally:
-        writer.close()
-    server = _server(db)
-    report = _json(server, "cluster", {"min_size": 2})
-    assert report["written"] is True
-    answer = _json(server, "clusters")
-    assert answer["available"] is True
-    assert answer["state"] == "current"
-    assert answer["parameters"]["threshold"] == 0.25
-    assert answer["parameters"]["min_size"] == 2
-    group = answer["clusters"][0]
-    assert group["id"].startswith("c-")
-    assert group["medoid"]
-    assert not group["medoid"].startswith("file://")
-    assert group["pinned"] is False
-    assert answer["returned"] == len(answer["clusters"])
-    assert answer["truncated"] is False
-    one = _json(server, "clusters", {"cluster": group["id"]})
-    assert one["returned"] == 1
-    assert one["clusters"][0]["members"]
-
-
-def test_an_index_invalidates_the_groups_and_keeps_the_pinned_one(tmp_path):
-    settings = Settings(db_path=str(tmp_path / "invalidated.duckdb"), backend="hashing")
+    settings = Settings(db_path=str(tmp_path / "clustered.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
-    _json(server, "cluster", {"min_size": 2})
-    asyncio.run(server.call_tool("index", {}))
-    _wait_for(server, lambda item: item["state"] != "running")
-    answer = _json(server, "clusters")
-    assert answer["state"] == "invalidated"
-    assert answer["invalidated_at"]
-    assert answer["parameters"]["min_size"] == 2
-    assert [group["id"] for group in answer["clusters"]] == ["manual"]
-    assert answer["clusters"][0]["pinned"] is True
+    saved = _json(server, "cluster_documents", {"groups": 2})
+    assert saved["saved"] is True
+    assert saved["replaced"] is False
+    group = saved["groups"][0]
+    described = _json(server, "describe_clusters", {"name": "categories"})
+    assert described["state"] == "current"
+    assert described["groups"][0]["terms"] == group["terms"]
+    selected = {"cluster_group": {"eq": group["id"]}}
+    counted = _json(server, "count_documents", {"filters": selected})
+    assert counted["documents"] == group["documents"]
 
 
-def test_clusters_refuses_an_unknown_id_noise_and_an_out_of_range_limit(tmp_path):
-    db = str(tmp_path / "unknown.duckdb")
-    writer = VectorStore(db_path=db, backend="hashing")
-    writer.add_texts(["a#0"], ["alpha beta"], metadatas=[{"locator": "file://a.md"}])
-    writer.close()
-    server = _server(db)
-    with pytest.raises(ToolError, match="unknown cluster id"):
-        asyncio.run(server.call_tool("clusters", {"cluster": "c-nope"}))
-    with pytest.raises(ToolError, match="noise"):
-        asyncio.run(server.call_tool("clusters", {"cluster": "noise"}))
-    with pytest.raises(ToolError):
-        asyncio.run(server.call_tool("clusters", {"limit": 1001}))
+def test_a_draft_is_deleted_only_by_name(tmp_path):
+    settings = Settings(db_path=str(tmp_path / "deleted.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
+    with pytest.raises(ToolError, match="give the name"):
+        _json(server, "cluster_documents", {"delete": True})
+    with pytest.raises(ToolError, match="no draft yet"):
+        _json(server, "cluster_documents", {"delete": True, "name": "categories"})
+    _json(server, "cluster_documents")
+    request = {"delete": True, "name": "categories"}
+    kept = _json(server, "cluster_documents", {**request, "dry_run": True})
+    assert kept == {"name": "categories", "deleted": False}
+    assert len(_json(server, "describe_clusters")["drafts"]) == 1
+    assert _json(server, "cluster_documents", request)["deleted"] is True
+    assert _json(server, "describe_clusters")["drafts"] == []
 
 
-def test_clusters_reads_a_legacy_record_as_unknown(tmp_path):
-    db = str(tmp_path / "legacy.duckdb")
-    writer = VectorStore(db_path=db, backend="hashing")
-    try:
-        writer.add_texts(
-            ["a#0"],
-            ["alpha beta"],
-            metadatas=[{"locator": "file://a.md", "cluster": "c-old"}],
-        )
-        writer.write_state(
-            "clusters",
-            json.dumps(
-                {
-                    "generated_at": "2026-01-01T00:00:00Z",
-                    "threshold": 0.2,
-                    "min_size": 2,
-                    "assignments": {"file://a.md": "c-old"},
-                }
-            ),
-        )
-    finally:
-        writer.close()
-    answer = _json(_server(db), "clusters")
-    assert answer["state"] == "unknown"
-    assert answer["parameters"]["threshold"] == 0.2
-    assert answer["clusters"][0]["pinned"] is False
+def test_no_grouping_while_the_index_is_built(tmp_path, monkeypatch):
+    settings = Settings(db_path=str(tmp_path / "busy.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
+    monkeypatch.setattr(_IndexingJob, "running", True)
+    with pytest.raises(ToolError, match="an index job is running"):
+        _json(server, "cluster_documents")
 
 
 # The HTTP transport (issue #140): the same tools over Streamable HTTP.
@@ -1189,7 +1146,7 @@ DATA_TOOLS = {
     "read_document",
     "index",
 }
-GROUP_TOOLS = {"cluster", "clusters"}
+GROUP_TOOLS = {"cluster_documents", "describe_clusters"}
 SKOS_PAGES = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
 
 
@@ -1216,7 +1173,7 @@ def test_the_surface_has_thirteen_tools_and_no_sql(surface, indexed_db):
 def test_only_index_and_cluster_write(surface):
     for name, tool in _definitions(surface).items():
         assert tool.annotations is not None, name
-        writes = name in {"index", "cluster"}
+        writes = name in {"index", "cluster_documents"}
         assert tool.annotations.read_only_hint is not writes, name
         assert tool.annotations.open_world_hint is False, name
         assert tool.output_schema is not None, name
@@ -1243,7 +1200,7 @@ def test_the_definitions_stay_small(surface):
 
 def test_no_text_for_agents_names_a_removed_tool(surface):
     # ``documents`` is also a field of the answers.
-    removed = "report|schema|stat|find|get|count|vocabulary"
+    removed = "report|schema|stat|find|get|count|vocabulary|cluster|clusters"
     texts = {name: tool.description for name, tool in _definitions(surface).items()}
     texts["instructions"] = surface.instructions
     texts["notice"] = _BUILDING_NOTICE
@@ -1272,8 +1229,8 @@ def test_every_tool_returns_structured_content(surface):
         "list_concepts": {},
         "describe_documents": {"locators": ["file://storage.md"]},
         "read_document": {"reference": "file://storage.md"},
-        "cluster": {"dry_run": True},
-        "clusters": {},
+        "cluster_documents": {"dry_run": True},
+        "describe_clusters": {},
         "index": {"cancel": True},
     }
     assert set(calls) == DATA_TOOLS | GROUP_TOOLS

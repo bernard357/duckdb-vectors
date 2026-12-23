@@ -1,12 +1,67 @@
 ---
 sidebar_label: Group similar documents
-description: "Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB."
+description: "Find families of documents, recurring subjects and versions by embedding similarity: from an agent with named drafts of groups, or from the command line with metadata that DuckDB can query."
 ---
 # Group similar documents
 
-A large archive is a flat list until something says which documents belong together: near-duplicates, versions of one page, one theme spread over many files. `dv cluster` groups documents by embedding similarity and writes each group back as ordinary metadata, `$.cluster` and `$.cluster_label`. An agent regroups the archive with the `cluster` MCP tool, reads the groups and their state with `clusters`, and lists their documents with `list_documents`; a person reads them with one SQL query over `kb_clusters`. This page follows one question through the four layers: the prompt, the agent, the MCP tool and the DuckDB query.
+A large archive is a flat list until something says which documents belong together. There are two ways to group them:
 
-## What does clustering write?
+- __From an agent__, with the MCP tools `cluster_documents` and `describe_clusters`. The groups are a draft, to explore the archive and to find the labels that it lacks.
+- __From the command line__, with `dv cluster`. The groups are attributes of the documents, `$.cluster` and `$.cluster_label`, for your SQL reports and your filters.
+
+The two are independent. Neither changes your files, and neither changes the search.
+
+## Which kind of group does an agent need?
+
+| Kind | What it finds | Example |
+| --- | --- | --- |
+| `categories` | Families of documents. Each document is in one group at most | The runbooks, the contracts, the meeting notes |
+| `facets` | Subjects that recur in sections of many documents | The security sections of all the design documents |
+| `revisions` | Versions of the same document | Three copies of one procedure |
+
+Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart.
+
+## How does an agent use a draft?
+
+| Prompt | Agent tool sequence |
+| --- | --- |
+| "Give me a map of this archive." | `cluster_documents()`, then `describe_clusters("categories")` |
+| "Which subjects come back in the design documents?" | `cluster_documents(kind="facets", filters={"locator": {"prefix": "file://design/"}})`, then `describe_clusters("facets")` |
+| "Do we have several versions of a page?" | `cluster_documents(kind="revisions")`, then `list_documents(filters={"cluster_group": {"eq": "revisions/1"}})` |
+| "Split the largest family." | `cluster_documents(filters={"cluster_group": {"eq": "categories/1"}}, name="part-1")` |
+| "Is the map still right?" | `describe_clusters()`, and the `state` of each draft |
+
+A description gives facts, not a name: distinctive terms, frequent headings, typical passages, and the topics that the members already have. The agent, or you, finds the name.
+
+```json
+{
+  "id": "categories/1",
+  "documents": 19,
+  "terms": ["retrieve", "import", "containerized"],
+  "headings": ["Next steps", "What you will build"],
+  "passages": [{"chunk_id": "agent-guide.md:2", "text": "The agent calls one tool…"}],
+  "topics": {"Agents": 0.84},
+  "concepts": {},
+  "members": ["file://agent-guide.md"]
+}
+```
+
+Then use the group in a filter: `{"cluster_group": {"eq": "categories/1"}}`. It works in every tool that has `filters`, with the operators `eq`, `ne`, `in` and `nin`. The number 0, as in `categories/0`, is for the documents in no group.
+
+A draft stays until you delete it, or until you make it again under the same name. When the grouped text changes, the draft becomes `outdated`: you can still read it, and it may miss the latest documents.
+
+## How are the groups of an agent made?
+
+1. Each document, or each section for `facets`, gets the mean of its embeddings.
+2. For `categories`, the mean of the whole archive is subtracted, because all the documents of an archive look alike. For `facets`, it is the mean of the document, which leaves what the section adds.
+3. k-means puts similar members together, from several fixed starts, and keeps the best result. There is no random choice: the same index gives the same groups.
+4. A group with fewer than three documents is dissolved.
+
+By default, the number of groups is the square root of half the number of members, at most 30: 10 groups for 200 documents. Ask for another number with `groups`.
+
+For `revisions`, two documents are linked when their embeddings are very close (a cosine distance of 0.1) and when they share 60% of their words. A chain of versions is one group.
+
+## What does `dv cluster` write?
 
 Two attributes on every chunk of a clustered document:
 
@@ -24,7 +79,7 @@ Two attributes on every chunk of a clustered document:
 
 A document belongs to one group, and every chunk of it carries the same values. A group smaller than `--min-size` becomes noise: its documents get `"cluster": "noise"` and no label. A document whose `cluster` was set outside the command, in front matter for instance, is skipped and listed in the report unless `--force` is given.
 
-## How do you cluster a knowledge base?
+## How do you run `dv cluster`?
 
 ```bash
 dv cluster --database work/kb.duckdb
@@ -65,44 +120,17 @@ clusters:
 
 `clustered_documents` and `noise_documents` leave out the skipped documents, so they can sum to less than `documents`.
 
-## How does an agent use it?
-
-Four prompts and the sequence each one drives:
-
-| Prompt | Agent tool sequence |
-| --- | --- |
-| "Refresh the index and regroup the archive." | `index`, then `clusters` (state `invalidated`), then `cluster(threshold=0.2, min_size=2)`, then `clusters` |
-| "Give me a map of this archive." | `clusters`, then `describe_documents` on the medoids of the largest groups |
-| "Which documents are versions of the release notes?" | `list_documents(filters={"cluster_label": {"contains": "release"}})` |
-| "What is the evaluation group about, and who is in it?" | `clusters(cluster="c-7f3a2b1e")`, then `list_chunks(filters={"cluster": {"eq": "c-7f3a2b1e"}})` |
-
-`clusters` reports the state of the groups, the parameters of the latest run and one entry per group:
-
-```json
-{
-  "available": true,
-  "state": "current",
-  "invalidated_at": null,
-  "parameters": {"threshold": 0.25, "min_size": 3, "generated_at": "2026-12-18T10:00:00Z", "documents": 412, "noise_documents": 24},
-  "clusters": [{"id": "c-7f3a2b1e", "label": "retrieval, evaluation, campaign", "medoid": "guide/retrieval.md", "documents": 54, "chunks": 731, "pinned": false}],
-  "returned": 1,
-  "truncated": false
-}
-```
-
-With `cluster="c-7f3a2b1e"`, the entry also carries `members`, the sorted document paths. `list_chunks` reads their text.
-
-## What happens to the groups when you index?
+## What happens to these groups when you index?
 
 An index rebuilds the chunk metadata from the pages, so the groups derived from the previous embeddings no longer describe the archive. The indexer invalidates them explicitly:
 
 - the derived `$.cluster` and `$.cluster_label` values are deleted from the metadata and from the attribute table, and the attribute statistics are rebuilt;
-- a `cluster` set by hand, in front matter, survives and is reported as pinned (`pinned: true`);
-- the state record becomes `invalidated` and keeps the parameters and assignments of the last run, so `clusters` still shows them.
+- a `cluster` set by hand, in front matter, survives;
+- the state record becomes `invalidated` and keeps the parameters and assignments of the last run. `dv status` shows it.
 
-A `cluster` run replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a filter on an old id returns nothing until the next `cluster` run.
+A run of `dv cluster` replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a filter on an old id returns nothing until the next run.
 
-`list_values(attribute="cluster")` gives the sizes, noise included, in documents and in chunks:
+An agent can read these attributes as any other. `list_values(attribute="cluster")` gives the sizes, noise included, in documents and in chunks:
 
 ```json
 {
@@ -188,7 +216,7 @@ ORDER BY distance, left_doc, right_doc;
 
 Replace `384` with the dimension of the index (`dv status` prints it).
 
-## How does it group documents?
+## How does `dv cluster` group documents?
 
 1. One centroid per document: the mean of its chunk embeddings.
 2. One edge between two documents whose centroid cosine distance is at most the threshold.
@@ -198,7 +226,7 @@ Replace `384` with the dimension of the index (`dv status` prints it).
 
 DuckDB computes the centroids and the distances from the stored `FLOAT[dim]` embeddings, in one self-join; Python only walks the sparse edge list. There is no new dependency, no seed and no `k`: the same index and the same threshold give the same groups. The join examines `n(n-1)/2` pairs, which DuckDB does at C speed, and keeps only the pairs under the threshold.
 
-## What are the limits?
+## What are the limits of `dv cluster`?
 
 - __Chaining.__ Single linkage connects A to C through B. Near-duplicates and versions chain as wanted; two themes can merge through one ambiguous document.
 - __One threshold for the whole archive.__ A tight theme and a loose one cannot both be captured at one setting. Lower the threshold to split, raise it to merge.

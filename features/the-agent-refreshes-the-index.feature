@@ -23,12 +23,12 @@ Feature: The agent refreshes the index
 
   Scenario: A search-only server has no index tool
     When the server starts with no folder
-    Then the client lists only the tools "search", "describe_database", "count_documents", "list_documents", "describe_attributes", "list_values", "describe_documents", "list_chunks", "read_document", "list_concepts", "clusters" and "cluster"
+    Then the client lists only the tools "search", "describe_database", "count_documents", "list_documents", "describe_attributes", "list_values", "describe_documents", "list_chunks", "read_document", "list_concepts", "describe_clusters" and "cluster_documents"
 
   Scenario: The pages of a manifest give the tool without indexing at start-up
     Given a folder of 2 documents
     When the server starts with the folder as its pages
-    Then the client lists only the tools "search", "describe_database", "count_documents", "list_documents", "describe_attributes", "list_values", "describe_documents", "list_chunks", "read_document", "list_concepts", "clusters", "cluster" and "index"
+    Then the client lists only the tools "search", "describe_database", "count_documents", "list_documents", "describe_attributes", "list_values", "describe_documents", "list_chunks", "read_document", "list_concepts", "describe_clusters", "cluster_documents" and "index"
     And describe_database shows no indexing job
     When the agent calls index
     Then describe_database shows the indexing job "idle"

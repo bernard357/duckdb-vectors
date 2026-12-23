@@ -17,7 +17,7 @@ import json
 import os
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import duckdb
@@ -1442,6 +1442,7 @@ class VectorStore:
         filter: dict | None,
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
+        groups: Iterable[str] | None = None,
     ) -> tuple[str, dict]:
         """Build a named-parameter WHERE clause for the convenience filter.
 
@@ -1459,6 +1460,7 @@ class VectorStore:
             strict=False,
             fields=fields,
             concepts=concepts,
+            groups=groups,
         )
         return (" WHERE " + predicate if predicate else ""), {}
 
@@ -1482,12 +1484,15 @@ class VectorStore:
         vector_sql: str | None,
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
+        groups: Iterable[str] | None = None,
     ) -> list[str]:
         template = vector_sql or self._vector_sql
         params: dict = {"embedding": embedding, "top_k": top_k}
         if template is None:
             # Default path keeps the convenience ``filter`` dict active.
-            where, where_params = self._metadata_clause(filter, fields, concepts)
+            where, where_params = self._metadata_clause(
+                filter, fields, concepts, groups
+            )
             params.update(where_params)
             table = f"chunks{where}"
         else:
@@ -1510,6 +1515,7 @@ class VectorStore:
         text_sql: str | None,
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
+        groups: Iterable[str] | None = None,
     ) -> list[str]:
         bm25 = "fts_main_chunks.match_bm25(chunk_id, $q)"
         template = text_sql or self._text_sql
@@ -1520,7 +1526,9 @@ class VectorStore:
             )
         params: dict = {"q": text, "top_k": top_k}
         if template is None:
-            where, where_params = self._metadata_clause(filter, fields, concepts)
+            where, where_params = self._metadata_clause(
+                filter, fields, concepts, groups
+            )
             params.update(where_params)
             table = f"chunks{where}"
         else:
@@ -1587,6 +1595,7 @@ class VectorStore:
         text_sql: str | None = None,
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
+        groups: Iterable[str] | None = None,
     ) -> list[SearchResult]:
         """Hybrid search from a query string (embeds internally).
 
@@ -1604,7 +1613,8 @@ class VectorStore:
         With ``fields``, the names ``locator``, ``title``, ``position`` and
         ``indexed_at`` of ``filter`` are the built-in fields of a chunk, and
         ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
-        IRIs, for the operator ``under``.
+        IRIs, for the operator ``under``, and ``groups`` holds the group ids of
+        the drafts, for ``cluster_group``.
 
         Raises:
             EmbeddingMismatchError: another model built the stored vectors.
@@ -1616,10 +1626,10 @@ class VectorStore:
         embedding = embed_queries(self.embedder, [text])[0]
         fetch = max(top_k * 4, top_k)
         vector_ranking = self._vector_ranking(
-            embedding, fetch, filter, vector_sql, fields, concepts
+            embedding, fetch, filter, vector_sql, fields, concepts, groups
         )
         text_ranking = (
-            self._text_ranking(text, fetch, filter, text_sql, fields, concepts)
+            self._text_ranking(text, fetch, filter, text_sql, fields, concepts, groups)
             if hybrid
             else []
         )

@@ -27,7 +27,6 @@ from duckdb_vectors.attribute_stats import (
     VOCABULARY_TABLE,
     operators_for,
 )
-from duckdb_vectors.clustering import STATE_KEY, parse_state
 from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.skos import Scheme
@@ -117,6 +116,14 @@ def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
     return {scheme.compact(iri): iri for (iri,) in rows}
 
 
+def group_ids(con: duckdb.DuckDBPyConnection) -> set[str]:
+    """The groups of the saved drafts, as ``cluster_group`` names them."""
+    if not _has_table(con, "cluster_members"):
+        return set()
+    rows = con.execute("SELECT DISTINCT draft, number FROM cluster_members")
+    return {f"{draft}/{number}" for draft, number in rows.fetchall()}
+
+
 def _largest(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
     """The values of ``sql`` (value, locator) found in the most documents."""
     rows = con.execute(
@@ -167,7 +174,7 @@ def overview(con: duckdb.DuckDBPyConnection | None) -> dict[str, Any]:
         "embedding": None,
         "prefix_fields": [],
         "suffix_fields": [],
-        "clustering": None,
+        "cluster_drafts": [],
     }
     if con is None or not _has_table(con, "chunks"):
         return answer
@@ -206,8 +213,9 @@ def overview(con: duckdb.DuckDBPyConnection | None) -> dict[str, Any]:
     for field in projection.get("fields", []):
         name = field["path"].removeprefix("$.").removesuffix("[*]")
         answer[f"{field['placement']}_fields"].append(name)
-    if raw := read_state(con, STATE_KEY):
-        answer["clustering"] = parse_state(raw).state
+    if _has_table(con, "cluster_drafts"):
+        rows = con.execute("SELECT name FROM cluster_drafts ORDER BY name").fetchall()
+        answer["cluster_drafts"] = [name for (name,) in rows]
     return answer
 
 
@@ -264,13 +272,21 @@ def page(
     The queries share one transaction, so a job cannot write between them.
     """
     bound = list(parameters)
+    asked: list[Any] = [dict(arguments)]
+    if "cluster_group" in (arguments.get("filters") or {}):
+        # A new draft under the same name selects other rows.
+        asked.append(
+            con.execute(
+                "SELECT name, created_at FROM cluster_drafts ORDER BY name"
+            ).fetchall()
+        )
     con.execute("BEGIN TRANSACTION")
     try:
         request = [
             _CURSOR_VERSION,
             tool,
             order,
-            _digest(arguments),
+            _digest(asked),
             _index_identity(con),
         ]
         offset = 0 if cursor is None else _offset(cursor, request)
@@ -305,7 +321,12 @@ def _where(
     if filters is None:
         return ""
     predicate = compile_filters(
-        filters, _paths(con), unit=unit, fields=True, concepts=concept_iris(con)
+        filters,
+        _paths(con),
+        unit=unit,
+        fields=True,
+        concepts=concept_iris(con),
+        groups=group_ids(con),
     )
     return f" WHERE {predicate}"
 

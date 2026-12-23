@@ -50,9 +50,12 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 | `count(group_by)` | `list_values(attribute)` |
 | `documents(prefix)` | `list_documents`, with the filter `{"locator": {"prefix": ...}}` |
 | `vocabulary` | `list_concepts`. Its ids work in a filter, with `under` for a whole branch |
+| `cluster` | `cluster_documents`, which saves a named draft and no longer writes the attributes `cluster` and `cluster_label`. For them: `dv cluster` |
+| `clusters` | `describe_clusters`. For the members: `list_documents`, with the filter `{"cluster_group": {"eq": ...}}` |
 
 - __`search` returns no `metadata` nor `source`.__ Name the `attributes` that you need, and read `locator`.
 - __In MCP filters, `title` is the heading of the section.__ A front matter attribute named `title` is `$.title`.
+- __`describe_database` has `cluster_drafts`__ in place of `clustering`.
 - __Counts are about documents.__ `count_documents` matches a document as a whole, so two conditions can hold in two sections. The number of chunks is that of the matching documents, not of the matching chunks.
 - __`list_concepts` and `under` need a new `index`.__ Until then, they say so.
 - __Times are in UTC.__ `indexed_at` was in the local time of the machine. The time of a document is corrected when it is indexed again.

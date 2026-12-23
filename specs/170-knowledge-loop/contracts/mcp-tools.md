@@ -15,6 +15,8 @@ Writes the database, never a file. Idempotent.
 | `dry_run` | boolean | `false` |
 | `delete` | boolean: delete the draft `name` instead | `false` |
 
+Number 0 is for the members in no group: `categories/0` is a valid group id in a filter.
+
 Returns `name`, `kind`, `saved`, `replaced`, `members`, `ungrouped`, and `groups`, each with `id`, `documents`, `sections` (for `facets`), and `terms`. With `delete`: `name` and `deleted`.
 
 Errors: an invalid name, a filter that matches nothing, a scope above the limit, an unknown draft to delete, a running indexing job, a read-only database without `dry_run`.
@@ -30,7 +32,7 @@ Reads only.
 
 Without `name`: `drafts`, each with `name`, `kind`, `created_at`, `state` and `groups`.
 
-With `name`: the same fields for the draft, its `request`, `ungrouped`, and `groups`, each with `id`, `documents`, `sections`, `terms`, `headings`, `passages` (`chunk_id`, `title`, `text` cut), `topics` and `concepts` (`value`, `share`), and `members` (the five most central). `more` gives the number of groups left out. Every member comes from `list_documents` with `{"cluster_group": {"eq": id}}`.
+With `name`: the same fields for the draft, its `request`, `ungrouped`, and `groups`, each with `id`, `documents`, `sections`, `terms`, `headings`, `passages` (`chunk_id`, `title`, `text` cut), `topics` and `concepts` (the share of the members that have each), and `members` (the three most central). `more` gives the number of groups left out. Every member comes from `list_documents` with `{"cluster_group": {"eq": id}}`.
 
 ## `update_vocabulary`
 

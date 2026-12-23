@@ -36,7 +36,7 @@
 - [Handle several languages](https://bernard357.github.io/duckdb-vectors/multilingual-content-procedure): Search documents in several languages: which model to use, how to mark the language, and what to do when the question and the document do not share one.
 - [Inspect a knowledge base](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure): Look inside a DuckDB knowledge base to check its content, tags and chunks.
 - [Check with SQL](https://bernard357.github.io/duckdb-vectors/check-knowledge-base-with-sql-procedure): Query a knowledge base in SQL, keep checks next to the pages, and run them as quality gates in a CI pipeline.
-- [Group similar documents](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Group the documents of a knowledge base by embedding similarity, regroup and read the groups with the cluster and clusters MCP tools, and query them in DuckDB.
+- [Group similar documents](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Find families of documents, recurring subjects and versions by embedding similarity: from an agent with named drafts of groups, or from the command line with metadata that DuckDB can query.
 - [Browse by concept (SKOS) <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a reviewed concept scheme with your pages, to browse them as a graph and filter them by concept. It does not improve the ranking.
 
 ## Find the right passages
