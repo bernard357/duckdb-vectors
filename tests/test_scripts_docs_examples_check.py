@@ -1,5 +1,6 @@
 """The example check: SQL, manifests, MCP tools and deprecated names."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -213,8 +214,43 @@ def test_the_settings_of_the_environment_are_ignored(
     assert not other.exists()
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-029")
 def test_the_documentation_has_no_problem() -> None:
     assert check.check_all(REPO_ROOT / "documentation") == []
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-029")
+@pytest.mark.requirement("170-mcp-data-surface", "FR-029")
+def test_the_upgrade_notes_map_each_removed_tool_to_a_tool() -> None:
+    page = (REPO_ROOT / "documentation" / "upgrade-reference.md").read_text("utf-8")
+    section = page.split("\n## MCP tools\n")[1].split("\n## ")[0]
+    rows = [
+        re.findall(r"`(\w+)", line.split(" | ", 1)[part])
+        for line in section.splitlines()
+        if line.startswith("| `")
+        for part in (0, 1)
+    ]
+    before, now = [row[0] for row in rows[::2]], [row[0] for row in rows[1::2]]
+    removed = "report schema stat find get count documents vocabulary cluster clusters"
+    assert set(before) == set(removed.split())
+    tools = {tool.name for tool in check.mcp_tools()}
+    assert set(now) <= tools
+    assert not set(before) & tools
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-029")
+@pytest.mark.parametrize(
+    ("page", "words"),
+    [
+        ("document-clustering-workbook", ["`cluster_documents`", "become labels"]),
+        ("tags-reference", ["`assigned`", "`assign_labels`"]),
+        ("organize-concepts-with-skos-procedure", ["`assigned`", "your approval"]),
+        ("settings-reference", ["`mcp.write`"]),
+    ],
+)
+def test_the_pages_of_the_loop_describe_it(page: str, words: list[str]) -> None:
+    text = (REPO_ROOT / "documentation" / f"{page}.md").read_text("utf-8")
+    assert [word for word in words if word not in text] == []
 
 
 def test_main_prints_the_problems(tmp_path: Path, capsys) -> None:

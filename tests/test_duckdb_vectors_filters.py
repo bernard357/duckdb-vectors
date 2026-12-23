@@ -273,6 +273,7 @@ def selected(con, filters, unit="chunk"):
     return {row[1].removeprefix("file://").removesuffix(".md") for row in rows}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-003", "FR-004")
 @pytest.mark.parametrize(
     ("filters", "expected"),
     [
@@ -297,6 +298,7 @@ def test_documents_match_as_a_whole(surface, filters, expected):
     assert selected(surface, filters, "document") == set(expected)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-003")
 def test_every_chunk_of_a_matching_document_is_selected(surface):
     where = compile_filters({"topics": {"eq": "y"}}, ["$.topics[*]"], unit="document")
     rows = surface.execute(f"SELECT chunk_id FROM chunks WHERE {where}").fetchall()

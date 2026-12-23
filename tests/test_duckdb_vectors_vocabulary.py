@@ -288,6 +288,7 @@ def test_without_the_support_for_concepts_topics_still_work(skos, monkeypatch):
         extend(skos, concept("Cabin"))
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-023")
 def test_a_failure_on_the_second_file_puts_back_the_first(skos, monkeypatch):
     replace, calls = os.replace, []
 
@@ -303,6 +304,7 @@ def test_a_failure_on_the_second_file_puts_back_the_first(skos, monkeypatch):
     assert (skos / ".topics.yaml").read_text() == TOPICS
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-023")
 def test_an_edit_made_meanwhile_is_not_lost(folder, monkeypatch):
     from duckdb_vectors import vocabulary
 

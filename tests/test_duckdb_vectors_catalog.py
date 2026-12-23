@@ -98,6 +98,7 @@ def test_the_page_size_may_change_between_pages(store):
     assert [row[0] for row in rows] == ["a.md:1", "b.md:0", "b.md:1"]
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-020")
 @pytest.mark.parametrize(
     "change",
     [
@@ -113,6 +114,7 @@ def test_a_cursor_is_refused_when_the_request_changes(store, change):
         _page(store, cursor=first["next_cursor"], **change)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-020")
 def test_a_cursor_is_refused_when_a_job_wrote_chunks(store):
     # The statistics are rebuilt at the end of a job: they do not tell yet.
     _, first = _page(store)
@@ -121,6 +123,7 @@ def test_a_cursor_is_refused_when_a_job_wrote_chunks(store):
         _page(store, cursor=first["next_cursor"])
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-020")
 def test_a_cursor_is_refused_when_a_chunk_is_gone(store):
     _, first = _page(store)
     store._con.execute("DELETE FROM chunks WHERE chunk_id = 'a.md:0'")
@@ -235,6 +238,7 @@ def library(tmp_path):
         yield opened._con
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-015")
 @pytest.mark.parametrize(
     ("order", "expected"),
     [
@@ -256,6 +260,7 @@ def test_documents_come_in_three_orders(library, order, expected):
     assert seen == expected
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-015")
 def test_a_listed_document_has_its_figures_and_typed_attributes(library):
     answer = catalog.list_documents(
         library, attributes=["size", "tags", "draft", "$.title", "document.title"]
@@ -290,6 +295,7 @@ def test_attributes_must_exist(library):
         catalog.list_documents(library, attributes=["title"])
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-014")
 def test_documents_are_counted_with_all_their_chunks(library):
     assert catalog.count_documents(library) == {"documents": 3, "chunks": 4}
     draft = {"draft": {"eq": True}}
@@ -412,6 +418,7 @@ def sections(tmp_path):
         yield opened._con
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-013")
 def test_a_described_document_is_bounded(sections):
     (item,) = catalog.describe_documents(sections, ["file://a.md"])["documents"]
     assert (item["title"], item["chunks"]) == ("a.md", 122)
@@ -432,6 +439,7 @@ def test_a_document_is_described_once(sections):
     assert len(answer["documents"]) == 1
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-022")
 def test_chunks_carry_the_attributes_that_are_asked(irregular):
     chunks = catalog.list_chunks(irregular, attributes=["topics", "my key"])["chunks"]
     assert [item["attributes"] for item in chunks] == [
@@ -446,6 +454,20 @@ def test_chunks_match_one_by_one(irregular):
     answer = catalog.list_chunks(irregular, filters, order="indexed_at", limit=1)
     assert (answer["returned"], answer["total"]) == (1, 2)
     assert answer["next_cursor"]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-016")
+@pytest.mark.parametrize(
+    ("order", "expected"),
+    [
+        ("reading", ["a/two.md:0", "a/two.md:1", "m/three.md:0", "z/one.md:0"]),
+        ("indexed_at", ["m/three.md:0", "a/two.md:0", "a/two.md:1", "z/one.md:0"]),
+    ],
+)
+def test_chunks_come_in_two_orders(library, order, expected):
+    chunks = catalog.list_chunks(library, order=order)["chunks"]
+    assert [item["chunk_id"] for item in chunks] == expected
+    assert all({"text", "title", "locator", "position"} <= set(c) for c in chunks)
 
 
 def test_describing_many_documents_stays_small(tmp_path):

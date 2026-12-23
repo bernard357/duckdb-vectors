@@ -8,6 +8,7 @@ no network. Tools are exercised through the server's own ``call_tool`` /
 import asyncio
 import json
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -99,6 +100,7 @@ def test_server_version_resolution_is_graceful(monkeypatch):
     assert server.version == ""
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-022")
 def test_search_tool_returns_ranked_hits(indexed_db):
     server = _server(indexed_db)
     result = asyncio.run(
@@ -120,6 +122,7 @@ def test_search_tool_returns_ranked_hits(indexed_db):
     assert not {"vector_rank", "text_rank"} & set(hits[0])
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-022")
 def test_search_returns_the_attributes_that_are_asked(indexed_db):
     arguments = {"query": "analytical database", "attributes": ["topic", "kind"]}
     result = asyncio.run(_server(indexed_db).call_tool("search", arguments))
@@ -140,6 +143,7 @@ def test_search_tool_respects_top_k(indexed_db):
     assert len(result.structured_content["result"]) == 1
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-022")
 def test_search_tool_can_return_a_context_block(indexed_db):
     server = _server(indexed_db)
     result = asyncio.run(
@@ -683,6 +687,7 @@ def paged_server(tmp_path):
     return build_server(settings)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-005")
 def test_search_filters_by_attribute(typed_server):
     result = asyncio.run(
         typed_server.call_tool(
@@ -783,6 +788,7 @@ def test_search_filters_under_a_concept(tmp_path):
     assert {hit["chunk_id"] for hit in hits} == {item["chunk_id"] for item in listed}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-005")
 @pytest.mark.parametrize("order", ["reading", "indexed_at"])
 def test_list_chunks_keeps_the_filter_on_every_page(tmp_path, order):
     # One stamp, one title and mixed kinds inside each document: the chunks
@@ -848,6 +854,47 @@ def test_a_draft_is_deleted_only_by_name(tmp_path):
     assert len(_json(server, "describe_clusters")["drafts"]) == 1
     assert _json(server, "cluster_documents", request)["deleted"] is True
     assert _json(server, "describe_clusters")["drafts"] == []
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-013")
+@pytest.mark.parametrize("number", [0, 21])
+def test_describe_documents_takes_1_to_20_documents(surface, number):
+    locators = [f"file://{n}.md" for n in range(number)]
+    with pytest.raises(ToolError, match="locators"):
+        _structured(surface, "describe_documents", {"locators": locators})
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-013")
+def test_a_described_document_comes_without_its_text(surface):
+    arguments = {"locators": ["file://storage.md"]}
+    (item,) = _structured(surface, "describe_documents", arguments)["documents"]
+    assert item["outline"] and item["attributes"] and item["characters"] > 0
+    assert "text" not in item
+    text = (SKOS_PAGES / "storage.md").read_text(encoding="utf-8")
+    paragraph = max(text.split("\n\n"), key=len)
+    assert paragraph not in json.dumps(item, ensure_ascii=False)
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-006")
+def test_a_draft_survives_an_indexing(tmp_path):
+    pages = tmp_path / "pages"
+    shutil.copytree(CLUSTER_PAGES, pages)
+    settings = Settings(db_path=str(tmp_path / "kept.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(pages), foreground=True)
+    _json(server, "cluster_documents", {"groups": 2})
+    before = _json(server, "describe_clusters", {"name": "categories"})
+
+    def index():
+        asyncio.run(server.call_tool("index", {}))
+        assert _wait_for(server, lambda job: job["state"] != "running")
+        return _json(server, "describe_clusters", {"name": "categories"})
+
+    assert index() == before
+    assert before["state"] == "current"
+    (pages / "orphan.md").unlink()
+    after = index()
+    assert after["state"] == "outdated"
+    assert [g["id"] for g in after["groups"]] == [g["id"] for g in before["groups"]]
 
 
 def test_no_grouping_while_the_index_is_built(tmp_path, monkeypatch):
@@ -1105,6 +1152,7 @@ def ranked_server(tmp_path):
     return build_server(settings)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-022")
 @pytest.mark.parametrize("query", REFERENCE_RANKING)
 @pytest.mark.parametrize("extra", [{}, {"attributes": ["document.title"]}])
 def test_search_ranks_as_before_the_data_surface(ranked_server, query, extra):
@@ -1165,12 +1213,15 @@ def _definitions(server) -> dict:
     return {tool.name: tool for tool in asyncio.run(server.list_tools())}
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-027")
+@pytest.mark.requirement("170-mcp-data-surface", "FR-026", "FR-028")
 def test_the_surface_has_thirteen_tools_and_no_sql(surface, indexed_db):
     assert set(_definitions(surface)) == DATA_TOOLS | GROUP_TOOLS
     without_folder = set(_definitions(_server(indexed_db)))
     assert without_folder == (DATA_TOOLS | GROUP_TOOLS) - {"index"}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-027")
 def test_only_index_and_cluster_write(surface):
     for name, tool in _definitions(surface).items():
         assert tool.annotations is not None, name
@@ -1219,10 +1270,70 @@ def _writing_server(tmp_path, folder=True, text="embeddings: hashing\n"):
     return build_server(Settings(manifest=manifest), pages=pages)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-020")
 def test_a_server_without_a_folder_writes_no_file(tmp_path):
     server = _writing_server(tmp_path, folder=False)
     assert not WRITING_TOOLS & set(_definitions(server))
     assert "assign_labels" not in server.instructions
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-020")
+@pytest.mark.parametrize("text", ["", "mcp:\n  write: false\n"])
+def test_the_tools_that_write_files_are_absent_by_default(tmp_path, text):
+    manifest = tmp_path / ".duckdb-vectors.yaml"
+    manifest.write_text("embeddings: hashing\n" + text)
+    server = build_server(Settings(manifest=manifest), pages=str(tmp_path))
+    assert "index" in _definitions(server)
+    assert not WRITING_TOOLS & set(_definitions(server))
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-024")
+def test_every_tool_declares_whether_it_writes_and_destroys(tmp_path):
+    hints = {
+        name: tool.annotations
+        for name, tool in _definitions(_writing_server(tmp_path)).items()
+    }
+    writers = {name for name, hint in hints.items() if not hint.read_only_hint}
+    assert writers == WRITING_TOOLS | {"index", "cluster_documents"}
+    # A draft can be made again, so replacing one destroys nothing.
+    destructive = {name: hints[name].destructive_hint for name in writers}
+    assert destructive == {
+        "assign_labels": True,
+        "cluster_documents": False,
+        "index": False,
+        "update_vocabulary": False,
+    }
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-022", "FR-025")
+def test_labels_write_no_document_and_start_no_indexing(tmp_path):
+    (tmp_path / "a.md").write_text("# A\n\nOne.\n")
+    (tmp_path / "b.md").write_text("# B\n\nTwo.\n")
+    server = _writing_server(tmp_path)
+    asyncio.run(server.call_tool("index", {}))
+    _wait_for(server, lambda job: job["state"] == "idle")
+
+    def files():
+        return {
+            path.name: path.read_bytes()
+            for path in tmp_path.iterdir()
+            if not path.name.startswith("vectors.duckdb")
+        }
+
+    before, job = files(), _describe(server)["indexing"]
+    change = {"add": "topic", "label": "Safety", "description": "Safe use."}
+    _json(server, "update_vocabulary", {"changes": [change]})
+    answer = _json(server, "assign_labels", {"label": "Safety", "targets": ["a.md"]})
+    assert "call index" in answer["next"]
+    after = files()
+    assert {name: after[name] for name in before} == before
+    assert set(after) - set(before) == {".topics.yaml", "a.md.sidematter.yaml"}
+    assert _describe(server)["indexing"] == job
+    labelled = {"filters": {"topics": {"eq": "Safety"}}}
+    try:
+        assert _json(server, "count_documents", labelled)["documents"] == 0
+    except ToolError as error:
+        assert "topics" in str(error)
 
 
 def test_the_instructions_name_the_writing_tools_when_allowed(tmp_path):
@@ -1275,6 +1386,7 @@ def test_labels_reach_the_filters_without_a_restart(tmp_path):
     call("assign_labels", label="kb:child", group="parts/0", dry_run=True)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-026")
 def test_no_text_for_agents_names_a_removed_tool(surface):
     # ``documents`` is also a field of the answers.
     removed = "report|schema|stat|find|get|count|vocabulary|cluster|clusters"
@@ -1299,6 +1411,7 @@ def _surface_calls(filters: dict | None = None) -> dict[str, dict]:
     }
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-027")
 def test_every_tool_returns_structured_content(surface):
     calls = {
         **_surface_calls(),

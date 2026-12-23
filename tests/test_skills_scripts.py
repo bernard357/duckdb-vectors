@@ -165,6 +165,18 @@ def test_no_script_holds_a_credential(path):
     assert not SECRET.search(path.read_text(encoding="utf-8"))
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-030")
+def test_the_annotate_skill_follows_the_loop_of_the_server():
+    """The skill and the prompt of the MCP server ask for approval, then write."""
+    skill = (ANNOTATE.parent / "SKILL.md").read_text(encoding="utf-8")
+    loop = skill.split("## Label groups of documents over MCP")[1].split("\n## ")[0]
+    assert "`organise_knowledge_base`" in loop
+    assert "`mcp.write: true`" in loop
+    steps = ["approval", "`update_vocabulary`", "`assign_labels`", "`index`"]
+    places = [loop.index(step) for step in steps]
+    assert places == sorted(places)
+
+
 def test_the_two_skills_have_six_scripts():
     assert [path.name for path in SCRIPTS] == [
         "assess_collection.py",

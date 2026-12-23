@@ -127,6 +127,7 @@ def state(store) -> str:
     return drafts.listing(store._con)["drafts"][0]["state"]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-006")
 def test_a_changed_text_makes_the_draft_outdated(store):
     saved(store, "categories", groups=3)
     assert state(store) == "current"
@@ -136,6 +137,14 @@ def test_a_changed_text_makes_the_draft_outdated(store):
     assert state(store) == "current"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-006")
+def test_a_document_that_leaves_the_scope_makes_the_draft_outdated(store):
+    saved(store, "categories", groups=3)
+    store.delete_vectors(["wing-1.md:0"])
+    assert state(store) == "outdated"
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-006")
 def test_a_label_alone_does_not_make_it_outdated(store):
     saved(store, "categories", groups=3)
     labelled = page("engine", 1)
@@ -144,6 +153,7 @@ def test_a_label_alone_does_not_make_it_outdated(store):
     assert state(store) == "current"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-006")
 def test_only_the_scope_counts(store):
     saved(store, "categories", {"topics": {"eq": "Engine"}}, 2)
     write(store, [page("wing", 1, "changed")])
@@ -159,6 +169,7 @@ def test_a_filter_that_no_longer_applies_is_outdated(store):
     assert state(store) == "outdated"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-009", "FR-010")
 def test_the_description_has_the_evidence(store):
     saved(store, "categories", groups=3)
     answer = drafts.describe(store._con, "categories", ["categories/1", 3])
@@ -175,6 +186,30 @@ def test_the_description_has_the_evidence(store):
     assert all("turbine" in item["text"] for item in group["passages"])
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-009")
+def test_the_description_has_the_size_the_headings_and_the_concepts(store):
+    rows = [page(name, n) for name in ("engine", "wing") for n in range(4)]
+    titles: list[str] = []
+    for row in rows:
+        family = row["metadata"]["section_path"]
+        titles.append(f"Care of the {family}")
+        if family == "wing" and not row["chunk_id"].startswith("wing-3"):
+            row["metadata"]["skos"] = {"subject": ["kb:lift"]}
+    store.add_texts(
+        [row["chunk_id"] for row in rows],
+        [row["text"] for row in rows],
+        metadatas=[row["metadata"] for row in rows],
+        titles=titles,
+    )
+    held = {"locator": {"in": [row["metadata"]["locator"] for row in rows]}}
+    saved(store, "categories", held, 2)
+    groups = drafts.describe(store._con, "categories")["groups"]
+    wing = next(group for group in groups if "airfoil" in group["terms"])
+    assert wing["documents"] == 4
+    assert wing["concepts"] == {"kb:lift": 0.75}
+    assert wing["headings"] == ["Care of the wing"]
+
+
 def test_an_unknown_group_is_named(store):
     saved(store, "categories", groups=3)
     for group in ("categories/9", "other/1", 0, "x"):
@@ -182,6 +217,7 @@ def test_an_unknown_group_is_named(store):
             drafts.describe(store._con, "categories", [group])
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-011")
 def test_ungrouped_members_can_be_selected(store):
     write(store, [page("engine", 7) | {"text": "zebra giraffe"}])
     draft = saved(store, "categories", groups=4)
@@ -191,6 +227,7 @@ def test_ungrouped_members_can_be_selected(store):
     ) == {"documents": 1, "chunks": 1}
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-011")
 def test_a_facet_selects_sections(store):
     rows = []
     for number in range(6):
@@ -242,6 +279,7 @@ def test_a_store_without_draft(store):
         documents(store, "categories/1")
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-010")
 @pytest.mark.parametrize("kind", ["categories", "facets"])
 def test_ten_groups_fit_in_a_short_answer(store, kind):
     """SC-005: at most 3,000 tokens for ten groups."""

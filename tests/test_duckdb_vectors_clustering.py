@@ -198,6 +198,7 @@ def test_a_manual_cluster_is_skipped_unless_forced(store):
     assert stored(store, "m1")[0] != "manual"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-028")
 def test_attributes_reach_the_filters_and_the_view(store):
     add(store, GROUPS)
     report = run(store)
@@ -349,6 +350,7 @@ def test_status_reports_the_clusters_block(tmp_path):
     assert block["groups"][0]["pinned"] is False
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-028")
 def test_the_cli_prints_the_report(tmp_path):
     settings = Settings(db_path=str(tmp_path / "cli.duckdb"), backend="hashing")
     store = VectorStore(settings=settings)

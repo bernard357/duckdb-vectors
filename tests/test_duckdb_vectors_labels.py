@@ -84,6 +84,7 @@ def test_removing_the_last_label_removes_what_is_empty(folder):
     assert not side(folder).exists()
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-023")
 def test_the_rest_of_the_file_is_kept(folder):
     text = "# mine\nsections:\n  guide:  # by hand\n    topics: [Written]\n"
     side(folder).write_text(text)
@@ -98,6 +99,7 @@ def test_a_preview_changes_no_file(folder):
     assert not side(folder).exists()
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-022")
 @pytest.mark.parametrize(
     ("target", "reason"),
     [
@@ -144,6 +146,7 @@ def test_a_failure_to_write_is_reported(folder, monkeypatch):
     assert "Permission denied" in put(folder, PAGE)["skipped"][0]["reason"]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-022")
 def test_a_link_out_of_the_folder_is_refused(folder, tmp_path):
     outside = tmp_path / "outside.yaml"
     outside.write_text("owner: Ada\n")

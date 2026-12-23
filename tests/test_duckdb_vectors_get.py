@@ -92,6 +92,7 @@ def store(db, pages):
     opened.close()
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_source_path_returns_the_document(store):
     document = store.get_document("guide/intro.md")
     assert document.locator == "file://guide/intro.md"
@@ -104,11 +105,13 @@ def test_a_source_path_returns_the_document(store):
     assert "beta line" in document.text
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_slug_returns_the_document(store):
     document = store.get_document("guide-intro")
     assert document.locator == "file://guide/intro.md"
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_fragment_starts_at_its_chunk(store):
     document = store.get_document("guide-intro#2", line_numbers=False)
     assert document.fragment == "guide-intro#2"
@@ -116,6 +119,7 @@ def test_a_fragment_starts_at_its_chunk(store):
     assert document.lines_returned == 3
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_chunk_id_and_its_fragment_address_the_same_chunk(store):
     by_fragment = store.get_document("guide-intro#2")
     by_id = store.get_document("guide/intro.md:1")
@@ -169,6 +173,7 @@ def test_max_lines_truncates_at_a_line_boundary(store):
     assert document.next_from_line == 3
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_max_bytes_truncates_at_a_line_boundary(store):
     first_line = len(b"# Intro") + 1
     document = store.get_document("guide/intro.md", max_bytes=first_line + 1)
@@ -196,12 +201,14 @@ def test_the_hard_cap_clamps_a_large_request(db):
     assert document.truncation_reason == "max_bytes"
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_line_numbers_can_be_disabled(store):
     numbered = store.get_document("guide/intro.md", max_lines=1)
     plain = store.get_document("guide/intro.md", max_lines=1, line_numbers=False)
     assert numbered.text == f"     1  {plain.text}"
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_from_line_starts_later(store):
     full = store.get_document("guide/intro.md", line_numbers=False)
     document = store.get_document("guide/intro.md", from_line=3, line_numbers=False)
@@ -257,6 +264,7 @@ def test_a_binary_source_is_refused(store, pages):
         store.get_document("guide/intro.md")
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_newer_source_is_reported_stale(store, pages):
     path = pages / "guide" / "intro.md"
     future = time.time() + 10
@@ -264,6 +272,7 @@ def test_a_newer_source_is_reported_stale(store, pages):
     assert store.get_document("guide/intro.md").stale is True
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 def test_a_missing_source_is_reassembled(store, pages):
     (pages / "guide" / "intro.md").unlink()
     document = store.get_document("guide/intro.md")
@@ -286,6 +295,7 @@ def test_read_document_returns_structured_content(db, pages):
     assert payload["truncated"] is True
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-021")
 @pytest.mark.parametrize(
     "arguments",
     [

@@ -175,6 +175,7 @@ def test_an_older_file_gets_temporary_views_when_read_only(tmp_path):
     reader.close()
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-028")
 def test_every_view_is_documented():
     from pathlib import Path
 

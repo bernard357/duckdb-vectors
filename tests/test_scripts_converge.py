@@ -6,6 +6,7 @@ from duckdb_vectors import Chunk, SearchResult
 from scripts.converge import (
     CommandResult,
     Finding,
+    assess,
     candidate_pages,
     claim_findings,
     cli_findings,
@@ -165,11 +166,13 @@ def test_a_unit_test_is_evidence_for_a_requirement(feature, features, unit_tests
     assert [finding.id for finding in findings] == ["TAG-ORPHAN-FR-099"]
 
 
-def test_a_mark_for_another_spec_is_no_evidence(feature, unit_tests):
-    findings = coverage_findings(
-        ["FR-001"], parse_tests(unit_tests), feature / "spec.md"
-    )
-    assert "COV-SHARED-FR-001" in {finding.id for finding in findings}
+def test_a_mark_for_another_spec_is_no_evidence(feature, tmp_path, unit_tests):
+    empty = tmp_path / "none"
+    empty.mkdir()
+    found = assess(feature, features=empty, tests=unit_tests, detectors={"coverage"})
+    missing = [finding for finding in found.findings if finding.source_ref == "FR-001"]
+    assert [(item.id, item.severity) for item in missing] == [("COV-FR-001", "HIGH")]
+    assert found.tests == 1
 
 
 def test_a_mark_for_an_undefined_requirement_is_an_orphan(feature, unit_tests):

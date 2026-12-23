@@ -71,6 +71,7 @@ def test_a_text_on_one_line_reads_back(value):
     assert yaml.safe_load(flow({"id": "a", "aliases": [value]}))["aliases"] == [value]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-023")
 def test_a_failure_leaves_the_file_and_no_draft(tmp_path, monkeypatch):
     path = tmp_path / "a.yaml"
     path.write_text("old")

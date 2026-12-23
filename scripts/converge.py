@@ -271,8 +271,8 @@ def coverage_findings(
                     authority="spec",
                     source_ref=requirement,
                     evidence=(
-                        "cited only by tests or feature files that name "
-                        "another spec, or none"
+                        "tagged only by feature files whose Source does not "
+                        "name this spec"
                     ),
                     target="tests/ (mark a unit test with this spec)",
                 )
@@ -850,8 +850,9 @@ def assess(
     spec = feature_dir / "spec.md"
     requirements, criteria = spec_ids(spec)
     scenarios = parse_features(features)
-    cited = parse_tests(tests)
     keys = scope_keys(spec)
+    # A mark always names its spec: one for another spec says nothing here.
+    cited = [test for test in parse_tests(tests) if is_scoped(test.source, keys)]
     chosen = detectors or {"coverage", "generated", "vocabulary", "contradiction"}
     findings: list[Finding] = []
     if "coverage" in chosen:
@@ -877,7 +878,7 @@ def assess(
         criteria=len(criteria),
         scenarios=len(scenarios),
         scoped=sum(1 for s in scenarios if is_scoped(s.source, keys)),
-        tests=sum(1 for s in cited if is_scoped(s.source, keys)),
+        tests=len(cited),
         findings=merge_accepted(findings, accepted),
         accepted=accepted,
     )
