@@ -7,6 +7,7 @@ import yaml
 
 from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.config import Settings
+from duckdb_vectors.edits import LabelError
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.labels import (
     Sections,
@@ -115,7 +116,17 @@ def test_a_target_out_of_reach_is_reported(folder, target, reason):
     assert answer["skipped_total"] == 1
 
 
-@pytest.mark.parametrize("text", ["a: [1\n", "- a\n", "assigned: Ada\n", b"\xff\xfe"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a: [1\n",
+        "- a\n",
+        "assigned: Ada\n",
+        "date: 2026-13-45\n",
+        "a: !unknown b\n",
+        b"\xff\xfe",
+    ],
+)
 def test_a_file_that_cannot_be_edited_is_left_alone(folder, text):
     raw = text if isinstance(text, bytes) else text.encode()
     side(folder).write_bytes(raw)
@@ -157,6 +168,14 @@ def test_exclusions_cover_a_section_or_its_document():
     other = Target(locator="b", section="s")
     assert without([page, section, other, other], [section]) == [page, other]
     assert without([page, section, other], [page]) == [other]
+
+
+def test_an_exclusion_that_leaves_out_nothing_is_refused():
+    """A typo, or a section of a member that is a whole document."""
+    page = Target(locator="a")
+    for wrong in (Target(locator="b"), Target(locator="a", section="s")):
+        with pytest.raises(LabelError, match="not a member"):
+            without([page], [wrong])
 
 
 def test_labels_written_by_hand_in_the_key_are_kept():

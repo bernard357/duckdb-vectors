@@ -155,6 +155,18 @@ def test_one_wrong_change_refuses_them_all(folder, change, reason):
     assert (folder / ".topics.yaml").read_text() == TOPICS
 
 
+@pytest.mark.parametrize("new", [topic("Cabin"), concept("Cabin")])
+def test_aliases_of_an_entry_of_the_same_request(skos, new):
+    aliases = {"add": "aliases", "of": "cabin", "aliases": ["seats"]}
+    with pytest.raises(LabelError, match="add it before them"):
+        extend(skos, aliases, new)
+    extend(skos, new, aliases)
+    assert (
+        "seats"
+        in (skos / ".topics.yaml").read_text() + (skos / ".skos.ttl").read_text()
+    )
+
+
 def test_too_many_topics_are_refused(folder):
     with pytest.raises(LabelError, match="holds 52 topics"):
         extend(folder, *(topic(f"Subject {number}") for number in range(50)))
@@ -311,6 +323,7 @@ def test_a_label_is_found_by_id_or_by_name(skos):
     assert resolve_label(vocabulary, "engine") == ("topic", "Engine")
     assert resolve_label(vocabulary, " WING ") == ("topic", "Wing")
     assert resolve_label(vocabulary, "kb:duckdb") == ("concept", "kb:duckdb")
+    assert resolve_label(vocabulary, "duckdb") == ("concept", "kb:duckdb")
     with pytest.raises(LabelError, match="unknown label 'wings'; valid labels: "):
         resolve_label(vocabulary, "wings")
 

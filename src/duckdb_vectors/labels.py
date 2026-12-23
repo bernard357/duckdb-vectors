@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 import duckdb
-import yaml
 from pydantic import BaseModel, ConfigDict
 
 from duckdb_vectors import locator as locators
@@ -25,10 +24,10 @@ from duckdb_vectors.chunkers.sidematter import (
 from duckdb_vectors.edits import (
     LabelError,
     is_inside,
+    load_mapping,
     read_text,
     replace_file,
     set_block,
-    top_mapping,
 )
 from duckdb_vectors.filters import closest
 from duckdb_vectors.skos import SKOS_KEY, SUBJECT
@@ -107,8 +106,18 @@ def parse_target(text: str, known: Mapping[str, Sections]) -> Target:
 
 
 def without(targets: Iterable[Target], excluded: Iterable[Target]) -> list[Target]:
-    """``targets`` without those excluded, alone or with their document."""
+    """``targets`` without those excluded, alone or with their document.
+
+    Raises:
+        LabelError: an exclusion that leaves out nothing, since the person who
+            asked for it would not expect the label to be given.
+    """
+    targets = list(targets)
     left_out = set(excluded)
+    members = {*targets, *(Target(locator=target.locator) for target in targets)}
+    unknown = sorted(str(target) for target in left_out - members)
+    if unknown:
+        raise LabelError(f"to exclude, but not a member: {', '.join(unknown[:10])}")
     return [
         target
         for target in dict.fromkeys(targets)
@@ -280,8 +289,7 @@ def _assign_one(
     """Change one sidematter file; tells whether it changes."""
     side = sidematter_path(folder / locators.path_of(targets[0].locator))
     text = read_text(side)
-    top_mapping(text)
-    current = (yaml.safe_load(text) or {}).get(ASSIGNED_KEY)
+    current = load_mapping(text).get(ASSIGNED_KEY)
     if current is not None and not isinstance(current, dict):
         raise LabelError(f"the key {ASSIGNED_KEY!r} is used for something else")
     wanted = change_assigned(current, targets, known, kind, label, remove)

@@ -32,6 +32,7 @@ from duckdb_vectors.edits import (
     flow,
     insert,
     line_end,
+    load_mapping,
     read_text,
     replace_file,
     top_mapping,
@@ -93,6 +94,12 @@ def read_vocabulary(
     return found
 
 
+def _iri_of(scheme: Scheme, name: str) -> str:
+    """The IRI of a concept id, given with or without its prefix."""
+    name = name.strip()
+    return scheme.expand(name) if ":" in name else scheme.namespace + name
+
+
 def resolve_label(
     vocabulary: Vocabulary, label: str
 ) -> tuple[Literal["topic", "concept"], str]:
@@ -109,7 +116,7 @@ def resolve_label(
         names += [topic.label]
     scheme = vocabulary.scheme
     if scheme is not None:
-        iri = scheme.expand(label)
+        iri = _iri_of(scheme, label)
         if iri in scheme.concepts:
             return "concept", scheme.compact(iri)
         names += [scheme.compact(iri) for iri in scheme.concepts]
@@ -231,8 +238,7 @@ def add_topics(text: str, changes: list[Change]) -> tuple[str, list[str]]:
     Raises:
         LabelError: a change that breaks a rule of the vocabulary.
     """
-    top_mapping(text)
-    data = yaml.safe_load(text) or {}
+    data = load_mapping(text)
     expected = {**data, "topics": [dict(item) for item in data.get("topics") or []]}
     before = TopicList.model_validate({"topics": data.get("topics") or []}).topics
     names = {topic.id: topic.id for topic in before}
@@ -250,7 +256,9 @@ def add_topics(text: str, changes: list[Change]) -> tuple[str, list[str]]:
             names |= {entry["id"]: entry["id"], change.label.casefold(): entry["id"]}
             ids.append(entry["id"])
             continue
-        topic_id = names[change.of.casefold()]
+        topic_id = names.get(change.of.casefold(), "")
+        if not topic_id:
+            raise LabelError(f"aliases of {change.of!r}: add it before them")
         entry = next(item for item in expected["topics"] if item["id"] == topic_id)
         held = entry.get("aliases") or []
         fresh = [alias for alias in change.aliases if alias not in held]
@@ -304,9 +312,6 @@ def add_concepts(
         short = scheme.compact(iri)
         return f"<{iri}>" if short == iri else short
 
-    def iri_of(name: str) -> str:
-        return scheme.expand(name) if ":" in name else scheme.namespace + name
-
     language = scheme.policy.language
     known = set(scheme.concepts)
     used = [name for concept in scheme.concepts.values() for name in concept.in_scheme]
@@ -315,7 +320,7 @@ def add_concepts(
     blocks, iris = [], []
     for change in changes:
         if change.add == "concept":
-            iri = iri_of(change.id or slug(change.label))
+            iri = _iri_of(scheme, change.id or slug(change.label))
             local = iri.removeprefix(scheme.namespace)
             if local == iri or not _LOCAL_NAME.fullmatch(local):
                 raise LabelError(
@@ -336,7 +341,7 @@ def add_concepts(
                 text_of = _literal(change.description, language)
                 lines.append(f"{skos('definition')} {text_of}")
             if change.broader:
-                parent = iri_of(change.broader)
+                parent = _iri_of(scheme, change.broader)
                 if parent not in known:
                     names = [scheme.compact(name) for name in known]
                     raise LabelError(
@@ -352,7 +357,9 @@ def add_concepts(
                 lines.append(f"{skos('topConceptOf')} {written(home)}")
             known.add(iri)
         else:
-            iri = iri_of(change.of)
+            iri = _iri_of(scheme, change.of)
+            if iri not in known:
+                raise LabelError(f"aliases of {change.of!r}: add it before them")
             held = scheme.labels(iri)
             fresh = [alias for alias in change.aliases if alias not in held]
             lines = [
@@ -396,7 +403,18 @@ def _check_scheme(text: str, scheme: Scheme, iris: list[str]) -> None:
         raise LabelError("; ".join(problems))
 
 
-def _is_concept(vocabulary: Vocabulary, change: Change, new: set[str]) -> bool:
+def _new_names(changes: list[Change]) -> dict[str, str]:
+    """The kind of each entry that ``changes`` add, by its possible names."""
+    names: dict[str, str] = {}
+    for change in changes:
+        if change.add == "topic":
+            names[change.label.casefold()] = names[_topic_id(change)] = "topic"
+        elif change.add == "concept":
+            names[(change.id or slug(change.label)).rpartition(":")[2]] = "concept"
+    return names
+
+
+def _is_concept(vocabulary: Vocabulary, change: Change, new: dict[str, str]) -> bool:
     """Whether a change is about concepts.
 
     Raises:
@@ -404,10 +422,8 @@ def _is_concept(vocabulary: Vocabulary, change: Change, new: set[str]) -> bool:
     """
     if change.add != "aliases":
         return change.add == "concept"
-    if change.of.casefold() in new:
-        return False
-    kind, _ = resolve_label(vocabulary, change.of)
-    return kind == "concept"
+    kind = new.get(change.of.casefold()) or new.get(change.of.rpartition(":")[2])
+    return (kind or resolve_label(vocabulary, change.of)[0]) == "concept"
 
 
 def _added_lines(before: str, after: str) -> str:
@@ -423,8 +439,7 @@ def _added_lines(before: str, after: str) -> str:
 
 def _has_topics(text: str) -> bool:
     """Whether a topic list has entries; a new list may have none yet."""
-    top_mapping(text)
-    return bool((yaml.safe_load(text) or {}).get("topics"))
+    return bool(load_mapping(text).get("topics"))
 
 
 def extend_vocabulary(
@@ -441,8 +456,7 @@ def extend_vocabulary(
         LabelError: with the reason of the refusal.
     """
     cleaned = [_clean(change) for change in changes]
-    new = {change.label.casefold() for change in cleaned if change.add == "topic"}
-    new |= {_topic_id(change) for change in cleaned if change.add == "topic"}
+    new = _new_names(cleaned)
     topics: list[Change] = []
     concepts: list[Change] = []
     for change in cleaned:

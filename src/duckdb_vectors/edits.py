@@ -70,6 +70,20 @@ def top_mapping(text: str) -> yaml.MappingNode | None:
     return node
 
 
+def load_mapping(text: str) -> dict[Any, Any]:
+    """The content of a YAML mapping, empty for an empty text.
+
+    Raises:
+        LabelError: the text does not parse, is not a mapping, or holds a value
+            that cannot be read, such as an impossible date.
+    """
+    top_mapping(text)
+    try:
+        return yaml.safe_load(text) or {}
+    except (yaml.YAMLError, ValueError) as error:
+        raise LabelError("the file has a value that cannot be read") from error
+
+
 def value_of(mapping: yaml.Node | None, name: str) -> tuple[Any, Any] | None:
     """The nodes of the key ``name`` and of its value."""
     for key, value in mapping.value if isinstance(mapping, yaml.MappingNode) else []:
@@ -93,7 +107,7 @@ def set_block(text: str, name: str, value: Mapping[str, Any]) -> str:
         LabelError: the layout of the text does not allow it.
     """
     root = top_mapping(text)
-    before = yaml.safe_load(text) or {}
+    before = load_mapping(text)
     expected = {key: item for key, item in before.items() if key != name}
     block = ""
     if value:
@@ -119,8 +133,8 @@ def verify(text: str, expected: Any) -> None:
         LabelError: it does not, so the edit would damage the file.
     """
     try:
-        same = (yaml.safe_load(text) or {}) == expected
-    except yaml.YAMLError:
+        same = load_mapping(text) == expected
+    except LabelError:
         same = False
     if not same:
         raise LabelError("the layout of the file does not allow a safe change")
