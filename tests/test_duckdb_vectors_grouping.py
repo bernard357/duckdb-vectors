@@ -102,6 +102,18 @@ def test_the_same_vectors_give_the_same_groups():
     assert group_passages(passages, vectors, "categories") == first
 
 
+def test_the_most_used_words_come_first_when_they_tie():
+    passages, vectors = families([3, 3])
+    texts = ["aardvark zebra zebra", "beta"]
+    passages = [
+        item.model_copy(update={"text": texts[0] if at < 3 else texts[1]})
+        for at, item in enumerate(passages)
+    ]
+    grouping = group_passages(passages, vectors, "categories", groups=2)
+    found = next(g.terms for g in grouping.groups if "zebra" in g.terms)
+    assert found == ["zebra", "aardvark"]
+
+
 def test_the_evidence_tells_a_group_from_the_others():
     grouping = group_passages(*families([9, 6, 4]), "categories", groups=3)
     assert grouping.groups[0].terms == ["familya"]

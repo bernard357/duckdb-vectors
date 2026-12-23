@@ -161,13 +161,15 @@ def _versions(
 
 
 def _terms_of(
-    words: list[set[str]], documents: list[str]
+    uses: list[Counter[str]], documents: list[str]
 ) -> Callable[[list[int]], list[str]]:
     """What ranks the words that many members of a group have, and few others.
 
     A word that most documents contain names nothing, in any language, unless it
     is much more frequent in the group: the subject of a section in each document.
+    In a small group many words tie: those that its members use most come first.
     """
+    words = [set(found) for found in uses]
     by_document: dict[str, set[str]] = defaultdict(set)
     for found, document in zip(words, documents, strict=True):
         by_document[document] |= found
@@ -188,7 +190,10 @@ def _terms_of(
                 or count * total >= _MUCH_MORE * len(group) * spread[word]
             )
         }
-        ranked = sorted(scores, key=lambda word: (-scores[word], word))
+        times: Counter[str] = Counter()
+        for number in group:
+            times.update(uses[number])
+        ranked = sorted(scores, key=lambda word: (-scores[word], -times[word], word))
         return [word for word in ranked if scores[word] > 0][:_TERMS]
 
     return rank
@@ -236,11 +241,11 @@ def group_passages(
         middle = centres.mean(axis=0) if kind == "categories" else 0.0 * centres[0]
         base = np.broadcast_to(middle, centres.shape)
     spread = _means(raw, owner, len(members)) - base
-    words: list[set[str]] = [set() for _ in members]
+    uses: list[Counter[str]] = [Counter() for _ in members]
     titles: list[set[str]] = [set() for _ in members]
     chunks: dict[int, list[int]] = defaultdict(list)
     for index, passage in enumerate(passages):
-        words[owner[index]].update(_WORD.findall(passage.text.lower()))
+        uses[owner[index]].update(_WORD.findall(passage.text.lower()))
         titles[owner[index]].add(_ANCHOR.sub("", passage.title))
         chunks[int(owner[index])].append(index)
     lengths = np.linalg.norm(spread, axis=1)
@@ -253,7 +258,7 @@ def group_passages(
         found = _versions(
             units,
             [members[index][0] for index in kept],
-            [words[index] for index in kept],
+            [set(uses[index]) for index in kept],
         )
     else:
         starts = _STARTS if len(kept) <= _MANY else _STARTS_FOR_MANY
@@ -264,7 +269,7 @@ def group_passages(
         )
         found = [np.nonzero(labels == label)[0].tolist() for label in np.unique(labels)]
 
-    terms_of = _terms_of(words, [locator for locator, _ in members])
+    terms_of = _terms_of(uses, [locator for locator, _ in members])
 
     result: list[Group] = []
     left_out = set(range(len(members)))
