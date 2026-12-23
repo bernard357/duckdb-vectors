@@ -10,6 +10,54 @@
 
 ### Removed
 
+## v261223
+
+Agents use the knowledge base as data over MCP: they describe, count, list and
+read whole documents, with one set of filters. Eight MCP tools are replaced
+without an alias, so read the
+[upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference#mcp-tools)
+before you install.
+
+### Added
+
+- MCP tools `describe_database`, `describe_attributes`, `list_values`,
+  `list_concepts`, `count_documents`, `list_documents`, `describe_documents`,
+  `list_chunks` and `read_document` (#170)
+- MCP filters match whole documents, built-in fields such as `locator` and
+  `indexed_at`, and with `under` a concept and everything narrower; run `index`
+  again before using concepts (#170)
+- `title` and `description` in the manifest, so that an agent can tell two
+  knowledge bases apart (#170)
+
+### Changed
+
+- the MCP `search` returns only the attributes that the caller names, and
+  `locator` in place of `source`; in its filters, `title` is the heading of the
+  section, and `$.title` the front matter attribute (#170)
+- in our comparison with an agent, the new tools gave as many correct answers
+  as those of v261222, with 34% fewer tokens (#170)
+- `stamped_at` is stored in UTC; the time of a document is corrected when it is
+  indexed again (#170)
+
+### Fixed
+
+- `get`, `get_document` and `read_document` start at the passage asked, where
+  most readings started at another line (#170)
+- a search returns the same scores and the same order at every run; a custom
+  `vector_sql` or `text_sql` needs `chunk_id` at the end of its `ORDER BY`
+  (#170)
+- the notes of a GitHub release are the message of its tag
+
+### Removed
+
+- the MCP tools `report`, `schema`, `stat`, `find`, `get`, `count`, `documents`
+  and `vocabulary`; the commands and the SQL views do not change (#170)
+
+### Metrics
+
+- test coverage: 93% (2265 tests)
+- python: 44356 lines (264 files)
+
 ## v261222
 
 Office documents, web pages, mail and legacy code are indexed with the core
