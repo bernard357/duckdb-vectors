@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: "agent-bdd"
   name: "Agent BDD"
-  version: "26.12.5"
+  version: "26.12.24"
   description: >-
     Turn Spec Kit specs into Gherkin acceptance tests for AI agents: draft feature
     files, bind them to pytest-agent-bdd steps on outputs, tool calls and judges, and
@@ -14,6 +14,15 @@ extension:
 
 requires:
   speckit_version: ">=1.0.0"
+  # What the commands run: verify calls `python -m pytest_agent_bdd.spec_coverage`, which
+  # pytest-agent-bdd ships from 261205. Spec Kit lists them in `specify extension info`.
+  tools:
+    - name: "python"
+      version: ">=3.10"
+      required: true
+    - name: "pytest-agent-bdd"
+      version: ">=261205"
+      required: true
   commands:
     - "speckit.specify"
     - "speckit.plan"
@@ -22,7 +31,7 @@ provides:
   commands:
     - name: "speckit.agent-bdd.draft"
       file: "commands/draft.md"
-      description: "Draft one feature file per user story from a spec.md, tagged @FR-xxx"
+      description: "Draft scenarios about the agent from a spec.md, one file per journey"
       resources:
         - "references/spec-kit-template.md"
     - name: "speckit.agent-bdd.scaffold"
@@ -30,16 +39,16 @@ provides:
       description: "Report unbound Gherkin steps, scaffold failing stubs, register @FR tags"
     - name: "speckit.agent-bdd.verify"
       file: "commands/verify.md"
-      description: "Report FR-xxx requirements no scenario tags, and tags with no requirement"
+      description: "Report FR-xxx requirements no test or scenario cites, and orphan citations"
 
 hooks:
   after_plan:
     command: "speckit.agent-bdd.draft"
     optional: true
-    prompt: "Draft feature files from the spec?"
+    prompt: "Does this feature change what an agent does? Draft scenarios?"
     description: >-
-      Turn the spec's acceptance scenarios into Gherkin drafts once a plan exists;
-      optional, since a human gate is the point of the extraction.
+      Turn the acceptance scenarios about the agent into Gherkin drafts once a plan
+      exists; optional, since most features only need unit tests.
 
 tags:
   - "ai-agents"

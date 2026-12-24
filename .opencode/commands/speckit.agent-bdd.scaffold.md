@@ -26,6 +26,9 @@ bound to a definition or reported as missing. A stub never passes silently.
 1. Collect the feature files to bind (argument, or the ones drafted most recently by
    `speckit.agent-bdd.draft` command).
 2. Extract each step's keyword and text from every scenario.
+   Set aside a scenario in which no step runs the agent (`I ask "<text>"`, `the agent is run`,
+   or a project step that does the same): do not scaffold it, and report it as a unit test
+   candidate.
 3. Resolve each step against, in order:
    - the project's own definitions: grep `@given(`, `@when(`, `@then(` and match the text
      against `parsers.parse` patterns and exact strings;
@@ -39,6 +42,7 @@ bound to a definition or reported as missing. A stub never passes silently.
      bound:  12 built-in, 0 project
      missing: 0
      left as TODO by the draft: 1 (partial refunds)
+     unit test candidates: 0
    ```
 
 5. For each missing step, scaffold a stub in the test module beside the feature folder (or
@@ -68,5 +72,7 @@ bound to a definition or reported as missing. A stub never passes silently.
 
 - Bind before you invent: a missing step that matches an existing definition under slightly
   different wording is a redraft hint, not a new stub.
+- A scenario needs an agent in the loop: a stub that calls a function, a command or a tool
+  directly is the sign of a unit test.
 - Never implement behaviour: the stub fails, and the person decides what the step asserts.
 - Leave the feature files untouched; only the report, the stubs and the marker lines change.

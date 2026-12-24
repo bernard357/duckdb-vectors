@@ -22,9 +22,9 @@ Fetched from `github/spec-kit` (main branch, Dec-2026): `templates/spec-template
 | --- | --- | --- |
 | `# Feature Specification: [NAME]` | title line | name of the `Feature:` block |
 | `## User Scenarios & Testing *(mandatory)*` | mandatory section | container of stories |
-| `### User Story N - <Brief Title> (Priority: PN)` | one per story | one `.feature` file per story |
+| `### User Story N - <Brief Title> (Priority: PN)` | one per story | source of the journeys: stories that share one share a `.feature` file |
 | `**Why this priority**:` / `**Independent Test**:` | prose lines under each story | context only, never drafted |
-| `**Acceptance Scenarios**:` | numbered list under each story | one `Scenario:` per item |
+| `**Acceptance Scenarios**:` | numbered list under each story | one `Scenario:` per item about the agent; the others are unit tests |
 | `1. **Given** …, **When** …, **Then** …` | the scenario item form | split into Gherkin steps |
 | `### Edge Cases` | bullets at the end of the section | candidate scenarios, never guessed |
 | `## Requirements *(mandatory)*` | mandatory section | |

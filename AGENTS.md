@@ -59,12 +59,12 @@ restate them here. The binding principles are in the
   coding agent does with the MCP tools, one file per journey, never one per
   user story. When a function call, a command or a tool call can check it,
   write a unit test instead.
-- For such a journey, `/speckit.agent-bdd.draft` writes the feature file to
-  `features/`, tagged `@FR-xxx`: drop what a unit test can check;
+- For such a journey, `/speckit.agent-bdd.draft` sorts the requirements, waits
+  for your choice, then writes the scenarios to `features/`, tagged `@FR-xxx`;
   `/speckit.agent-bdd.scaffold` stubs the unbound steps in
   `tests/test_features_*.py` and registers the tags;
-  `/speckit.agent-bdd.verify` reports requirements without a scenario, which
-  is no gap when a unit test cites them.
+  `/speckit.agent-bdd.verify` reports the requirements that no unit test or
+  scenario cites.
   Leave an unclear step as a `# TODO`, never a guessed step.
 - Small, single-module changes don't need the loop: edit, pass the gate,
   commit.
