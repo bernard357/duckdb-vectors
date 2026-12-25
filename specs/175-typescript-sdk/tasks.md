@@ -134,8 +134,8 @@
 
 **Independent Test**: bytes in place of an address, then a newer file.
 
-- [ ] T035 [US6] Test in `typescript/tests/engine.test.ts` and in `typescript/tests/browser/`, then add to `typescript/src/client.ts` and `typescript/src/worker.ts`, a database given as bytes, which stay usable by the application (FR-001)
-- [ ] T036 [US6] Test in `typescript/tests/browser/` that a closed database can be replaced by a newer one of the same address, and that the answers come from the new file
+- [X] T035 [US6] Test in `typescript/tests/engine.test.ts` and in `typescript/tests/browser/`, then add to `typescript/src/client.ts` and `typescript/src/worker.ts`, a database given as bytes, which stay usable by the application (FR-001)
+- [X] T036 [US6] Test in `typescript/tests/browser/` that a closed database can be replaced by a newer one of the same address, and that the answers come from the new file
 
 ---
 

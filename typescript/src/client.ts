@@ -3,11 +3,8 @@ import { KnowledgeBaseError } from "./errors.ts";
 import type { Answer, Call, Commands } from "./messages.ts";
 import type { KnowledgeBase, OpenOptions } from "./types.ts";
 
-/** What this version opens: files of the site, by address. */
-export type Files = Pick<OpenOptions, "engine" | "worker" | "timeout"> & {
-  database: string;
-  model: string;
-};
+/** What this version opens: a model of the site, by address. */
+export type Files = Omit<OpenOptions, "model"> & { model: string };
 
 const TIMEOUT = 60_000;
 /** A longer delay would end at once. */
@@ -89,7 +86,8 @@ class Runtime {
   call<Name extends keyof Commands>(
     owner: Owner,
     command: Name,
-    ...args: Parameters<Commands[Name]>
+    args: Parameters<Commands[Name]>,
+    transfer: ArrayBuffer[] = [],
   ): ReturnType<Commands[Name]> {
     const answer = new Promise((resolve, reject) => {
       if (!this.#owners.has(owner)) {
@@ -97,7 +95,7 @@ class Runtime {
       }
       const id = ++this.#calls;
       this.#waiting.set(id, { owner, command, resolve, reject });
-      this.#post({ id, command, args });
+      this.#post({ id, command, args }, transfer);
     });
     return answer as ReturnType<Commands[Name]>;
   }
@@ -109,8 +107,8 @@ class Runtime {
     }
   }
 
-  #post(call: Call): void {
-    this.#worker.postMessage(call);
+  #post(call: Call, transfer: ArrayBuffer[] = []): void {
+    this.#worker.postMessage(call, transfer);
   }
 
   #settle(answer: Answer): void {
@@ -148,7 +146,9 @@ function closed(): KnowledgeBaseError {
 export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
   const { timeout = TIMEOUT } = files;
   const [database, model, engine, worker] = [
-    absolute(files.database),
+    typeof files.database === "string"
+      ? absolute(files.database)
+      : copyOf(files.database),
     absolute(files.model),
     absolute(files.engine),
     absolute(files.worker),
@@ -161,7 +161,7 @@ export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
       owner,
       new KnowledgeBaseError(
         "start",
-        `${database} did not open in ${timeout / 1000} seconds. Check that ` +
+        `${typeof database === "string" ? database : "The database"} did not open in ${timeout / 1000} seconds. Check that ` +
           `${engine} holds DuckDB-Wasm, with its .wasm file served as ` +
           "application/wasm, or give a longer timeout",
       ),
@@ -169,7 +169,9 @@ export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
   const timer = setTimeout(late, Math.min(timeout, LONGEST_DELAY));
   let kb: number;
   try {
-    kb = await runtime.call(owner, "open", { database, model, engine });
+    // The copy is given away, so there is one in memory and not two.
+    const transfer = typeof database === "string" ? [] : [database.buffer];
+    kb = await runtime.call(owner, "open", [{ database, model, engine }], transfer);
   } catch (error) {
     runtime.leave(owner);
     throw error;
@@ -178,10 +180,10 @@ export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
   }
   let open = true;
   return {
-    search: (text, options) => runtime.call(owner, "search", kb, text, options),
-    read: (reference, options) => runtime.call(owner, "read", kb, reference, options),
-    documents: () => runtime.call(owner, "documents", kb),
-    attributes: () => runtime.call(owner, "attributes", kb),
+    search: (text, options) => runtime.call(owner, "search", [kb, text, options]),
+    read: (reference, options) => runtime.call(owner, "read", [kb, reference, options]),
+    documents: () => runtime.call(owner, "documents", [kb]),
+    attributes: () => runtime.call(owner, "attributes", [kb]),
     close() {
       if (!open) return;
       open = false;
@@ -189,6 +191,19 @@ export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
       runtime.release(kb);
     },
   };
+}
+
+/** The bytes given and no others: they can be a part of a larger memory. */
+function copyOf(database: unknown): Uint8Array<ArrayBuffer> {
+  // The class differs when the bytes come from another window.
+  if (Object.prototype.toString.call(database) !== "[object Uint8Array]") {
+    throw new KnowledgeBaseError(
+      "start",
+      "The database is the address of a file, or its bytes in a Uint8Array",
+    );
+  }
+  // Not `slice`: the one of a `Buffer` of Node does not copy.
+  return new Uint8Array(database as Uint8Array);
 }
 
 /** The worker would read a relative address from its own folder, not the page's. */

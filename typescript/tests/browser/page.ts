@@ -30,6 +30,20 @@ const harness = {
     return performance.now() - started;
   },
 
+  /** As a desktop application: it reads the file itself, and keeps its bytes. */
+  async openBytes(address: string) {
+    const file = new Uint8Array(await (await fetch(address)).arrayBuffer());
+    // In the middle of a larger memory, as a file read by Node often is.
+    const memory = new Uint8Array(file.length + 200).fill(7);
+    memory.set(file, 100);
+    const database = memory.subarray(100, 100 + file.length);
+    const files = { model: "knowledge/model/", engine: "knowledge/engine/" };
+    opened.push(
+      await openKnowledgeBase({ database, ...files, worker: "knowledge/worker.js" }),
+    );
+    return database.length > 0 && database.every((byte, i) => byte === file[i]);
+  },
+
   async search(kb: number, text: string, topK: number) {
     const started = performance.now();
     const hits = await opened[kb]!.search(text, { topK });

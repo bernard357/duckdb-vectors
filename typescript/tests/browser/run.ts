@@ -256,7 +256,32 @@ async function check(
     for (const { file, error } of files) {
       await attempt(file, error ?? "opened", `set/refused/${file}`);
     }
-    await page.evaluate(() => harness.close(3));
+    // The same file by its bytes, then a newer file at the address of a closed one.
+    const kept = await page.evaluate((file) => harness.openBytes(file), addressOf(first));
+    if (!kept) say("the bytes of the application have changed");
+    const [byBytes, byAddress] = await page.evaluate(
+      async ([text, topK]) => [
+        (await harness.search(4, text, topK)).fragments.join(),
+        (await harness.search(3, text, topK)).fragments.join(),
+      ],
+      [questions[0]!.query, expected.top_k] as const,
+    );
+    if (!byBytes || byBytes !== byAddress) say(`by its bytes: ${byBytes}`);
+    await page.evaluate(() => (harness.close(3), harness.close(4)));
+    for (const [i, corpus] of [first, second].entries()) {
+      host.replaced.set("/set/current.duckdb", path.join(set, corpus, "kb.duckdb"));
+      await page.evaluate(
+        () => harness.open("set/current.duckdb", "knowledge/model/"),
+      );
+      const found = await page.evaluate((kb) => harness.documents(kb), 5 + i);
+      const { documents }: Expected = JSON.parse(
+        await readFile(path.join(set, corpus, "expected.json"), "utf8"),
+      );
+      if (found.some(({ locator }) => !(locator in documents))) {
+        say(`the ${i ? "newer" : "first"} file of an address is not the one opened`);
+      }
+      await page.evaluate((kb) => harness.close(kb), 5 + i);
+    }
     for (const [address, fault] of [
       ["/knowledge/engine/duckdb-base.wasm", "type"],
       ["/knowledge/engine/duckdb-base.wasm", "missing"],

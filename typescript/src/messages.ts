@@ -11,7 +11,11 @@ import type {
 
 /** The functions of the worker. A knowledge base is a number, given by `open`. */
 export interface Commands {
-  open(files: { database: string; model: string; engine: string }): Promise<number>;
+  open(files: {
+    database: string | Uint8Array<ArrayBuffer>;
+    model: string;
+    engine: string;
+  }): Promise<number>;
   search(kb: number, text: string, options?: SearchOptions): Promise<SearchHit[]>;
   read(kb: number, reference: string, options?: ReadOptions): Promise<DocumentText>;
   documents(kb: number): Promise<DocumentEntry[]>;

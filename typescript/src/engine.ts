@@ -60,7 +60,7 @@ export class Engine {
     if (new TextDecoder().decode(bytes.subarray(8, 12)) !== "DUCK") {
       throw new KnowledgeBaseError(
         "start",
-        "What was given as the database is not a DuckDB file: check its address",
+        "What was given as the database is not a DuckDB file: check its address or its bytes",
       );
     }
     // A name is never used twice: a file being closed cannot meet a new one.

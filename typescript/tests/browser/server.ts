@@ -29,6 +29,8 @@ export interface Host {
   outside: string[];
   /** Files served with a wrong type, not found, or never answered. */
   spoiled: Map<string, "type" | "missing" | "silent">;
+  /** Files replaced on the host. The browser may keep them, as on most hosts. */
+  replaced: Map<string, string>;
   close(): void;
 }
 
@@ -42,6 +44,7 @@ export async function startHost(
     missing: [],
     outside: [],
     spoiled: new Map(),
+    replaced: new Map(),
     close: () => {
       server.closeAllConnections();
       server.close();
@@ -60,7 +63,10 @@ export async function startHost(
     if (pathname === "/favicon.ico") return response.writeHead(204, headers).end();
     const [, folder = "", rest = ""] = /^\/([^/]*)\/?(.*)$/.exec(pathname) ?? [];
     const root = folders[folder];
-    const file = root && path.join(root, path.normalize(`/${rest || "index.html"}`));
+    const replaced = host.replaced.get(pathname);
+    if (replaced) headers["Cache-Control"] = "max-age=3600";
+    const file =
+      replaced ?? (root && path.join(root, path.normalize(`/${rest || "index.html"}`)));
     const size = file && (await stat(file).catch(() => undefined));
     const fault = host.spoiled.get(pathname);
     if (fault === "silent") return;

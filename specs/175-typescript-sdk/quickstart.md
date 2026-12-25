@@ -95,6 +95,10 @@ The same day, with the packed package installed in another folder, a database of
 | First load | 14.3 MB compressed, database excluded |
 | Conformance set and faults of a site, on the folders of the command | all, in Chrome 159, in both layouts |
 
+### Results of phase 8
+
+The same day, in Chrome 159, in both layouts: a database given as bytes, taken in the middle of a larger memory, gives the answers of its address, and the bytes stay as they were. A newer file at the address of a closed database is the one that answers, on a host that lets the browser keep files for an hour. A packaged application is still to be checked, in step 6.
+
 ## 3. A site, from a database
 
 ```bash

@@ -22,6 +22,12 @@ function loadModel(address: string): Promise<StaticEmbedder> {
   return model;
 }
 
+async function load(address: string): Promise<Uint8Array<ArrayBuffer>> {
+  // A browser may keep a file for days: ask the host whether there is a newer one.
+  const response = await download(address, { cache: "no-cache" });
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 function find(id: number): KnowledgeBase {
   const found = opened.get(id);
   if (!found) throw new KnowledgeBaseError("closed", "This knowledge base is closed.");
@@ -35,9 +41,9 @@ const commands: Commands = {
     const [running, embedder, bytes] = await Promise.all([
       engine,
       loadModel(files.model),
-      download(files.database).then((response) => response.arrayBuffer()),
+      typeof files.database === "string" ? load(files.database) : files.database,
     ]);
-    const database = await running.attach(new Uint8Array(bytes));
+    const database = await running.attach(bytes);
     try {
       const kb = await KnowledgeBase.open(database, embedder);
       opened.set(++last, { kb, close: () => database.close() });

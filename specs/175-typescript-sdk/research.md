@@ -99,3 +99,11 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 **Decision**: a test file starts with `// Source: specs/175-typescript-sdk/spec.md`, as the feature files do, and the title of a test ends with its requirements, such as `[FR-008]`. `scripts/converge.py` reads both.
 
 **Alternatives**: a helper function in each test: more code for the same information.
+
+## 14. Database given as bytes, and replaced
+
+**Decision**: the page copies the bytes given, and no others, then gives the copy to the worker. A database given by its address is asked again to the host at each opening (`cache: "no-cache"`).
+
+**Rationale**: a `Buffer` of Node is often a part of a larger memory, which must not leave the application. For the address, Chrome was seen to open the former file after a replacement, with no error. The host answers "not changed" when it can, so nothing is downloaded twice.
+
+**Limit**: the files of the model stay in the cache of the browser. A site prepared again with another model or another size of files needs another folder name, or old and new files could be mixed. The guide has to say it.

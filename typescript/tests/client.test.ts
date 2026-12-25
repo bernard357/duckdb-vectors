@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { openKnowledgeBase } from "../src/client.ts";
+import { type Files, openKnowledgeBase } from "../src/client.ts";
 import type { Answer, Call } from "../src/messages.ts";
 
 /** A worker played by the test: it keeps the calls until the test answers. */
@@ -20,8 +20,8 @@ class PlayedWorker {
     PlayedWorker.all.push(this);
   }
 
-  postMessage(call: Call) {
-    this.calls.push(structuredClone(call));
+  postMessage(call: Call, transfer: ArrayBuffer[] = []) {
+    this.calls.push(structuredClone(call, { transfer }));
   }
 
   terminate() {
@@ -54,7 +54,7 @@ function site() {
   };
 }
 
-async function opened(files = site(), id = 1) {
+async function opened(files: Files = site(), id = 1) {
   const opening = openKnowledgeBase(files);
   const worker = PlayedWorker.all.at(-1)!;
   worker.answer(worker.last, id);
@@ -219,4 +219,55 @@ test("a wrong address or a worker that is refused has a code [FR-017, FR-018]", 
     Object.assign(globalThis, { Worker: PlayedWorker });
   }
   await opened(files);
+});
+
+/** The database that the worker got, and the memory that came with it. */
+function received(worker: PlayedWorker): Uint8Array {
+  return (worker.last.args[0] as { database: Uint8Array }).database;
+}
+
+test("the bytes of a database stay usable by the application [FR-001]", async () => {
+  const bytes = Uint8Array.of(1, 2, 3, 4);
+  const { worker } = await opened({ ...site(), database: bytes });
+  assert.deepEqual(received(worker), Uint8Array.of(1, 2, 3, 4));
+  assert.deepEqual(bytes, Uint8Array.of(1, 2, 3, 4));
+});
+
+test("only the bytes given leave the application [FR-001]", async () => {
+  // A part of a larger memory: a desktop application often has such a `Buffer`.
+  const shared = Buffer.from("secret database secret");
+  for (const part of [shared.subarray(7, 15), new Uint8Array(shared).subarray(7, 15)]) {
+    const { worker } = await opened({ ...site(), database: part });
+    const got = received(worker);
+    assert.equal(new TextDecoder().decode(got), "database");
+    assert.equal(got.buffer.byteLength, 8);
+    assert.equal(new TextDecoder().decode(part), "database");
+  }
+  assert.equal(shared.toString(), "secret database secret");
+});
+
+test("a change of the bytes after the call has no effect [FR-001]", async () => {
+  const bytes = Uint8Array.of(1, 2, 3);
+  const opening = openKnowledgeBase({ ...site(), database: bytes });
+  bytes.fill(9);
+  const [worker] = PlayedWorker.all as [PlayedWorker];
+  worker.answer(worker.last, 1);
+  assert.deepEqual(received(worker), Uint8Array.of(1, 2, 3));
+  (await opening).close();
+});
+
+test("something else than an address or bytes is refused [FR-001, FR-017]", async () => {
+  for (const database of [undefined, null, 3, [1, 2], new ArrayBuffer(4)]) {
+    const files = { ...site(), database } as unknown as Files;
+    await assert.rejects(openKnowledgeBase(files), {
+      code: "start",
+      message: /address.*Uint8Array/,
+    });
+  }
+  assert.equal(PlayedWorker.all.length, 0);
+});
+
+test("the time limit does not print the bytes [FR-004, FR-017]", async () => {
+  const files = { ...site(), database: new Uint8Array(100), timeout: 20 };
+  await assert.rejects(openKnowledgeBase(files), { message: /^The database did not open/ });
 });
