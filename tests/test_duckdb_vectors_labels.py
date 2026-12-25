@@ -237,3 +237,79 @@ def test_the_assigned_labels_are_listed(folder):
     assert list(assigned_labels(folder, "concept")) == [
         (folder / "guide.md", "kb:engine")
     ]
+
+
+# Labels that a document has already, from a person or from the annotation (#174).
+
+GIVEN = {
+    "topics": ["Security"],
+    "skos": {"subject": "kb:engine"},
+}
+LABELS = [("topic", "Security"), ("concept", "kb:engine")]
+
+
+def given(folder, where, mapping, name="guide.md"):
+    """Put ``mapping`` in the front matter or in the sidematter of a document."""
+    text = yaml.safe_dump(mapping)
+    if where == "sidematter":
+        side(folder, name).write_text(text)
+    else:
+        (folder / name).write_text(f"---\n{text}---\n# Guide\n")
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-014", "FR-016")
+@pytest.mark.parametrize(("kind", "label"), LABELS)
+@pytest.mark.parametrize("where", ["front matter", "sidematter"])
+def test_a_label_that_the_document_has_is_not_written_again(folder, where, kind, label):
+    given(folder, where, GIVEN)
+    before = {path: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+    # The label of the document holds for its sections too.
+    for targets in ([PAGE], [f"{PAGE}#guide"], [PAGE, f"{PAGE}#guide/engine"]):
+        answer = put(folder, *targets, kind=kind, label=label)
+        assert (answer["changed"], answer["unchanged"]) == (0, 1)
+    after = {path: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+    assert after == before
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-016")
+@pytest.mark.parametrize(("kind", "label"), LABELS)
+@pytest.mark.parametrize("where", ["front matter", "sidematter"])
+def test_a_label_that_a_section_has_is_not_written_again(folder, where, kind, label):
+    # Indexing accepts a key that differs from the section in its punctuation.
+    given(folder, where, {"sections": {"Guide/Engine!": GIVEN}})
+    section, other = f"{PAGE}#guide/engine", f"{PAGE}#guide"
+    assert put(folder, section, kind=kind, label=label)["unchanged"] == 1
+    assert put(folder, section, other, kind=kind, label=label)["changed"] == 1
+    assigned = yaml.safe_load(side(folder).read_text())["assigned"]
+    assert list(assigned["sections"]) == ["guide"]
+    # A label of one section is not one of the whole document.
+    assert put(folder, PAGE, kind=kind, label=label)["changed"] == 1
+
+
+def test_a_label_that_a_pdf_page_has_is_not_written_again(folder):
+    given(folder, "sidematter", {"pages": {"2": GIVEN}}, "report.pdf")
+    assert put(folder, "report.pdf#2")["unchanged"] == 1
+    assert put(folder, "report.pdf#1")["changed"] == 1
+
+
+def test_the_front_matter_hides_the_same_key_of_the_sidematter(folder):
+    """As for the index: this label of the sidematter reaches no chunk."""
+    given(folder, "front matter", {"topics": ["Other"]})
+    given(folder, "sidematter", {"topics": ["Security"]})
+    assert put(folder, PAGE)["changed"] == 1
+
+
+def test_removing_leaves_the_label_of_a_person(folder):
+    put(folder, PAGE)
+    given(folder, "front matter", GIVEN)
+    before = (folder / "guide.md").read_bytes()
+    assert put(folder, PAGE, remove=True)["changed"] == 1
+    assert put(folder, PAGE, remove=True)["unchanged"] == 1
+    assert (folder / "guide.md").read_bytes() == before
+
+
+def test_a_page_that_is_not_utf_8_can_be_labelled(folder):
+    """Indexing accepts such a page."""
+    (folder / "guide.md").write_bytes(b"---\ntopics: [Security]\n---\n# Caf\xe9\n")
+    assert put(folder, PAGE)["unchanged"] == 1
+    assert put(folder, PAGE, label="Other")["changed"] == 1

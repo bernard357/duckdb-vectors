@@ -24,8 +24,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0090253,
-          "duration_s": 4.501212582923472
+          "cost_usd": 0.0090103,
+          "duration_s": 2.55008841608651
         }
       }
     }

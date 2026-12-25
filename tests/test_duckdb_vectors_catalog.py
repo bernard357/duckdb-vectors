@@ -826,3 +826,29 @@ def test_concepts_that_cannot_be_read_say_why(store):
     answer = catalog.list_concepts(store._con)
     assert answer["available"] is False
     assert "index the knowledge base again" in answer["reason"]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-008")
+@pytest.mark.parametrize(
+    ("name", "advice"),
+    [
+        ("title", "`list_chunks` return"),
+        ("locator", "`list_chunks` return"),
+        ("position", "`list_chunks` returns it"),
+        ("indexed_at", "`list_documents` returns it"),
+        ("cluster_group", "`filters`"),
+    ],
+)
+def test_the_error_for_a_built_in_field_gives_advice_that_works(typed, name, advice):
+    with pytest.raises(FilterError) as caught:
+        catalog.list_chunks(typed, attributes=[name])
+    assert "built-in field" in str(caught.value)
+    assert advice in str(caught.value)
+    assert "$." not in str(caught.value), "no document has such an attribute"
+
+
+def test_the_fields_named_in_the_advice_are_in_the_answers(typed):
+    (document, *_) = catalog.list_documents(typed)["documents"]
+    (chunk, *_) = catalog.list_chunks(typed)["chunks"]
+    assert {"locator", "title", "indexed_at"} <= set(document)
+    assert {"locator", "title", "position"} <= set(chunk)

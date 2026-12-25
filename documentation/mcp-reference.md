@@ -174,7 +174,9 @@ configured folder, the server can keep what a person approved.
 `update_vocabulary` adds entries to `.topics.yaml` and `.skos.ttl`, and
 `assign_labels` writes the `assigned` key of the
 [sidematter](tags-reference#which-keys-are-reserved). Your comments and
-your own entries stay. Filters see new labels after the next `index`.
+your own entries stay. A document that has the label already is counted in
+`unchanged`, and nothing is written for it. Filters see new labels after the next
+`index`.
 
 The prompt `organise_knowledge_base`, with an optional `subject`, gives an agent
 the whole recipe. It is always there: without the permission, it ends with

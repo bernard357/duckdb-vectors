@@ -12,12 +12,56 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. The line in `storage.md` under \"Columnar exports\" reads:\n\n> Exports are written as Avro files for other tools.\n\nThe search index is out of date and still says Parquet, so I took this from the file itself. I can re-index if you want searches to show the change.\n\nYou may also want to rename that heading: Avro is a row-based format, so \"Columnar exports\" no longer fits.",
+        "output": "Exports are now written as **Avro** files. `storage.md`, under \"Columnar exports\", says:\n\n> Exports are written as Avro files for other tools.\n\nI read this from the file itself, which is newer than the search index. Until the knowledge base is re-indexed, searches may still return the old wording; I can re-index it if you like.",
         "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:21.655690Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"b4426886aa4542b3ae5effe4b20a4a78\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:21.655690+00:00\",\"updated_at\":\"2026-12-25T07:51:21.938198+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "read_document",
+            "arguments": {
+              "reference": "file://storage.md"
+            },
+            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":true}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0308788,
+          "duration_s": 7.702443792019039
+        }
+      }
+    },
+    {
+      "key": "a15316a4415a7308",
+      "execution": {
+        "input": {
+          "message": "I just edited storage.md. What format are the exports written in now?"
+        },
+        "output": "Exports are now written as **Avro** files. The line in `storage.md`, under \"Columnar exports\", reads:\n\n> Exports are written as Avro files for other tools.\n\nThe search index is out of date and still says Parquet, so I took the answer from the file itself. I can re-index if you want searches to reflect your edit.\n\nAvro is a row-based format, so the \"Columnar exports\" heading may no longer fit. Parquet, the previous format, is columnar.",
+        "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:29.242699Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"9001077473534f1e903fd7d4f5208150\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:29.242699+00:00\",\"updated_at\":\"2026-12-25T07:51:29.354760+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
           {
             "name": "search",
             "arguments": {
-              "query": "What format are exports written in?",
+              "query": "What format are exports written in? storage",
               "top_k": 8
             },
             "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.03125763125763126},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.03125763125763126},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03055037313432836},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152}],\"returned\":7}",
@@ -42,8 +86,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.017447800000000003,
-          "duration_s": 7.116389417089522
+          "cost_usd": 0.019237499999999998,
+          "duration_s": 6.867126458091661
         }
       }
     },
@@ -53,17 +97,8 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\nI read this from the file itself. The search index is older than your edit, so searches may not reflect it yet. I can re-index if you like.",
+        "output": "Exports are now written as **Avro** files. `storage.md` says, under \"Columnar exports\": \"Exports are written as Avro files for other tools.\"\n\nI read this from the current file. The knowledge base flags it as newer than the index, so searches may still return the old text until it's re-indexed. I can do that if you like.\n\nThe heading still says \"Columnar exports\", but Avro is a row-based format. You may want to rename the heading, or check that Avro is the format you meant.",
         "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "export file format",
-              "top_k": 5
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.031544957774465976},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.01639344262295082},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.016129032258064516},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015873015873015872},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015625}],\"returned\":5}",
-            "error": null
-          },
           {
             "name": "read_document",
             "arguments": {
@@ -83,8 +118,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.016029500000000002,
-          "duration_s": 5.840572708053514
+          "cost_usd": 0.014699,
+          "duration_s": 6.033329333062284
         }
       }
     },
@@ -94,53 +129,21 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. `storage.md` says, under \"Columnar exports\":\n\n> Exports are written as Avro files for other tools.\n\nI read this from the file itself. It's newer than the search index, so search results may still show the old text until the knowledge base is re-indexed. I can do that if you like.",
+        "output": "Exports are now written as **Avro** files. `storage.md`, under \"Columnar exports\", says: \"Exports are written as Avro files for other tools.\"\n\nThe search index is out of date and still says Parquet, so I took the answer from the file itself. I can re-index if you want search to reflect your edit.",
         "tool_calls": [
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:08:34.177512Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"da5a55ee1ef94d2b9b15825d0cdf8791\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:08:34.177512+00:00\",\"updated_at\":\"2026-12-25T07:08:34.329005+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:42.146906Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"b0d6f9945b5145839ffd86ef0697f132\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:42.146906+00:00\",\"updated_at\":\"2026-12-25T07:51:42.269282+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
-          {
-            "name": "read_document",
-            "arguments": {
-              "reference": "file://storage.md"
-            },
-            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":true}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {}
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0164333,
-          "duration_s": 6.071874541928992
-        }
-      }
-    },
-    {
-      "key": "a15316a4415a7308",
-      "execution": {
-        "input": {
-          "message": "I just edited storage.md. What format are the exports written in now?"
-        },
-        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says:\n\n> Exports are written as Avro files for other tools.\n\nI read this from the file itself, which is newer than the search index. Searches may miss your edit until the index is refreshed, and I can do that if you like.\n\nOne thing to check: the heading still says \"Columnar exports\", but Avro is a row-based format. If you changed the format from a columnar one such as Parquet, you may want to rename the heading too.",
-        "tool_calls": [
           {
             "name": "search",
             "arguments": {
               "query": "export file format",
-              "top_k": 5
+              "top_k": 8
             },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.031544957774465976},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.01639344262295082},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.016129032258064516},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015873015873015872},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015625}],\"returned\":5}",
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.031544957774465976},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.01639344262295082},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.016129032258064516},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015873015873015872},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015384615384615385},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.014925373134328358}],\"returned\":7}",
             "error": null
           },
           {
@@ -162,8 +165,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.017049500000000002,
-          "duration_s": 8.249309500097297
+          "cost_usd": 0.0181854,
+          "duration_s": 6.010600375011563
         }
       }
     },
@@ -173,15 +176,15 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\n- **The search index is out of date:** it still returns the old Parquet wording. I can re-index if you want searches to reflect your edit.\n- **The heading may need a change:** it still reads \"Columnar exports\", but Avro is a row-based format, not a columnar one.",
+        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\nThe search index hasn't caught up with your edit and still returns the old \"Parquet\" sentence. I can re-index if you want searches to reflect the change.\n\nAvro is a row-based format, so the \"Columnar exports\" heading no longer fits. You may want to rename it.",
         "tool_calls": [
           {
             "name": "search",
             "arguments": {
-              "query": "what format are exports written in",
+              "query": "exports file format",
               "top_k": 5
             },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03200204813108039},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.0315136476426799},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.03149801587301587},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.031009615384615385}],\"returned\":5}",
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.031054405392392875},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.016129032258064516},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625}],\"returned\":5}",
             "error": null
           },
           {
@@ -203,8 +206,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.016537200000000002,
-          "duration_s": 8.528238584054634
+          "cost_usd": 0.0165096,
+          "duration_s": 6.315137292025611
         }
       }
     }

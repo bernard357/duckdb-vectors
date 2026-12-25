@@ -2,7 +2,8 @@
 
 The labels go into the ``assigned`` key of the sidematter file of a document,
 for the whole document, for a section or for a page of a PDF. No document ever
-changes. Indexing adds these labels to those of the document.
+changes. Indexing adds these labels to those of the document, so a label that
+the document has already is not written.
 """
 
 import re
@@ -14,12 +15,17 @@ import duckdb
 from pydantic import BaseModel, ConfigDict
 
 from duckdb_vectors import locator as locators
+from duckdb_vectors.annotation.documents import read_front_matter
 from duckdb_vectors.catalog import group_ids
 from duckdb_vectors.chunkers.sidematter import (
     ASSIGNED_KEY,
     SIDEMATTER_SUFFIX,
+    merge_native,
+    page_entries,
     read_sidematter,
+    resolve_sections,
     sidematter_path,
+    without_assigned,
 )
 from duckdb_vectors.edits import (
     LabelError,
@@ -33,6 +39,7 @@ from duckdb_vectors.filters import closest
 from duckdb_vectors.skos import SKOS_KEY, SUBJECT
 
 _LISTED = 50
+_FRONT_MATTER_SUFFIXES = {".md", ".markdown"}
 
 
 class Target(BaseModel):
@@ -149,6 +156,44 @@ def _set_labels(entry: Any, kind: str, labels: list[str]) -> dict[str, Any]:
     if labels:
         block[SUBJECT] = labels
     return {**entry, SKOS_KEY: block} if block else entry
+
+
+def _without_given(
+    document: Path,
+    sidematter: dict[Any, Any],
+    targets: list[Target],
+    known: Sections,
+    kind: str,
+    label: str,
+) -> list[Target]:
+    """The targets that do not have ``label`` from a person or the annotation.
+
+    It reads the files, not the index, which may be older, and combines them as
+    indexing does: the front matter wins over the sidematter, and a label of the
+    document holds for its sections and its pages.
+    """
+    native = {}
+    if document.suffix.lower() in _FRONT_MATTER_SUFFIXES:
+        # As indexing does, accept a page that is not valid UTF-8.
+        text = document.read_text(encoding="utf-8", errors="replace")
+        native = read_front_matter(text)
+    given = merge_native(native, without_assigned(sidematter), document.name)
+    if label in _labels_at(given, kind):
+        return []
+    parts: dict[str, dict] = {}
+    sections = given.get("sections")
+    if known.sections and isinstance(sections, dict):
+        named = {str(k): v for k, v in sections.items() if isinstance(v, dict)}
+        parts, _ = resolve_sections(named, known.sections)
+    if known.pages:
+        pages = page_entries(given.get("pages"), document.name)
+        parts |= {str(number): entry for number, entry in pages.items()}
+    return [
+        target
+        for target in targets
+        if target.section is None
+        or label not in _labels_at(parts.get(target.section), kind)
+    ]
 
 
 def change_assigned(
@@ -287,11 +332,15 @@ def _assign_one(
     dry_run: bool,
 ) -> bool:
     """Change one sidematter file; tells whether it changes."""
-    side = sidematter_path(folder / locators.path_of(targets[0].locator))
+    document = folder / locators.path_of(targets[0].locator)
+    side = sidematter_path(document)
     text = read_text(side)
-    current = load_mapping(text).get(ASSIGNED_KEY)
+    sidematter = load_mapping(text)
+    current = sidematter.get(ASSIGNED_KEY)
     if current is not None and not isinstance(current, dict):
         raise LabelError(f"the key {ASSIGNED_KEY!r} is used for something else")
+    if not remove:
+        targets = _without_given(document, sidematter, targets, known, kind, label)
     wanted = change_assigned(current, targets, known, kind, label, remove)
     if wanted == (current or {}):
         return False

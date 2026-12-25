@@ -331,6 +331,19 @@ def _where(
     return f" WHERE {predicate}"
 
 
+_IN_ANSWERS = (
+    "each item that `search`, `list_documents` and `list_chunks` return has it"
+)
+# Where an agent finds each built-in field, since it is not an attribute.
+_FIELD_ADVICE = {
+    "locator": _IN_ANSWERS,
+    "title": _IN_ANSWERS,
+    "position": "`list_chunks` returns it",
+    "indexed_at": "`list_documents` returns it",
+    "cluster_group": "it only works in `filters`",
+}
+
+
 def _attribute_paths(known: Iterable[str], names: Iterable[str]) -> dict[str, str]:
     """Map the path of each requested attribute to the name that was asked.
 
@@ -343,10 +356,11 @@ def _attribute_paths(known: Iterable[str], names: Iterable[str]) -> dict[str, st
     paths: dict[str, str] = {}
     for name in names:
         if name in FIELDS:
-            raise FilterError(
-                f"{name!r} is a built-in field, not an attribute; "
-                f"write '$.{name}' for an attribute of that name"
-            )
+            message = f"{name!r} is a built-in field, not an attribute"
+            message += f": {_FIELD_ADVICE[name]}"
+            if name in stored:
+                message += f"; write '$.{name}' for the attribute of that name"
+            raise FilterError(message)
         bare = name.removeprefix("$.").removesuffix("[*]")
         if bare not in stored:
             raise FilterError(
