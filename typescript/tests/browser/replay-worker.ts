@@ -2,7 +2,7 @@
 import { startDuckDB } from "../../src/duckdb.ts";
 import { StaticEmbedder } from "../../src/embedder.ts";
 import { Engine } from "../../src/engine.ts";
-import { type Expected, replaySearches, type Report } from "../replay.ts";
+import { type Expected, replayReads, replaySearches, type Report } from "../replay.ts";
 
 export interface ReplayRequest {
   engine: string;
@@ -22,7 +22,9 @@ self.onmessage = async ({ data }: MessageEvent<ReplayRequest>) => {
       const expected: Expected = await (await fetch(`${corpus}expected.json`)).json();
       const bytes = await (await fetch(`${corpus}kb.duckdb`)).arrayBuffer();
       const database = await engine.attach(new Uint8Array(bytes));
-      reports.push(await replaySearches(database, embedder, expected));
+      const report = await replaySearches(database, embedder, expected);
+      report.failures.push(...(await replayReads(database, expected)));
+      reports.push(report);
       await database.close();
     }
     self.postMessage({ reports });

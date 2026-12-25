@@ -1,9 +1,9 @@
 /** The page of the browser tests. The test drives it with `window.harness`. */
-import { openKnowledgeBase, type SearchableKnowledgeBase } from "../../src/index.ts";
+import { openKnowledgeBase, type ReadableKnowledgeBase } from "../../src/index.ts";
 import type { Report } from "../replay.ts";
 import type { ReplayRequest } from "./replay-worker.ts";
 
-const opened: SearchableKnowledgeBase[] = [];
+const opened: ReadableKnowledgeBase[] = [];
 let longest = 0;
 
 /** A page that is free runs this every few milliseconds. */
@@ -32,6 +32,8 @@ const harness = {
     return { milliseconds, fragments: hits.map((hit) => hit.fragment) };
   },
 
+  read: (kb: number, reference: string) => opened[kb]!.read(reference),
+  documents: (kb: number) => opened[kb]!.documents(),
   close: (kb: number) => opened[kb]!.close(),
 
   replay(request: ReplayRequest) {

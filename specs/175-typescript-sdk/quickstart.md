@@ -58,6 +58,10 @@ Memory of the page and its workers, small databases, four runs of each layout:
 
 A second knowledge base adds about 20 MB when it shares the engine.
 
+### Results of phase 4
+
+The same day, in Chrome 159: the 115 readings and the lists of documents of the set are those of Python, in both layouts. The passage where a reading starts was also compared on `documentation/`: 10,794 passages, no difference.
+
 ## 3. A site, from a database
 
 ```bash

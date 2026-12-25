@@ -10,7 +10,8 @@ export type Files = Pick<OpenOptions, "engine" | "worker"> & {
 };
 
 /** What this version answers. */
-export interface SearchableKnowledgeBase extends Pick<KnowledgeBase, "close"> {
+export interface ReadableKnowledgeBase
+  extends Pick<KnowledgeBase, "read" | "documents" | "close"> {
   search(text: string, options?: Omit<SearchOptions, "filter">): Promise<SearchHit[]>;
 }
 
@@ -117,7 +118,7 @@ class Runtime {
 }
 
 /** Opens a file built by the Python package. It is never written. */
-export async function openKnowledgeBase(files: Files): Promise<SearchableKnowledgeBase> {
+export async function openKnowledgeBase(files: Files): Promise<ReadableKnowledgeBase> {
   const engine = absolute(files.engine);
   const runtime = Runtime.get(absolute(files.worker), engine);
   const owner: Owner = {};
@@ -136,6 +137,8 @@ export async function openKnowledgeBase(files: Files): Promise<SearchableKnowled
   let open = true;
   return {
     search: (text, options) => runtime.call(owner, "search", kb, text, options),
+    read: (reference, options) => runtime.call(owner, "read", kb, reference, options),
+    documents: () => runtime.call(owner, "documents", kb),
     close() {
       if (!open) return;
       open = false;

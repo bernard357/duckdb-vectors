@@ -58,6 +58,12 @@ const expected: Expected = JSON.parse(
 );
 const questions = expected.cases.filter((one) => one.filter === null);
 
+let readings = 0;
+for (const corpus of corpora) {
+  const file = path.join(set, corpus, "expected.json");
+  readings += (JSON.parse(await readFile(file, "utf8")) as Expected).reads.length;
+}
+
 const site = await mkdtemp(path.join(tmpdir(), "site-"));
 const problems: string[] = [];
 /** The compressed size of the files already met. */
@@ -165,6 +171,12 @@ async function check(
       // The replay below tells a near tie from an error, when an order differs.
       if (!wanted.length !== !fragments.length) say(`no answer to ${one.query}`);
     }
+    // The reference of a hit is what an agent gives to read on.
+    const [cited = ""] = await ask(0, questions[0]!);
+    const reading = await page.evaluate((cited) => harness.read(0, cited), cited);
+    if (!reading.text || reading.fragment !== cited) say(`cannot read ${cited}`);
+    const listed = (await page.evaluate(() => harness.documents(0))).length;
+    if (listed !== Object.keys(expected.documents).length) say(`${listed} documents`);
     memory.push(await rendererMemory(browser));
 
     // A second knowledge base: it loads nothing again but its own file.
@@ -209,6 +221,7 @@ async function check(
         browser: `${name} ${browser.version()}`,
         layout,
         questions: sum("cases"),
+        readings,
         nearTies: sum("nearTies"),
         lowestCosine: Math.min(...reports.map((report) => report.lowestCosine)),
         openMs: Math.round(opening),

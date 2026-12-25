@@ -73,6 +73,19 @@ test("the work is done in the worker, with the files given [FR-019, FR-021]", as
   assert.deepEqual(await search, ["hit"]);
 });
 
+test("documents are listed and read in the worker [FR-014, FR-016, FR-021]", async () => {
+  const { kb, worker } = await opened(site(), 7);
+  const read = kb.read("billing#2", { maxLines: 5 });
+  assert.equal(worker.last.command, "read");
+  assert.deepEqual(worker.last.args, [7, "billing#2", { maxLines: 5 }]);
+  worker.answer(worker.last, { text: "…" });
+  assert.deepEqual(await read, { text: "…" });
+  const documents = kb.documents();
+  assert.deepEqual([worker.last.command, worker.last.args], ["documents", [7]]);
+  worker.answer(worker.last, []);
+  assert.deepEqual(await documents, []);
+});
+
 test("two questions at once get their own answers [FR-021]", async () => {
   const { kb, worker } = await opened();
   const both = [kb.search("first"), kb.search("second")];

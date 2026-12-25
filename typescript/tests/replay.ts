@@ -13,6 +13,9 @@ export interface Expected {
   dimensions: number;
   top_k: number;
   cases: Case[];
+  /** The slug of each document, by locator. */
+  documents: Record<string, string>;
+  reads: Read[];
 }
 
 interface Case {
@@ -28,6 +31,27 @@ interface Case {
     vector_rank: number | null;
     text_rank: number | null;
   }[];
+}
+
+interface Read {
+  reference: string;
+  options: {
+    from_line?: number;
+    max_lines?: number;
+    max_bytes?: number;
+    line_numbers?: boolean;
+  };
+  document: {
+    locator: string;
+    slug: string;
+    fragment: string;
+    text: string;
+    total_lines: number;
+    lines_returned: number;
+    next_from_line: number;
+    truncated: boolean;
+    truncation_reason: string;
+  };
 }
 
 export interface Report {
@@ -101,6 +125,48 @@ export async function replaySearches(
     );
   }
   return report;
+}
+
+/** Compares the list of documents and the readings. Gives the failures. */
+export async function replayReads(
+  database: Database,
+  expected: Expected,
+): Promise<string[]> {
+  const failures: string[] = [];
+  const check = (what: string, got: unknown, wanted: unknown) => {
+    const [a, b] = [got, wanted].map((value) => JSON.stringify(value));
+    if (a === b) return;
+    const [short, other] = [a, b].map((text) => text?.slice(0, 300));
+    failures.push(`${expected.corpus} ${what}: got ${short}, wanted ${other}`);
+  };
+  const kb = await KnowledgeBase.open(database, recorded(expected));
+  const listed = Object.entries(expected.documents).map(([locator, slug]) => ({
+    locator,
+    slug,
+  }));
+  const byLocator = (a: { locator: string }, b: { locator: string }) =>
+    a.locator < b.locator ? -1 : 1;
+  check("documents", kb.documents().sort(byLocator), listed.sort(byLocator));
+  for (const { reference, options, document } of expected.reads) {
+    const got = await kb.read(reference, {
+      fromLine: options.from_line,
+      maxLines: options.max_lines,
+      maxBytes: options.max_bytes,
+      lineNumbers: options.line_numbers,
+    });
+    check(`${reference} ${JSON.stringify(options)}`, got, {
+      locator: document.locator,
+      slug: document.slug,
+      fragment: document.fragment,
+      text: document.text,
+      totalLines: document.total_lines,
+      linesReturned: document.lines_returned,
+      nextFromLine: document.next_from_line,
+      truncated: document.truncated,
+      truncationReason: document.truncation_reason,
+    });
+  }
+  return failures;
 }
 
 /** Says whether two rankings differ only by passages at the same distance. */

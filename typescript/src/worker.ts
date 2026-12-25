@@ -49,6 +49,12 @@ const commands: Commands = {
   async search(id, text, options) {
     return find(id).search(text, options);
   },
+  async read(id, reference, options) {
+    return find(id).read(reference, options);
+  },
+  async documents(id) {
+    return find(id).documents();
+  },
   async close(id) {
     const found = opened.get(id);
     opened.delete(id);

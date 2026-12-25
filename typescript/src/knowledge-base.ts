@@ -1,7 +1,23 @@
 /** The queries of a knowledge base: they give the answers of the Python package. */
 import type { Database, Row } from "./engine.ts";
-import { fragmentOf, slugRegistry } from "./fragments.ts";
-import type { Chunk, Embedder, SearchHit, SearchOptions } from "./types.ts";
+import {
+  fragmentOf,
+  type Reference,
+  resolveReference,
+  slugRegistry,
+  startLines,
+  wrong,
+} from "./fragments.ts";
+import { splitLines, takeLines } from "./reading.ts";
+import type {
+  Chunk,
+  DocumentEntry,
+  DocumentText,
+  Embedder,
+  ReadOptions,
+  SearchHit,
+  SearchOptions,
+} from "./types.ts";
 
 const RRF_K = 60;
 const TOP_K = 20;
@@ -79,6 +95,59 @@ export class KnowledgeBase {
     });
   }
 
+  /** Every document once, in the order of the locators. */
+  documents(): DocumentEntry[] {
+    return [...this.#slugs].map(([locator, slug]) => ({ locator, slug }));
+  }
+
+  async read(
+    reference: string,
+    { fromLine, maxLines, maxBytes, lineNumbers = true }: ReadOptions = {},
+  ): Promise<DocumentText> {
+    for (const [name, value] of Object.entries({ fromLine, maxLines, maxBytes })) {
+      if (value !== undefined && !(Number.isInteger(value) && value >= 1)) {
+        throw wrong(`${name} must be a whole number from 1, not ${value}`);
+      }
+    }
+    const found = resolveReference(reference, this.#slugs);
+    const slug = this.#slugs.get(found.locator)!;
+    const passages = await this.#database.query(
+      `SELECT chunk_id, text FROM chunks
+       WHERE locator = ? ORDER BY position, chunk_id`,
+      [found.locator],
+    );
+    let number = passageNumber(found, slug, passages);
+    // The file holds the passages only: the document is made of them.
+    const texts = passages.map((row) => String(row["text"]));
+    const text = texts.join("\n");
+    let first = fromLine ?? 1;
+    if (fromLine !== undefined || number > 1) {
+      const starts = startLines(text, texts);
+      if (fromLine === undefined) first = starts[number - 1]!;
+      // The last passage that starts at this line or before.
+      else number = Math.max(1, starts.filter((line) => line <= fromLine).length);
+    }
+    const lines = splitLines(text);
+    const available = lines.slice(first - 1);
+    const { taken, reason } = takeLines(available, { maxLines, maxBytes });
+    const truncated = taken.length < available.length;
+    return {
+      locator: found.locator,
+      slug,
+      fragment: fragmentOf(slug, number),
+      text: taken
+        .map((line, i) =>
+          lineNumbers ? `${String(first + i).padStart(6)}  ${line}` : line,
+        )
+        .join("\n"),
+      totalLines: lines.length,
+      linesReturned: taken.length,
+      nextFromLine: truncated ? first + taken.length : lines.length,
+      truncated,
+      truncationReason: truncated ? reason : "",
+    };
+  }
+
   /** Passages by id, each with its number in its document. */
   async #passages(ids: string[]): Promise<Map<string, { chunk: Chunk; number: number }>> {
     if (ids.length === 0) return new Map();
@@ -104,6 +173,24 @@ export class KnowledgeBase {
       ]),
     );
   }
+}
+
+/** The number of the passage where a reading starts, from 1. */
+function passageNumber(
+  { locator, chunkId, number = 1 }: Reference,
+  slug: string,
+  passages: Row[],
+): number {
+  const found =
+    chunkId === undefined
+      ? number
+      : passages.findIndex((row) => row["chunk_id"] === chunkId) + 1;
+  if (found >= 1 && found <= passages.length) return found;
+  const name = chunkId ?? fragmentOf(slug, number);
+  throw wrong(
+    `There is no passage "${name}": ${locator} has ${passages.length} passages, ` +
+      `and their numbers start at 1, as in ${fragmentOf(slug, 1)}`,
+  );
 }
 
 /** Reciprocal rank fusion. The sort is stable: a tie keeps the order by meaning. */

@@ -6,7 +6,13 @@ import { Engine } from "../src/engine.ts";
 import { KnowledgeBase } from "../src/knowledge-base.ts";
 import { conformanceSet } from "./conformance-set.ts";
 import { nodeDuckDB } from "./node-duckdb.ts";
-import { nearTies, recorded, replaySearches, type Expected } from "./replay.ts";
+import {
+  type Expected,
+  nearTies,
+  recorded,
+  replayReads,
+  replaySearches,
+} from "./replay.ts";
 
 const CORPORA = ["tagged", "typed-metadata", "skos", "multilingual", "long"];
 
@@ -30,6 +36,60 @@ test("the answers are those of the Python package", async (t) => {
       await database.close();
     });
   }
+
+  for (const corpus of CORPORA) {
+    await t.test(`${corpus}: documents and readings [FR-014, FR-015, FR-016]`, async () => {
+      const { expected, database } = await open(corpus);
+      assert.ok(expected.reads.length > 0);
+      assert.deepEqual(await replayReads(database, expected), []);
+      await database.close();
+    });
+  }
+
+  await t.test("a cut reading goes on to the end of the document [FR-015]", async () => {
+    const { expected, database, embedder } = await open("long");
+    const kb = await KnowledgeBase.open(database, embedder);
+    const whole = await kb.read("journal", { maxBytes: 5_000_000, lineNumbers: false });
+    assert.equal(whole.truncated, false);
+    const parts = [await kb.read("journal", { lineNumbers: false })];
+    while (parts.at(-1)!.truncated) {
+      const fromLine = parts.at(-1)!.nextFromLine;
+      parts.push(await kb.read("journal", { fromLine, lineNumbers: false }));
+    }
+    assert.equal(parts.length, 2);
+    assert.equal(parts.map((part) => part.text).join("\n"), whole.text);
+    assert.ok(expected.documents["file://journal.md"]);
+    await database.close();
+  });
+
+  await t.test("a hit gives the reference to read [FR-014]", async () => {
+    const { expected, database, embedder } = await open("tagged");
+    const kb = await KnowledgeBase.open(database, embedder);
+    for (const hit of await kb.search(expected.cases[0]!.query)) {
+      const { text, fragment } = await kb.read(hit.fragment, { lineNumbers: false });
+      assert.equal(fragment, hit.fragment);
+      assert.ok(text.startsWith(hit.chunk.text.split("\n")[0]!));
+    }
+    await database.close();
+  });
+
+  await t.test("a wrong reading says what to correct [FR-014, FR-017]", async () => {
+    const { database, embedder } = await open("tagged");
+    const kb = await KnowledgeBase.open(database, embedder);
+    const refused = (message: RegExp) => ({ code: "reference", message });
+    await assert.rejects(kb.read("data-retention#99"), refused(/2 passages/));
+    await assert.rejects(kb.read("data-retention#0"), refused(/start at 1/));
+    await assert.rejects(kb.read("data-retention.md:99"), refused(/2 passages/));
+    await assert.rejects(kb.read("data-retentoin"), refused(/data-retention/));
+    for (const options of [{ fromLine: 0 }, { maxLines: 1.5 }, { maxBytes: -1 }]) {
+      const [name] = Object.keys(options);
+      await assert.rejects(
+        kb.read("data-retention", options),
+        refused(new RegExp(name!)),
+      );
+    }
+    await database.close();
+  });
 
   await t.test("a hit holds the passage and its attributes [FR-009]", async () => {
     const { database, embedder } = await open("typed-metadata");

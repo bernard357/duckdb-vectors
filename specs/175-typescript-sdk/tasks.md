@@ -75,9 +75,9 @@
 
 **Independent Test**: the readings of the conformance set.
 
-- [ ] T020 [US2] Add the readings and the list of documents of the set to `typescript/tests/conformance.test.ts`, one of them longer than the default limit (FR-014 to FR-016)
-- [ ] T021 [P] [US2] Add to `typescript/src/fragments.ts` and `typescript/tests/fragments.test.ts` the resolution of a locator, slug, fragment or chunk id, and the first line of each passage
-- [ ] T022 [US2] Add `read` and `documents` to `typescript/src/knowledge-base.ts`, `typescript/src/worker.ts` and `typescript/src/client.ts`: limits in bytes and in lines, a long line cut at the end of a character, the reason of the cut and the next line (FR-015)
+- [X] T020 [US2] Add the readings and the list of documents of the set to `typescript/tests/conformance.test.ts`, one of them longer than the default limit (FR-014 to FR-016)
+- [X] T021 [P] [US2] Add to `typescript/src/fragments.ts` and `typescript/tests/fragments.test.ts` the resolution of a locator, slug, fragment or chunk id, and the first line of each passage
+- [X] T022 [US2] Add `read` and `documents` to `typescript/src/knowledge-base.ts`, `typescript/src/worker.ts` and `typescript/src/client.ts`: limits in bytes and in lines, a long line cut at the end of a character, the reason of the cut and the next line (FR-015)
 
 **Checkpoint**: every reading of the set is the one of Python.
 
