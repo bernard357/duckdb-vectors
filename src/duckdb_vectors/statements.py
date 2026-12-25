@@ -13,6 +13,7 @@ is always opened read-only; for an agent, the connection is locked down too.
 
 import re
 import shutil
+import threading
 from importlib import resources
 from pathlib import Path
 from typing import Literal
@@ -167,6 +168,22 @@ _LOCKDOWN = (
     "SET enable_external_access = false",
     "SET lock_configuration = true",
 )
+# Connections of one process to one file share their settings: two threads that
+# lock them down together would each refuse the settings of the other.
+_LOCKDOWN_GUARD = threading.Lock()
+
+
+def _lock_down(con: duckdb.DuckDBPyConnection) -> None:
+    """Apply the lockdown, unless an open connection to the file already did."""
+    with _LOCKDOWN_GUARD:
+        settings = con.execute(
+            "SELECT current_setting('lock_configuration'), "
+            "current_setting('enable_external_access')"
+        ).fetchone()
+        if settings == (True, False):
+            return
+        for setting in _LOCKDOWN:
+            con.execute(setting)
 
 
 def connect_locked(db_path: str, timeout: float) -> duckdb.DuckDBPyConnection:
@@ -175,13 +192,13 @@ def connect_locked(db_path: str, timeout: float) -> duckdb.DuckDBPyConnection:
     The connection reaches nothing but the database, and no statement can
     change a setting. DuckDB refuses a read-only connection while a writer
     holds the file, in this process or another, so opening waits for up to
-    ``timeout`` seconds. The settings die with the connection: close it as
-    soon as the statement has run, so that writers get the file back.
+    ``timeout`` seconds. The settings die with the last connection to the
+    file: close it as soon as the statement has run, so that writers get the
+    file back.
     """
     con = open_when_free(lambda: connect(db_path), db_path, timeout)
     try:
-        for setting in _LOCKDOWN:
-            con.execute(setting)
+        _lock_down(con)
     except Exception:
         con.close()
         raise

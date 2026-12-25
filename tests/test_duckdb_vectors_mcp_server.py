@@ -1531,6 +1531,17 @@ def test_a_cursor_gives_the_next_page(surface, tool, key):
     assert first[key] + second[key] == everything[:4]
 
 
+def test_an_agent_can_call_the_tools_in_parallel(surface):
+    calls = [*_surface_calls().items(), ("describe_database", {})] * 5
+
+    async def together():
+        return await asyncio.gather(
+            *(surface.call_tool(tool, arguments) for tool, arguments in calls)
+        )
+
+    assert len(asyncio.run(together())) == len(calls)
+
+
 def _recipe(server):
     answer = asyncio.run(server.get_prompt("organise_knowledge_base", {}))
     return " ".join(answer.messages[0].content.text.split())

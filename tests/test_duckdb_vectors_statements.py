@@ -1,6 +1,7 @@
 """SQL statements: the reference set, the .sql folder and read-only runs."""
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import duckdb
@@ -174,6 +175,42 @@ def test_a_locked_connection_reaches_no_file(db_path, tmp_path):
         ).fetchone() == (True,)
     finally:
         writable.close()
+
+
+def test_locked_connections_overlap(db_path):
+    """DuckDB shares the settings of a file between its connections."""
+    first = connect_locked(db_path, timeout=1.0)
+    second = connect_locked(db_path, timeout=1.0)
+    first.close()
+    try:
+        assert second.execute("SELECT count(*) FROM kb_documents").fetchone()
+        for statement in (
+            "SELECT * FROM read_text('/etc/hosts')",
+            "SET enable_external_access = true",
+            "SET lock_configuration = false",
+        ):
+            with pytest.raises(duckdb.Error):
+                second.execute(statement)
+    finally:
+        second.close()
+
+
+def test_threads_open_locked_connections_together(db_path):
+    threads = 8
+    together = threading.Barrier(threads)
+
+    def read(_: int) -> int:
+        together.wait(timeout=10)
+        for _ in range(20):
+            con = connect_locked(db_path, timeout=5.0)
+            try:
+                rows = con.execute("SELECT count(*) FROM kb_documents").fetchall()
+            finally:
+                con.close()
+        return rows[0][0]
+
+    with ThreadPoolExecutor(threads) as pool:
+        assert len(set(pool.map(read, range(threads)))) == 1
 
 
 def test_a_locked_connection_waits_for_a_writer(db_path):
