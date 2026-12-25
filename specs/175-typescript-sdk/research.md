@@ -117,3 +117,9 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 **Decision**: it stays in the page. The worker gets its name and its width, to check the file at the opening, then a vector with each search. The page checks the size and the numbers of the vector before it leaves.
 
 **Rationale**: a function cannot go to a worker, and the application may call a service with its own access. An error of the model comes to the application as it is, without a code of the SDK. Closing ends a search that waits for the model.
+
+## 16. Hash of a locator
+
+**Decision**: DuckDB computes the SHA-256 that tells apart two documents of one name.
+
+**Rationale**: a browser gives `crypto.subtle` only to the pages in `https` and to those of the same computer. On an intranet in `http`, a knowledge base with `notes.md` and `notes.html` did not open. The corpus `twins` of the conformance set keeps this case.

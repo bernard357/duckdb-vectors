@@ -223,7 +223,7 @@ Open the network panel of your browser and reload the page. Measured with the de
 | 95% of the questions, on 10,000 passages | 64 ms or less |
 | Memory of the page with a small database | about 540 MB |
 
-All requests go to your own site. The SDK is checked in Chrome before each release. Firefox and Safari are not checked yet.
+All requests go to your own site. The SDK is checked in Chrome before each release. Safari 27 was checked by hand. Firefox is not checked yet.
 
 ## Next steps
 

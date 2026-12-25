@@ -63,13 +63,17 @@ export class KnowledgeBase {
     try {
       match(await inspect(database), embedder);
       rows = await database.query(
-        "SELECT DISTINCT locator FROM chunks ORDER BY locator",
+        // By DuckDB: a browser only computes a hash on a page in https.
+        `SELECT locator, sha256(locator) AS hash
+         FROM (SELECT DISTINCT locator FROM chunks) ORDER BY locator`,
       );
     } catch (error) {
       // DuckDB attaches a file that was cut, and fails when it reads a table.
       throw error instanceof KnowledgeBaseError ? error : unreadable(error);
     }
-    const slugs = await slugRegistry(rows.map((row) => String(row["locator"])));
+    const slugs = slugRegistry(
+      new Map(rows.map((row) => [String(row["locator"]), String(row["hash"])])),
+    );
     return new KnowledgeBase(database, embedder, slugs);
   }
 

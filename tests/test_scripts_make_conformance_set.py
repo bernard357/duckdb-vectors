@@ -1,6 +1,7 @@
 """Tests for the conformance set of the read-only TypeScript SDK (#173)."""
 
 import json
+import re
 from pathlib import Path
 
 import duckdb
@@ -93,6 +94,12 @@ def test_a_document_is_longer_than_a_reading_returns(built: Path) -> None:
     assert whole["options"] == {}
     assert whole["document"]["truncation_reason"] == "max_bytes"
     assert len(whole["document"]["text"].encode()) > 60_000
+
+
+def test_two_documents_with_one_name_have_different_slugs(built: Path) -> None:
+    documents = _expected(built, conformance.TWINS)["documents"]
+    assert len(documents) == 2
+    assert all(re.fullmatch(r"notes-[0-9a-f]{4}", slug) for slug in documents.values())
 
 
 def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:

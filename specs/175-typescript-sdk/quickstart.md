@@ -155,3 +155,14 @@ Open two databases of the set in one page. Expected: one worker, each answers fr
 - A packaged desktop application without network, on macOS and on Windows
 - A real static host
 - A developer who follows the documentation alone, with a clock (SC-008)
+
+### Results by hand
+
+December 25, 2026, with a page that tests itself: both layouts, 118 questions and the readings of the conformance set, two knowledge bases, one of them given as bytes, and an error.
+
+| Where | Result |
+| --- | --- |
+| Safari 27.2 on macOS, policy of FR-020 | passes, no near tie, longest pause of the page under 50 ms |
+| Packaged application on macOS, made with the web view of the system, which serves the files of its bundle | passes, with no server |
+| Chrome, on a page in `http` | failed on two documents of one name, `notes.md` and `notes.html`: corrected, then passes |
+| A phone, a packaged application on Windows, a real host, SC-008 | not done yet |

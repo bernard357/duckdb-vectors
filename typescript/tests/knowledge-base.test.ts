@@ -56,6 +56,16 @@ test("the vector of the question can be given [FR-007]", async () => {
   await database.close();
 });
 
+test("documents of one name open on a page without https [FR-001, FR-009]", async (t) => {
+  // A browser gives `crypto.subtle` to the pages in https, and to this computer.
+  t.mock.getter(globalThis, "crypto", () => ({}));
+  const database = await attach("twins/kb.duckdb");
+  const kb = await KnowledgeBase.open(database, recorded(expected));
+  const slugs = (await kb.documents()).map(({ slug }) => slug);
+  assert.deepEqual(slugs.map((slug) => slug.replace(/[0-9a-f]{4}$/, "")), ["notes-", "notes-"]);
+  await database.close();
+});
+
 test("a wrong number of results says what to correct [FR-010, FR-017]", async () => {
   const database = await attach("tagged/kb.duckdb");
   const kb = await KnowledgeBase.open(database, recorded(expected));

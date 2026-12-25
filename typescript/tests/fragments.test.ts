@@ -1,5 +1,6 @@
 // Source: specs/175-typescript-sdk/spec.md
 import assert from "node:assert/strict";
+import { hash } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -9,6 +10,10 @@ import {
   slugRegistry,
   startLines,
 } from "../src/fragments.ts";
+
+/** As DuckDB gives them: a page has no such function without https. */
+const hashed = (...locators: string[]) =>
+  new Map(locators.map((locator) => [locator, hash("sha256", locator)]));
 
 test("a slug is the path without its suffix [FR-009]", () => {
   assert.equal(slugify("file://faq/Billing Rules.md"), "faq-billing-rules");
@@ -21,21 +26,25 @@ test("a slug is the path without its suffix [FR-009]", () => {
   assert.equal(slugify("file://日本.md"), "chunk");
 });
 
-test("two documents with one slug get a hash of their locator [FR-009]", async () => {
-  const registry = await slugRegistry(["file://a/b.md", "file://a-b.md", "file://c.md"]);
+test("two documents with one slug get a hash of their locator [FR-009]", () => {
+  const registry = slugRegistry(
+    hashed("file://a/b.md", "file://a-b.md", "file://c.md"),
+  );
   // hashlib.sha256(b"file://a/b.md").hexdigest()[:4], and the same for a-b.md
   assert.deepEqual([...registry.values()], ["a-b-c02e", "a-b-9f4a", "c"]);
   assert.equal(fragmentOf(registry.get("file://c.md")!, 3), "c#3");
 });
 
-const slugs = await slugRegistry([
-  "file://faq/billing.md",
-  "file://faq/billing.md:2",
-  "file://guide.pdf",
-  "memory://guide",
-  "file://notes",
-  "file://other/notes-1.md",
-]);
+const slugs = slugRegistry(
+  hashed(
+    "file://faq/billing.md",
+    "file://faq/billing.md:2",
+    "file://guide.pdf",
+    "memory://guide",
+    "file://notes",
+    "file://other/notes-1.md",
+  ),
+);
 
 test("a reference is a locator, a path, a slug, a fragment or an id [FR-014]", () => {
   const billing = "file://faq/billing.md";

@@ -11,7 +11,8 @@ that a filter accepts, and documents as they are read from the stored chunks. Th
 filters are those of the MCP tools, with the built-in fields. The folder
 ``refused`` holds files that a reader must not search, one that it must accept,
 and filters that it must not accept. The corpus ``long`` is made here: one
-document longer than a reading returns by default.
+document longer than a reading returns by default. So is ``twins``: two documents
+with one name.
 
 Run from the repository root:
 
@@ -44,6 +45,8 @@ DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
 TOP_K = 10
 LONG = "long"
 LONG_PAGES = "long-pages"
+TWINS = "twins"
+TWINS_PAGES = "twins-pages"
 
 # Questions that stress the tokenizers more than the meaning.
 EDGE_QUERIES = (
@@ -202,6 +205,18 @@ def write_long_pages(folder: Path) -> Path:
         lines += ["", f"## Journée {day}", "", " ".join([entry] * 4)]
         size = len("\n".join(lines).encode())
     (folder / "journal.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return folder
+
+
+def write_twin_pages(folder: Path) -> Path:
+    """Two documents with one name, whose slugs need the hash of their locator."""
+    folder.mkdir(parents=True)
+    pages = {
+        "notes.md": "# Backups\n\nBackups run at night.\n",
+        "notes.html": "<html><body><h1>Repairs</h1><p>A week.</p></body></html>\n",
+    }
+    for name, text in pages.items():
+        (folder / name).write_text(text, encoding="utf-8")
     return folder
 
 
@@ -407,9 +422,14 @@ def build(out: Path, embeddings: str = "local") -> None:
         pages=write_long_pages(out / LONG_PAGES),
         queries=("température du relevé 12",),
     )
+    twins = Corpus(
+        name=TWINS,
+        pages=write_twin_pages(out / TWINS_PAGES),
+        queries=("when do backups run?",),
+    )
     databases = {
         corpus.name: build_corpus(corpus, out, embeddings)
-        for corpus in (*CORPORA, long)
+        for corpus in (*CORPORA, long, twins)
     }
     build_refused(databases[CORPORA[0].name], databases[FILTERED], out)
 
@@ -419,7 +439,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--embeddings", default="local")
     options = parser.parse_args()
-    names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES, "refused"]
+    names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES]
+    names += [TWINS, TWINS_PAGES, "refused"]
     for name in names:  # only the folders that this script writes
         shutil.rmtree(options.output / name, ignore_errors=True)
     build(options.output, options.embeddings)
