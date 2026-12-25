@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Engine } from "../src/engine.ts";
-import { KnowledgeBase } from "../src/knowledge-base.ts";
+import { fuse, KnowledgeBase } from "../src/knowledge-base.ts";
 import { conformanceSet } from "./conformance-set.ts";
 import { nodeDuckDB } from "./node-duckdb.ts";
 import {
@@ -25,24 +25,15 @@ test("the answers are those of the Python package", async (t) => {
     return { expected, database, embedder: recorded(expected) };
   };
 
-  let [cases, ties] = [0, 0];
   for (const corpus of CORPORA) {
     await t.test(`${corpus}: questions without filter [FR-008, FR-009]`, async () => {
       const { expected, database, embedder } = await open(corpus);
       const report = await replaySearches(database, embedder, expected);
       assert.deepEqual(report.failures, []);
       assert.ok(report.cases > 0);
-      cases += report.cases;
-      ties += report.nearTies;
       await database.close();
     });
   }
-
-  // A near tie depends on the processor, and its fused results are not compared:
-  // most questions have to be compared to the end.
-  await t.test("near ties are few [FR-008]", () => {
-    assert.ok(ties * 2 < cases, `${ties} near ties in ${cases} questions`);
-  });
 
   for (const corpus of CORPORA) {
     await t.test(`${corpus}: documents and readings [FR-014, FR-015, FR-016]`, async () => {
@@ -126,11 +117,11 @@ test("the answers are those of the Python package", async (t) => {
   await t.test("a ranking by meaning only [FR-010]", async () => {
     const { expected, database, embedder } = await open("tagged");
     const kb = await KnowledgeBase.open(database, embedder);
-    const { query, vector_ranking } = expected.cases[0]!;
+    const { query, embedding } = expected.cases[0]!;
     const hits = await kb.search(query, { topK: 5, hybrid: false });
     assert.deepEqual(
       hits.map((hit) => hit.chunk.chunkId),
-      vector_ranking.slice(0, 5),
+      await kb.vectorRanking(embedding, 5),
     );
     assert.ok(hits.every((hit) => hit.textRank === null));
     await database.close();
@@ -146,15 +137,30 @@ test("the answers are those of the Python package", async (t) => {
     assert.equal(await near(swapped), false);
     assert.equal(await near(vector_ranking.slice(1)), false);
 
-    // Another processor can swap two passages at the same distance.
+    // Python on another processor can swap two passages at the same distance. The
+    // swap starts from the order of the SDK, since Python's may already have it.
+    const kb = await KnowledgeBase.open(database, recorded(expected));
     let tied = 0;
     for (const one of expected.cases.filter((one) => one.filter === null)) {
-      for (let i = 1; i < one.vector_ranking.length; i++) {
-        const other = [...one.vector_ranking];
+      const own = await kb.vectorRanking(one.embedding, expected.top_k * 4);
+      const hits = await kb.search(one.query, { topK: own.length * 2 });
+      const cited = new Map(hits.map((hit) => [hit.chunk.chunkId, hit.fragment]));
+      for (let i = 1; i < own.length; i++) {
+        const other = [...own];
         [other[i - 1], other[i]] = [other[i]!, other[i - 1]!];
-        if (!(await nearTies(database, one.embedding, other, one.vector_ranking))) continue;
+        if (!(await nearTies(database, one.embedding, other, own))) continue;
         tied++;
-        const elsewhere = { ...expected, cases: [{ ...one, vector_ranking: other }] };
+        const results = fuse(other, one.text_ranking)
+          .slice(0, expected.top_k)
+          .map(([id, score]) => ({
+            chunk_id: id,
+            fragment: cited.get(id)!,
+            score,
+            vector_rank: null,
+            text_rank: null,
+          }));
+        const swapped = { ...one, vector_ranking: other, results };
+        const elsewhere = { ...expected, cases: [swapped] };
         const report = await replaySearches(database, recorded(expected), elsewhere);
         assert.deepEqual([report.failures, report.nearTies], [[], 1]);
         break;

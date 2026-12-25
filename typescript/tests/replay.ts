@@ -1,6 +1,6 @@
 /** Replays a corpus of the conformance set, in Node or in the worker of a page. */
 import type { Database } from "../src/engine.ts";
-import { KnowledgeBase, vector } from "../src/knowledge-base.ts";
+import { fuse, KnowledgeBase, vector } from "../src/knowledge-base.ts";
 import type { Embedder } from "../src/types.ts";
 
 /** Two passages are near ties under this difference of distance. */
@@ -100,11 +100,27 @@ export async function replaySearches(
     check("words", await kb.textRanking(one.query, depth), one.text_ranking);
     const hits = await kb.search(one.query, { topK: expected.top_k });
     if (JSON.stringify(byVector) !== JSON.stringify(one.vector_ranking)) {
-      // Fused results follow this ranking: with a near tie, only it is compared.
       const near = await nearTies(database, embedding, byVector, one.vector_ranking);
       if (near) report.nearTies++;
       else check("meaning", byVector, one.vector_ranking);
-      if (near) continue;
+      if (near) {
+        // The results follow the order of the tie, so fuse the rankings of Python.
+        const fused = fuse(one.vector_ranking, one.text_ranking);
+        const scored = (id: string, score: number) => [id, score.toFixed(12)];
+        check(
+          "fusion",
+          fused.slice(0, expected.top_k).map(([id, score]) => scored(id, score)),
+          one.results.map((result) => scored(result.chunk_id, result.score)),
+        );
+        const cited = new Map(one.results.map((r) => [r.chunk_id, r.fragment]));
+        const common = hits.filter((hit) => cited.has(hit.chunk.chunkId));
+        check(
+          "fragments",
+          common.map((hit) => hit.fragment),
+          common.map((hit) => cited.get(hit.chunk.chunkId)),
+        );
+        continue;
+      }
     }
     check(
       "results",

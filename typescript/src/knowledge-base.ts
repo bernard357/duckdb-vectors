@@ -194,7 +194,7 @@ function passageNumber(
 }
 
 /** Reciprocal rank fusion. The sort is stable: a tie keeps the order by meaning. */
-function fuse(...rankings: string[][]): [string, number][] {
+export function fuse(...rankings: string[][]): [string, number][] {
   const scores = new Map<string, number>();
   for (const ranking of rankings) {
     ranking.forEach((id, index) => {
