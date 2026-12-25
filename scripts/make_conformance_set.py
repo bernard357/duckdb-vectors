@@ -1,0 +1,316 @@
+"""Build the conformance set of the read-only TypeScript SDK (#173).
+
+The contract between the Python package and another reader is the DuckDB file.
+This script indexes fixtures of this repository, asks their questions with the
+Python package, and writes what it answers. The other implementation opens the
+same files and must answer the same.
+
+Each corpus gets a folder with ``kb.duckdb`` and ``expected.json``: the tokens
+and the vector of each question, both rankings, the fused results, and documents
+as they are read from the stored chunks. The folder ``refused`` holds files that
+a reader must not search, and filters that it must not accept.
+
+Run from the repository root:
+
+    $ python -m scripts.make_conformance_set
+    $ python -m scripts.make_conformance_set --embeddings hashing
+
+The default model is downloaded on first use. The output goes to
+``tmp/conformance``, which git ignores.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import yaml
+from pydantic import BaseModel
+
+from development.paths import FIXTURES, REPO_ROOT
+from duckdb_vectors import VectorStore, catalog, index_folder
+from duckdb_vectors.embedders.base import embed_queries
+from duckdb_vectors.filters import FilterError, compile_filters
+
+DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
+TOP_K = 10
+
+# Questions that stress the tokenizers more than the meaning.
+EDGE_QUERIES = (
+    "BACKUPS",
+    "l'été à Zürich, 20 % off!",
+    "backups 🦆 emoji",
+    "🦆",
+    " ",
+    "  two   spaces\tand a tab\nand a line  ",
+    "it's a \"quoted\" -- 'phrase'; DROP TABLE chunks",
+    "zzzxqv",
+    "?!",
+    "retention " * 200,
+)
+
+TYPED_FILTERS: tuple[tuple[dict[str, Any], bool], ...] = (
+    ({"audience": "staff"}, False),
+    ({"audience": {"ne": "staff"}}, False),
+    ({"audience": {"eq": "STAFF", "caseInsensitive": True}}, False),
+    ({"topics": {"in": ["sql", "reliability"]}}, False),
+    ({"topics": {"nin": ["sql"]}}, False),
+    ({"topics": {"all": ["sql", "duckdb"]}}, False),
+    ({"priority": {"gte": 2}}, False),
+    ({"priority": {"gt": 0, "lt": 3}}, False),
+    ({"priority": {"in": [1, "3"]}}, False),
+    ({"reviewed": {"eq": True}}, False),
+    ({"reviewed": {"exists": False}}, False),
+    ({"date": {"gte": "2026-01-01"}}, False),
+    ({"kind": {"prefix": "run"}}, False),
+    ({"kind": {"contains": "uid"}}, False),
+    ({"priority": {"type": "number"}}, False),
+    ({"missing": {"eq": "x"}}, False),
+    ({"audience": "staff", "priority": {"lte": 3}}, False),
+    ({"title": {"contains": "guide", "caseInsensitive": True}}, True),
+    ({"position": {"gte": 1}}, True),
+    ({"locator": {"in": ["notes.md", "file://incidents.md"]}}, True),
+    ({"locator": {"prefix": "file://public"}}, True),
+    ({"indexed_at": {"gte": "2020-01-01T00:00:00+02:00"}}, True),
+    ({"indexed_at": {"lt": "2020-01-01"}}, True),
+)
+
+SKOS_FILTERS: tuple[tuple[dict[str, Any], bool], ...] = (
+    ({"skos.subject": {"under": "kb:database"}}, False),
+    ({"skos.subject": {"under": "kb:duckdb"}}, True),
+    ({"skos.subject": {"eq": "kb:postgresql"}}, False),
+)
+
+REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
+    {},
+    {"audience": {"like": "x"}},
+    {"audience": {}},
+    {"audience": {"in": []}},
+    {"audience": {"in": "staff"}},
+    {"audience": {"exists": "yes"}},
+    {"a'; DROP TABLE chunks": "x"},
+    {"audience": {"eq": None}},
+)
+
+
+class Corpus(BaseModel):
+    """A folder of pages, with the questions and the filters to try on it."""
+
+    name: str
+    pages: Path
+    questions: Path | None = None
+    queries: tuple[str, ...] = ()
+    filters: tuple[tuple[dict[str, Any], bool], ...] = ()
+    manifest: Path | None = None
+
+    def asked(self) -> list[str]:
+        """The questions of the file, if any, then the fixed queries."""
+        found: list[str] = []
+        if self.questions is not None:
+            for document in yaml.safe_load_all(self.questions.read_text("utf-8")):
+                entries = document if isinstance(document, list) else [document]
+                found += [entry["question"] for entry in entries if entry]
+        return found + list(self.queries)
+
+
+CORPORA = (
+    Corpus(
+        name="tagged",
+        pages=FIXTURES / "tagged",
+        questions=FIXTURES / "tagged" / ".questions-and-answers.yaml",
+        queries=EDGE_QUERIES,
+    ),
+    Corpus(
+        name="typed-metadata",
+        pages=FIXTURES / "typed-metadata" / "pages",
+        queries=("install the package", "who to page for an incident"),
+        filters=TYPED_FILTERS,
+    ),
+    Corpus(
+        name="skos",
+        pages=FIXTURES / "skos",
+        queries=("which file format for exports", "Postgres"),
+        filters=SKOS_FILTERS,
+        manifest=FIXTURES / "skos" / ".duckdb-vectors.yaml",
+    ),
+    Corpus(
+        name="multilingual",
+        pages=FIXTURES / "multilingual" / "pages",
+        questions=FIXTURES / "multilingual" / "questions.yaml",
+    ),
+)
+
+
+def _tokens(store: VectorStore, text: str) -> list[int] | None:
+    """The token ids of the model, or ``None`` for an embedder without them."""
+    tokenizer = getattr(store.embedder, "_tokenizer", None)
+    return list(tokenizer().encode(text).ids) if tokenizer else None
+
+
+def _case(
+    store: VectorStore,
+    query: str,
+    filter: dict[str, Any] | None,
+    fields: bool,
+    concepts: dict[str, str] | None,
+) -> dict[str, Any]:
+    """One question, with every intermediate result a reader can compare."""
+    embedding = embed_queries(store.embedder, [query])[0]
+    depth = TOP_K * 4
+    hits = store.query(
+        query, top_k=TOP_K, filter=filter, fields=fields, concepts=concepts
+    )
+    return {
+        "query": query,
+        "filter": filter,
+        "fields": fields,
+        "tokens": _tokens(store, query),
+        "embedding": embedding,
+        "vector_ranking": store._vector_ranking(
+            embedding, depth, filter, None, fields, concepts
+        ),
+        "text_ranking": store._text_ranking(
+            query, depth, filter, None, fields, concepts
+        ),
+        "results": [
+            {
+                "chunk_id": hit.chunk.chunk_id,
+                "fragment": hit.fragment,
+                "score": hit.score,
+                "vector_rank": hit.vector_rank,
+                "text_rank": hit.text_rank,
+            }
+            for hit in hits
+        ],
+    }
+
+
+def _reads(store: VectorStore) -> list[dict[str, Any]]:
+    """Each document by its locator, its slug, a fragment and a chunk id."""
+    reads = []
+    for locator, slug in sorted(store.locator_slugs().items()):
+        last = store.chunks_of_locator(locator)[-1]
+        count = len(store.chunks_of_locator(locator))
+        for reference, options in (
+            (locator, {}),
+            (slug, {"max_lines": 1}),
+            (f"{slug}#{count}", {}),
+            (last.chunk_id, {"line_numbers": False}),
+            (slug, {"from_line": 2, "max_bytes": 40}),
+        ):
+            document = store.get_document(reference, **options)
+            reads.append(
+                {
+                    "reference": reference,
+                    "options": options,
+                    "document": document.model_dump(),
+                }
+            )
+    return reads
+
+
+def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
+    """Index one corpus into ``out``, and write what Python answers on it."""
+    folder = out / corpus.name
+    folder.mkdir(parents=True)
+    database = folder / "kb.duckdb"
+    with VectorStore(
+        db_path=str(database), embeddings=embeddings, manifest=corpus.manifest
+    ) as store:
+        index_folder(store, corpus.pages)
+    # A store without the manifest does not know the pages: it reads documents
+    # from the chunks, as a reader that has only the file.
+    with VectorStore(db_path=str(database), embeddings=embeddings) as store:
+        concepts = catalog.concept_iris(store._con)
+        queries = corpus.asked()
+        cases = [_case(store, query, None, False, concepts) for query in queries]
+        cases += [
+            _case(store, query, filter, fields, concepts)
+            for filter, fields in corpus.filters
+            for query in queries
+        ]
+        expected = {
+            "corpus": corpus.name,
+            "model": store.embedder.model_identifier,
+            "dimensions": store.dimensions,
+            "top_k": TOP_K,
+            "concepts": concepts,
+            "documents": store.locator_slugs(),
+            "cases": cases,
+            "reads": _reads(store),
+        }
+    _write(folder / "expected.json", expected)
+    return database
+
+
+def build_refused(database: Path, out: Path) -> None:
+    """Copies of ``database`` that a reader must refuse, and filters too."""
+    folder = out / "refused"
+    folder.mkdir(parents=True)
+    breaks = {
+        "other-model": (
+            "model",
+            "UPDATE index_state SET value = json_object('model', 'other:model', "
+            "'dimensions', json_extract(value, '$.dimensions')) "
+            "WHERE key = 'embedding_model'",
+        ),
+        "other-dimensions": (
+            "dimensions",
+            "DROP INDEX idx_chunks_chunk_id; DROP INDEX idx_chunks_etag; "
+            "ALTER TABLE chunks ALTER embedding SET DATA TYPE FLOAT[2] "
+            "USING [1, 0]::FLOAT[2]",
+        ),
+        "old-schema": ("schema", "DROP TABLE chunk_attributes"),
+        "stale-keywords": (
+            "keyword-index",
+            "UPDATE index_state SET value = 'stale' WHERE key = 'keyword_index'",
+        ),
+    }
+    files = []
+    for name, (error, sql) in breaks.items():
+        path = folder / f"{name}.duckdb"
+        shutil.copyfile(database, path)
+        with duckdb.connect(str(path)) as con:
+            con.execute(sql)
+        files.append({"file": path.name, "error": error})
+    with duckdb.connect(str(folder / "no-index.duckdb")) as con:
+        con.execute("CREATE TABLE other (a INTEGER)")
+    files.append({"file": "no-index.duckdb", "error": "empty"})
+    for filter in REFUSED_FILTERS:
+        try:
+            compile_filters(filter, strict=False)
+        except FilterError:
+            continue
+        raise AssertionError(f"Python accepts the filter {filter!r}")
+    _write(folder / "expected.json", {"files": files, "filters": list(REFUSED_FILTERS)})
+
+
+def _write(path: Path, content: dict[str, Any]) -> None:
+    text = json.dumps(content, ensure_ascii=False, indent=1)
+    path.write_text(text + "\n", encoding="utf-8")
+
+
+def build(out: Path, embeddings: str = "local") -> None:
+    """Write the whole set under ``out``, one folder per corpus."""
+    databases = [build_corpus(corpus, out, embeddings) for corpus in CORPORA]
+    build_refused(databases[0], out)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--embeddings", default="local")
+    options = parser.parse_args()
+    names = [*(corpus.name for corpus in CORPORA), "refused"]
+    for name in names:  # only the folders that this script writes
+        shutil.rmtree(options.output / name, ignore_errors=True)
+    build(options.output, options.embeddings)
+    print(f"Conformance set written to {options.output}")
+
+
+if __name__ == "__main__":
+    main()

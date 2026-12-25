@@ -1,0 +1,110 @@
+"""Tests for the conformance set of the read-only TypeScript SDK (#173)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from duckdb_vectors import EmbeddingMismatchError, ReadOnlyDatabaseError, VectorStore
+from scripts import make_conformance_set as conformance
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("conformance")
+    conformance.build(out, embeddings="hashing")
+    return out
+
+
+def _expected(built: Path, corpus: str) -> dict:
+    return json.loads((built / corpus / "expected.json").read_text("utf-8"))
+
+
+def test_every_corpus_has_a_database_and_cases(built: Path) -> None:
+    for corpus in conformance.CORPORA:
+        expected = _expected(built, corpus.name)
+        assert (built / corpus.name / "kb.duckdb").is_file()
+        assert expected["model"] == "hashing:384"
+        assert expected["cases"] and expected["documents"] and expected["reads"]
+
+
+def test_the_cases_cover_questions_filters_and_languages(built: Path) -> None:
+    tagged = _expected(built, "tagged")
+    asked = {case["query"] for case in tagged["cases"]}
+    assert "Which branch do deployments run from?" in asked
+    assert len(asked) >= 14
+    typed = _expected(built, "typed-metadata")["cases"]
+    operators = {
+        operator
+        for case in typed
+        for constraint in (case["filter"] or {}).values()
+        if isinstance(constraint, dict)
+        for operator in constraint
+    }
+    assert operators >= {"eq", "ne", "in", "nin", "all", "exists", "gte", "prefix"}
+    skos = _expected(built, "skos")["cases"]
+    assert any("under" in str(case["filter"]) for case in skos)
+    assert len(_expected(built, "multilingual")["cases"]) >= 8
+
+
+def test_a_case_replays_on_its_database(built: Path) -> None:
+    for corpus in conformance.CORPORA:
+        with VectorStore(
+            db_path=str(built / corpus.name / "kb.duckdb"), embeddings="hashing"
+        ) as store:
+            concepts = _expected(built, corpus.name)["concepts"]
+            for case in _expected(built, corpus.name)["cases"]:
+                hits = store.query(
+                    case["query"],
+                    top_k=conformance.TOP_K,
+                    filter=case["filter"],
+                    fields=case["fields"],
+                    concepts=concepts,
+                )
+                assert [hit.chunk.chunk_id for hit in hits] == [
+                    result["chunk_id"] for result in case["results"]
+                ]
+
+
+def test_some_filters_select_and_none_is_always_empty(built: Path) -> None:
+    for corpus in ("typed-metadata", "skos"):
+        cases = [c for c in _expected(built, corpus)["cases"] if c["filter"]]
+        assert any(case["results"] for case in cases)
+
+
+def test_reads_come_from_the_stored_chunks(built: Path) -> None:
+    for corpus in conformance.CORPORA:
+        reads = _expected(built, corpus.name)["reads"]
+        assert all(read["document"]["reassembled"] for read in reads)
+        assert any(read["document"]["truncated"] for read in reads)
+
+
+def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
+    refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
+    kinds = {entry["file"]: entry["error"] for entry in refused["files"]}
+    assert set(kinds.values()) == {
+        "model",
+        "dimensions",
+        "schema",
+        "keyword-index",
+        "empty",
+    }
+    path = built / "refused"
+    with VectorStore(
+        db_path=str(path / "other-model.duckdb"), embeddings="hashing"
+    ) as store:
+        with pytest.raises(EmbeddingMismatchError):
+            store.query("anything")
+    stale = path / "stale-keywords.duckdb"
+    stale.chmod(0o444)
+    try:
+        with VectorStore(db_path=str(stale), embeddings="hashing") as store:
+            with pytest.raises(ReadOnlyDatabaseError):
+                store.query("anything")
+    finally:
+        stale.chmod(0o644)
+
+
+def test_bad_filters_are_recorded_as_errors(built: Path) -> None:
+    refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
+    assert len(refused["filters"]) >= 5

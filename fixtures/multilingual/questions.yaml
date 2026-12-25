@@ -1,0 +1,17 @@
+# One question per entry, with the page that answers it.
+- question: Combien de temps une réparation est-elle garantie ?
+  page: garantie.md
+- question: Wann ist die Werkstatt geöffnet?
+  page: oeffnungszeiten.md
+- question: ¿Cómo se paga la reparación?
+  page: presupuesto.md
+- question: 修理にはどのくらいかかりますか
+  page: shuri.md
+- question: Who has to back up the data before a repair?
+  page: shuri.md
+- question: Kann ich ein großes Gerät am Abend abholen?
+  page: oeffnungszeiten.md
+- question: REP-2041
+  page: garantie.md
+- question: FAC-ES
+  page: presupuesto.md
