@@ -182,7 +182,7 @@ When the host answers partial requests, leave out `--layout files`: the model is
 
 To publish new documents, build the database and run the command again: the next opening asks the host for the new file. When you change the model, or the size of its files, write to a folder with another name. Browsers may keep the former files of the model, and a mix of both gives wrong passages.
 
-In a desktop application, serve the same folder to the page through the application, not through `file://`. An application that reads the database itself can give its bytes, in a `Uint8Array`, as `database`.
+In a desktop application, serve the same folder to the page through the application, not through `file://`. An application that reads the database itself can give its bytes, in a `Uint8Array`, as `database`. Electron slows down a hidden window so much that a search can take many seconds: when your agent works while its window is minimized, set `backgroundThrottling: false` in the `webPreferences` of the window.
 
 ## Step 7: Use several knowledge bases, or your own model
 

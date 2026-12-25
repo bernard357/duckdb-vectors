@@ -165,4 +165,6 @@ December 25, 2026, with a page that tests itself: both layouts, 118 questions an
 | Safari 27.2 on macOS, policy of FR-020 | passes, no near tie, longest pause of the page under 50 ms |
 | Packaged application on macOS, made with the web view of the system, which serves the files of its bundle | passes, with no server |
 | Chrome, on a page in `http` | failed on two documents of one name, `notes.md` and `notes.html`: corrected, then passes |
-| A phone, a packaged application on Windows, a real host, SC-008 | not done yet |
+| Electron 45 on macOS, packaged, network cut | passes, with no request outside. A minimized window is slowed down by Electron: more than 150 s instead of 34 s for the whole check, unless `backgroundThrottling` is `false` |
+| Safari 27.3 on a simulated iPhone 17, small and default models | passes, no near tie. Longest pause of the page in four runs, from the start of Safari: 143, 70, 37 and 21 ms, for a limit of 50 ms (SC-006). The cause of the first two is not known |
+| A real phone, a packaged application on Windows, a real host, SC-008 | not done yet |
