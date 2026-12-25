@@ -196,7 +196,7 @@ the rest. The same `Makefile` runs on Linux, macOS and Windows.
 | [uv](https://docs.astral.sh/uv/) | Installs Python 3.12, creates the venv from `uv.lock`, runs the tools, builds | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, `brew install uv`, or `winget install astral-sh.uv` |
 | Git Bash and GNU make (Windows only) | Run the `Makefile` with the same shell as Linux and macOS | [Git for Windows](https://gitforwindows.org/), then `choco install make` or `winget install ezwinports.make`; run `make` from Git Bash |
 | [Docker](https://docs.docker.com/get-docker/) | Builds and runs the example container agents | Docker Desktop, or your package manager |
-| [Node.js](https://nodejs.org/) + npm | Provides markdownlint-cli for Markdown linting | nodejs.org, nvm, or your package manager |
+| [Node.js](https://nodejs.org/) + npm | 22.18 or later. Checks and tests `typescript/`, and provides markdownlint-cli | nodejs.org, nvm, or your package manager |
 | [hadolint](https://github.com/hadolint/hadolint) | Lints the example Dockerfiles | Per your platform — see the [hadolint install guide](https://github.com/hadolint/hadolint#install) (binary release, `hadolint/hadolint` Docker image, or a native package) |
 
 Ruff and pytest are not prerequisites — `make setup` installs them into the
@@ -207,8 +207,8 @@ virtual environment via the `[dev]` extra.
 The `Makefile` consolidates the most frequent commands used throughout this project. Run `make` with no target to list them. The essentials:
 
 - `make setup` — check prerequisites, create the `.venv`, install tooling
-- `make lint` — Ruff, mypy, Markdown, and Dockerfile checks
-- `make test` — the pytest suite
+- `make lint` — Ruff, mypy, TypeScript, Markdown, and Dockerfile checks
+- `make test` — the pytest suite, then the tests of `typescript/`
 - `make test-wip` — only the tests marked `wip`
 - `make coverage` — the pytest suite under coverage, writing the HTML report
 - `make serve-coverage` — serve the HTML coverage report in a browser
@@ -223,6 +223,7 @@ The `Makefile` consolidates the most frequent commands used throughout this proj
 | Folder | Holds | Rule |
 | --- | --- | --- |
 | `src/duckdb_vectors/` | the package | the only code shipped in the wheel |
+| `typescript/` | the read-only TypeScript SDK, with its tests | shipped to npm, never in the wheel |
 | `src/development/` | helpers shared by tests, benchmarks and scripts: paths, dataset loaders, test helpers | importable everywhere through the editable install, never imported by the package |
 | `src/<example>/` | runnable example agents, one folder each with its code, `requirements.txt` and `Dockerfile`: `docker-rag-agent`, `containerized-agent`, `lambda-rag-agent`, `agentcore-rag-agent`, `huggingface-embedder`, `pdf-index`, `skill-registry` | hyphenated names, so they never shadow an importable package; not shipped in the wheel |
 | `tests/` | the pytest suite and its own small fixtures | |
@@ -239,12 +240,12 @@ $ cd duckdb-vectors
 $ make setup   # checks prerequisites, creates the venv, installs tooling
 ```
 
-`make setup` runs `check-prerequisites`, then `setup-python` (`uv sync` from `uv.lock` with the `bedrock` and `dev` extras, on the Python of `.python-version` unless you pass `PYTHON_VERSION=3.13`) and `setup-markdownlint` (npm). `setup-hadolint` checks whether hadolint is present and, if not, points you at the official install guide — hadolint has no pip or npm package, so install it for your platform (binary release, Docker image, or a native package). Run `make setup-python` for just the Python environment if you manage the linters yourself.
+`make setup` runs `check-prerequisites`, then `setup-python` (`uv sync` from `uv.lock` with the `bedrock` and `dev` extras, on the Python of `.python-version` unless you pass `PYTHON_VERSION=3.13`), `setup-typescript` (`npm ci` in `typescript/`) and `setup-markdownlint` (npm). `setup-hadolint` only checks whether hadolint is present. Run `make setup-python` for the Python environment alone.
 
 ## What does the lint cover?
 
 ```shell
-$ make lint        # ruff check + ruff format --check + mypy, markdownlint, hadolint
+$ make lint        # ruff check + ruff format --check + mypy, tsc, markdownlint, hadolint
 ```
 
 Python (Ruff lint and format, plus mypy type checking over `src/duckdb_vectors`
@@ -256,7 +257,7 @@ Python formatting. All checks should pass before you open a pull request.
 ## How do I run the tests?
 
 ```shell
-$ make test        # pytest -q
+$ make test        # pytest -q, then node --test in typescript/
 ```
 
 Every target runs its tools with `uv run`, which finds them in `.venv/bin` or

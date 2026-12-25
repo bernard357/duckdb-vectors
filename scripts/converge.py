@@ -5,8 +5,9 @@ tests, the feature files and the CLI are the executable truth, and ``documentati
 is the durable prose. It runs four detectors:
 
 - coverage: ``FR-xxx`` requirements of the spec against the unit tests marked
-  ``@pytest.mark.requirement("<spec folder>", "FR-xxx")``, and the ``@FR-xxx``
-  tags of the feature files, scoped by the ``# Source:`` line of each file;
+  ``@pytest.mark.requirement("<spec folder>", "FR-xxx")``, the TypeScript tests
+  whose title ends with ``[FR-xxx]``, and the ``@FR-xxx`` tags of the feature
+  files, the last two scoped by the ``Source:`` line of each file;
 - generated surfaces: the manifest schema, ``llms.txt`` and the CLI reference
   against what the code produces;
 - vocabulary: each requirement against the documentation pages that search
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FEATURES = ROOT / "features"
 DEFAULT_TESTS = ROOT / "tests"
+DEFAULT_TYPESCRIPT = ROOT / "typescript" / "tests"
 DEFAULT_DOCUMENTATION = ROOT / "documentation"
 FEATURE_FILE = ROOT / ".specify" / "feature.json"
 REPORT_NAME = "convergence.md"
@@ -53,6 +55,9 @@ TAG = re.compile(r"@([\w.-]+)")
 SCENARIO = re.compile(r"^\s*Scenario(?: Outline)?:\s*(.+?)\s*$")
 FEATURE = re.compile(r"^\s*Feature:")
 SOURCE = re.compile(r"^#\s*Source:\s*(.+?)\s*$")
+TYPESCRIPT_SOURCE = re.compile(r"^//\s*Source:\s*(.+?)\s*$", re.MULTILINE)
+TYPESCRIPT_TEST = re.compile(r"""^\s*(?:test|it)\(\s*(["'`])(.+?)\1""", re.MULTILINE)
+CITED = re.compile(r"\[([^\[\]]*)\]$")
 REQUIREMENT = re.compile(r"\b(FR-\d{3})\b")
 REQUIREMENT_LINE = re.compile(r"^\s*-\s+\*\*(FR-\d{3})\*\*:\s*(.+?)\s*$")
 SUCCESS = re.compile(r"\b(SC-\d{3})\b")
@@ -221,6 +226,33 @@ def parse_tests(root: Path) -> list[Scenario]:
                         name=f"line {node.lineno}",
                         source=values[0],
                         tags=values[1:],
+                    )
+                )
+    return cited
+
+
+def parse_typescript_tests(root: Path) -> list[Scenario]:
+    """Return the requirements that the TypeScript tests under ``root`` cite.
+
+    The ``// Source:`` comment names the spec, and the title of a test ends with
+    its requirements: ``test("reads a slug [FR-014]", ...)``.
+    """
+    cited: list[Scenario] = []
+    for path in sorted(root.rglob("*.test.ts")):
+        text = path.read_text(encoding="utf-8")
+        source = TYPESCRIPT_SOURCE.search(text)
+        if source is None:
+            continue
+        for match in TYPESCRIPT_TEST.finditer(text):
+            found = CITED.search(match.group(2))
+            tags = REQUIREMENT.findall(found.group(1)) if found else []
+            if tags:
+                cited.append(
+                    Scenario(
+                        feature=path.relative_to(root).as_posix(),
+                        name=match.group(2),
+                        source=source.group(1),
+                        tags=tags,
                     )
                 )
     return cited
@@ -845,6 +877,7 @@ def assess(
     embeddings: str | None = None,
     database: Path | None = None,
     tests: Path = DEFAULT_TESTS,
+    typescript: Path = DEFAULT_TYPESCRIPT,
 ) -> Assessment:
     """Assess one feature folder and merge what a previous run accepted."""
     spec = feature_dir / "spec.md"
@@ -852,7 +885,8 @@ def assess(
     scenarios = parse_features(features)
     keys = scope_keys(spec)
     # A mark always names its spec: one for another spec says nothing here.
-    cited = [test for test in parse_tests(tests) if is_scoped(test.source, keys)]
+    marked = [*parse_tests(tests), *parse_typescript_tests(typescript)]
+    cited = [test for test in marked if is_scoped(test.source, keys)]
     chosen = detectors or {"coverage", "generated", "vocabulary", "contradiction"}
     findings: list[Finding] = []
     if "coverage" in chosen:
@@ -892,6 +926,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES)
     parser.add_argument("--tests", type=Path, default=DEFAULT_TESTS)
+    parser.add_argument("--typescript", type=Path, default=DEFAULT_TYPESCRIPT)
     parser.add_argument("--documentation", type=Path, default=DEFAULT_DOCUMENTATION)
     parser.add_argument(
         "--docs-db",
@@ -921,6 +956,7 @@ def main(argv: list[str] | None = None) -> int:
         feature_dir,
         features=args.features,
         tests=args.tests,
+        typescript=args.typescript,
         documentation=args.documentation,
         detectors=set(args.only) if args.only else None,
         embeddings=args.embeddings,

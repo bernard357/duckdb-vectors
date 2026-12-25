@@ -1,8 +1,8 @@
 help:
 	@echo "Common commands:"
 	@echo "$$ make setup     - Check prerequisites, create the venv, install tooling"
-	@echo "$$ make lint      - Run Ruff, Markdown, and Dockerfile lint checks"
-	@echo "$$ make test      - Run the pytest suite"
+	@echo "$$ make lint      - Run Ruff, TypeScript, Markdown, and Dockerfile lint checks"
+	@echo "$$ make test      - Run the pytest suite and the TypeScript tests"
 	@echo "$$ make test-wip  - Run only the tests marked wip"
 	@echo "$$ make record-agents - Run the journeys with Claude Code and record them"
 	@echo "$$ make coverage  - Run tests with coverage and write the HTML report"
@@ -55,7 +55,7 @@ PYTHONPATH ?= .
 PYTHON_PATHS := src/ tests/ scripts/ skills/
 # markdown files for static analysis; patterns in double quotes, which Windows
 # keeps when GNU make runs $(shell) there, where single quotes are lost
-MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md $(shell find scripts -name "*.md") $(shell find fixtures/prompts -name "*.v[0-9]*.md") $(shell find documentation -name "*.md") $(shell find specs -name "*.md" 2>/dev/null)
+MARKDOWN_FILES := README.md CONTRIBUTING.md AGENTS.md typescript/README.md $(shell find scripts -name "*.md") $(shell find fixtures/prompts -name "*.v[0-9]*.md") $(shell find documentation -name "*.md") $(shell find specs -name "*.md" 2>/dev/null)
 # Dockerfiles for static analysis
 DOCKERFILES := $(shell find . -name "Dockerfile" -not -path "./.venv/*")
 
@@ -82,18 +82,22 @@ server.serve_forever()
 endef
 export SERVE_COVERAGE_PYSCRIPT
 
-setup: check-prerequisites setup-python setup-markdownlint setup-hadolint
+setup: check-prerequisites setup-python setup-typescript setup-markdownlint setup-hadolint
 
 check-prerequisites:
 	@echo "Checking prerequisites (see CONTRIBUTING.md)..."
 	@command -v uv >/dev/null || { echo "ERROR: uv not found — see https://docs.astral.sh/uv/ (it installs Python too)"; exit 1; }
 	@command -v docker >/dev/null || echo "WARNING: docker not found — needed only for the example container agents"
-	@command -v npm >/dev/null || echo "WARNING: npm not found — needed for setup-markdownlint"
+	@command -v npm >/dev/null || echo "WARNING: npm not found — needed for typescript/ and setup-markdownlint"
 	@command -v hadolint >/dev/null || echo "WARNING: hadolint not found — needed for lint-dockerfile; see https://github.com/hadolint/hadolint#install"
 
 setup-python:
 	@echo "Syncing the virtual environment with uv.lock..."
 	uv sync --extra bedrock --extra dev $(if $(PYTHON_VERSION),--python $(PYTHON_VERSION),)
+
+setup-typescript:
+	@echo "Installing the packages of typescript/..."
+	npm ci --prefix typescript
 
 setup-markdownlint:
 	@command -v markdownlint >/dev/null && markdownlint --version || { \
@@ -114,7 +118,7 @@ setup-hadolint:
 		echo "package). Needed only for 'make lint-dockerfile'."; \
 	}
 
-lint: lint-python lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile check-server-json
+lint: lint-python lint-typescript lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile check-server-json
 
 lint-python:
 	@echo "Running Ruff linter..."
@@ -123,6 +127,10 @@ lint-python:
 	uv run ruff format --check ${PYTHON_PATHS}
 	@echo "Running mypy type check..."
 	uv run mypy
+
+lint-typescript:
+	@echo "Checking the types of typescript/..."
+	npm run --silent --prefix typescript lint
 
 print-markdown-files:
 	@echo ${MARKDOWN_FILES}
@@ -168,9 +176,15 @@ format:
 	@echo "Formatting Python code with Ruff..."
 	uv run ruff format ${PYTHON_PATHS}
 
-test:
-	@echo "Running tests..."
+test: test-python test-typescript
+
+test-python:
+	@echo "Running the Python tests..."
 	uv run pytest -q -m "not model"
+
+test-typescript:
+	@echo "Running the TypeScript tests..."
+	npm test --silent --prefix typescript
 
 test-wip:
 	@echo "Running the tests marked wip..."
@@ -293,7 +307,7 @@ clean:
 	@echo "Removing documentation site build output and cache..."
 	rm -rf documentation/.vitepress/dist documentation/.vitepress/cache
 	@echo "Removing build artifacts and caches..."
-	rm -rf dist build *.egg-info src/*.egg-info *.out
+	rm -rf dist build typescript/dist *.egg-info src/*.egg-info *.out
 	rm -rf .ruff_cache .pytest_cache
 	@echo "Removing coverage artifacts..."
 	rm -rf htmlcov .coverage

@@ -1,6 +1,6 @@
 # duckdb-vectors Constitution
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-23
+**Version**: 1.4.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-25
 
 ## Core Principles
 
@@ -28,18 +28,27 @@ for data classes, never `@dataclass`. `X | None`, never `Optional[X]`;
 the same command works on Linux, macOS and Windows. Inject an optional boto3
 `session` into boto-dependent code.
 
+`typescript/` is the second shipped package: a read-only SDK that gives the
+answers of the Python one. Its sources run in Node without a build, so they avoid
+the syntax that needs a transformation. The type check is strict. A new runtime
+dependency is justified in the commit body, as in Python.
+
 ### IV. The verification gate is non-negotiable
-`make lint` (python, markdown, documentation, dockerfile) and `make test` before any
-claim of done; behavioural changes also get an end-to-end check (index a folder,
-then `search`/`status`, or exercise the affected path). User-facing text changes
-rebuild the docs. Single-module changes go inline; worktrees and review loops are
+`make lint` (python, typescript, markdown, documentation, dockerfile) and
+`make test`, which runs both packages, before any claim of done; behavioural
+changes also get an end-to-end check (index a folder, then `search`/`status`, or
+exercise the affected path). User-facing text changes rebuild the docs. Single-module changes go inline; worktrees and review loops are
 reserved for multi-file or high-risk work (architecture, cross-cutting refactors,
 schema or embedder/chunker-registry changes).
 
+A change of what the Python package answers when it searches, filters or reads
+comes with its case in the conformance set, and the TypeScript SDK follows in the
+same change.
+
 ### V. Tag-driven releases with a trace
 The version comes from the `vYYMMDD` git tag via hatch-vcs — no checked-in
-version string; pushing a tag publishes to PyPI. `CHANGES.md` is written at
-release time from the commit history, never during feature work; what a user
+version string, in Python or in TypeScript; pushing a tag publishes to PyPI.
+`CHANGES.md` is written at release time from the commit history, never during feature work; what a user
 must know goes in the commit body. New tests enter through a `wip` mark
 (`pytestmark = pytest.mark.wip` or `@pytest.mark.wip`) and `make test-wip`; no
 `wip` mark survives a commit.

@@ -20,11 +20,11 @@
 
 **Purpose**: rules that allow a second package, and a gate that runs it before there is code
 
-- [ ] T001 Amend `.specify/memory/constitution.md` to 1.4.0 and `AGENTS.md` with it: `typescript/` is a second shipped package, its rules (no syntax that needs a transformation, dependencies justified in the commit), Node in the gate, and a conformance case with each change of the read path. The maintainer approves the text before the commit
-- [ ] T002 Create `typescript/package.json` (name `duckdb-vectors`, version `0.0.0`, dependencies of research 10 with DuckDB-Wasm pinned), `typescript/package-lock.json`, `typescript/tsconfig.json` (strict, `erasableSyntaxOnly`, `noUncheckedIndexedAccess`), `typescript/README.md`, `typescript/LICENSE`, and `typescript/src/errors.ts` with `KnowledgeBaseError` and its test `typescript/tests/errors.test.ts` (FR-017)
-- [ ] T003 Add `setup-typescript`, `lint-typescript` (type check) and `test-typescript` to `Makefile`, make `setup`, `lint` and `test` call them, add `typescript/README.md` to the Markdown files, and remove `typescript/dist` in `clean`
-- [ ] T004 Install Node 22 in `.github/workflows/integrate.yml`, on Linux and on Windows, with the npm cache
-- [ ] T005 [P] Test in `tests/test_scripts_converge.py`, then write in `scripts/converge.py`, the reading of the requirements that `typescript/tests/**/*.test.ts` cites, per research 13
+- [X] T001 Amend `.specify/memory/constitution.md` to 1.4.0 and `AGENTS.md` with it: `typescript/` is a second shipped package, its rules (no syntax that needs a transformation, dependencies justified in the commit), Node in the gate, and a conformance case with each change of the read path. The maintainer approves the text before the commit
+- [X] T002 Create `typescript/package.json` (name `duckdb-vectors`, version `0.0.0`, dependencies of research 10 with DuckDB-Wasm pinned), `typescript/package-lock.json`, `typescript/tsconfig.json` (strict, `erasableSyntaxOnly`, `noUncheckedIndexedAccess`), `typescript/README.md`, `typescript/LICENSE`, and `typescript/src/errors.ts` with `KnowledgeBaseError` and its test `typescript/tests/errors.test.ts` (FR-017)
+- [X] T003 Add `setup-typescript`, `lint-typescript` (type check) and `test-typescript` to `Makefile`, make `setup`, `lint` and `test` call them, add `typescript/README.md` to the Markdown files, and remove `typescript/dist` in `clean`
+- [X] T004 Install Node 22 in `.github/workflows/integrate.yml`, on Linux and on Windows, with the npm cache
+- [X] T005 [P] Test in `tests/test_scripts_converge.py`, then write in `scripts/converge.py`, the reading of the requirements that `typescript/tests/**/*.test.ts` cites, per research 13
 
 **Checkpoint**: the gate passes on GitHub, on Linux and on Windows, with one TypeScript test.
 

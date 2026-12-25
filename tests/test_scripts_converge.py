@@ -19,6 +19,7 @@ from scripts.converge import (
     merge_accepted,
     parse_features,
     parse_tests,
+    parse_typescript_tests,
     read_accepted,
     render,
     schema_findings,
@@ -157,6 +158,50 @@ def test_parse_tests_reads_the_marks_and_not_the_strings(unit_tests):
         ("test_demo.py", "141-demo", ["FR-002", "FR-003"]),
         ("test_demo.py", "110-other", ["FR-001"]),
     ]
+
+
+@pytest.fixture
+def typescript_tests(tmp_path):
+    folder = tmp_path / "typescript"
+    folder.mkdir()
+    (folder / "demo.test.ts").write_text(
+        "// Source: specs/141-demo/spec.md\n"
+        'import test from "node:test";\n'
+        'test("one [FR-001]", () => {});\n'
+        "test(\n  `two [FR-002, FR-003]`,\n  () => {},\n);\n"
+        'test("FR-004 is not between brackets", () => {});\n'
+        'const text = "a string [FR-005]";\n',
+        encoding="utf-8",
+    )
+    (folder / "helper.test.ts").write_text(
+        'test("no source [FR-001]", () => {});\n', encoding="utf-8"
+    )
+    return folder
+
+
+def test_parse_typescript_tests_reads_the_titles(typescript_tests):
+    cited = parse_typescript_tests(typescript_tests)
+    assert [(item.feature, item.tags) for item in cited] == [
+        ("demo.test.ts", ["FR-001"]),
+        ("demo.test.ts", ["FR-002", "FR-003"]),
+    ]
+    assert {item.source for item in cited} == {"specs/141-demo/spec.md"}
+
+
+def test_a_typescript_test_is_evidence_for_a_requirement(
+    feature, tmp_path, typescript_tests
+):
+    empty = tmp_path / "none"
+    empty.mkdir()
+    found = assess(
+        feature,
+        features=empty,
+        tests=empty,
+        typescript=typescript_tests,
+        detectors={"coverage"},
+    )
+    assert found.findings == []
+    assert found.tests == 2
 
 
 def test_a_unit_test_is_evidence_for_a_requirement(feature, features, unit_tests):

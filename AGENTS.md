@@ -27,7 +27,8 @@ restate them here. The binding principles are in the
   tools with `UV_NO_SYNC=1 uv run` (`uv run pytest`, `uv run ruff`), never
   `.venv/bin/` paths or `source .venv/bin/activate`: the same command works on
   Linux, macOS and Windows.
-- Never claim a change is done before `make lint` and `make test` pass.
+- Never claim a change is done before `make lint` and `make test` pass. Both run
+  Node for `typescript/`, after `make setup`.
 - For a behavioural change, also run an end-to-end check: index a folder, then
   `search` or `status`, or exercise the affected code path.
 - When user-facing text changes, run `make build-documentation`.
@@ -45,6 +46,12 @@ restate them here. The binding principles are in the
   is tested in `tests/test_duckdb_vectors_config.py`.
 - Tests use the `hashing` embedder: no network, no model download. The `model`
   marker is excluded from `make test`.
+- A change of what Python answers when it searches, filters or reads comes with
+  its case in `scripts/make_conformance_set.py`, and with the same change in
+  `typescript/`.
+- In TypeScript, a test is `typescript/tests/<module>.test.ts`. It starts with
+  `// Source: specs/<spec folder>/spec.md`, and a title ends with the
+  requirements that it checks: `test("reads a slug [FR-014]", …)`.
 
 ## Feature work (Spec Kit)
 
@@ -75,6 +82,8 @@ restate them here. The binding principles are in the
 - Pydantic v2 `BaseModel` for data classes, never `@dataclass`.
 - `X | None`, never `Optional[X]`. 88-character lines; ruff and mypy clean.
 - Give boto-dependent code an optional, injectable boto3 `session`.
+- In `typescript/`, avoid the syntax that needs a transformation (enums,
+  parameter properties): Node runs the sources as they are.
 - Prefer the stdlib and existing dependencies. A new runtime dependency is a
   deliberate choice, justified in the commit body: a core format reader ships
   in the core install, a heavy or alternative backend goes behind an optional
@@ -84,7 +93,8 @@ restate them here. The binding principles are in the
 
 ## Where files go
 
-- `src/duckdb_vectors/` is the only shipped code. `src/development/` holds
+- `src/duckdb_vectors/` is the shipped Python package, and `typescript/` the
+  read-only SDK for npm. Nothing else is shipped. `src/development/` holds
   helpers for tests and scripts. `src/<example>/` holds example agents.
 - `scripts/` holds every runnable command; run with `python -m scripts.<name>`.
 - `fixtures/` holds passive data only, never executable helpers; a sample
