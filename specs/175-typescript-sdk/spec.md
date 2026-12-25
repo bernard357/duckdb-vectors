@@ -92,7 +92,7 @@ The developer has a database built by Python, and has to publish it with everyth
 **Acceptance Scenarios**:
 
 1. **Given** a database and its model, **When** the developer runs the command, **Then** a folder holds all that the page needs, and a static server is enough to serve it.
-2. **Given** a host that refuses large files, **When** the developer prepares the site, **Then** no file is above the size that the developer gives.
+2. **Given** a host that refuses large files, **When** the developer prepares the site, **Then** no file of the model is above the size that the developer gives, and the command names every other file that is.
 3. **Given** a host that does not answer partial requests, **When** the developer chooses the other layout, **Then** the search gives the same answers.
 4. **Given** a database that the SDK would refuse, **When** the developer runs the command, **Then** it fails with the same error, before anything is published.
 5. **Given** a prepared folder, **When** the developer looks at it, **Then** it holds the licences of the parts made by others.
@@ -186,7 +186,7 @@ An agent has several specialized knowledge bases, or one that was built with a m
 #### Site
 
 - **FR-022**: A command MUST gather in one folder what a page needs: engine, worker, model, database, and the licences of the parts made by others.
-- **FR-023**: The command MUST offer a layout for hosts that answer partial requests, and one for those that do not, with a limit on the size of a file.
+- **FR-023**: The command MUST offer a layout for hosts that answer partial requests, and one for those that do not, with a limit on the size of the files of the model. It MUST name any other file above that limit: the engine, 34 MB, cannot be cut.
 - **FR-024**: The command MUST refuse a database that the SDK would refuse.
 
 #### Compatibility and release
