@@ -461,6 +461,23 @@ def test_open_waits_for_a_lock_reported_the_windows_way(db_path, monkeypatch):
     assert len(refusals) == 2
 
 
+@pytest.mark.parametrize("read_only", [False, True], ids=["writer", "reader"])
+def test_open_waits_while_this_process_creates_the_file(tmp_path, read_only):
+    """A new file is attached for a moment, to give it its storage version: an
+    MCP tool that opens it at that time has to wait, not to fail."""
+    path = str(tmp_path / "new.duckdb")
+    creator = duckdb.connect()
+    creator.execute(f"ATTACH '{path}' AS created")
+    timer = threading.Timer(0.3, creator.close)
+    timer.start()
+    try:
+        store_module.open_when_free(
+            lambda: duckdb.connect(path, read_only=read_only), path, 10
+        ).close()
+    finally:
+        timer.join()
+
+
 def test_open_waits_for_a_reader_of_the_same_process(db_path):
     """A read-only connection in this process, such as the sql tool of the MCP
     server, makes DuckDB refuse a writable one until it closes."""

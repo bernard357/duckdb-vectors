@@ -118,6 +118,8 @@ _CANNOT_OPEN = "Cannot open file"
 # What DuckDB says when this process holds the file read-only and a writable
 # connection is asked for, or the other way around.
 _CONFIGURATION_CONFLICT = "different configuration than existing connections"
+# What it says while :func:`schema.create_file` has the new file attached.
+_ATTACHED_CONFLICT = "Unique file handle conflict"
 _WINDOWS = os.name == "nt"
 _FIRST_RETRY_DELAY = 0.05
 _MAX_RETRY_DELAY = 0.5
@@ -131,9 +133,10 @@ def _is_lock_conflict(message: str, path: str, windows: bool = _WINDOWS) -> bool
     system, in the language of the system, so any refusal to open a file that
     exists counts as a lock there; a missing folder still fails at once. In
     this process, a read-only connection and a writable one refuse each other
-    until the first one closes.
+    until the first one closes, and a file that is being created refuses both.
     """
-    if _LOCK_CONFLICT in message or _CONFIGURATION_CONFLICT in message:
+    held = (_LOCK_CONFLICT, _CONFIGURATION_CONFLICT, _ATTACHED_CONFLICT)
+    if any(words in message for words in held):
         return True
     return windows and _CANNOT_OPEN in message and os.path.exists(path)
 
@@ -167,7 +170,7 @@ def open_when_free[T](open_: Callable[[], T], path: str, timeout: float) -> T:
     while True:
         try:
             return open_()
-        except (duckdb.IOException, duckdb.ConnectionException) as error:
+        except duckdb.Error as error:
             remaining = deadline - time.monotonic()
             if not _is_lock_conflict(str(error), path, windows=_WINDOWS):
                 raise
