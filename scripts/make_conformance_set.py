@@ -57,6 +57,8 @@ EDGE_QUERIES = (
     "zzzxqv",
     "?!",
     "retention " * 200,
+    # Over the 512 tokens that the default model reads, unknown ones included.
+    "🦆 zzzxqv " * 100 + "backups " * 600,
 )
 
 TYPED_FILTERS: tuple[dict[str, Any], ...] = (

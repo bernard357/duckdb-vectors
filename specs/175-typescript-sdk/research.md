@@ -50,7 +50,7 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 
 ## 7. Near ties
 
-**Decision**: when a ranking by vector differs, the replay asks the database for the distances of the passages that moved, and accepts the difference when they are within 0.000001. The fused results are then compared with the same tolerance. Any other difference fails.
+**Decision**: when a ranking by vector differs, the replay asks the database for the distances of the passages that moved, and accepts the difference when they are within 0.000001. The fused results of that question are then not compared, since they follow from both rankings. Any other difference fails.
 
 **Rationale**: the set does not need to store distances, and the tolerance never hides a missing passage.
 

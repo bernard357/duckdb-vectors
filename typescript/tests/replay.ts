@@ -1,0 +1,133 @@
+/** Replays a corpus of the conformance set, in Node or in the worker of a page. */
+import type { Database } from "../src/engine.ts";
+import { KnowledgeBase, vector } from "../src/knowledge-base.ts";
+import type { Embedder } from "../src/types.ts";
+
+/** Two passages are near ties under this difference of distance. */
+const NEAR_TIE = 0.000001;
+const COSINE = 0.9999;
+
+export interface Expected {
+  corpus: string;
+  model: string;
+  dimensions: number;
+  top_k: number;
+  cases: Case[];
+}
+
+interface Case {
+  query: string;
+  filter: Record<string, unknown> | null;
+  embedding: number[];
+  vector_ranking: string[];
+  text_ranking: string[];
+  results: {
+    chunk_id: string;
+    fragment: string;
+    score: number;
+    vector_rank: number | null;
+    text_rank: number | null;
+  }[];
+}
+
+export interface Report {
+  cases: number;
+  nearTies: number;
+  lowestCosine: number;
+  failures: string[];
+}
+
+/** Gives the vectors that Python recorded: the replay needs no model. */
+export function recorded(expected: Expected): Embedder {
+  const vectors = new Map(expected.cases.map((one) => [one.query, one.embedding]));
+  return {
+    model: expected.model,
+    dimensions: expected.dimensions,
+    async embed(text) {
+      const found = vectors.get(text);
+      if (!found) throw new Error(`no recorded vector for ${text}`);
+      return found;
+    },
+  };
+}
+
+export async function replaySearches(
+  database: Database,
+  embedder: Embedder,
+  expected: Expected,
+): Promise<Report> {
+  const report: Report = { cases: 0, nearTies: 0, lowestCosine: 1, failures: [] };
+  const kb = await KnowledgeBase.open(database, embedder);
+  for (const one of expected.cases.filter((one) => one.filter === null)) {
+    report.cases++;
+    const check = (what: string, got: unknown, wanted: unknown) => {
+      if (JSON.stringify(got) === JSON.stringify(wanted)) return;
+      const name = `${expected.corpus} ${JSON.stringify(one.query.slice(0, 40))}`;
+      const [a, b] = [got, wanted].map((v) => JSON.stringify(v).slice(0, 300));
+      report.failures.push(`${name} ${what}: got ${a}, wanted ${b}`);
+    };
+    const embedding = await embedder.embed(one.query);
+    const similarity = cosine(embedding, one.embedding);
+    report.lowestCosine = Math.min(report.lowestCosine, similarity);
+    check("cosine is high enough", similarity >= COSINE, true);
+
+    const depth = expected.top_k * 4;
+    const byVector = await kb.vectorRanking(embedding, depth);
+    check("words", await kb.textRanking(one.query, depth), one.text_ranking);
+    const hits = await kb.search(one.query, { topK: expected.top_k });
+    if (JSON.stringify(byVector) !== JSON.stringify(one.vector_ranking)) {
+      // Fused results follow this ranking: with a near tie, only it is compared.
+      const near = await nearTies(database, embedding, byVector, one.vector_ranking);
+      if (near) report.nearTies++;
+      else check("meaning", byVector, one.vector_ranking);
+      if (near) continue;
+    }
+    check(
+      "results",
+      hits.map((hit) => [
+        hit.chunk.chunkId,
+        hit.fragment,
+        hit.score.toFixed(12),
+        hit.vectorRank,
+        hit.textRank,
+      ]),
+      one.results.map((result) => [
+        result.chunk_id,
+        result.fragment,
+        result.score.toFixed(12),
+        result.vector_rank,
+        result.text_rank,
+      ]),
+    );
+  }
+  return report;
+}
+
+/** Says whether two rankings differ only by passages at the same distance. */
+export async function nearTies(
+  database: Database,
+  embedding: readonly number[],
+  got: string[],
+  wanted: string[],
+): Promise<boolean> {
+  if (got.length !== wanted.length) return false;
+  const rows = await database.query(
+    `SELECT chunk_id, array_cosine_distance(embedding, ${vector(embedding)}) AS distance
+     FROM chunks`,
+  );
+  const distances = new Map(
+    rows.map((row) => [String(row["chunk_id"]), Number(row["distance"])]),
+  );
+  return got.every((id, index) => {
+    const other = wanted[index]!;
+    if (id === other) return true;
+    return Math.abs(distances.get(id)! - distances.get(other)!) < NEAR_TIE;
+  });
+}
+
+function cosine(a: readonly number[], b: readonly number[]): number {
+  const [normA, normB] = [Math.hypot(...a), Math.hypot(...b)];
+  // A question without any known token has no direction, there and here.
+  if (normA === 0 && normB === 0) return 1;
+  return a.reduce((sum, value, i) => sum + value * b[i]!, 0) / (normA * normB);
+}
