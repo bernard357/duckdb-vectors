@@ -107,3 +107,9 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 **Rationale**: a `Buffer` of Node is often a part of a larger memory, which must not leave the application. For the address, Chrome was seen to open the former file after a replacement, with no error. The host answers "not changed" when it can, so nothing is downloaded twice.
 
 **Limit**: the files of the model stay in the cache of the browser. A site prepared again with another model or another size of files needs another folder name, or old and new files could be mixed. The guide has to say it.
+
+## 15. Model of the application
+
+**Decision**: it stays in the page. The worker gets its name and its width, to check the file at the opening, then a vector with each search. The page checks the size and the numbers of the vector before it leaves.
+
+**Rationale**: a function cannot go to a worker, and the application may call a service with its own access. An error of the model comes to the application as it is, without a code of the SDK. Closing ends a search that waits for the model.

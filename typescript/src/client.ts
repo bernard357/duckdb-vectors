@@ -1,10 +1,7 @@
 /** The side of the page: it starts the worker, and matches calls and answers. */
 import { KnowledgeBaseError } from "./errors.ts";
 import type { Answer, Call, Commands } from "./messages.ts";
-import type { KnowledgeBase, OpenOptions } from "./types.ts";
-
-/** What this version opens: a model of the site, by address. */
-export type Files = Omit<OpenOptions, "model"> & { model: string };
+import type { Embedder, KnowledgeBase, OpenOptions } from "./types.ts";
 
 const TIMEOUT = 60_000;
 /** A longer delay would end at once. */
@@ -143,13 +140,13 @@ function closed(): KnowledgeBaseError {
 }
 
 /** Opens a file built by the Python package. It is never written. */
-export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
+export async function openKnowledgeBase(files: OpenOptions): Promise<KnowledgeBase> {
   const { timeout = TIMEOUT } = files;
   const [database, model, engine, worker] = [
     typeof files.database === "string"
       ? absolute(files.database)
       : copyOf(files.database),
-    absolute(files.model),
+    typeof files.model === "string" ? absolute(files.model) : described(files.model),
     absolute(files.engine),
     absolute(files.worker),
   ];
@@ -179,18 +176,60 @@ export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
     clearTimeout(timer);
   }
   let open = true;
+  const embedder = typeof files.model === "string" ? undefined : files.model;
+  let end: (reason: Error) => void;
+  const ended = new Promise<never>((_, reject) => (end = reject));
+  ended.catch(() => {}); // Nobody may be waiting.
   return {
-    search: (text, options) => runtime.call(owner, "search", [kb, text, options]),
+    async search(text, options) {
+      if (!embedder) return runtime.call(owner, "search", [kb, text, options]);
+      if (!open) throw closed();
+      // The model of the application may never answer: closing ends the wait.
+      const embedding = await Promise.race([embed(embedder, text), ended]);
+      return runtime.call(owner, "search", [kb, text, options, embedding]);
+    },
     read: (reference, options) => runtime.call(owner, "read", [kb, reference, options]),
     documents: () => runtime.call(owner, "documents", [kb]),
     attributes: () => runtime.call(owner, "attributes", [kb]),
     close() {
       if (!open) return;
       open = false;
+      end(closed());
       runtime.leave(owner);
       runtime.release(kb);
     },
   };
+}
+
+/** What the worker has to know of a model that stays in the page. */
+function described(embedder: Embedder): Pick<Embedder, "model" | "dimensions"> {
+  const { model, dimensions, embed } = embedder ?? {};
+  if (
+    typeof model !== "string" ||
+    !Number.isInteger(dimensions) ||
+    typeof embed !== "function"
+  ) {
+    throw new KnowledgeBaseError(
+      "start",
+      "The model is the address of its folder, or an object with `model`, " +
+        "`dimensions` and `embed`",
+    );
+  }
+  return { model, dimensions };
+}
+
+/** The vector of a text by the model of the application, once it is checked. */
+async function embed(embedder: Embedder, text: string): Promise<number[]> {
+  const { model, dimensions } = embedder;
+  const vector: unknown[] = Array.from((await embedder.embed(text)) ?? []);
+  if (vector.length === dimensions && vector.every(Number.isFinite)) {
+    return vector as number[];
+  }
+  throw new KnowledgeBaseError(
+    "dimensions",
+    `The model ${model} must give a vector of ${dimensions} numbers, and gave ` +
+      (vector.length === dimensions ? "other values" : `${vector.length} values`),
+  );
 }
 
 /** The bytes given and no others: they can be a part of a larger memory. */

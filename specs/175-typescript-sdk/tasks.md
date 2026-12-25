@@ -145,9 +145,9 @@
 
 **Independent Test**: two knowledge bases in one page, and an embedder of the application.
 
-- [ ] T037 [US7] Test in `typescript/tests/client.test.ts` and in `typescript/tests/browser/` that two knowledge bases use one worker and one copy of the model, and that closing one, or failing to open one, leaves the other working (FR-006)
-- [ ] T038 [US7] Test in `typescript/tests/client.test.ts`, then add to `typescript/src/client.ts`, an embedder of the application, called in the page, refused when its model or its width is not the one of the file (FR-007)
-- [ ] T039 [US7] Measure the memory of a second knowledge base (SC-007) and record it in `specs/175-typescript-sdk/quickstart.md`
+- [X] T037 [US7] Test in `typescript/tests/client.test.ts` and in `typescript/tests/browser/` that two knowledge bases use one worker and one copy of the model, and that closing one, or failing to open one, leaves the other working (FR-006)
+- [X] T038 [US7] Test in `typescript/tests/client.test.ts`, then add to `typescript/src/client.ts`, an embedder of the application, called in the page, refused when its model or its width is not the one of the file (FR-007)
+- [X] T039 [US7] Measure the memory of a second knowledge base (SC-007) and record it in `specs/175-typescript-sdk/quickstart.md`
 
 ---
 

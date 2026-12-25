@@ -1,5 +1,5 @@
 /** What an application imports. */
-export { type Files, openKnowledgeBase } from "./client.ts";
+export { openKnowledgeBase } from "./client.ts";
 export { type ErrorCode, KnowledgeBaseError } from "./errors.ts";
 export type {
   Attribute,
@@ -7,8 +7,10 @@ export type {
   Constraint,
   DocumentEntry,
   DocumentText,
+  Embedder,
   Filter,
   KnowledgeBase,
+  OpenOptions,
   ReadOptions,
   Scalar,
   SearchHit,

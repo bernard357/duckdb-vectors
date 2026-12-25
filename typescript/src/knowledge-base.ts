@@ -118,6 +118,8 @@ export class KnowledgeBase {
   async search(
     text: string,
     { topK = TOP_K, hybrid = true, filter }: SearchOptions = {},
+    /** The vector of the text, when the application has computed it. */
+    given?: readonly number[],
   ): Promise<SearchHit[]> {
     if (!(Number.isInteger(topK) && topK >= 0)) {
       throw new KnowledgeBaseError(
@@ -126,7 +128,7 @@ export class KnowledgeBase {
       );
     }
     const depth = topK * DEPTH;
-    const embedding = await this.#embedder.embed(text);
+    const embedding = given ?? (await this.#embedder.embed(text));
     const byVector = await this.vectorRanking(embedding, depth, filter);
     const byText = hybrid ? await this.textRanking(text, depth, filter) : [];
     const best = fuse(byVector, byText).slice(0, topK);

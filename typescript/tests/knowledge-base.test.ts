@@ -45,6 +45,17 @@ test("another model is refused with both names [FR-002, FR-017]", async () => {
   await database.close();
 });
 
+test("the vector of the question can be given [FR-007]", async () => {
+  const database = await attach("tagged/kb.duckdb");
+  const embed = () => Promise.reject(new Error("not to be asked"));
+  const { model, dimensions } = expected;
+  const kb = await KnowledgeBase.open(database, { model, dimensions, embed });
+  const { query, embedding, results } = expected.cases[0]!;
+  const hits = await kb.search(query, { topK: expected.top_k }, embedding);
+  assert.equal(hits.length, results.length);
+  await database.close();
+});
+
 test("a wrong number of results says what to correct [FR-010, FR-017]", async () => {
   const database = await attach("tagged/kb.duckdb");
   const kb = await KnowledgeBase.open(database, recorded(expected));

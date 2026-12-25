@@ -44,6 +44,34 @@ const harness = {
     return database.length > 0 && database.every((byte, i) => byte === file[i]);
   },
 
+  /** As an application with a model of its own, here the vectors of a recording. */
+  async openWith(database: string, model: string, vectors: [string, number[]][]) {
+    const known = new Map(vectors);
+    const embedder = {
+      model,
+      dimensions: vectors[0]![1].length,
+      embed: async (text: string) => known.get(text)!,
+    };
+    const files = { engine: "knowledge/engine/", worker: "knowledge/worker.js" };
+    try {
+      opened.push(await openKnowledgeBase({ database, model: embedder, ...files }));
+      return "opened";
+    } catch (error) {
+      return error instanceof KnowledgeBaseError ? error.code : String(error);
+    }
+  },
+
+  /** Several at once, before anything is loaded. */
+  async openTogether(databases: string[]) {
+    const files = {
+      model: "knowledge/model/",
+      engine: "knowledge/engine/",
+      worker: "knowledge/worker.js",
+    };
+    const all = databases.map((database) => openKnowledgeBase({ database, ...files }));
+    for (const kb of await Promise.all(all)) opened.push(kb);
+  },
+
   async search(kb: number, text: string, topK: number) {
     const started = performance.now();
     const hits = await opened[kb]!.search(text, { topK });

@@ -4,6 +4,7 @@ import type {
   Attribute,
   DocumentEntry,
   DocumentText,
+  Embedder,
   ReadOptions,
   SearchHit,
   SearchOptions,
@@ -13,10 +14,16 @@ import type {
 export interface Commands {
   open(files: {
     database: string | Uint8Array<ArrayBuffer>;
-    model: string;
+    /** The address of a model, or the description of the one of the application. */
+    model: string | Pick<Embedder, "model" | "dimensions">;
     engine: string;
   }): Promise<number>;
-  search(kb: number, text: string, options?: SearchOptions): Promise<SearchHit[]>;
+  search(
+    kb: number,
+    text: string,
+    options?: SearchOptions,
+    embedding?: number[],
+  ): Promise<SearchHit[]>;
   read(kb: number, reference: string, options?: ReadOptions): Promise<DocumentText>;
   documents(kb: number): Promise<DocumentEntry[]>;
   attributes(kb: number): Promise<Attribute[]>;

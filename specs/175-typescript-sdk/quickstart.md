@@ -99,6 +99,19 @@ The same day, with the packed package installed in another folder, a database of
 
 The same day, in Chrome 159, in both layouts: a database given as bytes, taken in the middle of a larger memory, gives the answers of its address, and the bytes stay as they were. A newer file at the address of a closed database is the one that answers, on a host that lets the browser keep files for an hour. A packaged application is still to be checked, in step 6.
 
+### Results of phase 9
+
+The same day, in Chrome 159, in both layouts:
+
+| Check | Result |
+| --- | --- |
+| Two knowledge bases opened at once | each shared file is loaded once |
+| Memory of the second one (SC-007) | 20 and 28 MB, against 437 and 426 MB for the first one, small databases included |
+| `other-model.duckdb`, with a model of the application | the results of Python, and nothing of the model of the site is loaded |
+| The same model on another file | refused, code `model` |
+
+`make test-browsers` now fails when the second one takes more than half of the first one.
+
 ## 3. A site, from a database
 
 ```bash

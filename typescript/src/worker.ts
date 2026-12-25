@@ -5,6 +5,7 @@ import { Engine } from "./engine.ts";
 import { KnowledgeBaseError } from "./errors.ts";
 import { KnowledgeBase } from "./knowledge-base.ts";
 import type { Answer, Call, Commands } from "./messages.ts";
+import type { Embedder } from "./types.ts";
 
 let engine: Promise<Engine> | undefined;
 const models = new Map<string, Promise<StaticEmbedder>>();
@@ -20,6 +21,12 @@ function loadModel(address: string): Promise<StaticEmbedder> {
     model.catch(() => models.delete(address));
   }
   return model;
+}
+
+/** The model of the application stays in the page: each search brings its vector. */
+function outside({ model, dimensions }: Pick<Embedder, "model" | "dimensions">): Embedder {
+  const embed = () => Promise.reject(new Error("the vector of the text is missing"));
+  return { model, dimensions, embed };
 }
 
 async function load(address: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -40,7 +47,7 @@ const commands: Commands = {
     engine.catch(() => (engine = undefined));
     const [running, embedder, bytes] = await Promise.all([
       engine,
-      loadModel(files.model),
+      typeof files.model === "string" ? loadModel(files.model) : outside(files.model),
       typeof files.database === "string" ? load(files.database) : files.database,
     ]);
     const database = await running.attach(bytes);
@@ -53,8 +60,8 @@ const commands: Commands = {
       throw error;
     }
   },
-  async search(id, text, options) {
-    return find(id).search(text, options);
+  async search(id, text, options, embedding) {
+    return find(id).search(text, options, embedding);
   },
   async read(id, reference, options) {
     return find(id).read(reference, options);

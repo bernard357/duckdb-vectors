@@ -282,6 +282,47 @@ async function check(
       }
       await page.evaluate((kb) => harness.close(kb), 5 + i);
     }
+
+    // Two at once: the parts that they share are loaded once.
+    const together = host.served.length;
+    await page.evaluate((files) => harness.openTogether(files), [
+      addressOf(first),
+      addressOf(second),
+    ]);
+    const urls = host.served.slice(together).map((one) => one.url);
+    const twice = urls.filter((url, i) => urls.indexOf(url) !== i);
+    if (!urls.length || twice.length) say(`loaded twice: ${twice}`);
+    await page.evaluate(() => (harness.close(7), harness.close(8)));
+
+    // A file that another model built, with the model of the application.
+    const tagged: Expected = JSON.parse(
+      await readFile(path.join(set, "tagged", "expected.json"), "utf8"),
+    );
+    const vectors = tagged.cases.map((one): [string, number[]] => [
+      one.query,
+      one.embedding,
+    ]);
+    const start = host.served.length;
+    const openWith = (database: string) =>
+      page.evaluate(
+        ([database, vectors]) => harness.openWith(database, "other:model", vectors),
+        [database, vectors] as const,
+      );
+    const own = await openWith("set/refused/other-model.duckdb");
+    if (own !== "opened") say(`with the model of the application: ${own}`);
+    const other = await openWith("set/tagged/kb.duckdb");
+    if (other !== "model") say(`with a wrong model of the application: ${other}`);
+    for (const one of tagged.cases.slice(0, 5)) {
+      const { fragments } = await page.evaluate(
+        ([text, topK]) => harness.search(9, text, topK),
+        [one.query, tagged.top_k] as const,
+      );
+      const wanted = one.results.map((result) => result.fragment);
+      if (fragments.join() !== wanted.join()) say(`own model: ${one.query}`);
+    }
+    const loaded = host.served.slice(start).filter(({ url }) => url.includes("/model/"));
+    if (loaded.length) say("the model of the site is loaded for nothing");
+    await page.evaluate(() => harness.close(9));
     for (const [address, fault] of [
       ["/knowledge/engine/duckdb-base.wasm", "type"],
       ["/knowledge/engine/duckdb-base.wasm", "missing"],
@@ -297,6 +338,10 @@ async function check(
       failing.push([`${path.basename(address)} ${fault}`, performance.now() - started]);
       host.spoiled.clear();
       await attempt(`${address}, corrected`, "opened");
+    }
+    const [empty, one, two] = memory;
+    if (empty !== undefined && two! - one! > (one! - empty) / 2) {
+      say(`a second knowledge base takes ${two! - one!} MB`); // SC-007
     }
     if (pause > LONGEST_PAUSE) say(`the page stopped for ${Math.round(pause)} ms`);
     if (load > FIRST_LOAD) say(`the first load is ${megabytes(load)}`);

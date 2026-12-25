@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { type Files, openKnowledgeBase } from "../src/client.ts";
+import { openKnowledgeBase } from "../src/client.ts";
 import type { Answer, Call } from "../src/messages.ts";
+import type { Embedder, OpenOptions } from "../src/types.ts";
 
 /** A worker played by the test: it keeps the calls until the test answers. */
 class PlayedWorker {
@@ -54,7 +55,7 @@ function site() {
   };
 }
 
-async function opened(files: Files = site(), id = 1) {
+async function opened(files: OpenOptions = site(), id = 1) {
   const opening = openKnowledgeBase(files);
   const worker = PlayedWorker.all.at(-1)!;
   worker.answer(worker.last, id);
@@ -258,7 +259,7 @@ test("a change of the bytes after the call has no effect [FR-001]", async () => 
 
 test("something else than an address or bytes is refused [FR-001, FR-017]", async () => {
   for (const database of [undefined, null, 3, [1, 2], new ArrayBuffer(4)]) {
-    const files = { ...site(), database } as unknown as Files;
+    const files = { ...site(), database } as unknown as OpenOptions;
     await assert.rejects(openKnowledgeBase(files), {
       code: "start",
       message: /address.*Uint8Array/,
@@ -270,4 +271,104 @@ test("something else than an address or bytes is refused [FR-001, FR-017]", asyn
 test("the time limit does not print the bytes [FR-004, FR-017]", async () => {
   const files = { ...site(), database: new Uint8Array(100), timeout: 20 };
   await assert.rejects(openKnowledgeBase(files), { message: /^The database did not open/ });
+});
+
+test("a database that is refused leaves the others working [FR-006]", async () => {
+  const files = site();
+  const { kb, worker } = await opened(files);
+  const refused = openKnowledgeBase({ ...files, database: new Uint8Array(4) });
+  const error = { code: "model", message: "another model" } as const;
+  worker.onmessage!({ data: { id: worker.last.id, error } });
+  await assert.rejects(refused, { code: "model" });
+  assert.equal(worker.ended, false);
+  const search = kb.search("still here");
+  worker.answer(worker.last, ["hit"]);
+  assert.deepEqual(await search, ["hit"]);
+});
+
+/** A model of the application, which keeps what it is asked. */
+function application(embed: (text: string) => unknown = () => [0.5, -1]) {
+  const asked: string[] = [];
+  const model: Embedder = {
+    model: "own:model",
+    dimensions: 2,
+    async embed(text: string) {
+      assert.equal(this, model);
+      asked.push(text);
+      return embed(text) as number[];
+    },
+  };
+  return { model, asked };
+}
+
+test("a model of the application runs in the page [FR-007]", async () => {
+  const { model, asked } = application();
+  const { kb, worker } = await opened({ ...site(), model }, 7);
+  // The worker gets what it needs to check the file, and nothing to load.
+  const [files] = worker.last.args as [{ model: unknown }];
+  assert.deepEqual(files.model, { model: "own:model", dimensions: 2 });
+  const search = kb.search("backups", { topK: 3 });
+  await setTimeout(0);
+  assert.deepEqual(asked, ["backups"]);
+  assert.deepEqual(worker.last.args, [7, "backups", { topK: 3 }, [0.5, -1]]);
+  worker.answer(worker.last, ["hit"]);
+  assert.deepEqual(await search, ["hit"]);
+});
+
+test("the vector of the application can be a typed array [FR-007]", async () => {
+  const { model } = application(() => Float32Array.of(0.5, -1));
+  const { kb, worker } = await opened({ ...site(), model });
+  void kb.search("backups");
+  await setTimeout(0);
+  assert.deepEqual(worker.last.args.at(-1), [0.5, -1]);
+});
+
+test("a wrong vector never reaches the database [FR-007, FR-017]", async () => {
+  for (const wrong of [[1], [1, 2, 3], [1, Number.NaN], [1, "2"], [1, null], [], null, "ab"]) {
+    const { model } = application(() => wrong);
+    const { kb, worker } = await opened({ ...site(), model });
+    const calls = worker.calls.length;
+    await assert.rejects(kb.search("backups"), {
+      code: "dimensions",
+      message: /own:model.*2 numbers/,
+    });
+    assert.equal(worker.calls.length, calls);
+  }
+});
+
+test("a failure of the model is the one of the application [FR-007]", async () => {
+  const failure = new RangeError("no more credit");
+  const { model } = application(() => {
+    throw failure;
+  });
+  const { kb } = await opened({ ...site(), model });
+  await assert.rejects(kb.search("backups"), (error) => error === failure);
+});
+
+test("closing ends a search that waits for the model [FR-007, FR-018]", async () => {
+  const { model, asked } = application(() => new Promise(() => {}));
+  const { kb } = await opened({ ...site(), model });
+  const search = assert.rejects(kb.search("backups"), { code: "closed" });
+  await setTimeout(0);
+  kb.close();
+  await search;
+  await assert.rejects(kb.search("again"), { code: "closed" });
+  assert.deepEqual(asked, ["backups"]);
+});
+
+test("something else than an address or a model is refused [FR-007, FR-017]", async () => {
+  const { model } = application();
+  for (const wrong of [
+    ...[undefined, null, 3, {}],
+    { ...model, model: 3 },
+    { ...model, dimensions: "2" },
+    { ...model, embed: undefined },
+  ]) {
+    const files = { ...site(), model: wrong } as unknown as OpenOptions;
+    await assert.rejects(openKnowledgeBase(files), {
+      code: "start",
+      message: /address.*embed/,
+    });
+  }
+  assert.equal(PlayedWorker.all.length, 0);
 });
