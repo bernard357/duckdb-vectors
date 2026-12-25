@@ -3,6 +3,7 @@ help:
 	@echo "$$ make setup     - Check prerequisites, create the venv, install tooling"
 	@echo "$$ make lint      - Run Ruff, TypeScript, Markdown, and Dockerfile lint checks"
 	@echo "$$ make test      - Run the pytest suite and the TypeScript tests"
+	@echo "$$ make test-browsers - Search in real browsers with the default model"
 	@echo "$$ make test-wip  - Run only the tests marked wip"
 	@echo "$$ make record-agents - Run the journeys with Claude Code and record them"
 	@echo "$$ make coverage  - Run tests with coverage and write the HTML report"
@@ -102,6 +103,11 @@ setup-typescript:
 	@echo "Installing the packages of typescript/..."
 	npm ci --prefix typescript
 
+setup-browsers:
+	@echo "Downloading the browsers of Playwright, about 300 MB..."
+	# Playwright would also remove the older browsers of other projects.
+	PLAYWRIGHT_SKIP_BROWSER_GC=1 npm exec --prefix typescript -- playwright-core install --only-shell chromium firefox webkit
+
 setup-markdownlint:
 	@command -v markdownlint >/dev/null && markdownlint --version || { \
 		echo "Installing markdownlint-cli via npm..."; \
@@ -188,6 +194,22 @@ test-python:
 test-typescript:
 	@echo "Running the TypeScript tests..."
 	npm test --silent --prefix typescript
+
+build-typescript:
+	@echo "Building typescript/dist..."
+	npm run --silent --prefix typescript build
+
+# Search in real browsers with the default model, which is downloaded if needed.
+# The browsers are those of Playwright (make setup-browsers), or the Chrome of this
+# computer:
+#   make test-browsers BROWSERS=chrome
+BROWSERS ?= chromium firefox webkit
+
+test-browsers: build-typescript
+	@echo "Building the conformance set with the default model..."
+	uv run python -m scripts.make_conformance_set --output tmp/browsers/conformance
+	@echo "Searching in $(BROWSERS)..."
+	npm run --silent --prefix typescript test-browsers -- --set $(CURDIR)/tmp/browsers/conformance $(BROWSERS)
 
 test-wip:
 	@echo "Running the tests marked wip..."

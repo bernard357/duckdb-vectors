@@ -21,10 +21,42 @@ To see the gate do its work, change `RRF_K` in `src/duckdb_vectors/store.py`, an
 ## 2. With the default model, in browsers
 
 ```bash
+make setup-browsers
 make test-browsers
 ```
 
+The first command downloads the browsers of Playwright, about 300 MB. Without it, `make test-browsers BROWSERS=chrome` uses the Chrome of the computer.
+
 Expected, for Chromium, Firefox and WebKit: no failure on the set built with the default model, no request outside the site, and no pause of the page above 50 ms.
+
+Each browser runs twice: partial requests with the policy of FR-020, then small files with no policy, so that a request to another site would leave and be recorded.
+
+### Results of phase 3
+
+On the reference computer of #173, December 25, 2026, in Chrome 159. Firefox and WebKit are not measured yet.
+
+| Measure | Partial requests | Small files | Limit |
+| --- | --- | --- | --- |
+| Questions without filter, as in Python | 38 of 38 | 38 of 38 | all (SC-001) |
+| Near ties | 0 | 0 | |
+| Lowest cosine with Python | 0.999999999999 | 0.999999999999 | 0.9999 (SC-002) |
+| First load, compressed | 14.3 MB | 14.3 MB | 60 MB (SC-003) |
+| Heaviest question | 0.004 MB | 0.262 MB | 1 MB (SC-003) |
+| Requests outside the site | 0 | 0 | 0 (SC-005) |
+| Longest pause of the page | 6 ms | 6 ms | 50 ms (SC-006) |
+| Opening | 0.9 to 1.1 s | 0.9 s | |
+| Question, median and slowest | 45 and 149 ms | 45 and 141 ms | |
+
+Memory of the page and its workers, small databases, four runs of each layout:
+
+| State | Memory |
+| --- | --- |
+| Before the first opening | 109 MB |
+| One knowledge base, after its questions | 516 to 540 MB |
+| Two that share the engine | 537 to 559 MB |
+| A third one with its own engine, the first one closed | 689 to 835 MB |
+
+A second knowledge base adds about 20 MB when it shares the engine.
 
 ## 3. A site, from a database
 

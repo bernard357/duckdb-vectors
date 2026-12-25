@@ -1,0 +1,264 @@
+/**
+ * Checks the SDK in real browsers, with the model that built the conformance set.
+ *
+ *   node tests/browser/run.ts --set <folder> [--models <folder>] [browser…]
+ *
+ * The browsers are `chromium`, `firefox` and `webkit`, those of Playwright, or
+ * `chrome`, the one of this computer. Each one runs twice: partial requests with
+ * the policy of FR-020, then small files with no policy, so that a request to
+ * another site would leave, and be recorded. The models are those of the cache of
+ * the Python package, unless a folder of `fetch-models` is given.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { gzipSync } from "node:zlib";
+
+import { build } from "esbuild";
+import playwright, { type Browser } from "playwright-core";
+
+import { findModel, writeModel } from "../../src/model-files.ts";
+import type { Expected } from "../replay.ts";
+import type { Harness } from "./page.ts";
+import { type Host, startHost } from "./server.ts";
+
+declare const harness: Harness;
+
+const LONGEST_PAUSE = 50;
+const FIRST_LOAD = 60_000_000;
+const PER_QUESTION = 1_000_000;
+const PACKAGE = path.resolve(import.meta.dirname, "../..");
+const ENGINE = path.dirname(
+  createRequire(import.meta.url).resolve("@duckdb/duckdb-wasm/dist/duckdb-base.wasm"),
+);
+
+const { values, positionals } = parseArgs({
+  options: { set: { type: "string" }, models: { type: "string" } },
+  allowPositionals: true,
+});
+if (!values.set) throw new Error("--set is needed");
+const models =
+  values.models ??
+  process.env["FASTEMBED_CACHE_PATH"] ??
+  path.join(tmpdir(), "fastembed_cache");
+const set = path.resolve(values.set);
+const browsers = positionals.length ? positionals : ["chromium", "firefox", "webkit"];
+
+const corpora: string[] = [];
+for (const name of (await readdir(set)).sort()) {
+  const files = await readdir(path.join(set, name)).catch((): string[] => []);
+  if (files.includes("kb.duckdb")) corpora.push(name);
+}
+const [first, second] = corpora as [string, string];
+const expected: Expected = JSON.parse(
+  await readFile(path.join(set, first, "expected.json"), "utf8"),
+);
+const questions = expected.cases.filter((one) => one.filter === null);
+
+const site = await mkdtemp(path.join(tmpdir(), "site-"));
+const problems: string[] = [];
+/** The compressed size of the files already met. */
+const known = new Map<string, number>();
+try {
+  await prepare();
+  for (const name of browsers) {
+    for (const layout of ["range", "files"] as const) {
+      const say = (problem: string) => problems.push(`${name}, ${layout}: ${problem}`);
+      try {
+        await check(name, layout, say);
+      } catch (error) {
+        say(error instanceof Error ? error.message : String(error));
+      }
+    }
+  }
+} finally {
+  await rm(site, { recursive: true, force: true });
+}
+for (const problem of problems) console.error(`FAILED ${problem}`);
+process.exitCode = problems.length ? 1 : 0;
+
+async function prepare(): Promise<void> {
+  const source = await findModel(path.resolve(models), expected.model);
+  for (const layout of ["range", "files"] as const) {
+    const output = path.join(site, "models", layout);
+    await writeModel(source, output, { model: expected.model, layout });
+  }
+  await build({
+    entryPoints: ["page.ts", "replay-worker.ts"].map((name) =>
+      path.join(import.meta.dirname, name),
+    ),
+    outdir: path.join(site, "test"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    logLevel: "warning",
+  });
+  await mkdir(path.join(site, "page"));
+  await writeFile(
+    path.join(site, "page", "index.html"),
+    '<!doctype html><meta charset="utf-8"><title>Test</title>' +
+      '<script src="test/page.js"></script>',
+  );
+}
+
+async function launch(name: string): Promise<Browser> {
+  if (name === "chrome") return playwright.chromium.launch({ channel: "chrome" });
+  if (name === "chromium" || name === "firefox" || name === "webkit") {
+    return playwright[name].launch();
+  }
+  throw new Error("unknown browser");
+}
+
+async function check(
+  name: string,
+  layout: "range" | "files",
+  say: (problem: string) => void,
+): Promise<void> {
+  const host = await startHost(
+    {
+      "": path.join(site, "page"),
+      test: path.join(site, "test"),
+      sdk: path.join(PACKAGE, "dist"),
+      engine: ENGINE,
+      model: path.join(site, "models", layout),
+      set,
+    },
+    { ranges: layout === "range", policy: layout === "range" },
+  );
+  const browser = await launch(name);
+  try {
+    const proxy = { server: host.address };
+    const page = await (await browser.newContext({ proxy })).newPage();
+    page.setDefaultTimeout(120_000);
+    page.on("console", (line) => line.type() === "error" && say(line.text()));
+    page.on("pageerror", (error) => say(error.message));
+    await page.goto(host.address);
+    await page.evaluate(() => harness.watch());
+
+    // A session, as an application has it.
+    const open = (corpus: string, worker?: string) =>
+      page.evaluate(
+        ([database, worker]) => harness.open(database!, "model/", worker),
+        [`set/${corpus}/kb.duckdb`, worker],
+      );
+    const memory = [await rendererMemory(browser)];
+    const opening = await open(first);
+    const load = await size(host.served);
+    const times: number[] = [];
+    let heaviest = 0;
+    const ask = async (kb: number, one: Expected["cases"][number]) => {
+      const asked = host.served.length;
+      const { milliseconds, fragments } = await page.evaluate(
+        ([kb, text, topK]) => harness.search(kb, text, topK),
+        [kb, one.query, expected.top_k] as const,
+      );
+      times.push(milliseconds);
+      heaviest = Math.max(heaviest, await size(host.served.slice(asked)));
+      return fragments;
+    };
+    for (const one of questions) {
+      const fragments = (await ask(0, one)).join();
+      const wanted = one.results.map((result) => result.fragment).join();
+      // The replay below tells a near tie from an error, when an order differs.
+      if (!wanted.length !== !fragments.length) say(`no answer to ${one.query}`);
+    }
+    memory.push(await rendererMemory(browser));
+
+    // A second knowledge base: it loads nothing again but its own file.
+    const before = host.served.length;
+    await open(second);
+    const added = host.served.slice(before).map((one) => one.url);
+    if (added.join() !== `/set/${second}/kb.duckdb`) say(`loaded again: ${added}`);
+    await ask(1, questions[0]!);
+    memory.push(await rendererMemory(browser));
+    await page.evaluate(() => harness.close(0));
+    await ask(1, questions[0]!);
+    const pause = await page.evaluate(() => harness.longestPause());
+    // The same with an engine of its own, to see what sharing saves.
+    await open(first, "sdk/worker.js?other");
+    await ask(2, questions[0]!);
+    memory.push(await rendererMemory(browser));
+    await page.evaluate(() => (harness.close(1), harness.close(2)));
+
+    const reports = await page.evaluate((request) => harness.replay(request), {
+      engine: `${host.address}/engine/`,
+      model: `${host.address}/model/`,
+      corpora: corpora.map((corpus) => `${host.address}/set/${corpus}/`),
+    });
+    for (const report of reports) report.failures.forEach(say);
+    const sum = (key: "cases" | "nearTies") =>
+      reports.reduce((total, report) => total + report[key], 0);
+
+    if (host.outside.length) say(`requests outside: ${host.outside}`);
+    if (host.missing.length) say(`missing files: ${host.missing}`);
+    if (layout === "files") {
+      // Without a policy, a request outside has to be seen, or the check is void.
+      await page.evaluate(() => harness.leave("http://outside.test/"));
+      if (!host.outside.length) say("a request outside is not recorded");
+    }
+    if (pause > LONGEST_PAUSE) say(`the page stopped for ${Math.round(pause)} ms`);
+    if (load > FIRST_LOAD) say(`the first load is ${megabytes(load)}`);
+    if (heaviest > PER_QUESTION) say(`a question loads ${megabytes(heaviest)}`);
+
+    times.sort((a, b) => a - b);
+    console.log(
+      JSON.stringify({
+        browser: `${name} ${browser.version()}`,
+        layout,
+        questions: sum("cases"),
+        nearTies: sum("nearTies"),
+        lowestCosine: Math.min(...reports.map((report) => report.lowestCosine)),
+        openMs: Math.round(opening),
+        medianSearchMs: Math.round(times[Math.floor(times.length / 2)]!),
+        slowestSearchMs: Math.round(times.at(-1)!),
+        longestPauseMs: Math.round(pause),
+        firstLoad: megabytes(load),
+        heaviestQuestion: megabytes(heaviest),
+        memoryMB: memory.every((value) => value !== undefined)
+          ? { page: memory[0], one: memory[1], two: memory[2], other: memory[3] }
+          : undefined,
+      }),
+    );
+  } finally {
+    await browser.close();
+    host.close();
+  }
+}
+
+/** Bytes sent by a host that compresses, databases excluded (SC-003). */
+async function size(served: Host["served"]): Promise<number> {
+  let total = 0;
+  for (const { file, bytes, partial } of served) {
+    if (file.endsWith(".duckdb")) continue;
+    // A partial answer is not compressed, and a table hardly is.
+    total += partial || file.endsWith(".bin") ? bytes : await compressed(file);
+  }
+  return total;
+}
+
+async function compressed(file: string): Promise<number> {
+  if (!known.has(file)) known.set(file, gzipSync(await readFile(file)).length);
+  return known.get(file)!;
+}
+
+function megabytes(bytes: number): string {
+  return `${(bytes / 1e6).toFixed(3)} MB`;
+}
+
+/** Memory of the page and its workers, in Chromium: they are one process. */
+async function rendererMemory(browser: Browser): Promise<number | undefined> {
+  if (browser.browserType().name() !== "chromium" || process.platform === "win32") {
+    return undefined;
+  }
+  const session = await browser.newBrowserCDPSession();
+  const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+  await session.detach();
+  const pids = processInfo.filter((one) => one.type === "renderer").map((one) => one.id);
+  const used = pids.map((pid) =>
+    Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" })),
+  );
+  return Math.round(Math.max(...used) / 1024);
+}

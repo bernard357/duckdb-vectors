@@ -52,18 +52,18 @@
 
 ### Ranking, without a page
 
-- [ ] T011 [US1] Write `typescript/tests/conformance.test.ts` with the questions that have no filter, compared with Python, and the rule for near ties of research 7 (FR-008)
-- [ ] T012 [US1] Write `typescript/src/fragments.ts` with the slugs and the chunk numbers of the hits, and its test `typescript/tests/fragments.test.ts` (FR-009)
-- [ ] T013 [US1] Write `typescript/src/knowledge-base.ts` with `search`: vector and BM25 rankings, fusion, number of results, meaning only, questions that are empty or cut (FR-008 to FR-010)
-- [ ] T014 [P] [US1] Test in `typescript/tests/embedder.test.ts`, then write `typescript/src/embedder.ts`: tokens to vector, and the rows of a model read by range, by part or whole, per data-model "Files of a model" (`model`, `dimensions`, `rows`, `rowsPerPart`, `access`). The test uses a table of a few rows
-- [ ] T015 [P] [US1] Test in `typescript/tests/model-files.test.ts`, then write `typescript/src/model-files.ts`: the table of `model.safetensors` or of `model.onnx`, cut in files, and `model.json`, per research 11. The test writes small files of both formats
+- [X] T011 [US1] Write `typescript/tests/conformance.test.ts` with the questions that have no filter, compared with Python, and the rule for near ties of research 7 (FR-008)
+- [X] T012 [US1] Write `typescript/src/fragments.ts` with the slugs and the chunk numbers of the hits, and its test `typescript/tests/fragments.test.ts` (FR-009)
+- [X] T013 [US1] Write `typescript/src/knowledge-base.ts` with `search`: vector and BM25 rankings, fusion, number of results, meaning only, questions that are empty or cut (FR-008 to FR-010)
+- [X] T014 [P] [US1] Test in `typescript/tests/embedder.test.ts`, then write `typescript/src/embedder.ts`: tokens to vector, and the rows of a model read by range, by part or whole, per data-model "Files of a model" (`model`, `dimensions`, `rows`, `rowsPerPart`, `access`). The test uses a table of a few rows
+- [X] T015 [P] [US1] Test in `typescript/tests/model-files.test.ts`, then write `typescript/src/model-files.ts`: the table of `model.safetensors` or of `model.onnx`, cut in files, and `model.json`, per research 11. The test writes small files of both formats
 
 ### Page
 
-- [ ] T016 [US1] Test in `typescript/tests/client.test.ts`, with a worker played by the test, then write `typescript/src/client.ts`: runtime for each pair of addresses, count of the open knowledge bases, calls and answers matched when two questions run at once (FR-021)
-- [ ] T017 [US1] Write `typescript/src/worker.ts`, `typescript/src/index.ts` and `typescript/scripts/build.mjs`: `tsc` for modules and types, `esbuild` for the worker in one file; add `build-typescript` to `Makefile`
-- [ ] T018 [US1] Write `typescript/tests/browser/` and the target `test-browsers`: a static server with the policy of FR-020 that records every request, Playwright with Chromium, Firefox and WebKit, the replay with the default model from the folder of `fetch-models`, the cosine of each vector (SC-002), the requests outside (FR-019, SC-005) and the longest pause of the page (SC-006)
-- [ ] T019 [US1] Run `make test-browsers`, and record in `specs/175-typescript-sdk/quickstart.md` the results, the size of the first load (SC-003), and the memory of the shared engine in a page
+- [X] T016 [US1] Test in `typescript/tests/client.test.ts`, with a worker played by the test, then write `typescript/src/client.ts`: runtime for each pair of addresses, count of the open knowledge bases, calls and answers matched when two questions run at once (FR-021)
+- [X] T017 [US1] Write `typescript/src/worker.ts`, `typescript/src/index.ts` and `typescript/scripts/build.mjs`: `tsc` for modules and types, `esbuild` for the worker in one file; add `build-typescript` to `Makefile`
+- [ ] T018 [US1] Write `typescript/tests/browser/` and the target `test-browsers`: a static server with the policy of FR-020 that records every request, Playwright with Chromium, Firefox and WebKit, the replay with the default model from the folder of `fetch-models`, the cosine of each vector (SC-002), the requests outside (FR-019, SC-005) and the longest pause of the page (SC-006). Written, and run in Chrome 159; still open: Firefox and WebKit
+- [ ] T019 [US1] Run `make test-browsers`, and record in `specs/175-typescript-sdk/quickstart.md` the results, the size of the first load (SC-003), and the memory of the shared engine in a page. Recorded for Chrome; still open: Firefox and WebKit
 
 **Checkpoint**: first useful state. Stop, and try it in a real page before going on.
 
