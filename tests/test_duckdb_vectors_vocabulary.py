@@ -68,6 +68,7 @@ def kept_in_order(before: str, after: str) -> bool:
     return all(line in lines for line in before.splitlines())
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-017", "FR-018")
 def test_topics_are_added_at_the_end_and_nothing_else_changes(folder):
     answer = extend(
         folder, topic("Cabin crew", description="Who: serves."), topic("2D")
@@ -85,6 +86,7 @@ def test_topics_are_added_at_the_end_and_nothing_else_changes(folder):
     assert topics[2].description == "Who: serves."
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-017", "FR-018")
 @pytest.mark.parametrize(
     "text",
     [
@@ -124,6 +126,7 @@ def test_every_layout_of_the_list_is_kept(tmp_path, text):
     assert raw.count("\r\n") == (raw.count("\n") if "\r\n" in text else 0)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-017")
 @pytest.mark.parametrize(
     "text", [None, "", "version: 1\n", "version: 1\ntopics: []\n", "topics:\n"]
 )
@@ -135,6 +138,7 @@ def test_a_first_topic_creates_or_fills_the_list(tmp_path, text):
     assert [item.id for item in load_topics(path).topics] == ["engine"]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-019")
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
@@ -167,6 +171,7 @@ def test_aliases_of_an_entry_of_the_same_request(skos, new):
     )
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-019")
 def test_too_many_topics_are_refused(folder):
     with pytest.raises(LabelError, match="holds 52 topics"):
         extend(folder, *(topic(f"Subject {number}") for number in range(50)))
@@ -179,6 +184,7 @@ def test_a_list_that_does_not_parse_is_left_alone(tmp_path):
     assert (tmp_path / ".topics.yaml").read_text() == "topics: [\n"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-021")
 def test_a_preview_gives_the_text_and_writes_nothing(folder):
     answer = extend(folder, topic("Cabin"), dry_run=True)
     assert answer["written"] is False
@@ -194,6 +200,7 @@ def test_an_alias_that_exists_changes_nothing(folder):
     assert (folder / ".topics.yaml").read_text() == TOPICS
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-017", "FR-018")
 def test_concepts_are_added_after_the_text(skos):
     before = (skos / ".skos.ttl").read_text()
     answer = extend(
@@ -221,6 +228,7 @@ def test_concepts_are_added_after_the_text(skos):
     assert scheme.check() == []
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-019")
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
@@ -248,6 +256,7 @@ def test_a_concept_below_the_deepest_level_is_refused(skos):
         extend(skos, *chain)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-017")
 def test_a_first_concept_creates_the_scheme_and_its_policy(tmp_path):
     pytest.importorskip("rdflib")
     answer = extend(tmp_path, concept("Engine"), concept("Blade", broader="engine"))
@@ -320,6 +329,7 @@ def test_an_edit_made_meanwhile_is_not_lost(folder, monkeypatch):
     assert (folder / ".topics.yaml").read_text() == TOPICS + "# mine\n"
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-015")
 def test_a_label_is_found_by_id_or_by_name(skos):
     vocabulary = read_vocabulary(skos)
     assert resolve_label(vocabulary, "engine") == ("topic", "Engine")

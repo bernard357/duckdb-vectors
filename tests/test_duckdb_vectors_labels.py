@@ -48,6 +48,7 @@ def put(folder, *targets, kind="topic", label="Security", **options):
     return assign(folder, KNOWN, held, kind, label, **options)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-012", "FR-013")
 def test_a_label_goes_to_the_document_a_section_or_a_page(folder):
     answer = put(folder, PAGE, f"{PAGE}#guide/engine", "report.pdf#2")
     assert answer["changed"] == 2
@@ -63,6 +64,7 @@ def test_a_label_goes_to_the_document_a_section_or_a_page(folder):
     }
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-016")
 def test_twice_the_same_label_changes_nothing(folder):
     put(folder, PAGE)
     before = side(folder).read_text(), side(folder).stat().st_mtime_ns
@@ -71,6 +73,7 @@ def test_twice_the_same_label_changes_nothing(folder):
     assert before == (side(folder).read_text(), side(folder).stat().st_mtime_ns)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-012")
 def test_removing_the_last_label_removes_what_is_empty(folder):
     put(folder, f"{PAGE}#guide", kind="concept", label="kb:engine")
     put(folder, f"{PAGE}#guide")
@@ -94,6 +97,7 @@ def test_the_rest_of_the_file_is_kept(folder):
     assert side(folder).read_text() == text
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-021")
 def test_a_preview_changes_no_file(folder):
     assert put(folder, PAGE, dry_run=True)["changed"] == 1
     assert not side(folder).exists()
@@ -166,6 +170,7 @@ def test_a_target_is_read_whatever_its_separators():
     )
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-012")
 def test_exclusions_cover_a_section_or_its_document():
     page, section = Target(locator="a"), Target(locator="a", section="s")
     other = Target(locator="b", section="s")

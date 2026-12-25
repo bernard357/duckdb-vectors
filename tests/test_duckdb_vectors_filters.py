@@ -305,6 +305,7 @@ def test_every_chunk_of_a_matching_document_is_selected(surface):
     assert {row[0] for row in rows} == {"a0", "a1"}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-002")
 @pytest.mark.parametrize(
     ("filters", "expected"),
     [
@@ -357,12 +358,14 @@ def test_a_built_in_field_refuses_what_it_cannot_compare(filters, message):
         compile_filters(filters, ["$.topics[*]"], fields=True)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-006")
 @pytest.mark.parametrize("name", ["kb:top", "urn:kb:top"])
 def test_under_matches_a_branch_and_ends_on_a_cycle(surface, name):
     assert selected(surface, {"skos.subject": {"under": name}}) == {"a0", "a1"}
     assert selected(surface, {"skos.subject": {"under": name}}, "document") == {"a"}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-008")
 def test_under_needs_a_known_concept():
     def refuse(filters, message, concepts=CONCEPTS):
         with pytest.raises(FilterError, match=message):
@@ -374,6 +377,7 @@ def test_under_needs_a_known_concept():
     refuse({"skos.subject": {"under": "kb:top"}}, "index .* again", concepts=None)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-008")
 def test_errors_give_the_closest_names_when_there_are_many():
     known = [f"$.attribute_{number:03}" for number in range(60)] + ["$.topics[*]"]
     with pytest.raises(FilterError) as caught:

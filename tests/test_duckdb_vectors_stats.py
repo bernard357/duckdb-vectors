@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from duckdb_vectors.attribute_stats import ATTRIBUTES_TABLE, VOCABULARY_TABLE
+from duckdb_vectors.catalog import list_concepts
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.store import VectorStore
@@ -95,3 +96,31 @@ def test_rebuild_writes_vocabulary_from_a_scheme(tmp_path):
     assert rows
     assert rows[0][1]
     assert json.loads(rows[0][6]) == []
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-018")
+def test_a_scheme_with_a_cycle_is_indexed_with_its_findings(tmp_path):
+    pytest.importorskip("rdflib")
+    lines = [
+        "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .",
+        "@prefix kb: <urn:local:cycle:> .",
+        "kb:scheme a skos:ConceptScheme .",
+    ]
+    for name, parent in (("one", "two"), ("two", "one")):
+        lines.append(
+            f"kb:{name} a skos:Concept ; skos:inScheme kb:scheme ;\n"
+            f'  skos:prefLabel "{name}"@en ; skos:broader kb:{parent} .'
+        )
+    scheme = tmp_path / "concepts.ttl"
+    scheme.write_text("\n".join(lines) + "\n")
+    (tmp_path / "a.md").write_text("# A\n\nText.\n")
+    settings = Settings(
+        db_path=str(tmp_path / "cycle.duckdb"),
+        backend="hashing",
+        skos_scheme=str(scheme),
+    )
+    with VectorStore(settings=settings) as store:
+        index_folder(store, str(tmp_path))
+        answer = list_concepts(store._con, depth=10)
+    assert sorted(item["id"] for item in answer["concepts"]) == ["kb:one", "kb:two"]
+    assert any("cycle" in item["message"] for item in answer["findings"]), answer

@@ -1,6 +1,7 @@
 """Tests for the read-only queries of the MCP data surface (issue #170)."""
 
 import datetime
+import json
 from pathlib import Path
 
 import duckdb
@@ -62,6 +63,7 @@ def _page(store, **changes):
     )
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-019")
 @pytest.mark.parametrize("limit", [1, 2, 4, 5, 50])
 def test_following_the_cursor_returns_each_item_once(store, limit):
     seen, totals, cursor = [], set(), None
@@ -164,12 +166,14 @@ def test_concepts_have_the_name_that_chunks_store(store):
     assert catalog.concept_iris(store._con) == {"kb:database": "urn:kb:database"}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-024")
 def test_times_are_given_in_utc():
     stamp = datetime.datetime(2026, 12, 22, 21, 46, 47, 814422)
     assert catalog.utc_text(stamp) == "2026-12-22T21:46:47.814422Z"
     assert catalog.utc_text(None) is None
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-011")
 def test_the_overview_counts_documents_and_keeps_to_ten(tmp_path):
     with VectorStore(db_path=str(tmp_path / "o.duckdb"), backend="hashing") as big:
         big.put_vectors(
@@ -238,7 +242,7 @@ def library(tmp_path):
         yield opened._con
 
 
-@pytest.mark.requirement("170-mcp-data-surface", "FR-015")
+@pytest.mark.requirement("170-mcp-data-surface", "FR-015", "FR-019")
 @pytest.mark.parametrize(
     ("order", "expected"),
     [
@@ -335,6 +339,7 @@ def test_one_attribute_written_two_ways_is_one_attribute(irregular):
         assert counted["documents"] == value["documents"]
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-007")
 def test_every_described_name_and_example_can_be_used(irregular):
     names = [
         item["name"] for item in catalog.describe_attributes(irregular)["attributes"]
@@ -362,6 +367,7 @@ def test_long_values_do_not_flood_the_answer(irregular):
     assert value["truncated"] is True and len(value["value"]) == 200
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-017")
 def test_values_are_filtered_by_prefix(irregular):
     values = catalog.list_values(irregular, "topics", prefix="SQ")
     assert [value["value"] for value in values["values"]] == ["sql"]
@@ -511,6 +517,7 @@ def scheme_store(tmp_path):
         yield opened._con
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-006", "FR-018")
 def test_every_listed_concept_counts_what_its_filter_finds(scheme_store):
     """SC-006: the figures and the filter agree, for every concept."""
     answer = catalog.list_concepts(scheme_store, depth=20, limit=200)
@@ -536,6 +543,7 @@ def test_every_listed_concept_counts_what_its_filter_finds(scheme_store):
             assert item["documents"] == 0
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-018")
 def test_concepts_come_in_tree_order_and_are_bounded(scheme_store):
     everything = catalog.list_concepts(scheme_store, depth=20, limit=200)
     names = [item["id"] for item in everything["concepts"]]
@@ -553,6 +561,7 @@ def test_concepts_come_in_tree_order_and_are_bounded(scheme_store):
     assert {item["level"] for item in tops} == {1}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-018")
 def test_a_root_is_an_id_or_an_iri(scheme_store):
     by_id = catalog.list_concepts(scheme_store, "kb:database")
     assert by_id == catalog.list_concepts(scheme_store, "urn:local:fixture:database")
@@ -606,3 +615,214 @@ def test_attributes_described_together_are_those_described_alone(library):
             for name in names[:10]
         ]
         assert together == alone
+
+
+@pytest.fixture
+def typed(tmp_path):
+    """Attributes of each type, two of them different in each section."""
+    ann = {"owner": "ann", "reviewed": True, "due": "2026-05-30"}
+    bob = {"owner": "bob", "reviewed": False, "due": "2026-06-30"}
+    sections = [
+        ("a.md", 0, {**ann, "effort": 1, "topics": ["x", "y"]}),
+        ("a.md", 1, {**ann, "effort": 9, "topics": ["y"]}),
+        ("b.md", 0, {**bob, "effort": 5, "topics": ["y"]}),
+        ("c.md", 0, {}),
+    ]
+    with VectorStore(db_path=str(tmp_path / "t.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{name}:{position}",
+                    text="passage",
+                    locator=f"file://{name}",
+                    position=position,
+                    metadata=metadata,
+                )
+                for name, position, metadata in sections
+            ]
+        )
+        yield opened._con
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-012")
+def test_every_attribute_has_one_short_entry(typed):
+    assert catalog.describe_attributes(typed)["attributes"] == [
+        {"name": "due", "type": "string", "list": False, "documents": 2},
+        {"name": "effort", "type": "number", "list": False, "documents": 2},
+        {"name": "owner", "type": "string", "list": False, "documents": 2},
+        {"name": "reviewed", "type": "boolean", "list": False, "documents": 2},
+        {"name": "topics", "type": "string", "list": True, "documents": 2},
+    ]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-012")
+def test_a_named_attribute_is_described_in_detail(typed):
+    names = ["owner", "effort", "reviewed", "due", "topics"]
+    items = catalog.describe_attributes(typed, names)["attributes"]
+    described = {item["name"]: item for item in items}
+    assert {
+        name: (item["type"], item["level"]) for name, item in described.items()
+    } == {
+        "owner": ("string", "document"),
+        "effort": ("number", "section"),
+        "reviewed": ("boolean", "document"),
+        "due": ("string", "document"),
+        "topics": ("string", "section"),
+    }
+    assert {(item["documents"], item["missing"]) for item in items} == {(2, 1)}
+    assert described["effort"]["shape"] == {"min": 1, "median": 5, "max": 9}
+    assert described["due"]["shape"] == {"first": "2026-05-30", "last": "2026-06-30"}
+    assert described["topics"]["distinct"] == 2
+    assert described["topics"]["top_values"] == [
+        {"value": "y", "documents": 2},
+        {"value": "x", "documents": 1},
+    ]
+    assert described["reviewed"]["top_values"] == [
+        {"value": False, "documents": 1},
+        {"value": True, "documents": 1},
+    ]
+    assert {"eq", "gt", "lte"} <= set(described["effort"]["operators"])
+    assert {"prefix", "gte"} <= set(described["due"]["operators"])
+    assert "all" in described["topics"]["operators"]
+    assert "gt" not in described["owner"]["operators"]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-007")
+def test_the_example_of_each_type_finds_documents(typed):
+    names = ["owner", "effort", "reviewed", "due", "topics"]
+    for item in catalog.describe_attributes(typed, names)["attributes"]:
+        assert catalog.count_documents(typed, item["example"])["documents"], item
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-001", "FR-012", "FR-017")
+def test_the_figures_of_an_attribute_follow_the_filter(typed):
+    bob = {"owner": {"eq": "bob"}}
+    (item,) = catalog.describe_attributes(typed, ["topics"], bob)["attributes"]
+    assert (item["documents"], item["missing"], item["distinct"]) == (1, 0, 1)
+    assert item["top_values"] == [{"value": "y", "documents": 1}]
+    values = catalog.list_values(typed, "topics", filters=bob)["values"]
+    assert values == [{"value": "y", "documents": 1, "chunks": 1}]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-017", "FR-019")
+def test_every_value_is_returned_once_the_most_frequent_first(tmp_path):
+    with VectorStore(db_path=str(tmp_path / "v.duckdb"), backend="hashing") as opened:
+        opened.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"v{n}.md:{part}",
+                    text="passage",
+                    locator=f"file://v{n}.md",
+                    position=part,
+                    metadata={"code": [f"c{n:03}", "all"]},
+                )
+                for n in range(60)
+                for part in range(2)
+            ]
+        )
+        pages, cursor = [], None
+        while not pages or cursor:
+            pages.append(catalog.list_values(opened._con, "code", cursor=cursor))
+            cursor = pages[-1]["next_cursor"]
+    assert len(pages) > 1
+    values = [item for page in pages for item in page["values"]]
+    assert [item["value"] for item in values] == [
+        "all",
+        *(f"c{n:03}" for n in range(60)),
+    ]
+    assert values[0] == {"value": "all", "documents": 60, "chunks": 120}
+    assert values[1] == {"value": "c000", "documents": 1, "chunks": 2}
+    assert {page["total"] for page in pages} == {61}
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-011")
+def test_the_overview_does_not_grow_with_the_documents(tmp_path):
+    with VectorStore(db_path=str(tmp_path / "g.duckdb"), backend="hashing") as big:
+        big.put_vectors(
+            [
+                Chunk(
+                    chunk_id=f"{n}",
+                    text="passage",
+                    locator=f"file://{'guides' if n % 2 else 'notes'}/page-{n:03}.md",
+                    metadata={
+                        "topics": [f"topic-{n % 40}"],
+                        "document": {"title": f"Page {n}"},
+                    },
+                )
+                for n in range(500)
+            ]
+        )
+        answer = catalog.overview(big._con)
+    assert answer["documents"] == 500
+    assert len(json.dumps(answer, default=str)) / 4 < 1000
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-018")
+@pytest.mark.parametrize(
+    ("root", "depth", "expected"),
+    [
+        ("k:top", 2, [("k:top", 1), ("k:left", 2), ("k:right", 2)]),
+        ("k:left", 2, [("k:left", 2), ("k:leaf", 3)]),
+        ("k:leaf", 2, [("k:leaf", 3)]),
+    ],
+)
+def test_a_branch_starts_at_any_level(tmp_path, root, depth, expected):
+    edges = [("left", "top"), ("right", "top"), ("leaf", "left")]
+    with VectorStore(db_path=str(tmp_path / "b.duckdb"), backend="hashing") as opened:
+        opened.refresh_graph(_graph(edges, extra=["apart"]), "urn:", {"k": "urn:"})
+        answer = catalog.list_concepts(opened._con, root, depth)
+    assert [(item["id"], item["level"]) for item in answer["concepts"]] == expected
+    assert answer["returned"] == answer["total"] == len(expected)
+
+
+def _graph(edges, extra=(), subjects=()):
+    """Rows of a scheme where each edge goes from a concept to a broader one."""
+    names = sorted({name for edge in edges for name in edge} | set(extra))
+    return {
+        "concepts": [(f"urn:{name}", name, "", "") for name in names],
+        "concept_edges": [(f"urn:{a}", f"urn:{b}", "broader") for a, b in edges],
+        "chunk_subjects": [(chunk, f"urn:{name}") for chunk, name in subjects],
+    }
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-006", "FR-018")
+@pytest.mark.parametrize(
+    ("edges", "under"),
+    [
+        # A cycle: each concept is under the other one.
+        ([("one", "two"), ("two", "one")], {"k:one": 2, "k:two": 2}),
+        # Two parents: the document of the child counts once under each.
+        ([("child", "one"), ("child", "two")], {"k:one": 2, "k:two": 2, "k:child": 1}),
+    ],
+)
+def test_an_irregular_scheme_stays_finite(store, edges, under):
+    subjects = [
+        ("a.md:0", "one"),
+        ("b.md:0", "two"),
+        ("c.md:0", "child"),
+        ("a.md:1", "child"),
+    ]
+    held = {name for edge in edges for name in edge}
+    # In the second scheme, ``a.md`` has a concept and a narrower one.
+    subjects = [item for item in subjects if item[1] in held]
+    store.refresh_graph(_graph(edges, subjects=subjects), "urn:", {"k": "urn:"})
+    concepts = catalog.list_concepts(store._con, depth=10)["concepts"]
+    assert len(concepts) == len(held)
+    for item in concepts:
+        found = catalog.count_documents(
+            store._con, {"skos.subject": {"under": item["id"]}}
+        )
+        assert item["documents_under"] == found["documents"], item
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-011", "FR-018")
+def test_concepts_that_cannot_be_read_say_why(store):
+    answer = catalog.list_concepts(store._con)
+    assert answer["available"] is False
+    assert "no SKOS scheme" in answer["reason"]
+    store.refresh_graph(_graph([("low", "top")]), "urn:", {"k": "urn:"})
+    assert catalog.list_concepts(store._con)["available"] is True
+    store._con.execute("DELETE FROM index_state WHERE key = 'graph_prefixes'")
+    answer = catalog.list_concepts(store._con)
+    assert answer["available"] is False
+    assert "index the knowledge base again" in answer["reason"]

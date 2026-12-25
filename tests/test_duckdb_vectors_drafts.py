@@ -70,6 +70,7 @@ def test_a_draft_holds_the_families(store):
     assert documents(store, "categories/2") == {"wing"}
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-005")
 def test_a_draft_replaces_the_one_of_the_same_name_only(store):
     saved(store, "categories", groups=3)
     first = drafts.describe(store._con, "categories")
@@ -83,6 +84,7 @@ def test_a_draft_replaces_the_one_of_the_same_name_only(store):
     }
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-008")
 def test_deleting_a_draft_leaves_the_others(store):
     saved(store, "categories", groups=3)
     saved(store, "categories", groups=3, name="other")
@@ -100,6 +102,7 @@ def test_a_name_that_is_not_a_slug_is_refused(store, name):
         drafts.make(store._con, "categories", name=name)
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-007")
 def test_the_limit_is_checked_before_the_work(store, monkeypatch):
     monkeypatch.setattr(drafts, "MAX_CHUNKS", 11)
     with pytest.raises(CatalogError, match="12 chunks to group, above the limit of 11"):
@@ -304,3 +307,58 @@ def test_ten_groups_fit_in_a_short_answer(store, kind):
     answer = drafts.describe(store._con, kind)
     assert len(answer["groups"]) == 10
     assert len(json.dumps(answer, indent=2)) // 4 <= 3000
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-002")
+def test_only_the_documents_of_the_filter_are_grouped(store):
+    engines = {"topics": {"in": ["Engine", "Wing"]}}
+    answer = drafts.summary(drafts.make(store._con, "categories", engines, groups=2))
+    assert answer["members"] == 7  # the first page of each family has no topic
+    held = sum(group["documents"] for group in answer["groups"])
+    assert held + answer["ungrouped"] == answer["members"]
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-005", "FR-008")
+def test_the_list_of_drafts_has_their_request_and_date(store):
+    wings = {"topics": {"eq": "Wing"}}
+    saved(store, "categories", groups=3)
+    chunks = store._con.execute("SELECT * FROM chunks ORDER BY chunk_id").fetchall()
+    saved(store, "revisions", wings, name="wings")
+    latest, first = drafts.listing(store._con)["drafts"]
+    assert (latest["name"], latest["kind"]) == ("wings", "revisions")
+    assert (first["name"], first["kind"]) == ("categories", "categories")
+    assert latest["created_at"] >= first["created_at"]
+    assert latest["state"] == first["state"] == "current"
+    requests = store._con.execute(
+        "SELECT request FROM cluster_drafts ORDER BY name"
+    ).fetchall()
+    assert [json.loads(request) for (request,) in requests] == [
+        {"filters": None, "groups": 3},
+        {"filters": wings, "groups": None},
+    ]
+    assert chunks == (
+        store._con.execute("SELECT * FROM chunks ORDER BY chunk_id").fetchall()
+    )
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-001")
+def test_a_facet_selects_the_pages_of_a_pdf(store):
+    rows = [
+        {
+            "chunk_id": f"report-{number}.pdf:{page_number}",
+            "text": f"{words} item{number}",
+            "metadata": {
+                "locator": f"file://report-{number}.pdf",
+                "page": page_number,
+            },
+        }
+        for number in range(5)
+        for page_number, words in enumerate(FAMILIES.values(), start=1)
+    ]
+    write(store, rows)
+    draft = saved(store, "facets", {"locator": {"prefix": "file://report"}}, 3)
+    assert [len(group.members) for group in draft.grouping.groups] == [5, 5, 5]
+    chunks = catalog.list_chunks(
+        store._con, {"cluster_group": {"eq": "facets/1"}}, attributes=["page"]
+    )["chunks"]
+    assert len({chunk["attributes"]["page"] for chunk in chunks}) == 1

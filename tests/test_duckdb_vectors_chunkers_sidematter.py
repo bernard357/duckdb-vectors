@@ -45,6 +45,7 @@ def chunks_of(folder, **options):
     return list(resolve_chunker("composite").chunk_folder(folder, **options))
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-013", "FR-014")
 @pytest.mark.parametrize("workers", [1, 4])
 def test_assigned_labels_add_to_those_of_the_page(tmp_path, workers):
     page = tmp_path / "guide.md"
@@ -65,6 +66,7 @@ def test_a_section_key_matches_whatever_its_punctuation():
     assert assigned.add_to({"section_path": "ab/c"})["topics"] == ["X"]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-014")
 def test_labels_of_a_pdf_page():
     assigned = Assigned({"topics": ["All"], "pages": {2: {"topics": ["Second"]}}})
     assert assigned.add_to({"page": 1})["topics"] == ["All"]
@@ -98,6 +100,7 @@ def test_a_malformed_value_changes_nothing(value):
     }
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-013")
 def test_annotate_and_move_tags_leave_assigned_labels_alone(tmp_path):
     topics = validate_topics(
         {"version": 1, "topics": [{"id": "engine", "label": "Engine"}]}

@@ -517,6 +517,7 @@ def test_the_job_indexes_with_the_given_chunker_and_exclusions(tmp_path):
     assert _paths(server) == ["a.md", "b.md", "c.md", "d.md"]
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-023")
 def test_concurrent_index_calls_start_one_job(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -618,6 +619,7 @@ def test_the_description_settles_a_stale_running_job(tmp_path):
     assert "gone" in indexing["last_job"]["error"]
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-023")
 def test_index_can_cancel_a_background_job(tmp_path, monkeypatch):
     embedder = _GatedEmbedder()
     server = _background_server(tmp_path, monkeypatch, embedder)
@@ -747,6 +749,7 @@ def test_a_search_without_an_index_says_so(tmp_path, filters):
         asyncio.run(_server(str(path)).call_tool("search", arguments))
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-002")
 def test_search_filters_on_the_built_in_fields(indexed_db):
     def search(filters):
         arguments = {"query": "database", "filters": filters}
@@ -763,6 +766,7 @@ def test_search_filters_on_the_built_in_fields(indexed_db):
     assert len(search({"indexed_at": {"gte": "2020-01-01"}})) == len(everything)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-006")
 def test_search_filters_under_a_concept(tmp_path):
     pages = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
     settings = Settings(
@@ -825,6 +829,7 @@ def test_list_chunks_keeps_the_filter_on_every_page(tmp_path, order):
     assert [chunk["chunk_id"] for chunk in chunks] == expected
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-011")
 def test_the_cluster_tools_round_trip(tmp_path):
     settings = Settings(db_path=str(tmp_path / "clustered.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
@@ -840,6 +845,7 @@ def test_the_cluster_tools_round_trip(tmp_path):
     assert counted["documents"] == group["documents"]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-008")
 def test_a_draft_is_deleted_only_by_name(tmp_path):
     settings = Settings(db_path=str(tmp_path / "deleted.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
@@ -1032,6 +1038,7 @@ def test_a_first_indexing_is_not_mistaken_for_an_empty_base(tmp_path, monkeypatc
     _wait_for(server, lambda item: item["state"] != "running")
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-025")
 def test_an_answer_read_before_the_job_ended_is_flagged(tmp_path, monkeypatch):
     embedder = _GatedEmbedder()
     server = _background_server(tmp_path, monkeypatch, embedder)
@@ -1078,6 +1085,7 @@ def test_the_data_surface_only_reads():
     assert flagged({"documents": 1}, True) == {"documents": 1, "indexing": "running"}
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-011")
 @pytest.mark.parametrize("state", ["missing", "blank", "empty"])
 def test_describe_database_answers_without_an_index(tmp_path, state):
     path = tmp_path / "handbook.duckdb"
@@ -1103,6 +1111,7 @@ def test_describe_database_declares_that_it_only_reads(indexed_db):
     assert result.structured_content == json.loads(result.content[0].text)
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-010")
 def test_two_servers_introduce_themselves(tmp_path):
     seen = set()
     for name in ("engines", "wings"):
@@ -1430,6 +1439,7 @@ def test_every_tool_returns_structured_content(surface):
         assert result.structured_content, tool
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-001")
 @pytest.mark.parametrize(
     "filters",
     [
@@ -1455,12 +1465,14 @@ def test_the_same_filter_works_in_the_six_tools(surface, filters):
         assert found and found <= documents
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-008")
 def test_an_invalid_filter_is_refused_by_the_six_tools(surface):
     for tool, arguments in _surface_calls({"skos.subjet": {"eq": "x"}}).items():
         with pytest.raises(ToolError, match=r"skos\.subjet.*skos\.subject"):
             asyncio.run(surface.call_tool(tool, arguments))
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-007")
 def test_an_identifier_goes_from_one_tool_to_the_next(surface):
     def ask(tool, **arguments):
         return _structured(surface, tool, arguments)
@@ -1492,6 +1504,33 @@ def test_an_identifier_goes_from_one_tool_to_the_next(surface):
             assert read["locator"] == chunk["locator"]
 
 
+@pytest.mark.requirement("170-mcp-data-surface", "FR-018")
+def test_list_concepts_takes_a_root_and_a_depth(surface):
+    def listed(**arguments):
+        concepts = _structured(surface, "list_concepts", arguments)["concepts"]
+        return [(item["id"], item["level"]) for item in concepts]
+
+    assert listed(root="kb:database", depth=1) == [("kb:database", 1)]
+    branch = listed(root="kb:database")
+    assert branch[0] == ("kb:database", 1)
+    assert {level for _, level in branch[1:]} == {2}
+    assert {level for _, level in listed(depth=3)} == {1, 2, 3}
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-019")
+@pytest.mark.parametrize(
+    ("tool", "key"),
+    [("list_values", "values"), ("list_documents", "documents")],
+)
+def test_a_cursor_gives_the_next_page(surface, tool, key):
+    request = {"attribute": "document.path"} if tool == "list_values" else {}
+    everything = _structured(surface, tool, request)[key]
+    first = _structured(surface, tool, {**request, "limit": 2})
+    cursor = {"cursor": first["next_cursor"]}
+    second = _structured(surface, tool, {**request, "limit": 2, **cursor})
+    assert first[key] + second[key] == everything[:4]
+
+
 def _recipe(server):
     answer = asyncio.run(server.get_prompt("organise_knowledge_base", {}))
     return " ".join(answer.messages[0].content.text.split())
@@ -1513,3 +1552,302 @@ def test_the_recipe_without_writing_still_reads_the_sections(surface):
     recipe = _recipe(surface)
     assert "read all the sections" in recipe
     assert "`targets`" not in recipe
+
+
+def _instructions(server) -> str:
+    return " ".join(server.instructions.split())
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-009", "FR-010", "FR-011")
+def test_the_title_and_the_description_come_from_the_manifest(tmp_path):
+    pages = tmp_path / "handbook"
+    pages.mkdir()
+    (pages / "a.md").write_text("# A\n\nOne.\n")
+    manifest = tmp_path / ".duckdb-vectors.yaml"
+    manifest.write_text("embeddings: hashing\npages: handbook\n")
+    plain = build_server(Settings(manifest=manifest), pages=str(pages))
+    answer = _json(plain, "describe_database")
+    assert (answer["title"], answer["description"]) == ("handbook", None)
+
+    manifest.write_text(
+        manifest.read_text()
+        + "title: Engine handbook\ndescription: Maintenance of the engines\n"
+        "prefix:\n  fields: ['title: $.document.title']\n"
+        "suffix:\n  fields: ['topics: $.topics']\n"
+    )
+    server = build_server(
+        Settings(manifest=manifest), index_folder=str(pages), foreground=True
+    )
+    assert "Engine handbook" in _instructions(server)
+    assert "Maintenance of the engines" in _instructions(server)
+    answer = _json(server, "describe_database")
+    assert answer["title"] == "Engine handbook"
+    assert answer["description"] == "Maintenance of the engines"
+    assert answer["prefix_fields"] == ["document.title"]
+    assert answer["suffix_fields"] == ["topics"]
+    assert "hashing" in answer["embedding"]["model"]
+    assert answer["embedding"]["dimensions"] > 0
+    assert answer["indexed_at"].endswith("Z")
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-023")
+def test_the_index_tool_takes_no_path(tmp_path):
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, pages=str(docs))
+    properties = _definitions(server)["index"].input_schema["properties"]
+    assert not {"path", "folder"} & set(properties)
+    assert _json(server, "index", {"folder": "/etc"})["folder"] == str(docs)
+    _wait_for(server, lambda job: job["state"] != "running")
+    assert _paths(server) == ["a.md", "b.md", "c.md"]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-002", "FR-024")
+def test_the_documents_indexed_since_a_job_are_those_that_changed(tmp_path):
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, pages=str(docs))
+    assert _describe(server)["indexing"]["state"] == "idle"
+    assert _describe(server)["documents"] == 0, "the pages wait for a call of index"
+
+    def index() -> dict:
+        started = _json(server, "index")
+        _wait_for(server, lambda job: job["state"] != "running")
+        return started
+
+    index()
+    (docs / "b.md").write_text("# Beta\n\nParquet is a file format.\n")
+    # The two times that an agent can read: from the job, and from its record.
+    called = index()["started_at"]
+    recorded = _describe(server)["indexing"]["last_job"]["started_at"]
+    for started_at in (called, recorded):
+        filters = {"indexed_at": {"gte": started_at}}
+        found = _json(server, "list_documents", {"filters": filters})["documents"]
+        assert [item["locator"] for item in found] == ["file://b.md"]
+
+
+@pytest.mark.requirement("170-mcp-data-surface", "FR-025")
+def test_every_answer_during_a_job_says_that_it_may_be_incomplete(
+    tmp_path, monkeypatch
+):
+    embedder = _GatedEmbedder()
+    server = _background_server(tmp_path, monkeypatch, embedder)
+    calls = {
+        **_surface_calls(),
+        "describe_documents": {"locators": ["file://a.md"]},
+        "read_document": {"reference": "a.md"},
+        "list_concepts": {},
+    }
+    try:
+        _wait_for(server, lambda job: job["files_done"] >= 1)
+        for tool, arguments in calls.items():
+            assert _structured(server, tool, arguments)["indexing"] == "running", tool
+        state = _structured(server, "describe_database")["indexing"]["state"]
+        assert state == "running"
+    finally:
+        embedder.release.set()
+    _wait_for(server, lambda job: job["state"] != "running")
+    for tool, arguments in calls.items():
+        assert "indexing" not in _structured(server, tool, arguments), tool
+
+
+# The knowledge loop through the tools (issue #170): group, label, index, filter.
+
+LOOP_FAMILIES = {
+    "engine": (6, "turbine thrust compressor nozzle blade rotor shaft"),
+    "wing": (5, "airfoil lift flap spar slat aileron rib"),
+    "cabin": (4, "seat galley window aisle luggage carpet curtain"),
+}
+LOOP_TOPICS = """\
+version: 1
+topics:
+  - id: wing
+    label: Wing
+  - id: flight
+    label: Flight
+"""
+
+
+@pytest.fixture
+def loop(tmp_path):
+    """A server that may write, over families of documents with a vocabulary."""
+    pytest.importorskip("rdflib")
+    for family, (size, words) in LOOP_FAMILIES.items():
+        for number in range(size):
+            (tmp_path / f"{family}-{number}.md").write_text(
+                f"---\ntopics: [{family.title()}]\n---\n# {family.title()} parts\n\n"
+                f"{words} item{number}.\n"
+            )
+    (tmp_path / ".topics.yaml").write_text(LOOP_TOPICS)
+    for name in (".skos.ttl", ".skos.yaml"):
+        shutil.copyfile(SKOS_PAGES / name, tmp_path / name)
+    server = _writing_server(tmp_path)
+    _index(server)
+    return server
+
+
+def _index(server) -> None:
+    _json(server, "index")
+    assert _wait_for(server, lambda job: job["state"] != "running")["state"] == "idle"
+
+
+def _selected(server, **filters) -> set[str]:
+    """The names of the documents that a filter selects."""
+    found = _json(server, "list_documents", {"filters": filters, "limit": 200})
+    return {item["locator"].removeprefix("file://") for item in found["documents"]}
+
+
+def _files(folder) -> dict[str, bytes]:
+    return {
+        path.name: path.read_bytes()
+        for path in folder.iterdir()
+        if not path.name.startswith("vectors.duckdb")
+    }
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-002", "FR-004", "FR-005", "FR-021")
+def test_a_preview_of_groups_is_what_the_same_request_saves(loop):
+    request = {"groups": 3}
+    preview = _json(loop, "cluster_documents", {**request, "dry_run": True})
+    assert preview["saved"] is False
+    assert _json(loop, "describe_clusters")["drafts"] == []
+    saved = _json(loop, "cluster_documents", request)
+    assert preview["groups"] == saved["groups"] != []
+    held = sum(group["documents"] for group in saved["groups"])
+    assert held + saved["ungrouped"] == saved["members"] == 15
+    again = _json(loop, "cluster_documents", request)
+    assert again["replaced"] is True
+    assert again["groups"] == saved["groups"]
+    assert len(_json(loop, "describe_clusters")["drafts"]) == 1
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-002", "FR-005")
+def test_a_part_is_grouped_without_changing_the_other_drafts(loop):
+    _json(loop, "cluster_documents", {"groups": 3, "name": "kept"})
+    kept = _json(loop, "describe_clusters", {"name": "kept"})
+    part = {"topics": {"in": ["Engine", "Wing"]}}
+    assert _json(loop, "cluster_documents", {"filters": part})["members"] == 11
+    assert _json(loop, "describe_clusters", {"name": "kept"}) == kept
+    two = _json(loop, "cluster_documents", {"groups": 2, "dry_run": True})
+    assert len(two["groups"]) <= 2 < len(kept["groups"])
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-007")
+def test_a_grouping_above_the_limit_is_refused_with_the_size(loop, monkeypatch):
+    monkeypatch.setattr("duckdb_vectors.drafts.MAX_CHUNKS", 10)
+    with pytest.raises(ToolError, match="15 chunks to group, above the limit of 10"):
+        _json(loop, "cluster_documents")
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-011")
+def test_every_tool_selects_the_members_of_a_group(loop):
+    _json(loop, "cluster_documents", {"groups": 3})
+    group = {"cluster_group": {"eq": "categories/1"}}
+    members = _selected(loop, **group)
+    assert members == {f"engine-{number}.md" for number in range(6)}
+    assert _json(loop, "count_documents", {"filters": group})["documents"] == 6
+    for tool, key in (("list_chunks", "chunks"), ("search", "result")):
+        query = {"query": "parts"} if tool == "search" else {}
+        found = _structured(loop, tool, {"filters": group, **query})[key]
+        assert {local_path(item["locator"]) for item in found} == members, tool
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-012", "FR-013", "FR-014")
+def test_a_topic_goes_to_a_group_then_goes_away(loop):
+    _json(loop, "cluster_documents", {"groups": 3})
+    members = _selected(loop, cluster_group={"eq": "categories/1"})
+    request = {"label": "Flight", "group": "categories/1"}
+    _json(loop, "assign_labels", {**request, "exclude": ["engine-0.md"]})
+    _index(loop)
+    assert _selected(loop, topics={"eq": "Flight"}) == members - {"engine-0.md"}
+    assert _selected(loop, topics={"eq": "Engine"}) == members
+    _json(loop, "assign_labels", {**request, "remove": True})
+    _index(loop)
+    assert _selected(loop, topics={"eq": "Engine"}) == members
+    assert _selected(loop, topics={"eq": "Flight"}) == set()
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-012", "FR-014")
+def test_a_concept_goes_to_one_section(loop, tmp_path):
+    (tmp_path / "two.md").write_text(
+        "---\ntopics: [Engine]\n---\n# Two\n\nturbine thrust.\n\n"
+        "## Fuel\n\nnozzle blade.\n"
+    )
+    _index(loop)
+    request = {"label": "kb:parquet", "targets": ["two.md#two/fuel"]}
+    _json(loop, "assign_labels", request)
+    _index(loop)
+    about = {"skos.subject": {"contains": "kb:parquet"}}
+    (chunk,) = _json(loop, "list_chunks", {"filters": about, "attributes": ["topics"]})[
+        "chunks"
+    ]
+    assert (chunk["locator"], chunk["title"]) == ("file://two.md", "Fuel")
+    assert chunk["attributes"]["topics"] == ["Engine"]
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-015")
+def test_a_label_out_of_the_vocabulary_is_refused(loop, tmp_path):
+    before = _files(tmp_path)
+    with pytest.raises(ToolError, match="unknown label 'Fligth'.*Flight"):
+        _json(loop, "assign_labels", {"label": "Fligth", "targets": ["wing-0.md"]})
+    assert _files(tmp_path) == before
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-017")
+def test_a_new_concept_is_listed_under_its_parent(loop):
+    change = {"add": "concept", "label": "Vector store", "broader": "kb:database"}
+    _json(loop, "update_vocabulary", {"changes": [change]})
+    _index(loop)
+    listed = _json(loop, "list_concepts", {"root": "kb:database"})["concepts"]
+    (concept,) = [item for item in listed if item["id"] == "kb:vector-store"]
+    assert concept["broader"] == ["kb:database"]
+    assert concept["documents"] == 0
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-021")
+def test_a_preview_of_the_vocabulary_writes_no_file(loop, tmp_path):
+    before = _files(tmp_path)
+    changes = [{"add": "topic", "label": "Landing gear"}]
+    request = {"changes": changes, "dry_run": True}
+    answer = _json(loop, "update_vocabulary", request)
+    assert answer["written"] is False
+    assert "label: Landing gear" in answer["text"][".topics.yaml"]
+    assert _files(tmp_path) == before
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-019")
+def test_a_wrong_change_of_the_vocabulary_writes_no_file(loop, tmp_path):
+    before = _files(tmp_path)
+    changes = [
+        {"add": "topic", "label": "Landing gear"},
+        {"add": "concept", "label": "New", "broader": "kb:none"},
+    ]
+    with pytest.raises(ToolError, match="unknown parent"):
+        _json(loop, "update_vocabulary", {"changes": changes})
+    assert _files(tmp_path) == before
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-026")
+def test_the_recipe_is_offered_with_an_optional_subject(loop):
+    (prompt,) = asyncio.run(loop.list_prompts())
+    assert prompt.name == "organise_knowledge_base"
+    assert [(item.name, item.required) for item in prompt.arguments] == [
+        ("subject", False)
+    ]
+    answer = asyncio.run(loop.get_prompt(prompt.name, {"subject": "wings"}))
+    assert "'wings'" in answer.messages[0].content.text
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-026")
+def test_the_recipe_asks_for_approval_before_the_tools_that_write(tmp_path):
+    recipe = _recipe(_writing_server(tmp_path))
+    approval = recipe.index("Ask the person to approve")
+    assert all(recipe.index(name) > approval for name in WRITING_TOOLS)
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-026")
+def test_the_recipe_without_the_permission_ends_with_the_proposals(surface):
+    recipe = _recipe(surface)
+    assert "Stop at these proposals" in recipe
+    assert "write: true" in recipe
+    assert not any(name in recipe for name in WRITING_TOOLS)

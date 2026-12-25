@@ -50,6 +50,7 @@ def names(group):
     return {locator.removeprefix("file://")[:2] for locator, _ in group.members}
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-001", "FR-003")
 def test_categories_finds_the_families():
     grouping = group_passages(*families([9, 6, 4]), "categories", groups=3)
     assert [len(group.members) for group in grouping.groups] == [9, 6, 4]
@@ -63,6 +64,7 @@ def test_a_group_of_fewer_than_three_documents_is_dissolved():
     assert {locator[:9] for locator, _ in grouping.ungrouped} == {"file://f2"}
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-001", "FR-003")
 def test_facets_gathers_a_subject_across_documents():
     passages, vectors = [], []
     for document in range(8):
@@ -82,6 +84,7 @@ def test_a_document_with_one_section_has_no_facet():
     assert len(grouping.ungrouped) == 10
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-001")
 def test_revisions_finds_versions_not_themes():
     passages, vectors = families([4, 4])
     version = near(SUBJECTS[4], SUBJECTS[5] * 2)
@@ -96,6 +99,7 @@ def test_revisions_finds_versions_not_themes():
     assert [names(group) for group in grouping.groups] == [{"v0", "v1"}]
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-004")
 def test_the_same_vectors_give_the_same_groups():
     passages, vectors = families([9, 6, 4])
     first = group_passages(passages, vectors, "categories")
@@ -121,6 +125,7 @@ def test_the_evidence_tells_a_group_from_the_others():
     assert len(grouping.groups[0].passages) == 2
 
 
+@pytest.mark.requirement("170-knowledge-loop", "FR-002")
 def test_the_number_of_groups_is_a_maximum():
     grouping = group_passages(*families([9, 6, 4]), "categories", groups=2)
     assert len(grouping.groups) <= 2
@@ -160,3 +165,17 @@ def test_a_word_of_most_documents_is_not_a_term():
     passages, vectors = families([9, 6, 4])
     grouping = group_passages(passages, vectors, "categories", groups=3)
     assert all("shared" not in group.terms for group in grouping.groups)
+
+
+@pytest.mark.requirement("170-knowledge-loop", "FR-003")
+def test_categories_do_not_chain_families_through_the_documents_between():
+    """Each document is close to the next one, from one family to the other."""
+    passages, vectors = families([6, 6])
+    for step in range(1, 10):
+        passages.append(passage(f"x{step}"))
+        share = step / 10
+        vectors.append(near(SUBJECTS[0] * (1 - share), SUBJECTS[1] * share, noise=0.01))
+    grouping = group_passages(passages, vectors, "categories", groups=3)
+    assert any("f0" in names(group) for group in grouping.groups)
+    assert any("f1" in names(group) for group in grouping.groups)
+    assert not any({"f0", "f1"} <= names(group) for group in grouping.groups)
