@@ -122,6 +122,11 @@ _KEEP_INSTRUCTIONS = """\
   `assign_labels` gives them to a group or to documents, then `index`.
 """
 
+_KEEP_NOTHING_INSTRUCTIONS = """\
+- Save labels or subjects: this server cannot. Tell the person that the owner
+  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.
+"""
+
 _PROPOSE = """\
 Organise {scope} together with the person you work for.
 
@@ -548,7 +553,7 @@ def build_server(
     about = resolved.manifest.description if resolved.manifest is not None else None
     introduction = f"Knowledge base: {title}." + (f"\n{about}" if about else "")
     instructions = _SERVER_INSTRUCTIONS.replace(
-        "{keep}", _KEEP_INSTRUCTIONS if writes else ""
+        "{keep}", _KEEP_INSTRUCTIONS if writes else _KEEP_NOTHING_INSTRUCTIONS
     )
     server: MCPServer = MCPServer(
         name="duckdb-vectors",

@@ -4,6 +4,7 @@ help:
 	@echo "$$ make lint      - Run Ruff, Markdown, and Dockerfile lint checks"
 	@echo "$$ make test      - Run the pytest suite"
 	@echo "$$ make test-wip  - Run only the tests marked wip"
+	@echo "$$ make record-agents - Run the journeys with Claude Code and record them"
 	@echo "$$ make coverage  - Run tests with coverage and write the HTML report"
 	@echo "$$ make serve-coverage - Serve the HTML coverage report in a browser"
 	@echo "$$ make prune     - Report dead-code candidates with vulture (advisory)"
@@ -175,6 +176,14 @@ test-wip:
 	@echo "Running the tests marked wip..."
 	@uv run pytest -q -m "wip and not model"; status=$$?; \
 	if [ $$status -eq 5 ]; then echo "No test is marked wip"; exit 0; fi; exit $$status
+
+# Run the journeys of features/ with Claude Code and save its runs for `make test`.
+# Needs the `claude` command, signed in; about 1 USD. One scenario only:
+# make record-agents RECORD_ARGS="-k approved"
+RECORD_ARGS ?=
+record-agents:
+	@echo "Running the journeys with Claude Code..."
+	uv run pytest -q -o addopts= --agent-record=all tests/test_features_agent_journeys.py $(RECORD_ARGS)
 
 # Tagged retrieval benchmark. Pass options through BENCH_ARGS, for example
 # make bench-tagged BENCH_ARGS="--dataset ragmate --conditions baseline"

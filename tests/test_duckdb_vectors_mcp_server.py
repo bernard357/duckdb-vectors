@@ -1284,6 +1284,7 @@ def test_a_server_without_a_folder_writes_no_file(tmp_path):
     server = _writing_server(tmp_path, folder=False)
     assert not WRITING_TOOLS & set(_definitions(server))
     assert "assign_labels" not in server.instructions
+    assert "write: true" in server.instructions
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-020")
@@ -1347,6 +1348,7 @@ def test_labels_write_no_document_and_start_no_indexing(tmp_path):
 
 def test_the_instructions_name_the_writing_tools_when_allowed(tmp_path):
     instructions = _writing_server(tmp_path).instructions
+    assert "write: true" not in instructions
     assert all(name in instructions for name in WRITING_TOOLS)
     assert "{keep}" not in instructions
 

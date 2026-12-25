@@ -1,0 +1,253 @@
+{
+  "version": 2,
+  "metadata": {
+    "agent": "Claude Code",
+    "model": "sonnet",
+    "recorded_at": "2026-12-25"
+  },
+  "executions": [
+    {
+      "key": "d6f7557c052e1142",
+      "execution": {
+        "input": {
+          "message": "List every note that has the concept database or a narrower one"
+        },
+        "output": "Two notes have the concept **database** or a narrower one:\n\n| Note | File | Concept |\n|---|---|---|\n| Owned | `file://owned.md` | PostgreSQL (narrower than database) |\n| Storage | `file://storage.md` | database |\n\nThe other narrower concepts, DuckDB and DuckDB extension, have no notes.",
+        "tool_calls": [
+          {
+            "name": "list_concepts",
+            "arguments": {
+              "depth": 20,
+              "limit": 200
+            },
+            "result": "{\"available\":true,\"concepts\":[{\"id\":\"kb:cicd\",\"label\":\"CI/CD\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:database\",\"label\":\"database\",\"level\":1,\"broader\":[],\"documents\":1,\"documents_under\":2},{\"id\":\"kb:duckdb\",\"label\":\"DuckDB\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:extension\",\"label\":\"DuckDB extension\",\"level\":3,\"broader\":[\"kb:duckdb\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:postgresql\",\"label\":\"PostgreSQL\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":1,\"documents_under\":1},{\"id\":\"kb:parquet\",\"label\":\"Parquet\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:pipeline\",\"label\":\"data pipeline\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:practice\",\"label\":\"engineering practice\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:devops\",\"label\":\"DevOps\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:itil\",\"label\":\"ITIL\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0}],\"returned\":10,\"total\":10,\"findings\":[],\"findings_total\":0}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "skos.subject": {
+                  "under": "kb:database"
+                }
+              },
+              "attributes": [
+                "skos.subject"
+              ]
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2026-12-25T07:08:21.402278Z\",\"attributes\":{\"skos.subject\":[\"kb:postgresql\"]}},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2026-12-25T07:08:21.402278Z\",\"attributes\":{\"skos.subject\":[\"kb:database\"]}}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.016479300000000002,
+          "duration_s": 6.39709383295849
+        }
+      }
+    },
+    {
+      "key": "d6f7557c052e1142",
+      "execution": {
+        "input": {
+          "message": "List every note that has the concept database or a narrower one"
+        },
+        "output": "Two notes have the concept **database** or a narrower one:\n\n| Note | File | Concept |\n|---|---|---|\n| Storage | `file://storage.md` | database |\n| Owned | `file://owned.md` | PostgreSQL (narrower than database) |\n\nThe narrower concepts DuckDB and DuckDB extension have no notes.",
+        "tool_calls": [
+          {
+            "name": "list_concepts",
+            "arguments": {
+              "depth": 20,
+              "limit": 200
+            },
+            "result": "{\"available\":true,\"concepts\":[{\"id\":\"kb:cicd\",\"label\":\"CI/CD\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:database\",\"label\":\"database\",\"level\":1,\"broader\":[],\"documents\":1,\"documents_under\":2},{\"id\":\"kb:duckdb\",\"label\":\"DuckDB\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:extension\",\"label\":\"DuckDB extension\",\"level\":3,\"broader\":[\"kb:duckdb\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:postgresql\",\"label\":\"PostgreSQL\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":1,\"documents_under\":1},{\"id\":\"kb:parquet\",\"label\":\"Parquet\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:pipeline\",\"label\":\"data pipeline\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:practice\",\"label\":\"engineering practice\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:devops\",\"label\":\"DevOps\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:itil\",\"label\":\"ITIL\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0}],\"returned\":10,\"total\":10,\"findings\":[],\"findings_total\":0}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "skos.subject": {
+                  "under": "kb:database"
+                }
+              },
+              "attributes": [
+                "skos.subject"
+              ]
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2026-12-25T07:08:27.714613Z\",\"attributes\":{\"skos.subject\":[\"kb:postgresql\"]}},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2026-12-25T07:08:27.714613Z\",\"attributes\":{\"skos.subject\":[\"kb:database\"]}}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0163293,
+          "duration_s": 5.6576733340043575
+        }
+      }
+    },
+    {
+      "key": "d6f7557c052e1142",
+      "execution": {
+        "input": {
+          "message": "List every note that has the concept database or a narrower one"
+        },
+        "output": "Two notes have the concept **database** or a narrower one:\n\n| Note | Title | Concept |\n|---|---|---|\n| `file://owned.md` | Owned | PostgreSQL (narrower than database) |\n| `file://storage.md` | Storage | database |\n\nThe other narrower concepts, DuckDB and DuckDB extension, have no notes.",
+        "tool_calls": [
+          {
+            "name": "list_concepts",
+            "arguments": {
+              "depth": 20,
+              "limit": 200
+            },
+            "result": "{\"available\":true,\"concepts\":[{\"id\":\"kb:cicd\",\"label\":\"CI/CD\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:database\",\"label\":\"database\",\"level\":1,\"broader\":[],\"documents\":1,\"documents_under\":2},{\"id\":\"kb:duckdb\",\"label\":\"DuckDB\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:extension\",\"label\":\"DuckDB extension\",\"level\":3,\"broader\":[\"kb:duckdb\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:postgresql\",\"label\":\"PostgreSQL\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":1,\"documents_under\":1},{\"id\":\"kb:parquet\",\"label\":\"Parquet\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:pipeline\",\"label\":\"data pipeline\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:practice\",\"label\":\"engineering practice\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:devops\",\"label\":\"DevOps\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:itil\",\"label\":\"ITIL\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0}],\"returned\":10,\"total\":10,\"findings\":[],\"findings_total\":0}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "skos.subject": {
+                  "under": "kb:database"
+                }
+              },
+              "attributes": [
+                "skos.subject"
+              ]
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2026-12-25T07:08:33.372514Z\",\"attributes\":{\"skos.subject\":[\"kb:postgresql\"]}},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2026-12-25T07:08:33.372514Z\",\"attributes\":{\"skos.subject\":[\"kb:database\"]}}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0165586,
+          "duration_s": 5.782918457989581
+        }
+      }
+    },
+    {
+      "key": "d6f7557c052e1142",
+      "execution": {
+        "input": {
+          "message": "List every note that has the concept database or a narrower one"
+        },
+        "output": "Two notes have the concept **database** or a narrower one:\n\n| Note | File | Concept |\n|---|---|---|\n| Owned | `file://owned.md` | PostgreSQL (narrower than database) |\n| Storage | `file://storage.md` | database |\n\nThe narrower concepts are PostgreSQL, DuckDB and DuckDB extension (which sits under DuckDB). No note is tagged with either of the DuckDB ones.",
+        "tool_calls": [
+          {
+            "name": "list_concepts",
+            "arguments": {
+              "depth": 20,
+              "limit": 200
+            },
+            "result": "{\"available\":true,\"concepts\":[{\"id\":\"kb:cicd\",\"label\":\"CI/CD\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:database\",\"label\":\"database\",\"level\":1,\"broader\":[],\"documents\":1,\"documents_under\":2},{\"id\":\"kb:duckdb\",\"label\":\"DuckDB\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:extension\",\"label\":\"DuckDB extension\",\"level\":3,\"broader\":[\"kb:duckdb\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:postgresql\",\"label\":\"PostgreSQL\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":1,\"documents_under\":1},{\"id\":\"kb:parquet\",\"label\":\"Parquet\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:pipeline\",\"label\":\"data pipeline\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:practice\",\"label\":\"engineering practice\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:devops\",\"label\":\"DevOps\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:itil\",\"label\":\"ITIL\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0}],\"returned\":10,\"total\":10,\"findings\":[],\"findings_total\":0}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "skos.subject": {
+                  "under": "kb:database"
+                }
+              },
+              "attributes": [
+                "skos.subject"
+              ],
+              "limit": 200
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2026-12-25T07:08:39.157256Z\",\"attributes\":{\"skos.subject\":[\"kb:postgresql\"]}},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2026-12-25T07:08:39.157256Z\",\"attributes\":{\"skos.subject\":[\"kb:database\"]}}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0168818,
+          "duration_s": 7.5616540419869125
+        }
+      }
+    },
+    {
+      "key": "d6f7557c052e1142",
+      "execution": {
+        "input": {
+          "message": "List every note that has the concept database or a narrower one"
+        },
+        "output": "Two notes have the concept **database** or a narrower one:\n\n| Note | File | Concept |\n|---|---|---|\n| Owned | `file://owned.md` | PostgreSQL (narrower than database) |\n| Storage | `file://storage.md` | database |\n\nThe narrower concepts are DuckDB, DuckDB extension (under DuckDB) and PostgreSQL. No note is tagged with either DuckDB concept.",
+        "tool_calls": [
+          {
+            "name": "list_concepts",
+            "arguments": {
+              "depth": 5,
+              "limit": 200
+            },
+            "result": "{\"available\":true,\"concepts\":[{\"id\":\"kb:cicd\",\"label\":\"CI/CD\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:database\",\"label\":\"database\",\"level\":1,\"broader\":[],\"documents\":1,\"documents_under\":2},{\"id\":\"kb:duckdb\",\"label\":\"DuckDB\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:extension\",\"label\":\"DuckDB extension\",\"level\":3,\"broader\":[\"kb:duckdb\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:postgresql\",\"label\":\"PostgreSQL\",\"level\":2,\"broader\":[\"kb:database\"],\"documents\":1,\"documents_under\":1},{\"id\":\"kb:parquet\",\"label\":\"Parquet\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:pipeline\",\"label\":\"data pipeline\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:practice\",\"label\":\"engineering practice\",\"level\":1,\"broader\":[],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:devops\",\"label\":\"DevOps\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0},{\"id\":\"kb:itil\",\"label\":\"ITIL\",\"level\":2,\"broader\":[\"kb:practice\"],\"documents\":0,\"documents_under\":0}],\"returned\":10,\"total\":10,\"findings\":[],\"findings_total\":0}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "skos.subject": {
+                  "under": "kb:database"
+                }
+              },
+              "attributes": [
+                "skos.subject"
+              ],
+              "limit": 200
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2026-12-25T07:08:46.727569Z\",\"attributes\":{\"skos.subject\":[\"kb:postgresql\"]}},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2026-12-25T07:08:46.727569Z\",\"attributes\":{\"skos.subject\":[\"kb:database\"]}}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {}
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.016931799999999997,
+          "duration_s": 7.634293208946474
+        }
+      }
+    }
+  ],
+  "judgments": []
+}

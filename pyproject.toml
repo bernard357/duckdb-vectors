@@ -194,11 +194,20 @@ ignore_names = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Agent runs come from tests/cassettes/; `make record-agents` runs the agent.
+addopts = "--agent-replay"
 markers = [
     "slow: tests that take more than 200ms",
     "model: downloads a real model; deselected by default",
     "wip: work in progress; run alone with make test-wip",
     "requirement(spec, *ids): the FR ids of specs/<spec>/ that a unit test checks",
+    # FR tags of features/: the id is numbered in the spec of the `# Source:` line.
+    "FR-007: a requirement of the spec that the feature file names",
+    "FR-018: a requirement of the spec that the feature file names",
+    "FR-020: a requirement of the spec that the feature file names",
+    "FR-021: a requirement of the spec that the feature file names",
+    "FR-023: a requirement of the spec that the feature file names",
+    "FR-026: a requirement of the spec that the feature file names",
 ]
 
 [tool.coverage.run]
@@ -231,6 +240,8 @@ module = [
     "llama_cpp",
     "markdownify",
     "markdownify.*",
+    "pytest_agent_bdd",
+    "pytest_agent_bdd.*",
     "mcp.*",
     "odfdo",
     "odfdo.*",
