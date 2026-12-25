@@ -11,7 +11,6 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -20,7 +19,6 @@ import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import playwright, { type Browser } from "playwright-core";
 
-import { findModel, writeModel } from "../../src/model-files.ts";
 import type { Filter } from "../../src/types.ts";
 import type { Expected } from "../replay.ts";
 import type { Harness } from "./page.ts";
@@ -32,9 +30,6 @@ const LONGEST_PAUSE = 50;
 const FIRST_LOAD = 60_000_000;
 const PER_QUESTION = 1_000_000;
 const PACKAGE = path.resolve(import.meta.dirname, "../..");
-const ENGINE = path.dirname(
-  createRequire(import.meta.url).resolve("@duckdb/duckdb-wasm/dist/duckdb-base.wasm"),
-);
 
 const { values, positionals } = parseArgs({
   options: { set: { type: "string" }, models: { type: "string" } },
@@ -87,11 +82,21 @@ try {
 for (const problem of problems) console.error(`FAILED ${problem}`);
 process.exitCode = problems.length ? 1 : 0;
 
+/** The first knowledge base is the one that the command prepared. */
+function addressOf(corpus: string): string {
+  return corpus === first ? "knowledge/knowledge.duckdb" : `set/${corpus}/kb.duckdb`;
+}
+
 async function prepare(): Promise<void> {
-  const source = await findModel(path.resolve(models), expected.model);
-  for (const layout of ["range", "files"] as const) {
-    const output = path.join(site, "models", layout);
-    await writeModel(source, output, { model: expected.model, layout });
+  // The files are those that a developer gets, from the command as it is published.
+  for (const layout of ["range", "files"]) {
+    const database = path.join(set, first, "kb.duckdb");
+    const options = ["--model", path.resolve(models), "--layout", layout];
+    const output = ["--output", path.join(site, layout, "knowledge")];
+    const command = path.join(PACKAGE, "dist", "cli.js");
+    execFileSync(process.execPath, [command, database, ...options, ...output], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
   }
   await build({
     entryPoints: ["page.ts", "replay-worker.ts"].map((name) =>
@@ -128,9 +133,7 @@ async function check(
     {
       "": path.join(site, "page"),
       test: path.join(site, "test"),
-      sdk: path.join(PACKAGE, "dist"),
-      engine: ENGINE,
-      model: path.join(site, "models", layout),
+      knowledge: path.join(site, layout, "knowledge"),
       set,
     },
     { ranges: layout === "range", policy: layout === "range" },
@@ -149,8 +152,8 @@ async function check(
     // A session, as an application has it.
     const open = (corpus: string, worker?: string) =>
       page.evaluate(
-        ([database, worker]) => harness.open(database!, "model/", worker),
-        [`set/${corpus}/kb.duckdb`, worker],
+        ([database, worker]) => harness.open(database!, "knowledge/model/", worker),
+        [addressOf(corpus), worker],
       );
     const failing: [string, number][] = [];
     const memory = [await rendererMemory(browser)];
@@ -215,14 +218,14 @@ async function check(
     await ask(1, questions[0]!);
     const pause = await page.evaluate(() => harness.longestPause());
     // The same with an engine of its own, to see what sharing saves.
-    await open(first, "sdk/worker.js?other");
+    await open(first, "knowledge/worker.js?other");
     await ask(2, questions[0]!);
     memory.push(await rendererMemory(browser));
     await page.evaluate(() => (harness.close(1), harness.close(2)));
 
     const reports = await page.evaluate((request) => harness.replay(request), {
-      engine: `${host.address}/engine/`,
-      model: `${host.address}/model/`,
+      engine: `${host.address}/knowledge/engine/`,
+      model: `${host.address}/knowledge/model/`,
       corpora: corpora.map((corpus) => `${host.address}/set/${corpus}/`),
     });
     for (const report of reports) report.failures.forEach(say);
@@ -239,10 +242,10 @@ async function check(
 
     // What fails on a site, then the same page once the site is right.
     faults = true;
-    const attempt = async (what: string, wanted: string, file = `${first}/kb`) => {
+    const attempt = async (what: string, wanted: string, database = addressOf(first)) => {
       const got = await page.evaluate(
         ([database, timeout]) => harness.tryToOpen(database, timeout),
-        [`set/${file}.duckdb`, 5000] as const,
+        [database, 5000] as const,
       );
       if (got !== wanted) say(`${what}: ${got}, not ${wanted}`);
     };
@@ -251,17 +254,17 @@ async function check(
     );
     await open(first); // The files to refuse share its engine.
     for (const { file, error } of files) {
-      await attempt(file, error ?? "opened", `refused/${path.parse(file).name}`);
+      await attempt(file, error ?? "opened", `set/refused/${file}`);
     }
     await page.evaluate(() => harness.close(3));
     for (const [address, fault] of [
-      ["/engine/duckdb-base.wasm", "type"],
-      ["/engine/duckdb-base.wasm", "missing"],
-      ["/engine/duckdb-base.wasm", "silent"],
-      ["/engine/duckdb-browser-base.worker.js", "missing"],
-      ["/model/tokenizer.json", "missing"],
-      ["/sdk/worker.js", "missing"],
-      [`/set/${first}/kb.duckdb`, "missing"],
+      ["/knowledge/engine/duckdb-base.wasm", "type"],
+      ["/knowledge/engine/duckdb-base.wasm", "missing"],
+      ["/knowledge/engine/duckdb-base.wasm", "silent"],
+      ["/knowledge/engine/duckdb-browser-base.worker.js", "missing"],
+      ["/knowledge/model/tokenizer.json", "missing"],
+      ["/knowledge/worker.js", "missing"],
+      [`/${addressOf(first)}`, "missing"],
     ] as const) {
       host.spoiled.set(address, fault);
       const started = performance.now();

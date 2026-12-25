@@ -24,9 +24,9 @@ const harness = {
   longestPause: () => longest,
 
   /** Relative addresses, as an application writes them. */
-  async open(database: string, model: string, worker = "sdk/worker.js") {
+  async open(database: string, model: string, worker = "knowledge/worker.js") {
     const started = performance.now();
-    opened.push(await openKnowledgeBase({ database, model, engine: "engine/", worker }));
+    opened.push(await openKnowledgeBase({ database, model, engine: "knowledge/engine/", worker }));
     return performance.now() - started;
   },
 
@@ -40,8 +40,8 @@ const harness = {
   /** The code of the error of an opening, or "opened". It is closed at once. */
   async tryToOpen(database: string, timeout: number) {
     try {
-      const files = { database, model: "model/", engine: "engine/" };
-      const worker = "sdk/worker.js";
+      const files = { database, model: "knowledge/model/", engine: "knowledge/engine/" };
+      const worker = "knowledge/worker.js";
       (await openKnowledgeBase({ ...files, worker, timeout })).close();
       return "opened";
     } catch (error) {

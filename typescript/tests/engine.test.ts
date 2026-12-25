@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { Engine, unreadable } from "../src/engine.ts";
 import { conformanceSet } from "./conformance-set.ts";
-import { nodeDuckDB } from "./node-duckdb.ts";
+import { nodeDuckDB } from "../src/node-duckdb.ts";
 
 const LOCATORS = "SELECT DISTINCT locator FROM chunks ORDER BY locator";
 

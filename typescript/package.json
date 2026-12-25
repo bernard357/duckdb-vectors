@@ -19,6 +19,9 @@
     },
     "./worker.js": "./dist/worker.js"
   },
+  "bin": {
+    "duckdb-vectors-site": "dist/cli.js"
+  },
   "files": [
     "dist"
   ],

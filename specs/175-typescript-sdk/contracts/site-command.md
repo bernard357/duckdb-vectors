@@ -12,7 +12,7 @@ npm exec --package=duckdb-vectors -- duckdb-vectors-site vectors.duckdb --model 
 | `--model FOLDER` | | The folder written by `duckdb-vectors fetch-models` |
 | `--output FOLDER` | | Where to write. It must be empty, or hold a former output |
 | `--layout range\|files` | `range` | `range` needs a host that answers partial requests; `files` does not |
-| `--max-file-size SIZE` | `20MB`, or `64KB` with `files` | Size of the files of the model |
+| `--max-file-size SIZE` | `20MB`, or `64KB` with `files` | Size of the files of the model. `KB` and `MB` are 1,000 and 1,000,000 bytes, to stay under the limit of a host |
 
 ## Output
 
@@ -22,9 +22,11 @@ npm exec --package=duckdb-vectors -- duckdb-vectors-site vectors.duckdb --model 
 | `worker.js` | The worker of the SDK |
 | `model/` | See the [data model](../data-model.md#files-of-a-model) |
 | `knowledge.duckdb` | A copy of the database |
-| `LICENSES.txt` | The licences of DuckDB-Wasm, of the tokenizer and of the model |
+| `LICENSES.txt` | The licences of the model and of the packages in the worker: DuckDB-Wasm, the tokenizer, Apache Arrow, FlatBuffers and tslib |
 
-The command ends with the options to give to `openKnowledgeBase`, the size of the first load, and the name of each file above the limit.
+The command ends with the options to give to `openKnowledgeBase`, the size of the first load, and the name of each file above the limit, 20 MB when none is given. It warns when the folder of the model holds no licence, and says so in `LICENSES.txt`.
+
+Its first line in `LICENSES.txt` marks a former output. Only the files that the command writes are replaced.
 
 Without `--max-file-size`, a model of 40 MB or less, such as `potion-base-8M`, is written in one file, which the page loads at the start.
 

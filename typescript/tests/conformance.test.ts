@@ -5,7 +5,7 @@ import test from "node:test";
 import { Engine } from "../src/engine.ts";
 import { fuse, KnowledgeBase } from "../src/knowledge-base.ts";
 import { conformanceSet } from "./conformance-set.ts";
-import { nodeDuckDB } from "./node-duckdb.ts";
+import { nodeDuckDB } from "../src/node-duckdb.ts";
 import {
   type Expected,
   nearTies,

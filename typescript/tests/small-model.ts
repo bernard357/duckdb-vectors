@@ -27,15 +27,22 @@ const TOKENIZER = {
 const raw = Buffer.from(TABLE.buffer);
 const SHAPE = [WORDS.length, DIMENSIONS];
 
-export function safetensors(tensors = 1): Buffer {
-  const entry = { dtype: "F32", shape: SHAPE, data_offsets: [0, raw.length] };
+/** With another width, the rows are those of the table, repeated. */
+export function safetensors(tensors = 1, dimensions = DIMENSIONS): Buffer {
+  const rows = WORDS.map((_, row) => {
+    const bytes = raw.subarray(row * DIMENSIONS * 4, (row + 1) * DIMENSIONS * 4);
+    return Buffer.alloc(dimensions * 4, bytes);
+  });
+  const table = Buffer.concat(rows);
+  const shape = [WORDS.length, dimensions];
+  const entry = { dtype: "F32", shape, data_offsets: [0, table.length] };
   const names = ["embeddings", "more"].slice(0, tensors);
   const header = Buffer.from(
     JSON.stringify(Object.fromEntries(names.map((name) => [name, entry]))),
   );
   const size = Buffer.alloc(8);
   size.writeBigUInt64LE(BigInt(header.length));
-  return Buffer.concat([size, header, raw]);
+  return Buffer.concat([size, header, table]);
 }
 
 function number(value: number): number[] {

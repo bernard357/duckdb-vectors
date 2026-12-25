@@ -84,6 +84,8 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 
 **Models**: the table comes from `model.safetensors`, or from the first table of `model.onnx`, since `potion-base-8M` is only fetched in that format. A model without such a table is refused.
 
+**Licences**: the build lists the packages that the worker really contains, and gathers their licences. It fails when one has none. The package of DuckDB-Wasm holds no licence, so its text is kept in `typescript/licenses/`.
+
 **Limit found**: the engine is one file of 34 MB, that DuckDB-Wasm loads itself. A host that refuses it cannot serve the SDK. The command names it, and the specification was corrected.
 
 ## 12. Version and release

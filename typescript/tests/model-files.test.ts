@@ -1,11 +1,11 @@
 // Source: specs/175-typescript-sdk/spec.md
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 
-import { findModel, writeModel } from "../src/model-files.ts";
+import { findLicence, findModel, writeModel } from "../src/model-files.ts";
 import { DIMENSIONS, onnx, safetensors, TABLE, WORDS, writeSource } from "./small-model.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "model-"));
@@ -77,4 +77,25 @@ test("a model is found in the folder of fetch-models [FR-022]", async () => {
     path.join(models, revision),
   );
   await assert.rejects(findModel(models, "fastembed:other/model"), /fetch-models/);
+});
+
+test("the revision that holds the table is used [FR-022]", async () => {
+  // The licence can come later, with another revision of the same model.
+  const snapshots = path.join(root, "later", "models--minishlab--small", "snapshots");
+  await mkdir(path.join(snapshots, "aaa"), { recursive: true });
+  await writeFile(path.join(snapshots, "aaa", "README.md"), "license: mit");
+  await writeSource(path.join(snapshots, "bbb"), { "model.onnx": onnx() });
+  const models = path.join(root, "later");
+  assert.equal(await findModel(models, model), path.join(snapshots, "bbb"));
+  assert.equal(await findLicence(models, model), "license: mit");
+  await writeFile(path.join(snapshots, "bbb", "LICENSE"), "MIT License");
+  assert.equal(await findLicence(models, model), "MIT License");
+});
+
+test("a model that is cut is refused before anything is written [FR-022]", async () => {
+  const source = path.join(root, "cut");
+  await writeSource(source, { "model.safetensors": safetensors().subarray(0, -4) });
+  const output = path.join(root, "cut-out");
+  await assert.rejects(writeModel(source, output, { model, layout: "range" }), /is cut/);
+  assert.ok(!(await readdir(root)).includes("cut-out"));
 });

@@ -84,6 +84,17 @@ The same day, on this computer:
 | `RRF_K` changed in Python | `make test-typescript` fails (FR-025) |
 | Replay in the gate | 16 seconds, for 30 allowed (SC-009) |
 
+### Results of phase 7
+
+The same day, with the packed package installed in another folder, a database of `fixtures/multilingual/pages`, and `python -m http.server`, which does not answer partial requests. The model came from the cache of this computer, not from a new `fetch-models`.
+
+| Check | Result |
+| --- | --- |
+| `--layout files` | the first hit is in `garantie.md` |
+| `--layout range` | code `start`, and the message asks for `--layout files` |
+| First load | 14.3 MB compressed, database excluded |
+| Conformance set and faults of a site, on the folders of the command | all, in Chrome 159, in both layouts |
+
 ## 3. A site, from a database
 
 ```bash

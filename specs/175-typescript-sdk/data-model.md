@@ -42,9 +42,9 @@ One for each pair of addresses, worker and engine.
 | `schema_version` is absent, or at most 2 | `newer` |
 | The table `chunks` exists and has rows | `empty` |
 | `chunks.locator`, `index_state.key` and `chunk_attributes.path` exist | `schema` |
+| The keyword index exists and is current | `keyword-index` |
 | The vectors have the width of the model | `dimensions` |
 | The recorded model is the one given, when there is one | `model` |
-| The keyword index exists and is current | `keyword-index` |
 
 The version comes first: a newer release could have renamed the tables of the next checks.
 

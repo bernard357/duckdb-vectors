@@ -1,10 +1,12 @@
-/** Builds the package in dist/: modules and types, and the worker in one file. */
+/** Builds the package in dist/: modules and types, the worker and the command. */
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
 import { build } from "esbuild";
+
+import { buildWorker } from "./worker.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const compiler = path.join(
@@ -17,15 +19,16 @@ execFileSync(process.execPath, [compiler, "--project", "tsconfig.build.json"], {
   cwd: root,
   stdio: "inherit",
 });
+await buildWorker(path.join(root, "dist"));
+// The command runs in Node, with the packages that npm installs beside it.
 await build({
   absWorkingDir: root,
-  entryPoints: ["src/worker.ts"],
-  outfile: "dist/worker.js",
+  entryPoints: ["src/cli.ts"],
+  outfile: "dist/cli.js",
   bundle: true,
-  minify: true,
-  format: "iife",
-  platform: "browser",
-  target: "es2022",
-  legalComments: "eof",
+  packages: "external",
+  format: "esm",
+  platform: "node",
+  target: "node22",
   logLevel: "warning",
 });

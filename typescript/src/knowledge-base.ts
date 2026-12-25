@@ -61,7 +61,7 @@ export class KnowledgeBase {
   static async open(database: Database, embedder: Embedder): Promise<KnowledgeBase> {
     let rows: Row[];
     try {
-      await check(database, embedder);
+      match(await inspect(database), embedder);
       rows = await database.query(
         "SELECT DISTINCT locator FROM chunks ORDER BY locator",
       );
@@ -266,14 +266,22 @@ async function readVocabulary(database: Database): Promise<Vocabulary> {
   return { ...vocabulary, concepts };
 }
 
+/** What built a file: a model, when it is recorded, and the width of its vectors. */
+export interface Origin {
+  model: string;
+  dimensions: number;
+}
+
+function refuse(code: ErrorCode, reason: string): KnowledgeBaseError {
+  return new KnowledgeBaseError(
+    code,
+    `${reason}${reason.endsWith("or") ? " " : ": "}build it again with the ` +
+      "duckdb-vectors Python package",
+  );
+}
+
 /** Refuses a file that would give wrong answers, or none, with what to do. */
-async function check(database: Database, embedder: Embedder): Promise<void> {
-  const refuse = (code: ErrorCode, reason: string) =>
-    new KnowledgeBaseError(
-      code,
-      `${reason}${reason.endsWith("or") ? " " : ": "}build it again with the ` +
-        "duckdb-vectors Python package",
-    );
+export async function inspect(database: Database): Promise<Origin> {
   // The engine lists the tables of every attached file: keep those of this one.
   const columns = new Map(
     (
@@ -313,8 +321,20 @@ async function check(database: Database, embedder: Embedder): Promise<void> {
     throw refuse("schema", `An older release built the database (no ${missing[0]})`);
   }
 
-  const built = modelOf(state.get("embedding_model"));
-  const width = Number(/\[(\d+)\]/.exec(columns.get("chunks.embedding") ?? "")?.[1]);
+  const [index] = await database.query(
+    `SELECT count(*)::INTEGER AS n FROM duckdb_tables()
+     WHERE database_name = current_database()
+       AND schema_name = 'fts_main_chunks' AND table_name = 'docs'`,
+  );
+  if (state.get("keyword_index") === "stale" || !index?.["n"]) {
+    throw refuse("keyword-index", "The keyword index of the database is out of date");
+  }
+  const width = /\[(\d+)\]/.exec(columns.get("chunks.embedding") ?? "")?.[1];
+  return { model: modelOf(state.get("embedding_model")), dimensions: Number(width) };
+}
+
+/** Refuses another model than the one that built the file. */
+function match({ model: built, dimensions: width }: Origin, embedder: Embedder): void {
   if (width !== embedder.dimensions) {
     throw refuse(
       "dimensions",
@@ -329,15 +349,6 @@ async function check(database: Database, embedder: Embedder): Promise<void> {
       `${built} built the database, and the model given is ${embedder.model}. Give ` +
         "the model that built the database, or",
     );
-  }
-
-  const [index] = await database.query(
-    `SELECT count(*)::INTEGER AS n FROM duckdb_tables()
-     WHERE database_name = current_database()
-       AND schema_name = 'fts_main_chunks' AND table_name = 'docs'`,
-  );
-  if (state.get("keyword_index") === "stale" || !index?.["n"]) {
-    throw refuse("keyword-index", "The keyword index of the database is out of date");
   }
 }
 

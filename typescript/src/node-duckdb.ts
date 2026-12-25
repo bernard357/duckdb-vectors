@@ -1,7 +1,7 @@
-/** DuckDB-Wasm in Node, for the tests: the SDK itself runs in a page. */
+/** DuckDB-Wasm in Node, for the command and the tests: the SDK runs in a page. */
 import { createRequire } from "node:module";
 
-import type { DuckDB } from "../src/engine.ts";
+import type { DuckDB } from "./engine.ts";
 
 const require = createRequire(import.meta.url);
 

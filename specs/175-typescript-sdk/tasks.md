@@ -119,10 +119,10 @@
 
 **Independent Test**: serve the folder with a plain static server, and search.
 
-- [ ] T031 [US5] Test in `typescript/tests/cli.test.ts` the contract `contracts/site-command.md`: files, layouts, limit, names of the files above it, exit codes, nothing written on a refusal (FR-022 to FR-024)
-- [ ] T032 [US5] Write `typescript/src/cli.ts` and declare `duckdb-vectors-site` in `typescript/package.json`. Do not empty an output folder that holds anything else than a former output
-- [ ] T033 [US5] Gather the licences of DuckDB-Wasm, of the tokenizer and of the model in `LICENSES.txt`, from the installed packages and from the folder of `fetch-models`, in `typescript/src/cli.ts`
-- [ ] T034 [US5] Make `typescript/tests/browser/` use the output of the command, in both layouts, in place of its own files
+- [X] T031 [US5] Test in `typescript/tests/cli.test.ts` the contract `contracts/site-command.md`: files, layouts, limit, names of the files above it, exit codes, nothing written on a refusal (FR-022 to FR-024)
+- [X] T032 [US5] Write `typescript/src/cli.ts` and declare `duckdb-vectors-site` in `typescript/package.json`. Do not empty an output folder that holds anything else than a former output
+- [X] T033 [US5] Gather the licences of DuckDB-Wasm, of the tokenizer and of the model in `LICENSES.txt`, from the installed packages and from the folder of `fetch-models`, in `typescript/src/cli.ts`
+- [X] T034 [US5] Make `typescript/tests/browser/` use the output of the command, in both layouts, in place of its own files
 
 **Checkpoint**: step 3 of `quickstart.md` works as written.
 
