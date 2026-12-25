@@ -26,7 +26,7 @@ Add a second package, in `typescript/`, that reads the databases of the Python p
 
 **Constraints**: first load of 60 MB at most, then 1 MB per question; no request outside the site; no pause of the page above 50 ms
 
-**Scale/Scope**: 1 new package of about 12 modules, 3 changed Python scripts, 4 `make` targets, 2 workflows, 1 new documentation page
+**Scale/Scope**: 1 new package of about 12 modules, 2 changed Python scripts and a new one, 5 `make` targets, 2 workflows, 1 new documentation page
 
 No clarification is open: see [research.md](research.md).
 
@@ -75,6 +75,7 @@ typescript/
 │   ├── embedder.ts          # tokens to vector, files of a model
 │   ├── model-files.ts       # table of a model, cut in files
 │   └── cli.ts               # duckdb-vectors-site
+├── scripts/build.mjs       # modules, types, worker in one file
 └── tests/
     ├── <module>.test.ts     # named after the module
     ├── conformance.test.ts  # replay, without a model
@@ -82,6 +83,7 @@ typescript/
 
 scripts/make_conformance_set.py    # attributes, fields, `newer`
 scripts/converge.py                # requirements cited by TypeScript tests
+scripts/npm_version.py             # new: version of npm from the tag
 Makefile                           # setup-, lint-, test-typescript, test-browsers
 .github/workflows/integrate.yml    # Node, on Linux and Windows
 .github/workflows/release-npm.yml  # new: browsers, then publish on a tag
@@ -97,10 +99,11 @@ Each step is test first and passes the gate alone.
 
 1. **Ground**: amend the constitution and `AGENTS.md`; create `typescript/` with its type check and its tests in the gate, on Linux and on Windows; let `converge` read TypeScript tests. Covers FR-025 and FR-026.
 2. **Contract**: change the conformance set as the [data model](data-model.md#conformance-set-changes) says.
-3. **Read path**, stories 1 to 4 without a page: rewrite the prototype module by module until the replay passes. Covers FR-001 to FR-003, FR-007 to FR-018. The prototype can be deleted after this step.
-4. **Page**, stories 1, 3 and 7: worker, shared engine, time limit, injected embedder, browsers. Covers FR-004 to FR-006 and FR-019 to FR-021. This is the first useful state.
+3. **Search in a page**, story 1: ranking, checked in Node, then worker and browsers. Covers FR-008 to FR-010 and FR-019 to FR-021. This is the first useful state. The page comes early because the shared engine was tried in Node only.
+4. **Rest of the read path**, stories 2 to 4: readings, refusals, time limit, filters. Covers FR-001 to FR-005 and FR-011 to FR-018. The whole conformance set passes, and the prototype can be deleted.
 5. **Site**, story 5: the command. Covers FR-022 to FR-024.
-6. **Documentation and release**: guide, workflow, first publication. Covers FR-027 and FR-028, and the checks by hand, story 6 included.
+6. **Desktop and several knowledge bases**, stories 6 and 7. Covers FR-006 and FR-007.
+7. **Documentation and release**: guide, workflow, first publication, checks by hand. Covers FR-027 and FR-028.
 
 ## Risks
 
@@ -109,8 +112,8 @@ Each step is test first and passes the gate alone.
 | DuckDB-Wasm is a development build, and could be withdrawn or change | Exact version, replay on each update, and an engine behind one module |
 | A behaviour changes in Python without a conformance case | A rule in `AGENTS.md`: a change of the read path comes with its case |
 | The replay is slow or fragile on Windows | It enters the gate in step 1, with one test, before there is much to repair |
-| Memory of a page with several large databases | They share the 4 GB of WebAssembly: stated in the guide, and measured in step 4 |
-| The prototype is on one computer only | Step 3 comes early; until then `tmp/typescript-sdk/` must not be cleaned |
+| Memory of a page with several large databases | They share the 4 GB of WebAssembly: stated in the guide, and measured in steps 3 and 6 |
+| The prototype is on one computer only | The rewrite is done at the end of step 4; until then `tmp/typescript-sdk/` must not be cleaned |
 | The npm name is taken before the first release | The owner reserves it: only they can |
 
 ## Complexity Tracking
