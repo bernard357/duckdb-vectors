@@ -1,5 +1,6 @@
 /** The queries of a knowledge base: they give the answers of the Python package. */
-import type { Database, Row } from "./engine.ts";
+import { type Database, type Row, unreadable } from "./engine.ts";
+import { type ErrorCode, KnowledgeBaseError } from "./errors.ts";
 import {
   fragmentOf,
   type Reference,
@@ -23,6 +24,9 @@ const RRF_K = 60;
 const TOP_K = 20;
 /** Each ranking is deeper than the answer, so that both can agree on a passage. */
 const DEPTH = 4;
+/** The newest schema of the Python package that this SDK can read. */
+const SCHEMA_VERSION = 2;
+const NEEDED = ["chunks.locator", "index_state.key", "chunk_attributes.path"];
 
 export class KnowledgeBase {
   readonly #database: Database;
@@ -39,10 +43,18 @@ export class KnowledgeBase {
     this.#slugs = slugs;
   }
 
+  /** Checks that the SDK can read the file, and that the model built it. */
   static async open(database: Database, embedder: Embedder): Promise<KnowledgeBase> {
-    const rows = await database.query(
-      "SELECT DISTINCT locator FROM chunks ORDER BY locator",
-    );
+    let rows: Row[];
+    try {
+      await check(database, embedder);
+      rows = await database.query(
+        "SELECT DISTINCT locator FROM chunks ORDER BY locator",
+      );
+    } catch (error) {
+      // DuckDB attaches a file that was cut, and fails when it reads a table.
+      throw error instanceof KnowledgeBaseError ? error : unreadable(error);
+    }
     const slugs = await slugRegistry(rows.map((row) => String(row["locator"])));
     return new KnowledgeBase(database, embedder, slugs);
   }
@@ -77,6 +89,12 @@ export class KnowledgeBase {
     text: string,
     { topK = TOP_K, hybrid = true }: Omit<SearchOptions, "filter"> = {},
   ): Promise<SearchHit[]> {
+    if (!(Number.isInteger(topK) && topK >= 0)) {
+      throw new KnowledgeBaseError(
+        "filter",
+        `topK must be a whole number from 0, not ${topK}`,
+      );
+    }
     const depth = topK * DEPTH;
     const embedding = await this.#embedder.embed(text);
     const byVector = await this.vectorRanking(embedding, depth);
@@ -172,6 +190,91 @@ export class KnowledgeBase {
         { chunk: toChunk(row), number: Number(row["number"]) },
       ]),
     );
+  }
+}
+
+/** Refuses a file that would give wrong answers, or none, with what to do. */
+async function check(database: Database, embedder: Embedder): Promise<void> {
+  const refuse = (code: ErrorCode, reason: string) =>
+    new KnowledgeBaseError(
+      code,
+      `${reason}${reason.endsWith("or") ? " " : ": "}build it again with the ` +
+        "duckdb-vectors Python package",
+    );
+  // The engine lists the tables of every attached file: keep those of this one.
+  const columns = new Map(
+    (
+      await database.query(
+        `SELECT table_name || '.' || column_name AS name, data_type AS type
+         FROM duckdb_columns()
+         WHERE database_name = current_database() AND schema_name = 'main'`,
+      )
+    ).map((row) => [String(row["name"]), String(row["type"])]),
+  );
+  const state = new Map<string, string>();
+  if (columns.has("index_state.key")) {
+    for (const row of await database.query("SELECT key, value FROM index_state")) {
+      state.set(String(row["key"]), String(row["value"]));
+    }
+  }
+
+  // The version first: a newer release can have renamed what follows. A file has
+  // none when it was built before the version was recorded.
+  const version = state.get("schema_version");
+  if (version !== undefined) {
+    if (!/^\d+$/.test(version) || Number(version) > SCHEMA_VERSION) {
+      throw new KnowledgeBaseError(
+        "newer",
+        `The database has the schema version ${version}, and this SDK reads up to ` +
+          `${SCHEMA_VERSION}: upgrade the SDK`,
+      );
+    }
+  }
+  if (!columns.has("chunks.chunk_id")) {
+    throw refuse("empty", "The database holds no index");
+  }
+  const [row] = await database.query("SELECT count(*)::INTEGER AS n FROM chunks");
+  if (!row?.["n"]) throw refuse("empty", "The index of the database is empty");
+  const missing = NEEDED.filter((name) => !columns.has(name));
+  if (missing.length > 0) {
+    throw refuse("schema", `An older release built the database (no ${missing[0]})`);
+  }
+
+  const built = modelOf(state.get("embedding_model"));
+  const width = Number(/\[(\d+)\]/.exec(columns.get("chunks.embedding") ?? "")?.[1]);
+  if (width !== embedder.dimensions) {
+    throw refuse(
+      "dimensions",
+      `The vectors of the database have ${width} dimensions${built && `, from ${built}`}, ` +
+        `and those of the model ${embedder.model} have ${embedder.dimensions}. Give ` +
+        "the model that built the database, or",
+    );
+  }
+  if (built && built !== embedder.model) {
+    throw refuse(
+      "model",
+      `${built} built the database, and the model given is ${embedder.model}. Give ` +
+        "the model that built the database, or",
+    );
+  }
+
+  const [index] = await database.query(
+    `SELECT count(*)::INTEGER AS n FROM duckdb_tables()
+     WHERE database_name = current_database()
+       AND schema_name = 'fts_main_chunks' AND table_name = 'docs'`,
+  );
+  if (state.get("keyword_index") === "stale" || !index?.["n"]) {
+    throw refuse("keyword-index", "The keyword index of the database is out of date");
+  }
+}
+
+/** The model that a file records. An older file has no record, or another form. */
+function modelOf(record: string | undefined): string {
+  try {
+    const { model } = JSON.parse(record ?? "{}");
+    return typeof model === "string" ? model : "";
+  } catch {
+    return "";
   }
 }
 

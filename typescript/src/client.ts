@@ -4,7 +4,7 @@ import type { Answer, Call, Commands } from "./messages.ts";
 import type { KnowledgeBase, OpenOptions, SearchHit, SearchOptions } from "./types.ts";
 
 /** What this version opens: files of the site, by address. */
-export type Files = Pick<OpenOptions, "engine" | "worker"> & {
+export type Files = Pick<OpenOptions, "engine" | "worker" | "timeout"> & {
   database: string;
   model: string;
 };
@@ -15,11 +15,16 @@ export interface ReadableKnowledgeBase
   search(text: string, options?: Omit<SearchOptions, "filter">): Promise<SearchHit[]>;
 }
 
+const TIMEOUT = 60_000;
+/** A longer delay would end at once. */
+const LONGEST_DELAY = 2 ** 31 - 1;
+
 /** Who waits for an answer: an opened knowledge base, or one being opened. */
 type Owner = object;
 
 interface Waiting {
   owner: Owner;
+  command: keyof Commands;
   resolve(value: unknown): void;
   reject(error: Error): void;
 }
@@ -42,11 +47,19 @@ class Runtime {
   readonly #worker: Worker;
   readonly #waiting = new Map<number, Waiting>();
   readonly #owners = new Set<Owner>();
+  /** Openings that nobody waits for: their database is freed when it comes. */
+  readonly #abandoned = new Set<number>();
   #calls = 0;
+  #works = false;
 
   private constructor(key: string, address: string) {
     this.#key = key;
-    this.#worker = new Worker(address);
+    try {
+      this.#worker = new Worker(address);
+    } catch (cause) {
+      const message = `The worker ${address} is refused: ${cause}`;
+      throw new KnowledgeBaseError("start", message, { cause });
+    }
     this.#worker.onmessage = ({ data }: MessageEvent<Answer>) => this.#settle(data);
     this.#worker.onerror = (event) => {
       event.preventDefault?.();
@@ -60,15 +73,23 @@ class Runtime {
   }
 
   /** The last one to leave ends the worker, and frees the memory. */
-  leave(owner: Owner): void {
+  leave(owner: Owner, reason = closed()): void {
     if (!this.#owners.delete(owner)) return;
-    const closed = new KnowledgeBaseError("closed", "This knowledge base is closed.");
-    if (this.#owners.size === 0) this.#stop(closed);
+    if (this.#owners.size === 0) this.#stop(reason);
     for (const [id, waiting] of this.#waiting) {
       if (waiting.owner !== owner) continue;
       this.#waiting.delete(id);
-      waiting.reject(closed);
+      if (waiting.command === "open") this.#abandoned.add(id);
+      waiting.reject(reason);
     }
+  }
+
+  /** Ends an opening that lasts too long. */
+  expire(owner: Owner, reason: KnowledgeBaseError): void {
+    // An engine that has never worked may never start: the next opening gets a
+    // new one, and those that wait for this one keep their own limit.
+    if (!this.#works) this.#retire();
+    this.leave(owner, reason);
   }
 
   call<Name extends keyof Commands>(
@@ -78,10 +99,10 @@ class Runtime {
   ): ReturnType<Commands[Name]> {
     const answer = new Promise((resolve, reject) => {
       if (!this.#owners.has(owner)) {
-        throw new KnowledgeBaseError("closed", "This knowledge base is closed.");
+        throw closed();
       }
       const id = ++this.#calls;
-      this.#waiting.set(id, { owner, resolve, reject });
+      this.#waiting.set(id, { owner, command, resolve, reject });
       this.#post({ id, command, args });
     });
     return answer as ReturnType<Commands[Name]>;
@@ -101,15 +122,23 @@ class Runtime {
   #settle(answer: Answer): void {
     const waiting = this.#waiting.get(answer.id);
     this.#waiting.delete(answer.id);
-    if (!waiting) return;
-    if ("value" in answer) return waiting.resolve(answer.value);
+    const abandoned = this.#abandoned.delete(answer.id);
+    if ("value" in answer) {
+      this.#works = true;
+      if (abandoned) this.release(answer.value as number);
+      return waiting?.resolve(answer.value);
+    }
     const { code, message } = answer.error;
-    waiting.reject(code ? new KnowledgeBaseError(code, message) : new Error(message));
+    waiting?.reject(new KnowledgeBaseError(code, message));
+  }
+
+  #retire(): void {
+    if (Runtime.#running.get(this.#key) === this) Runtime.#running.delete(this.#key);
   }
 
   #stop(error: Error): void {
     this.#worker.terminate();
-    if (Runtime.#running.get(this.#key) === this) Runtime.#running.delete(this.#key);
+    this.#retire();
     this.#owners.clear();
     const waiting = [...this.#waiting.values()];
     this.#waiting.clear();
@@ -117,22 +146,41 @@ class Runtime {
   }
 }
 
+function closed(): KnowledgeBaseError {
+  return new KnowledgeBaseError("closed", "This knowledge base is closed.");
+}
+
 /** Opens a file built by the Python package. It is never written. */
 export async function openKnowledgeBase(files: Files): Promise<ReadableKnowledgeBase> {
-  const engine = absolute(files.engine);
-  const runtime = Runtime.get(absolute(files.worker), engine);
+  const { timeout = TIMEOUT } = files;
+  const [database, model, engine, worker] = [
+    absolute(files.database),
+    absolute(files.model),
+    absolute(files.engine),
+    absolute(files.worker),
+  ];
+  const runtime = Runtime.get(worker, engine);
   const owner: Owner = {};
   runtime.join(owner);
+  const late = () =>
+    runtime.expire(
+      owner,
+      new KnowledgeBaseError(
+        "start",
+        `${database} did not open in ${timeout / 1000} seconds. Check that ` +
+          `${engine} holds DuckDB-Wasm, with its .wasm file served as ` +
+          "application/wasm, or give a longer timeout",
+      ),
+    );
+  const timer = setTimeout(late, Math.min(timeout, LONGEST_DELAY));
   let kb: number;
   try {
-    kb = await runtime.call(owner, "open", {
-      database: absolute(files.database),
-      model: absolute(files.model),
-      engine,
-    });
+    kb = await runtime.call(owner, "open", { database, model, engine });
   } catch (error) {
     runtime.leave(owner);
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
   let open = true;
   return {
@@ -150,5 +198,9 @@ export async function openKnowledgeBase(files: Files): Promise<ReadableKnowledge
 
 /** The worker would read a relative address from its own folder, not the page's. */
 function absolute(address: string): string {
-  return new URL(address, globalThis.document?.baseURI).href;
+  try {
+    return new URL(address, globalThis.document?.baseURI).href;
+  } catch (cause) {
+    throw new KnowledgeBaseError("start", `"${address}" is not an address`, { cause });
+  }
 }

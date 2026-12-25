@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Engine } from "../src/engine.ts";
+import { Engine, unreadable } from "../src/engine.ts";
 import { conformanceSet } from "./conformance-set.ts";
 import { nodeDuckDB } from "./node-duckdb.ts";
 
@@ -73,7 +73,13 @@ test("one engine holds several databases", async (t) => {
   });
 
   await t.test("bytes that are no database leave nothing behind [FR-005]", async () => {
-    await assert.rejects(engine.attach(new Uint8Array(20_000).fill(7)));
+    // A page of the site in place of a file: the address is wrong.
+    const page = new TextEncoder().encode("<!doctype html>".repeat(2000));
+    await assert.rejects(engine.attach(page), { code: "start" });
+    await assert.rejects(engine.attach(new Uint8Array()), { code: "start" });
+    const spoiled = await set.bytes("tagged/kb.duckdb");
+    spoiled.fill(7, 20, 4000);
+    await assert.rejects(engine.attach(spoiled), { code: "schema" });
     const tagged = await open("tagged");
     const rows = await tagged.query(
       "SELECT count(*)::INTEGER AS n FROM duckdb_databases() WHERE NOT internal",
@@ -90,4 +96,12 @@ test("one engine holds several databases", async (t) => {
     assert.ok((await tagged.query(LOCATORS)).length > 0);
     await tagged.close();
   });
+});
+
+test("a format that DuckDB-Wasm cannot read asks for an upgrade [FR-018]", () => {
+  const reason =
+    "Trying to read a database file with version number 99, but we can only read " +
+    "versions between 64 and 68.";
+  assert.equal(unreadable(new Error(reason)).code, "newer");
+  assert.equal(unreadable(new Error("Corrupt database file")).code, "schema");
 });

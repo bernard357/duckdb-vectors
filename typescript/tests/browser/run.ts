@@ -139,8 +139,9 @@ async function check(
     const proxy = { server: host.address };
     const page = await (await browser.newContext({ proxy })).newPage();
     page.setDefaultTimeout(120_000);
-    page.on("console", (line) => line.type() === "error" && say(line.text()));
-    page.on("pageerror", (error) => say(error.message));
+    let faults = false; // The browser reports the faults made on purpose too.
+    page.on("console", (line) => line.type() === "error" && !faults && say(line.text()));
+    page.on("pageerror", (error) => !faults && say(error.message));
     await page.goto(host.address);
     await page.evaluate(() => harness.watch());
 
@@ -150,6 +151,7 @@ async function check(
         ([database, worker]) => harness.open(database!, "model/", worker),
         [`set/${corpus}/kb.duckdb`, worker],
       );
+    const failing: [string, number][] = [];
     const memory = [await rendererMemory(browser)];
     const opening = await open(first);
     const load = await size(host.served);
@@ -186,7 +188,11 @@ async function check(
     if (added.join() !== `/set/${second}/kb.duckdb`) say(`loaded again: ${added}`);
     await ask(1, questions[0]!);
     memory.push(await rendererMemory(browser));
-    await page.evaluate(() => harness.close(0));
+    const ended = await page.evaluate(
+      (text) => harness.closeDuringSearch(0, text),
+      questions[0]!.query,
+    );
+    if (ended !== "closed") say(`a search ended by close: ${ended}`);
     await ask(1, questions[0]!);
     const pause = await page.evaluate(() => harness.longestPause());
     // The same with an engine of its own, to see what sharing saves.
@@ -211,6 +217,40 @@ async function check(
       await page.evaluate(() => harness.leave("http://outside.test/"));
       if (!host.outside.length) say("a request outside is not recorded");
     }
+
+    // What fails on a site, then the same page once the site is right.
+    faults = true;
+    const attempt = async (what: string, wanted: string, file = `${first}/kb`) => {
+      const got = await page.evaluate(
+        ([database, timeout]) => harness.tryToOpen(database, timeout),
+        [`set/${file}.duckdb`, 5000] as const,
+      );
+      if (got !== wanted) say(`${what}: ${got}, not ${wanted}`);
+    };
+    const { files } = JSON.parse(
+      await readFile(path.join(set, "refused", "expected.json"), "utf8"),
+    );
+    await open(first); // The files to refuse share its engine.
+    for (const { file, error } of files) {
+      await attempt(file, error ?? "opened", `refused/${path.parse(file).name}`);
+    }
+    await page.evaluate(() => harness.close(3));
+    for (const [address, fault] of [
+      ["/engine/duckdb-base.wasm", "type"],
+      ["/engine/duckdb-base.wasm", "missing"],
+      ["/engine/duckdb-base.wasm", "silent"],
+      ["/engine/duckdb-browser-base.worker.js", "missing"],
+      ["/model/tokenizer.json", "missing"],
+      ["/sdk/worker.js", "missing"],
+      [`/set/${first}/kb.duckdb`, "missing"],
+    ] as const) {
+      host.spoiled.set(address, fault);
+      const started = performance.now();
+      await attempt(`${address}, ${fault}`, "start");
+      failing.push([`${path.basename(address)} ${fault}`, performance.now() - started]);
+      host.spoiled.clear();
+      await attempt(`${address}, corrected`, "opened");
+    }
     if (pause > LONGEST_PAUSE) say(`the page stopped for ${Math.round(pause)} ms`);
     if (load > FIRST_LOAD) say(`the first load is ${megabytes(load)}`);
     if (heaviest > PER_QUESTION) say(`a question loads ${megabytes(heaviest)}`);
@@ -228,6 +268,9 @@ async function check(
         medianSearchMs: Math.round(times[Math.floor(times.length / 2)]!),
         slowestSearchMs: Math.round(times.at(-1)!),
         longestPauseMs: Math.round(pause),
+        failedAfterMs: Object.fromEntries(
+          failing.map(([what, milliseconds]) => [what, Math.round(milliseconds)]),
+        ),
         firstLoad: megabytes(load),
         heaviestQuestion: megabytes(heaviest),
         memoryMB: memory.every((value) => value !== undefined)

@@ -95,3 +95,12 @@ test("a download that failed can succeed later [FR-005]", async () => {
   const offline: Fetch = () => Promise.reject(new TypeError("offline"));
   await assert.rejects(StaticEmbedder.open("part", offline), { code: "start" });
 });
+
+test("a page in place of a file of the model is named [FR-017, FR-018]", async () => {
+  // Many sites answer an unknown address with their home page.
+  const home: Fetch = async () => new Response("<!doctype html>");
+  await assert.rejects(StaticEmbedder.open("part", home), {
+    code: "start",
+    message: /model\.json/,
+  });
+});

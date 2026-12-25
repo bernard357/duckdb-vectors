@@ -169,4 +169,21 @@ test("the answers are those of the Python package", async (t) => {
     assert.ok(tied > 0);
     await database.close();
   });
+
+  const { files }: { files: { file: string; error: string | null }[] } =
+    await set.json("refused/expected.json");
+  const { model, dimensions }: Expected = await set.json("tagged/expected.json");
+  const embedder = { model, dimensions, embed: async () => [] };
+  for (const { file, error } of files) {
+    const verb = error ? `refused, code ${error}` : "accepted";
+    await t.test(`${file} is ${verb} [FR-002, FR-003, FR-018]`, async () => {
+      const database = await engine.attach(await set.bytes(`refused/${file}`));
+      const opening = KnowledgeBase.open(database, embedder);
+      if (error) {
+        const remedy = error === "newer" ? /upgrade the SDK/ : /build it again/;
+        await assert.rejects(opening, { code: error, message: remedy });
+      } else assert.ok((await opening).documents().length > 0);
+      await database.close();
+    });
+  }
 });

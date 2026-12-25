@@ -62,6 +62,16 @@ A second knowledge base adds about 20 MB when it shares the engine.
 
 The same day, in Chrome 159: the 115 readings and the lists of documents of the set are those of Python, in both layouts. The passage where a reading starts was also compared on `documentation/`: 10,794 passages, no difference.
 
+### Results of phase 5
+
+The same day, in Chrome 159, in both layouts: the 9 files to refuse give their code, and the file without a version opens. Each fault of the site gives `start`, and the same page opens the knowledge base once the site is right.
+
+| Fault | Error after |
+| --- | --- |
+| `.wasm` file with a wrong type, or missing | about 30 ms |
+| Worker, tokenizer or database missing | about 30 ms |
+| `.wasm` file that the host never answers | the time limit |
+
 ## 3. A site, from a database
 
 ```bash

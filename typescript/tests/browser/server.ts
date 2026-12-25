@@ -27,6 +27,8 @@ export interface Host {
   missing: string[];
   /** Requests to other sites, which come here because this is also the proxy. */
   outside: string[];
+  /** Files served with a wrong type, not found, or never answered. */
+  spoiled: Map<string, "type" | "missing" | "silent">;
   close(): void;
 }
 
@@ -39,6 +41,7 @@ export async function startHost(
     served: [],
     missing: [],
     outside: [],
+    spoiled: new Map(),
     close: () => {
       server.closeAllConnections();
       server.close();
@@ -59,11 +62,16 @@ export async function startHost(
     const root = folders[folder];
     const file = root && path.join(root, path.normalize(`/${rest || "index.html"}`));
     const size = file && (await stat(file).catch(() => undefined));
+    const fault = host.spoiled.get(pathname);
+    if (fault === "silent") return;
+    if (fault === "missing") return response.writeHead(404, headers).end();
     if (!file || !size || !size.isFile()) {
       host.missing.push(pathname);
       return response.writeHead(404, headers).end();
     }
     headers["Content-Type"] = TYPES[path.extname(file)] ?? "application/octet-stream";
+    if (fault === "type") headers["Content-Type"] = "text/plain";
+    if (request.method === "HEAD") return response.writeHead(200, headers).end();
     const range = ranges && /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? "");
     const start = range ? Number(range[1]) : 0;
     const end = range ? Math.min(Number(range[2]), size.size - 1) : size.size - 1;

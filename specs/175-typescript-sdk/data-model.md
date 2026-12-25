@@ -48,7 +48,7 @@ One for each pair of addresses, worker and engine.
 
 The version comes first: a newer release could have renamed the tables of the next checks.
 
-A download that fails gives `start`, with the address and the status in the message.
+A download that fails gives `start`, with the address and the status in the message. So does a database without the mark of DuckDB, such as the home page that a site answers to a wrong address. A file that DuckDB cannot read, because it was cut, gives `schema`, and one in a newer format of DuckDB gives `newer`.
 
 ## Files of a model
 

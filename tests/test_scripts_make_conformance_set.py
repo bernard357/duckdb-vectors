@@ -105,6 +105,7 @@ def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
         "newer",
         "keyword-index",
         "empty",
+        None,
     }
     assert kinds["newer-schema.duckdb"] == "newer"
     path = built / "refused"
@@ -118,14 +119,34 @@ def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
     ) as store:
         with pytest.raises(NewerSchemaError):
             store.query("anything")
-    stale = path / "stale-keywords.duckdb"
-    stale.chmod(0o444)
+    unreadable = str(path / "unreadable-schema.duckdb")
+    with VectorStore(db_path=unreadable, embeddings="hashing") as store:
+        with pytest.raises(NewerSchemaError):
+            store.query("anything")
+
+
+@pytest.mark.parametrize("name", ["stale-keywords", "no-keywords"])
+def test_a_reader_refuses_an_outdated_keyword_index(built: Path, name: str) -> None:
+    path = built / "refused" / f"{name}.duckdb"
+    path.chmod(0o444)
     try:
-        with VectorStore(db_path=str(stale), embeddings="hashing") as store:
+        with VectorStore(db_path=str(path), embeddings="hashing") as store:
             with pytest.raises(ReadOnlyDatabaseError):
                 store.query("anything")
     finally:
-        stale.chmod(0o644)
+        path.chmod(0o644)
+
+
+def test_a_reader_accepts_a_file_without_version(built: Path) -> None:
+    refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
+    (name,) = [one["file"] for one in refused["files"] if one["error"] is None]
+    path = built / "refused" / name
+    path.chmod(0o444)
+    try:
+        with VectorStore(db_path=str(path), embeddings="hashing") as store:
+            assert store.query("backups")
+    finally:
+        path.chmod(0o644)
 
 
 def test_bad_filters_are_refused_on_the_corpus_that_they_name(built: Path) -> None:

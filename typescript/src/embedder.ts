@@ -42,6 +42,19 @@ export async function download(
   return response;
 }
 
+async function readJson(url: string, get: Fetch): Promise<any> {
+  const response = await download(url, undefined, get);
+  try {
+    return await response.json();
+  } catch (cause) {
+    throw new KnowledgeBaseError(
+      "start",
+      `${url} is not the file expected: check the address of the model`,
+      { cause },
+    );
+  }
+}
+
 export class StaticEmbedder implements Embedder {
   readonly model: string;
   readonly dimensions: number;
@@ -73,9 +86,7 @@ export class StaticEmbedder implements Embedder {
   static async open(address: string, get: Fetch = fetch): Promise<StaticEmbedder> {
     const base = address.endsWith("/") ? address : `${address}/`;
     const [layout, file, config] = await Promise.all(
-      [LAYOUT_FILE, ...TOKENIZER_FILES].map(async (name) =>
-        (await download(base + name, undefined, get)).json(),
-      ),
+      [LAYOUT_FILE, ...TOKENIZER_FILES].map((name) => readJson(base + name, get)),
     );
     const embedder = new StaticEmbedder(base, layout, file, config, get);
     if (layout.access === "whole") await embedder.#part(0);

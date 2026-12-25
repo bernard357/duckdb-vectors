@@ -1,5 +1,9 @@
 /** The page of the browser tests. The test drives it with `window.harness`. */
-import { openKnowledgeBase, type ReadableKnowledgeBase } from "../../src/index.ts";
+import {
+  KnowledgeBaseError,
+  openKnowledgeBase,
+  type ReadableKnowledgeBase,
+} from "../../src/index.ts";
 import type { Report } from "../replay.ts";
 import type { ReplayRequest } from "./replay-worker.ts";
 
@@ -30,6 +34,28 @@ const harness = {
     const hits = await opened[kb]!.search(text, { topK });
     const milliseconds = performance.now() - started;
     return { milliseconds, fragments: hits.map((hit) => hit.fragment) };
+  },
+
+  /** The code of the error of an opening, or "opened". It is closed at once. */
+  async tryToOpen(database: string, timeout: number) {
+    try {
+      const files = { database, model: "model/", engine: "engine/" };
+      const worker = "sdk/worker.js";
+      (await openKnowledgeBase({ ...files, worker, timeout })).close();
+      return "opened";
+    } catch (error) {
+      return error instanceof KnowledgeBaseError ? error.code : String(error);
+    }
+  },
+
+  /** Closes while a search runs. Gives the code that the search ends with. */
+  async closeDuringSearch(kb: number, text: string) {
+    const search = opened[kb]!.search(text);
+    opened[kb]!.close();
+    return search.then(
+      () => "answered",
+      (error: KnowledgeBaseError) => error.code,
+    );
   },
 
   read: (kb: number, reference: string) => opened[kb]!.read(reference),

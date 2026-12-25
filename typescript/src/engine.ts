@@ -57,6 +57,12 @@ export class Engine {
 
   /** Attaches a database file. DuckDB may take the bytes, so give it a copy. */
   async attach(bytes: Uint8Array): Promise<Database> {
+    if (new TextDecoder().decode(bytes.subarray(8, 12)) !== "DUCK") {
+      throw new KnowledgeBaseError(
+        "start",
+        "What was given as the database is not a DuckDB file: check its address",
+      );
+    }
     // A name is never used twice: a file being closed cannot meet a new one.
     const name = `kb${++this.#opened}`;
     const file = `${name}.duckdb`;
@@ -65,7 +71,7 @@ export class Engine {
       await this.#main.query(`ATTACH '${file}' AS ${name} (READ_ONLY)`);
     } catch (error) {
       await this.#duckdb.dropFile(file);
-      throw error;
+      throw unreadable(error);
     }
     let connection: Connection | undefined;
     const close = async () => {
@@ -94,6 +100,23 @@ export class Engine {
       },
     };
   }
+}
+
+/** A file that DuckDB refuses: cut, or in the format of another release. */
+export function unreadable(cause: unknown): KnowledgeBaseError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return /version number/.test(reason)
+    ? new KnowledgeBaseError(
+        "newer",
+        `DuckDB-Wasm cannot read the format of the database, upgrade the SDK: ${reason}`,
+        { cause },
+      )
+    : new KnowledgeBaseError(
+        "schema",
+        "The database cannot be read, build it again with the duckdb-vectors " +
+          `Python package: ${reason}`,
+        { cause },
+      );
 }
 
 async function run(

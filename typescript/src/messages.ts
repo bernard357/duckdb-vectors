@@ -30,4 +30,4 @@ export interface Call {
 /** An error does not keep its class from a worker to a page, so it is described. */
 export type Answer =
   | { id: number; value: unknown }
-  | { id: number; error: { code?: ErrorCode; message: string } };
+  | { id: number; error: { code: ErrorCode; message: string } };

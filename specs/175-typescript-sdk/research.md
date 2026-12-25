@@ -24,7 +24,7 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 
 **Decision**: the page holds the time limit, 60 seconds by default, and ends the worker when it is over.
 
-**Rationale**: with a wrong content type for the `.wasm` file, DuckDB-Wasm neither starts nor fails. Only the outside can notice.
+**Rationale**: with a wrong content type for the `.wasm` file, DuckDB-Wasm neither starts nor fails. Only the outside can notice. A request `HEAD` on that file, beside the start, gives the reason at once for a wrong type or a missing file; the limit stays for a host that never answers. Chrome refuses `application/wasm` with a parameter, such as a charset.
 
 ## 4. Filters
 

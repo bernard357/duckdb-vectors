@@ -9,9 +9,9 @@ Each corpus gets a folder with ``kb.duckdb`` and ``expected.json``: the tokens
 and the vector of each question, both rankings, the fused results, the attributes
 that a filter accepts, and documents as they are read from the stored chunks. The
 filters are those of the MCP tools, with the built-in fields. The folder
-``refused`` holds files that a reader must not search, and filters that it must
-not accept. The corpus
-``long`` is made here: one document longer than a reading returns by default.
+``refused`` holds files that a reader must not search, one that it must accept,
+and filters that it must not accept. The corpus ``long`` is made here: one
+document longer than a reading returns by default.
 
 Run from the repository root:
 
@@ -302,7 +302,10 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
 
 
 def build_refused(database: Path, filtered: Path, out: Path) -> None:
-    """Copies of ``database`` that a reader must refuse, and filters too."""
+    """Copies of ``database`` that a reader must refuse, and filters too.
+
+    One copy has no error: a reader must accept it.
+    """
     folder = out / "refused"
     folder.mkdir(parents=True)
     breaks = {
@@ -324,9 +327,20 @@ def build_refused(database: Path, filtered: Path, out: Path) -> None:
             f"UPDATE index_state SET value = '{schema.SCHEMA_VERSION + 1}' "
             f"WHERE key = '{schema.SCHEMA_KEY}'",
         ),
+        "unreadable-schema": (
+            "newer",
+            f"UPDATE index_state SET value = 'next' WHERE key = '{schema.SCHEMA_KEY}'",
+        ),
         "stale-keywords": (
             "keyword-index",
             "UPDATE index_state SET value = 'stale' WHERE key = 'keyword_index'",
+        ),
+        "no-keywords": ("keyword-index", "DROP SCHEMA fts_main_chunks CASCADE"),
+        "no-chunks": ("empty", "DELETE FROM chunks"),
+        # Built before the version was recorded, with the tables of today.
+        "no-version": (
+            None,
+            f"DELETE FROM index_state WHERE key = '{schema.SCHEMA_KEY}'",
         ),
     }
     files = []

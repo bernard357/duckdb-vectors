@@ -89,10 +89,10 @@
 
 **Independent Test**: the refused files of the conformance set, and an engine that never starts.
 
-- [ ] T023 [US3] Add the refused files of the set to `typescript/tests/conformance.test.ts`, with a file without version that is accepted (FR-002, FR-003)
-- [ ] T024 [US3] Add to `typescript/src/knowledge-base.ts` the checks of data-model "Checks at opening, in order", each limited to `current_database()`, with a test in `typescript/tests/knowledge-base.test.ts` where two attached files differ
-- [ ] T025 [US3] Test in `typescript/tests/client.test.ts`, then add to `typescript/src/client.ts`, the states of data-model "States of a knowledge base": time limit (FR-004), new start after a failure (FR-005), calls after or during `close`, download that fails (FR-018)
-- [ ] T026 [US3] Add to `typescript/tests/browser/` a `.wasm` file served with a wrong type, then a second opening that succeeds
+- [X] T023 [US3] Add the refused files of the set to `typescript/tests/conformance.test.ts`, with a file without version that is accepted (FR-002, FR-003)
+- [X] T024 [US3] Add to `typescript/src/knowledge-base.ts` the checks of data-model "Checks at opening, in order", each limited to `current_database()`, with a test in `typescript/tests/knowledge-base.test.ts` where two attached files differ
+- [X] T025 [US3] Test in `typescript/tests/client.test.ts`, then add to `typescript/src/client.ts`, the states of data-model "States of a knowledge base": time limit (FR-004), new start after a failure (FR-005), calls after or during `close`, download that fails (FR-018)
+- [X] T026 [US3] Add to `typescript/tests/browser/` a `.wasm` file served with a wrong type, then a second opening that succeeds
 
 **Checkpoint**: no failure waits for ever, and each code of `contracts/sdk-api.ts` but `filter` has a test.
 

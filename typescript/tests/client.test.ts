@@ -1,6 +1,7 @@
 // Source: specs/175-typescript-sdk/spec.md
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import { openKnowledgeBase } from "../src/client.ts";
 import type { Answer, Call } from "../src/messages.ts";
@@ -151,4 +152,71 @@ test("a worker that cannot start is named [FR-017]", async () => {
   const opening = openKnowledgeBase(files);
   PlayedWorker.all[0]!.onerror!({ message: "" });
   await assert.rejects(opening, { code: "start", message: /worker\.js/ });
+});
+
+test("an opening that lasts too long fails, and the next one starts anew [FR-004, FR-005]", async () => {
+  const files = site();
+  const opening = openKnowledgeBase({ ...files, timeout: 20 });
+  const [stuck] = PlayedWorker.all as [PlayedWorker];
+  await assert.rejects(opening, { code: "start", message: /application\/wasm/ });
+  assert.equal(stuck.ended, true);
+  const { kb, worker } = await opened(files);
+  assert.notEqual(worker, stuck);
+  kb.close();
+});
+
+test("the limit does not end an opened knowledge base [FR-004]", async () => {
+  const files = { ...site(), timeout: 20 };
+  const { kb, worker } = await opened(files);
+  await setTimeout(40);
+  const search = kb.search("still here");
+  worker.answer(worker.last, []);
+  assert.deepEqual(await search, []);
+});
+
+test("an engine that never starts is not given to the next one [FR-005]", async () => {
+  const files = site();
+  const first = openKnowledgeBase({ ...files, timeout: 20 });
+  const second = openKnowledgeBase({ ...files, timeout: 1000 });
+  await assert.rejects(first, { code: "start" });
+  // The second one still waits, and may have more luck. A third one does not join.
+  const [slow] = PlayedWorker.all as [PlayedWorker];
+  assert.equal(slow.ended, false);
+  await opened(files);
+  assert.equal(PlayedWorker.all.length, 2);
+  slow.answer(slow.last, 1);
+  (await second).close();
+  assert.equal(slow.ended, true);
+});
+
+test("a database that opens too late is freed [FR-004, FR-006]", async () => {
+  const files = site();
+  const { kb, worker } = await opened(files, 1);
+  const late = openKnowledgeBase({ ...files, timeout: 20 });
+  const call = worker.last;
+  await assert.rejects(late, { code: "start" });
+  assert.equal(worker.ended, false);
+  worker.answer(call, 2);
+  assert.deepEqual([worker.last.command, worker.last.args], ["close", [2]]);
+  kb.close();
+});
+
+test("a wrong address or a worker that is refused has a code [FR-017, FR-018]", async () => {
+  const files = site();
+  await assert.rejects(openKnowledgeBase({ ...files, engine: "http://" }), {
+    code: "start",
+    message: /http:\/\//,
+  });
+  const refuse = class {
+    constructor() {
+      throw new Error("refused by the policy");
+    }
+  };
+  Object.assign(globalThis, { Worker: refuse });
+  try {
+    await assert.rejects(openKnowledgeBase(files), { code: "start", message: /policy/ });
+  } finally {
+    Object.assign(globalThis, { Worker: PlayedWorker });
+  }
+  await opened(files);
 });

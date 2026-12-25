@@ -31,6 +31,7 @@ function find(id: number): KnowledgeBase {
 const commands: Commands = {
   async open(files) {
     engine ??= startDuckDB(files.engine).then((duckdb) => Engine.start(duckdb));
+    engine.catch(() => (engine = undefined));
     const [running, embedder, bytes] = await Promise.all([
       engine,
       loadModel(files.model),
@@ -70,8 +71,9 @@ self.onmessage = async ({ data }: MessageEvent<Call>) => {
     answer = { id, value: await run(...args) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const code = error instanceof KnowledgeBaseError ? error.code : undefined;
-    answer = { id, error: code ? { code, message } : { message } };
+    // Anything else is a failure of the engine, such as a lack of memory.
+    const code = error instanceof KnowledgeBaseError ? error.code : "start";
+    answer = { id, error: { code, message } };
   }
   self.postMessage(answer);
 };
