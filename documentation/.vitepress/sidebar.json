@@ -168,6 +168,10 @@
       {
         "text": "Agent sandbox on Kubernetes",
         "link": "/agent-sandbox-kubernetes-guide"
+      },
+      {
+        "text": "Web page or desktop application",
+        "link": "/typescript-sdk-guide"
       }
     ]
   },

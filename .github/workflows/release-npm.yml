@@ -1,0 +1,78 @@
+# Publish the TypeScript SDK (#175) to npm, in the version of the Python release
+# of the same tag. Run by hand on a branch, it only checks and packs.
+#
+# npm trusts this workflow by its file name, through the identity of GitHub:
+# there is no token to store. See "Release the TypeScript SDK" in CONTRIBUTING.md.
+name: release-npm
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      browsers:
+        description: "chrome, or browsers of Playwright: chromium firefox webkit"
+        default: chrome
+
+jobs:
+  # The packages of the build and of the tests run here, with no right to publish.
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BROWSERS: ${{ inputs.browsers || 'chrome' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Install Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+      - name: Setup
+        run: make setup-python setup-typescript
+      - name: Install the browsers of Playwright
+        if: env.BROWSERS != 'chrome'
+        working-directory: typescript
+        run: npx playwright-core install --with-deps --only-shell $BROWSERS
+      - name: Write the version of the tag
+        if: github.ref_type == 'tag'
+        working-directory: typescript
+        run: |
+          VERSION=$(python3 ../scripts/npm_version.py "$GITHUB_REF_NAME")
+          npm version --no-git-tag-version "$VERSION"
+      - name: Lint and test
+        run: make lint-typescript test-typescript
+      - name: Search in browsers with the default model
+        run: make test-browsers BROWSERS="$BROWSERS"
+      - name: Pack what was tested
+        run: npm pack ./typescript
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duckdb-vectors-npm
+          path: duckdb-vectors-*.tgz
+          retention-days: 7
+
+  publish:
+    needs: check
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      # Required for npm trusted publishing (OIDC).
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: duckdb-vectors-npm
+      - name: Install Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install an npm that knows trusted publishing
+        run: npm install -g npm@^11.5.1
+      - name: Publish to npm
+        run: npm publish ./duckdb-vectors-*.tgz

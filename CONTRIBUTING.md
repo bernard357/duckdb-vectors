@@ -70,6 +70,20 @@ Keep the table honest: mark a venue `complete` only once its public listing is l
 
 Add any other venue you believe is worth the effort.
 
+## Release the TypeScript SDK
+
+A `v*` tag publishes the Python package and the npm package of `typescript/`, in the same version: `v261223` gives `261223.0.0` ([`scripts/npm_version.py`](scripts/npm_version.py)). `typescript/package.json` stays at `0.0.0`. The [`release-npm`](.github/workflows/release-npm.yml) workflow checks the SDK in Chrome with the default model, then publishes the package that it checked. It holds no token: npm trusts the workflow through the identity of GitHub. Run it by hand to check a branch without a publication, with `chromium firefox webkit` to check other browsers.
+
+The first time, npm needs a package before it can trust a workflow:
+
+1. Remove the note "Not on npm yet" from the [guide](documentation/typescript-sdk-guide.md) and from [`typescript/README.md`](typescript/README.md).
+2. Create an npm account with two-factor authentication, and run `npm login`.
+3. Run `make setup-typescript build-typescript`, then `npm publish ./typescript`. This version `0.0.0` only reserves the name.
+4. In the settings of the package on npm, add a trusted publisher: GitHub Actions, `bernard357/duckdb-vectors`, workflow `release-npm.yml`, environment `npm`, with the right to run `npm publish`.
+5. Push the tag of the release within two days. npm forgets a trusted publisher that has published nothing by then.
+
+To update DuckDB-Wasm, change its exact version in `typescript/package.json` and run `npm install` in `typescript/`. The new version has to read the files of the `duckdb` version of `uv.lock`. Compare its licence with `typescript/licenses/duckdb-wasm.txt`, then run `make lint-typescript test-typescript` and `make test-browsers`.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the

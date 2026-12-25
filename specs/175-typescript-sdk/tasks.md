@@ -153,14 +153,14 @@
 
 ## Phase 10: Documentation and release
 
-- [ ] T040 [P] Write `documentation/typescript-sdk-guide.md` with its sidebar entry: install, prepare a site, host, search, errors, sizes, public data (FR-028); link it from `README.md` and `typescript/README.md`
-- [ ] T041 [P] Describe the package, its targets and the update of DuckDB-Wasm in `documentation/developer-workbook.md` and `CONTRIBUTING.md`, then run `make build-documentation`
-- [ ] T042 Test in `tests/test_scripts_npm_version.py`, then write `scripts/npm_version.py`, which turns a tag into the version of npm, per research 12
-- [ ] T043 Write `.github/workflows/release-npm.yml`: `make test-browsers`, then publication on a tag, with the identity of GitHub and no stored secret (FR-026, FR-027)
-- [ ] T044 Measure 95% of the questions on 10,000 synthetic chunks (SC-004) and record it in `specs/175-typescript-sdk/quickstart.md`
+- [X] T040 [P] Write `documentation/typescript-sdk-guide.md` with its sidebar entry: install, prepare a site, host, search, errors, sizes, public data (FR-028); link it from `README.md` and `typescript/README.md`
+- [X] T041 [P] Describe the package, its targets and the update of DuckDB-Wasm in `documentation/developer-workbook.md` and `CONTRIBUTING.md`, then run `make build-documentation`
+- [X] T042 Test in `tests/test_scripts_npm_version.py`, then write `scripts/npm_version.py`, which turns a tag into the version of npm, per research 12
+- [X] T043 Write `.github/workflows/release-npm.yml`: `make test-browsers`, then publication on a tag, with the identity of GitHub and no stored secret (FR-026, FR-027)
+- [X] T044 Measure 95% of the questions on 10,000 synthetic chunks (SC-004) and record it in `specs/175-typescript-sdk/quickstart.md`
 - [ ] T045 Do the checks by hand of `specs/175-typescript-sdk/quickstart.md`, step 6: Safari, a phone, a packaged application on macOS and on Windows, a real host, and a developer with a clock (SC-001, SC-008). They need the maintainer
-- [ ] T046 Run `/speckit.converge` and correct what it finds in `specs/175-typescript-sdk/` or in the code
-- [ ] T047 Publish the first version from `typescript/`. The maintainer creates the npm account, publishes once by hand, then links the package to `.github/workflows/release-npm.yml`
+- [X] T046 Run `/speckit.converge` and correct what it finds in `specs/175-typescript-sdk/` or in the code
+- [ ] T047 Publish the first version from `typescript/`. The maintainer follows "Release the TypeScript SDK" in `CONTRIBUTING.md`: npm account, version `0.0.0` by hand to reserve the name, link to `.github/workflows/release-npm.yml`, then the tag within two days
 
 ---
 

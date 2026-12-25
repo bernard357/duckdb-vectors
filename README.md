@@ -51,7 +51,7 @@ for hit in store.query("my question", top_k=3):
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) or [on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial).
 - __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook), [how it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook), the [design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook) with their evidence, and what to know to [run in production](https://bernard357.github.io/duckdb-vectors/production-workbook).
-- __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), or into a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide).
+- __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), or into a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide). To search in a web page or a desktop application, with no Python, use the [TypeScript SDK](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide).
 - __Manage knowledge.__ [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure), [inspect it](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure), and [fix wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure).
 
 ## Related projects

@@ -94,6 +94,10 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 
 **Rationale**: the versions keep their order, and no version is written by hand.
 
+**Publication**: one job checks and packs, with no right to publish; a second one publishes that package, with the identity of GitHub. npm needs a package before it can trust a workflow, so the version `0.0.0` is published once by hand. It forgets a link that has published nothing within two days, so the link comes just before a tag.
+
+**Browser of the release**: Chrome, the only one checked so far. A run by hand accepts the browsers of Playwright.
+
 ## 13. Requirements cited by TypeScript tests
 
 **Decision**: a test file starts with `// Source: specs/175-typescript-sdk/spec.md`, as the feature files do, and the title of a test ends with its requirements, such as `[FR-008]`. `scripts/converge.py` reads both.

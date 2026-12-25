@@ -7,8 +7,8 @@ budget: 3200
 Questions and answers for contributors to the `duckdb-vectors` project: prerequisites,
 setup, the Makefile workflow, testing, project principles, and how changes land.
 
-You may also look at the
-[Core concepts](concepts-workbook.md) and at the [Design decisions](design-decisions-workbook.md) for more information.
+See also the [Core concepts](concepts-workbook.md) and the
+[Design decisions](design-decisions-workbook.md).
 
 ## What are good first contributions?
 
@@ -204,11 +204,12 @@ virtual environment via the `[dev]` extra.
 
 ## What does each Makefile target do?
 
-The `Makefile` consolidates the most frequent commands used throughout this project. Run `make` with no target to list them. The essentials:
+Run `make` with no target to list them all. The essentials:
 
 - `make setup` — check prerequisites, create the `.venv`, install tooling
 - `make lint` — Ruff, mypy, TypeScript, Markdown, and Dockerfile checks
 - `make test` — the pytest suite, then the tests of `typescript/`
+- `make test-browsers BROWSERS=chrome` — the TypeScript SDK in a real browser
 - `make test-wip` — only the tests marked `wip`
 - `make coverage` — the pytest suite under coverage, writing the HTML report
 - `make serve-coverage` — serve the HTML coverage report in a browser
@@ -223,7 +224,7 @@ The `Makefile` consolidates the most frequent commands used throughout this proj
 | Folder | Holds | Rule |
 | --- | --- | --- |
 | `src/duckdb_vectors/` | the package | the only code shipped in the wheel |
-| `typescript/` | the read-only TypeScript SDK, with its tests | shipped to npm, never in the wheel |
+| `typescript/` | the read-only TypeScript SDK, with its tests | shipped to npm, never in the wheel; [how to release it](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md#release-the-typescript-sdk) |
 | `src/development/` | helpers shared by tests, benchmarks and scripts: paths, dataset loaders, test helpers | importable everywhere through the editable install, never imported by the package |
 | `src/<example>/` | runnable example agents, one folder each with its code, `requirements.txt` and `Dockerfile`: `docker-rag-agent`, `containerized-agent`, `lambda-rag-agent`, `agentcore-rag-agent`, `huggingface-embedder`, `pdf-index`, `skill-registry` | hyphenated names, so they never shadow an importable package; not shipped in the wheel |
 | `tests/` | the pytest suite and its own small fixtures | |

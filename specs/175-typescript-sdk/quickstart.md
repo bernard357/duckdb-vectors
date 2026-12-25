@@ -112,6 +112,20 @@ The same day, in Chrome 159, in both layouts:
 
 `make test-browsers` now fails when the second one takes more than half of the first one.
 
+### Results of phase 10
+
+The same day, in Chrome 159, on the 10,000 synthetic chunks of #173, 30 MB. The 30 questions, ten of them with a filter, are asked three times with 10 results and three times with 20, after the opening. The first question is included:
+
+| Measure | Partial requests | Small files | Limit |
+| --- | --- | --- | --- |
+| 95% of the questions | 64 ms | 62 ms | 500 ms (SC-004) |
+| Median | 53 ms | 52 ms | |
+| Slowest, the first question | 190 ms | 172 ms | |
+| Results of Python, with 10 results | 90 of 90 | 90 of 90 | all (SC-001) |
+| Opening | 1.2 s | 1.2 s | |
+
+The guide was followed in an empty project, with its own code and the packed package: the page answers from `garantie.md`. This is not SC-008, which needs a developer who does not know the SDK.
+
 ## 3. A site, from a database
 
 ```bash

@@ -16,7 +16,7 @@ import {
 
 const CORPORA = ["tagged", "typed-metadata", "skos", "multilingual", "long"];
 
-test("the answers are those of the Python package", async (t) => {
+test("the answers are those of the Python package [FR-025, FR-026]", async (t) => {
   const set = await conformanceSet();
   const engine = await Engine.start(await nodeDuckDB());
   const open = async (corpus: string) => {
