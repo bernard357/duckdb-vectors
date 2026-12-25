@@ -1,19 +1,13 @@
 /** The side of the page: it starts the worker, and matches calls and answers. */
 import { KnowledgeBaseError } from "./errors.ts";
 import type { Answer, Call, Commands } from "./messages.ts";
-import type { KnowledgeBase, OpenOptions, SearchHit, SearchOptions } from "./types.ts";
+import type { KnowledgeBase, OpenOptions } from "./types.ts";
 
 /** What this version opens: files of the site, by address. */
 export type Files = Pick<OpenOptions, "engine" | "worker" | "timeout"> & {
   database: string;
   model: string;
 };
-
-/** What this version answers. */
-export interface ReadableKnowledgeBase
-  extends Pick<KnowledgeBase, "read" | "documents" | "close"> {
-  search(text: string, options?: Omit<SearchOptions, "filter">): Promise<SearchHit[]>;
-}
 
 const TIMEOUT = 60_000;
 /** A longer delay would end at once. */
@@ -151,7 +145,7 @@ function closed(): KnowledgeBaseError {
 }
 
 /** Opens a file built by the Python package. It is never written. */
-export async function openKnowledgeBase(files: Files): Promise<ReadableKnowledgeBase> {
+export async function openKnowledgeBase(files: Files): Promise<KnowledgeBase> {
   const { timeout = TIMEOUT } = files;
   const [database, model, engine, worker] = [
     absolute(files.database),
@@ -187,6 +181,7 @@ export async function openKnowledgeBase(files: Files): Promise<ReadableKnowledge
     search: (text, options) => runtime.call(owner, "search", kb, text, options),
     read: (reference, options) => runtime.call(owner, "read", kb, reference, options),
     documents: () => runtime.call(owner, "documents", kb),
+    attributes: () => runtime.call(owner, "attributes", kb),
     close() {
       if (!open) return;
       open = false;

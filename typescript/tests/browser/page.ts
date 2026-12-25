@@ -1,13 +1,14 @@
 /** The page of the browser tests. The test drives it with `window.harness`. */
 import {
+  type Filter,
+  type KnowledgeBase,
   KnowledgeBaseError,
   openKnowledgeBase,
-  type ReadableKnowledgeBase,
 } from "../../src/index.ts";
 import type { Report } from "../replay.ts";
 import type { ReplayRequest } from "./replay-worker.ts";
 
-const opened: ReadableKnowledgeBase[] = [];
+const opened: KnowledgeBase[] = [];
 let longest = 0;
 
 /** A page that is free runs this every few milliseconds. */
@@ -58,6 +59,13 @@ const harness = {
     );
   },
 
+  /** What an agent gets for a filter: fragments, or the message to correct it. */
+  filter: (kb: number, text: string, filter: Filter) =>
+    opened[kb]!.search(text, { filter }).then(
+      (hits) => hits.map((hit) => hit.fragment),
+      (error: KnowledgeBaseError) => `${error.code}: ${error.message}`,
+    ),
+  attributes: (kb: number) => opened[kb]!.attributes(),
   read: (kb: number, reference: string) => opened[kb]!.read(reference),
   documents: (kb: number) => opened[kb]!.documents(),
   close: (kb: number) => opened[kb]!.close(),

@@ -2,6 +2,16 @@
 import { type Database, type Row, unreadable } from "./engine.ts";
 import { type ErrorCode, KnowledgeBaseError } from "./errors.ts";
 import {
+  bare,
+  type Clause,
+  compileFilter,
+  conceptIris,
+  FIELDS,
+  hidden,
+  isName,
+  type Vocabulary,
+} from "./filters.ts";
+import {
   fragmentOf,
   type Reference,
   resolveReference,
@@ -11,11 +21,14 @@ import {
 } from "./fragments.ts";
 import { splitLines, takeLines } from "./reading.ts";
 import type {
+  Attribute,
   Chunk,
   DocumentEntry,
   DocumentText,
   Embedder,
+  Filter,
   ReadOptions,
+  Scalar,
   SearchHit,
   SearchOptions,
 } from "./types.ts";
@@ -32,6 +45,7 @@ export class KnowledgeBase {
   readonly #database: Database;
   readonly #embedder: Embedder;
   readonly #slugs: Map<string, string>;
+  #vocabulary: Promise<Vocabulary> | undefined;
 
   private constructor(
     database: Database,
@@ -60,34 +74,50 @@ export class KnowledgeBase {
   }
 
   /** The passages closest to a vector, by meaning. */
-  vectorRanking(embedding: readonly number[], limit: number): Promise<string[]> {
+  async vectorRanking(
+    embedding: readonly number[],
+    limit: number,
+    filter?: Filter,
+  ): Promise<string[]> {
+    const { text: where, params } = await this.#where(filter);
     return this.#ids(
-      `SELECT chunk_id FROM chunks
+      `SELECT chunk_id FROM chunks WHERE ${where}
        ORDER BY array_cosine_distance(embedding, ${vector(embedding)}), chunk_id
        LIMIT ${Math.trunc(limit)}`,
+      params,
     );
   }
 
   /** The passages with the words of a text. Scores are rounded as in Python. */
-  textRanking(text: string, limit: number): Promise<string[]> {
+  async textRanking(text: string, limit: number, filter?: Filter): Promise<string[]> {
+    const { text: where, params } = await this.#where(filter);
     return this.#ids(
       `SELECT chunk_id FROM (
-         SELECT chunk_id, fts_main_chunks.match_bm25(chunk_id, ?) AS score FROM chunks
+         SELECT chunk_id, fts_main_chunks.match_bm25(chunk_id, ?) AS score
+         FROM chunks WHERE ${where}
        ) WHERE score IS NOT NULL
        ORDER BY round(score, 10) DESC, chunk_id
        LIMIT ${Math.trunc(limit)}`,
-      [text],
+      [text, ...params],
     );
   }
 
-  async #ids(sql: string, params?: string[]): Promise<string[]> {
+  /** Every passage, without a filter. */
+  async #where(filter: Filter | undefined): Promise<Clause> {
+    if (filter === undefined) return { text: "true", params: [] };
+    this.#vocabulary ??= readVocabulary(this.#database);
+    this.#vocabulary.catch(() => (this.#vocabulary = undefined));
+    return compileFilter(filter, await this.#vocabulary);
+  }
+
+  async #ids(sql: string, params: Scalar[]): Promise<string[]> {
     const rows = await this.#database.query(sql, params);
     return rows.map((row) => String(row["chunk_id"]));
   }
 
   async search(
     text: string,
-    { topK = TOP_K, hybrid = true }: Omit<SearchOptions, "filter"> = {},
+    { topK = TOP_K, hybrid = true, filter }: SearchOptions = {},
   ): Promise<SearchHit[]> {
     if (!(Number.isInteger(topK) && topK >= 0)) {
       throw new KnowledgeBaseError(
@@ -97,8 +127,8 @@ export class KnowledgeBase {
     }
     const depth = topK * DEPTH;
     const embedding = await this.#embedder.embed(text);
-    const byVector = await this.vectorRanking(embedding, depth);
-    const byText = hybrid ? await this.textRanking(text, depth) : [];
+    const byVector = await this.vectorRanking(embedding, depth, filter);
+    const byText = hybrid ? await this.textRanking(text, depth, filter) : [];
     const best = fuse(byVector, byText).slice(0, topK);
     const passages = await this.#passages(best.map(([id]) => id));
     return best.map(([id, score]) => {
@@ -116,6 +146,30 @@ export class KnowledgeBase {
   /** Every document once, in the order of the locators. */
   documents(): DocumentEntry[] {
     return [...this.#slugs].map(([locator, slug]) => ({ locator, slug }));
+  }
+
+  /** What a filter accepts: the built-in fields, then the attributes by name. */
+  async attributes(): Promise<Attribute[]> {
+    const listed = new Map<string, Attribute>();
+    for (const [name, { kind }] of FIELDS) {
+      const type = kind === "text" ? "string" : kind;
+      listed.set(name, { name, types: [type], list: false });
+    }
+    const rows = await this.#database.query(
+      `SELECT DISTINCT path, type, regexp_replace(path, '\\[\\*\\]$', '') AS name
+       FROM chunk_attributes ORDER BY name, type`,
+    );
+    for (const row of rows) {
+      const [path, type] = [String(row["path"]), row["type"] as Attribute["types"][0]];
+      if (!isName(path)) continue;
+      // A built-in field owns the bare name.
+      const name = hidden(bare(path)) ? `$.${bare(path)}` : bare(path);
+      const found = listed.get(name) ?? { name, types: [], list: false };
+      if (!found.types.includes(type)) found.types.push(type);
+      found.list ||= path.endsWith("[*]");
+      listed.set(name, found);
+    }
+    return [...listed.values()];
   }
 
   async read(
@@ -191,6 +245,25 @@ export class KnowledgeBase {
       ]),
     );
   }
+}
+
+/** The attributes and the concepts of a file, to compile its filters. */
+async function readVocabulary(database: Database): Promise<Vocabulary> {
+  const paths = await database.query("SELECT DISTINCT path FROM chunk_attributes");
+  const vocabulary = { paths: new Set(paths.map((row) => String(row["path"]))) };
+  // An older release did not record the prefixes: `under` is then refused.
+  const [prefixes] = await database.query(
+    `SELECT value FROM index_state WHERE key = 'graph_prefixes' AND EXISTS (
+       SELECT * FROM duckdb_tables()
+       WHERE database_name = current_database() AND table_name = 'concepts')`,
+  );
+  if (!prefixes) return vocabulary;
+  const iris = await database.query("SELECT iri FROM concepts ORDER BY iri");
+  const concepts = conceptIris(
+    JSON.parse(String(prefixes["value"])),
+    iris.map((row) => String(row["iri"])),
+  );
+  return { ...vocabulary, concepts };
 }
 
 /** Refuses a file that would give wrong answers, or none, with what to do. */

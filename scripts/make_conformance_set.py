@@ -87,12 +87,26 @@ TYPED_FILTERS: tuple[dict[str, Any], ...] = (
     {"locator": {"prefix": "file://public"}},
     {"indexed_at": {"gte": "2020-01-01T00:00:00+02:00"}},
     {"indexed_at": {"lt": "2020-01-01"}},
+    {"indexed_at": {"gte": "20200101T000000.123456Z"}},
+    # Values that a parameter without a type would round, or read as text.
+    {"position": {"gt": 0.5}},
+    {"priority": {"lt": 2.5}},
+    {"priority": {"in": [1, 2.0, "staff", True]}},
+    {"priority": {"nin": [1, "staff"]}},
+    {"priority": "2"},
+    {"audience": "it's"},
+    # The full path of a list, with its mark and without.
+    {"$.topics[*]": "sql"},
+    {"$.topics": "sql"},
+    {"locator": {"ne": "notes.md"}},
+    {"title": {"nin": ["Notes"], "caseInsensitive": True}},
 )
 
 SKOS_FILTERS: tuple[dict[str, Any], ...] = (
     {"skos.subject": {"under": "kb:database"}},
     {"skos.subject": {"under": "kb:duckdb"}},
     {"skos.subject": {"eq": "kb:postgresql"}},
+    {"$.skos.subject[*]": {"under": "kb:database"}, "position": {"gte": 0}},
 )
 
 REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
@@ -111,6 +125,17 @@ REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
     {"position": {"prefix": "1"}},
     {"indexed_at": {"gte": "soon"}},
     {"skos.subject": {"under": "kb:database"}},
+    {"audience": {"under": "kb:database"}},
+    {"audience": {"caseInsensitive": True}},
+    {"audience": {"type": 3}},
+    {"audience": ["staff"]},
+    {"audience": {"in": [["staff"]]}},
+    {"position": {"eq": True}},
+    {"position": {"eq": "1"}},
+    {"locator": {"in": [1]}},
+    {"indexed_at": {"gte": 5}},
+    {"indexed_at": {"gte": "2026-02-30"}},
+    {"cluster_group": "draft/1"},
 )
 # The refused filters are about the attributes of this corpus.
 FILTERED = "typed-metadata"

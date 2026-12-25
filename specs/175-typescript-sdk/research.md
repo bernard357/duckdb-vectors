@@ -34,6 +34,8 @@ Design choices for [spec.md](spec.md). The engine, the model, the loading of the
 
 **Consequence**: the conformance set records its cases with `fields=True`, and its question on a missing attribute becomes a refused filter.
 
+**Differences with Python**, both refusals: `prefix` or `contains` with a number or a boolean, where Python fails inside DuckDB; and malformed times that Python accepts, such as an offset of `+01:60`, a fraction before the seconds, or a date by week. Each value is a parameter with its type, or DuckDB would round 0.5 to compare it with a position.
+
 ## 5. List of attributes
 
 **Decision**: `attributes()` gives for each its name, its types and whether it holds a list. The names are those of `describe_attributes`: an attribute that hides behind a built-in field is `$.title`. The built-in fields come first.

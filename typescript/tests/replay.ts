@@ -1,7 +1,7 @@
 /** Replays a corpus of the conformance set, in Node or in the worker of a page. */
 import type { Database } from "../src/engine.ts";
 import { fuse, KnowledgeBase, vector } from "../src/knowledge-base.ts";
-import type { Embedder } from "../src/types.ts";
+import type { Attribute, Embedder, Filter } from "../src/types.ts";
 
 /** Two passages are near ties under this difference of distance. */
 const NEAR_TIE = 0.000001;
@@ -15,12 +15,13 @@ export interface Expected {
   cases: Case[];
   /** The slug of each document, by locator. */
   documents: Record<string, string>;
+  attributes: Attribute[];
   reads: Read[];
 }
 
 interface Case {
   query: string;
-  filter: Record<string, unknown> | null;
+  filter: Filter | null;
   embedding: number[];
   vector_ranking: string[];
   text_ranking: string[];
@@ -82,11 +83,13 @@ export async function replaySearches(
 ): Promise<Report> {
   const report: Report = { cases: 0, nearTies: 0, lowestCosine: 1, failures: [] };
   const kb = await KnowledgeBase.open(database, embedder);
-  for (const one of expected.cases.filter((one) => one.filter === null)) {
+  for (const one of expected.cases) {
     report.cases++;
+    const filter = one.filter ?? undefined;
     const check = (what: string, got: unknown, wanted: unknown) => {
       if (JSON.stringify(got) === JSON.stringify(wanted)) return;
-      const name = `${expected.corpus} ${JSON.stringify(one.query.slice(0, 40))}`;
+      const asked = JSON.stringify([one.query.slice(0, 40), one.filter]);
+      const name = `${expected.corpus} ${asked}`;
       const [a, b] = [got, wanted].map((v) => JSON.stringify(v).slice(0, 300));
       report.failures.push(`${name} ${what}: got ${a}, wanted ${b}`);
     };
@@ -96,9 +99,10 @@ export async function replaySearches(
     check("cosine is high enough", similarity >= COSINE, true);
 
     const depth = expected.top_k * 4;
-    const byVector = await kb.vectorRanking(embedding, depth);
-    check("words", await kb.textRanking(one.query, depth), one.text_ranking);
-    const hits = await kb.search(one.query, { topK: expected.top_k });
+    const byVector = await kb.vectorRanking(embedding, depth, filter);
+    const byText = await kb.textRanking(one.query, depth, filter);
+    check("words", byText, one.text_ranking);
+    const hits = await kb.search(one.query, { topK: expected.top_k, filter });
     if (JSON.stringify(byVector) !== JSON.stringify(one.vector_ranking)) {
       const near = await nearTies(database, embedding, byVector, one.vector_ranking);
       if (near) report.nearTies++;
@@ -143,7 +147,7 @@ export async function replaySearches(
   return report;
 }
 
-/** Compares the list of documents and the readings. Gives the failures. */
+/** Compares the documents, the attributes and the readings. Gives the failures. */
 export async function replayReads(
   database: Database,
   expected: Expected,
@@ -163,6 +167,7 @@ export async function replayReads(
   const byLocator = (a: { locator: string }, b: { locator: string }) =>
     a.locator < b.locator ? -1 : 1;
   check("documents", kb.documents().sort(byLocator), listed.sort(byLocator));
+  check("attributes", await kb.attributes(), expected.attributes);
   for (const { reference, options, document } of expected.reads) {
     const got = await kb.read(reference, {
       fromLine: options.from_line,

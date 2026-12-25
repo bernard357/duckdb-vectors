@@ -72,6 +72,18 @@ The same day, in Chrome 159, in both layouts: the 9 files to refuse give their c
 | Worker, tokenizer or database missing | about 30 ms |
 | `.wasm` file that the host never answers | the time limit |
 
+### Results of phase 6
+
+The same day, on this computer:
+
+| Check | Result |
+| --- | --- |
+| Conformance set, with its filters, refused filters and attributes | all, in Node and in Chrome 159 |
+| 8,000 random filters, on two databases | no other answer than Python; the differences are the refusals of research 4 |
+| 20,000 times, right and wrong | none accepted that Python refuses |
+| `RRF_K` changed in Python | `make test-typescript` fails (FR-025) |
+| Replay in the gate | 16 seconds, for 30 allowed (SC-009) |
+
 ## 3. A site, from a database
 
 ```bash

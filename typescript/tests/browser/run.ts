@@ -21,6 +21,7 @@ import { build } from "esbuild";
 import playwright, { type Browser } from "playwright-core";
 
 import { findModel, writeModel } from "../../src/model-files.ts";
+import type { Filter } from "../../src/types.ts";
 import type { Expected } from "../replay.ts";
 import type { Harness } from "./page.ts";
 import { type Host, startHost } from "./server.ts";
@@ -179,6 +180,24 @@ async function check(
     if (!reading.text || reading.fragment !== cited) say(`cannot read ${cited}`);
     const listed = (await page.evaluate(() => harness.documents(0))).length;
     if (listed !== Object.keys(expected.documents).length) say(`${listed} documents`);
+    const names = await page.evaluate(() => harness.attributes(0));
+    if (JSON.stringify(names) !== JSON.stringify(expected.attributes)) {
+      say(`other attributes: ${JSON.stringify(names)}`);
+    }
+    const narrow = (filter: Filter) =>
+      page.evaluate(([text, filter]) => harness.filter(0, text, filter), [
+        questions[0]!.query,
+        filter,
+      ] as const);
+    const [locator, slug] = Object.entries(expected.documents)[0]!;
+    const inside = await narrow({ locator });
+    if (!inside.length || ![...inside].every((hit) => hit.startsWith(`${slug}#`))) {
+      say(`a filter on ${locator} gives ${inside}`);
+    }
+    const wrong = await narrow({ audiance: "staff" });
+    if (!/^filter: unknown attribute .*title/.test(String(wrong))) {
+      say(`a wrong filter gives ${wrong}`);
+    }
     memory.push(await rendererMemory(browser));
 
     // A second knowledge base: it loads nothing again but its own file.

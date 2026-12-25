@@ -104,10 +104,10 @@
 
 **Independent Test**: the filtered questions, the refused filters and the attributes of the conformance set.
 
-- [ ] T027 [US4] Add the filtered questions, the refused filters and the attributes of the set to `typescript/tests/conformance.test.ts` (FR-011 to FR-013)
-- [ ] T028 [US4] Test in `typescript/tests/filters.test.ts`, then write `typescript/src/filters.ts`: operators by type, built-in fields, `$.title`, times with and without offset, `under`, refusals that give the valid names, per research 4. Every value goes as a parameter, never in the text of the query
-- [ ] T029 [US4] Add `filter` to `search`, and `attributes`, in `typescript/src/knowledge-base.ts`, `typescript/src/worker.ts` and `typescript/src/client.ts`, per research 5
-- [ ] T030 [US4] Check that a change of the read path in Python fails the gate: change `RRF_K` in `src/duckdb_vectors/store.py`, see `make test-typescript` fail, undo (FR-025), and time the replay (SC-009)
+- [X] T027 [US4] Add the filtered questions, the refused filters and the attributes of the set to `typescript/tests/conformance.test.ts` (FR-011 to FR-013)
+- [X] T028 [US4] Test in `typescript/tests/filters.test.ts`, then write `typescript/src/filters.ts`: operators by type, built-in fields, `$.title`, times with and without offset, `under`, refusals that give the valid names, per research 4. Every value goes as a parameter, never in the text of the query
+- [X] T029 [US4] Add `filter` to `search`, and `attributes`, in `typescript/src/knowledge-base.ts`, `typescript/src/worker.ts` and `typescript/src/client.ts`, per research 5
+- [X] T030 [US4] Check that a change of the read path in Python fails the gate: change `RRF_K` in `src/duckdb_vectors/store.py`, see `make test-typescript` fail, undo (FR-025), and time the replay (SC-009)
 
 **Checkpoint**: the whole conformance set passes. The prototype has no more use.
 

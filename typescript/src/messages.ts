@@ -1,6 +1,7 @@
 /** What the page and the worker of the SDK say to each other. */
 import type { ErrorCode } from "./errors.ts";
 import type {
+  Attribute,
   DocumentEntry,
   DocumentText,
   ReadOptions,
@@ -11,13 +12,10 @@ import type {
 /** The functions of the worker. A knowledge base is a number, given by `open`. */
 export interface Commands {
   open(files: { database: string; model: string; engine: string }): Promise<number>;
-  search(
-    kb: number,
-    text: string,
-    options?: Omit<SearchOptions, "filter">,
-  ): Promise<SearchHit[]>;
+  search(kb: number, text: string, options?: SearchOptions): Promise<SearchHit[]>;
   read(kb: number, reference: string, options?: ReadOptions): Promise<DocumentText>;
   documents(kb: number): Promise<DocumentEntry[]>;
+  attributes(kb: number): Promise<Attribute[]>;
   close(kb: number): Promise<void>;
 }
 

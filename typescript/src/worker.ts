@@ -56,6 +56,9 @@ const commands: Commands = {
   async documents(id) {
     return find(id).documents();
   },
+  async attributes(id) {
+    return find(id).attributes();
+  },
   async close(id) {
     const found = opened.get(id);
     opened.delete(id);

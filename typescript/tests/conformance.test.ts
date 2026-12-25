@@ -26,17 +26,19 @@ test("the answers are those of the Python package", async (t) => {
   };
 
   for (const corpus of CORPORA) {
-    await t.test(`${corpus}: questions without filter [FR-008, FR-009]`, async () => {
+    await t.test(`${corpus}: questions and filters [FR-008, FR-009, FR-011]`, async () => {
       const { expected, database, embedder } = await open(corpus);
       const report = await replaySearches(database, embedder, expected);
       assert.deepEqual(report.failures, []);
       assert.ok(report.cases > 0);
+      const filtered = expected.cases.some((one) => one.filter);
+      assert.equal(filtered, ["typed-metadata", "skos"].includes(corpus));
       await database.close();
     });
   }
 
   for (const corpus of CORPORA) {
-    await t.test(`${corpus}: documents and readings [FR-014, FR-015, FR-016]`, async () => {
+    await t.test(`${corpus}: documents, attributes and readings [FR-013, FR-014, FR-015, FR-016]`, async () => {
       const { expected, database } = await open(corpus);
       assert.ok(expected.reads.length > 0);
       assert.deepEqual(await replayReads(database, expected), []);
@@ -168,6 +170,34 @@ test("the answers are those of the Python package", async (t) => {
     }
     assert.ok(tied > 0);
     await database.close();
+  });
+
+  await t.test("the filters that Python refuses [FR-012]", async () => {
+    const { filters_on, filters } = await set.json("refused/expected.json");
+    const { expected, database, embedder } = await open(filters_on);
+    const kb = await KnowledgeBase.open(database, embedder);
+    assert.ok(filters.length > 20);
+    for (const filter of filters) {
+      const search = kb.search(expected.cases[0]!.query, { filter });
+      await assert.rejects(search, { code: "filter" }, JSON.stringify(filter));
+    }
+    await database.close();
+  });
+
+  await t.test("every attribute works in a filter as it is listed [FR-013]", async () => {
+    for (const corpus of ["typed-metadata", "skos"]) {
+      const { expected, database, embedder } = await open(corpus);
+      const kb = await KnowledgeBase.open(database, embedder);
+      const { query } = expected.cases[0]!;
+      const listed = await kb.attributes();
+      assert.ok(listed.length > 4);
+      for (const { name, types } of listed.slice(4)) {
+        for (const filter of [{ [name]: { exists: true } }, { [name]: { type: types[0]! } }]) {
+          assert.ok((await kb.search(query, { filter })).length > 0, name);
+        }
+      }
+      await database.close();
+    }
   });
 
   const { files }: { files: { file: string; error: string | null }[] } =
