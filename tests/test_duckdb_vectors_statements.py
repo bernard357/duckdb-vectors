@@ -1,6 +1,7 @@
 """SQL statements: the reference set, the .sql folder and read-only runs."""
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from duckdb_vectors.statements import (
     reference_folder,
     run,
 )
-from duckdb_vectors.store import DatabaseLockedError, VectorStore
+from duckdb_vectors.store import DatabaseLockedError, VectorStore, open_when_free
 
 TOPICS = Path(__file__).resolve().parent.parent / "fixtures" / "topics"
 
@@ -222,6 +223,72 @@ def test_a_locked_connection_waits_for_a_writer(db_path):
         con.close()
     finally:
         timer.join()
+
+
+@pytest.mark.slow
+def test_a_writer_gets_its_turn_among_constant_readers(db_path):
+    """Clients that poll the MCP server keep the file open read-only nearly all
+    the time: a writer of the same process, such as the background indexing
+    job, must not wait for a gap that never comes."""
+    done = threading.Event()
+    opened = threading.Barrier(5)
+
+    def poll():
+        first = True
+        while not done.is_set():
+            con = connect_locked(db_path, timeout=10.0)
+            try:
+                if first:
+                    opened.wait(timeout=10)
+                    first = False
+                time.sleep(0.05)
+            finally:
+                con.close()
+
+    with ThreadPoolExecutor(4) as pool:
+        readers = [pool.submit(poll) for _ in range(4)]
+        try:
+            opened.wait(timeout=10)
+            settings = Settings(db_path=db_path, embeddings="hashing", lock_timeout=3.0)
+            for _ in range(3):
+                with VectorStore(settings=settings) as store:
+                    assert store.count() == 3
+        finally:
+            done.set()
+        for reader in readers:
+            reader.result(timeout=15)
+
+
+def test_a_reader_does_not_wait_for_a_writer_that_gave_up(db_path):
+    held = connect_locked(db_path, timeout=5.0)
+    try:
+        settings = Settings(db_path=db_path, embeddings="hashing", lock_timeout=0.2)
+        with pytest.raises(DatabaseLockedError):
+            VectorStore(settings=settings).count()
+        started = time.monotonic()
+        connect_locked(db_path, timeout=5.0).close()
+        assert time.monotonic() - started < 1.0
+    finally:
+        held.close()
+
+
+def test_a_writer_that_waits_for_another_process_holds_no_reader_back(db_path):
+    """Another process that reads refuses the writers of this one, and not its
+    readers."""
+    refused = threading.Event()
+
+    def held_elsewhere():
+        refused.set()
+        raise duckdb.IOException(f'Could not set lock on file "{db_path}"')
+
+    with ThreadPoolExecutor(1) as pool:
+        writer = pool.submit(open_when_free, held_elsewhere, db_path, 1.5)
+        assert refused.wait(timeout=5)
+        time.sleep(0.1)
+        connect_locked(db_path, timeout=5.0).close()
+        assert not writer.done()
+        with pytest.raises(DatabaseLockedError):
+            writer.result(timeout=10)
 
 
 def test_a_locked_connection_gives_up_after_the_timeout(db_path):

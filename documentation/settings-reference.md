@@ -203,7 +203,7 @@ A key ending in `_api_key` or `_token` accepts only a `${VAR}` reference, never 
 
 ## Database lock
 
-DuckDB lets one process at a time open a file that can be written. Several MCP servers can still share one, since each opens it only for the time of a call. When the file is held, the others try again for `lock_timeout` seconds, then raise `DatabaseLockedError`. On Windows, the error quotes the message of DuckDB, so that a problem of access rights remains visible. [Run in production](production-workbook#can-i-run-several-replicas) covers replicas.
+DuckDB lets one process at a time open a file that can be written. Several MCP servers can still share one, since each opens it only for the time of a call. When the file is held, the others try again for `lock_timeout` seconds, then raise `DatabaseLockedError`. Inside one server, a new read lets a waiting write go first, so clients that poll do not stop the indexing. On Windows, the error quotes the message of DuckDB, so that a problem of access rights remains visible. [Run in production](production-workbook#can-i-run-several-replicas) covers replicas.
 
 ## See also
 

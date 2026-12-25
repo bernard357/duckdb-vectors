@@ -270,7 +270,10 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
         )
     try:
         connection = open_when_free(
-            lambda: connect(str(path), read_only=True), str(path), PROBE_TIMEOUT
+            lambda: connect(str(path), read_only=True),
+            str(path),
+            PROBE_TIMEOUT,
+            read_only=True,
         )
     except DatabaseLockedError:
         return (

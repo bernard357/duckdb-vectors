@@ -197,11 +197,12 @@ def connect_locked(db_path: str, timeout: float) -> duckdb.DuckDBPyConnection:
     The connection reaches nothing but the database, and no statement can
     change a setting. DuckDB refuses a read-only connection while a writer
     holds the file, in this process or another, so opening waits for up to
-    ``timeout`` seconds. The settings die with the last connection to the
-    file: close it as soon as the statement has run, so that writers get the
-    file back.
+    ``timeout`` seconds. It also lets a waiting writer of this process go
+    first, so never call it while this thread holds a connection to the file.
+    The settings die with the last connection to the file: close it as soon as
+    the statement has run, so that writers get the file back.
     """
-    con = open_when_free(lambda: connect(db_path), db_path, timeout)
+    con = open_when_free(lambda: connect(db_path), db_path, timeout, read_only=True)
     try:
         _lock_down(con)
     except Exception:

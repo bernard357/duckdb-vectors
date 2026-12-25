@@ -157,31 +157,82 @@ class ReadOnlyDatabaseError(PermissionError):
     """Raised when an operation must write a database file that is read-only."""
 
 
-def open_when_free[T](open_: Callable[[], T], path: str, timeout: float) -> T:
+class _WaitingWriters:
+    """The writers of this process that wait for its own readers of a file.
+
+    Readers share the file, so readers that overlap would keep a writer out for
+    as long as they come. A new reader lets the waiting writers go first.
+    """
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._counts: dict[str, int] = {}
+
+    def add(self, key: str) -> None:
+        with self._changed:
+            self._counts[key] = self._counts.get(key, 0) + 1
+
+    def remove(self, key: str) -> None:
+        with self._changed:
+            self._counts[key] -= 1
+            if not self._counts[key]:
+                del self._counts[key]
+                self._changed.notify_all()
+
+    def let_pass(self, key: str, timeout: float) -> None:
+        """Wait until no writer waits for the file, or for ``timeout`` seconds."""
+        with self._changed:
+            self._changed.wait_for(lambda: key not in self._counts, max(timeout, 0))
+
+
+_WAITING_WRITERS = _WaitingWriters()
+
+
+def open_when_free[T](
+    open_: Callable[[], T], path: str, timeout: float, read_only: bool = False
+) -> T:
     """Call ``open_`` until DuckDB stops refusing ``path`` as locked.
 
     Another process may hold the file, or this process may hold it in the other
     mode, read-only or writable. Opening retries with a short backoff for up to
     ``timeout`` seconds, then raises :class:`DatabaseLockedError`. Any other
     error is raised at once.
+
+    Set ``read_only`` when ``open_`` opens the file read-only: it then lets the
+    writers of this process that wait for its readers go first. A writer that
+    waits for another process holds no reader back.
     """
+    key = os.path.abspath(path)
     deadline = time.monotonic() + timeout
     delay = _FIRST_RETRY_DELAY
-    while True:
-        try:
-            return open_()
-        except duckdb.Error as error:
-            remaining = deadline - time.monotonic()
-            if not _is_lock_conflict(str(error), path, windows=_WINDOWS):
-                raise
-            if remaining <= 0:
-                raise DatabaseLockedError(
-                    f"{path} is locked by another process or connection; "
-                    f"gave up after {timeout:g}s (raise lock_timeout or "
-                    f"DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer): {error}"
-                ) from error
-            time.sleep(min(delay, remaining))
-            delay = min(delay * 2, _MAX_RETRY_DELAY)
+    waiting = False
+    try:
+        while True:
+            if read_only:
+                _WAITING_WRITERS.let_pass(key, deadline - time.monotonic())
+            try:
+                return open_()
+            except duckdb.Error as error:
+                remaining = deadline - time.monotonic()
+                if not _is_lock_conflict(str(error), path, windows=_WINDOWS):
+                    raise
+                if remaining <= 0:
+                    raise DatabaseLockedError(
+                        f"{path} is locked by another process or connection; "
+                        f"gave up after {timeout:g}s (raise lock_timeout or "
+                        f"DUCKDB_VECTORS_LOCK_TIMEOUT to wait longer): {error}"
+                    ) from error
+                refused = not read_only and _CONFIGURATION_CONFLICT in str(error)
+                if refused and not waiting:
+                    _WAITING_WRITERS.add(key)
+                elif waiting and not refused:
+                    _WAITING_WRITERS.remove(key)
+                waiting = refused
+                time.sleep(min(delay, remaining))
+                delay = min(delay * 2, _MAX_RETRY_DELAY)
+    finally:
+        if waiting:
+            _WAITING_WRITERS.remove(key)
 
 
 class VectorStore:
@@ -328,7 +379,9 @@ class VectorStore:
             schema.create_file(path)
             return extensions.connect(path, **mode)
 
-        return open_when_free(open_, path, self.settings.lock_timeout)
+        return open_when_free(
+            open_, path, self.settings.lock_timeout, read_only=self._read_only
+        )
 
     def _check_read_only_schema(self) -> None:
         """Check that a read-only file has the current schema, and add the views.
