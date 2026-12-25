@@ -35,6 +35,9 @@ help:
 SHELL := bash
 # combine lines of each target
 .ONESHELL:
+# stop at the first command that fails: with one shell for a whole recipe, its
+# status would be the one of the last command, and a lint error could be hidden
+.SHELLFLAGS := -ec
 # ensure child processes get variables set in this Makefile
 .EXPORT_ALL_VARIABLES:
 
@@ -188,7 +191,7 @@ test-typescript:
 
 test-wip:
 	@echo "Running the tests marked wip..."
-	@uv run pytest -q -m "wip and not model"; status=$$?; \
+	@status=0; uv run pytest -q -m "wip and not model" || status=$$?; \
 	if [ $$status -eq 5 ]; then echo "No test is marked wip"; exit 0; fi; exit $$status
 
 # Run the journeys of features/ with Claude Code and save its runs for `make test`.
