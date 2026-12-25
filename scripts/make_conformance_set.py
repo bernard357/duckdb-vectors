@@ -8,7 +8,8 @@ same files and must answer the same.
 Each corpus gets a folder with ``kb.duckdb`` and ``expected.json``: the tokens
 and the vector of each question, both rankings, the fused results, and documents
 as they are read from the stored chunks. The folder ``refused`` holds files that
-a reader must not search, and filters that it must not accept.
+a reader must not search, and filters that it must not accept. The corpus
+``long`` is made here: one document longer than a reading returns by default.
 
 Run from the repository root:
 
@@ -32,12 +33,15 @@ import yaml
 from pydantic import BaseModel
 
 from development.paths import FIXTURES, REPO_ROOT
-from duckdb_vectors import VectorStore, catalog, index_folder
+from duckdb_vectors import VectorStore, catalog, index_folder, schema
+from duckdb_vectors.config import DEFAULT_GET_MAX_BYTES
 from duckdb_vectors.embedders.base import embed_queries
 from duckdb_vectors.filters import FilterError, compile_filters
 
 DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
 TOP_K = 10
+LONG = "long"
+LONG_PAGES = "long-pages"
 
 # Questions that stress the tokenizers more than the meaning.
 EDGE_QUERIES = (
@@ -143,6 +147,20 @@ CORPORA = (
         questions=FIXTURES / "multilingual" / "questions.yaml",
     ),
 )
+
+
+def write_long_pages(folder: Path) -> Path:
+    """One document over the default limit of a reading, with accents in it."""
+    folder.mkdir(parents=True)
+    lines = ["# Journal de l'été"]
+    size = 0
+    while size <= DEFAULT_GET_MAX_BYTES * 5 // 4:
+        day = len(lines) // 4 + 1
+        entry = f"Relevé n° {day} : température mesurée à l'aube, {day % 40} °C."
+        lines += ["", f"## Journée {day}", "", " ".join([entry] * 4)]
+        size = len("\n".join(lines).encode())
+    (folder / "journal.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return folder
 
 
 def _tokens(store: VectorStore, text: str) -> list[int] | None:
@@ -265,6 +283,11 @@ def build_refused(database: Path, out: Path) -> None:
             "USING [1, 0]::FLOAT[2]",
         ),
         "old-schema": ("schema", "DROP TABLE chunk_attributes"),
+        "newer-schema": (
+            "schema",
+            f"UPDATE index_state SET value = '{schema.SCHEMA_VERSION + 1}' "
+            f"WHERE key = '{schema.SCHEMA_KEY}'",
+        ),
         "stale-keywords": (
             "keyword-index",
             "UPDATE index_state SET value = 'stale' WHERE key = 'keyword_index'",
@@ -296,7 +319,12 @@ def _write(path: Path, content: dict[str, Any]) -> None:
 
 def build(out: Path, embeddings: str = "local") -> None:
     """Write the whole set under ``out``, one folder per corpus."""
-    databases = [build_corpus(corpus, out, embeddings) for corpus in CORPORA]
+    long = Corpus(
+        name=LONG,
+        pages=write_long_pages(out / LONG_PAGES),
+        queries=("température du relevé 12",),
+    )
+    databases = [build_corpus(corpus, out, embeddings) for corpus in (*CORPORA, long)]
     build_refused(databases[0], out)
 
 
@@ -305,7 +333,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--embeddings", default="local")
     options = parser.parse_args()
-    names = [*(corpus.name for corpus in CORPORA), "refused"]
+    names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES, "refused"]
     for name in names:  # only the folders that this script writes
         shutil.rmtree(options.output / name, ignore_errors=True)
     build(options.output, options.embeddings)

@@ -26,6 +26,7 @@ from duckdb_vectors.indexing import SkippedFile
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.provenance import EmbeddingMismatchError
+from duckdb_vectors.schema import NewerSchemaError
 from duckdb_vectors.store import (
     DatabaseLockedError,
     ReadOnlyDatabaseError,
@@ -42,6 +43,7 @@ __all__ = [
     "EmptyFolderError",
     "IndexReport",
     "MarkdownChunker",
+    "NewerSchemaError",
     "PdfChunker",
     "ReadOnlyDatabaseError",
     "SearchResult",

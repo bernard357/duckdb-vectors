@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from duckdb_vectors import EmbeddingMismatchError, ReadOnlyDatabaseError, VectorStore
+from duckdb_vectors import (
+    EmbeddingMismatchError,
+    NewerSchemaError,
+    ReadOnlyDatabaseError,
+    VectorStore,
+)
 from scripts import make_conformance_set as conformance
 
 
@@ -79,6 +84,14 @@ def test_reads_come_from_the_stored_chunks(built: Path) -> None:
         assert any(read["document"]["truncated"] for read in reads)
 
 
+def test_a_document_is_longer_than_a_reading_returns(built: Path) -> None:
+    """A reader with another default limit must fail on this one."""
+    whole = _expected(built, conformance.LONG)["reads"][0]
+    assert whole["options"] == {}
+    assert whole["document"]["truncation_reason"] == "max_bytes"
+    assert len(whole["document"]["text"].encode()) > 60_000
+
+
 def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
     refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
     kinds = {entry["file"]: entry["error"] for entry in refused["files"]}
@@ -94,6 +107,11 @@ def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
         db_path=str(path / "other-model.duckdb"), embeddings="hashing"
     ) as store:
         with pytest.raises(EmbeddingMismatchError):
+            store.query("anything")
+    with VectorStore(
+        db_path=str(path / "newer-schema.duckdb"), embeddings="hashing"
+    ) as store:
+        with pytest.raises(NewerSchemaError):
             store.query("anything")
     stale = path / "stale-keywords.duckdb"
     stale.chmod(0o444)

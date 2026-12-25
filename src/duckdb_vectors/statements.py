@@ -21,7 +21,7 @@ from typing import Literal
 import duckdb
 from pydantic import BaseModel
 
-from duckdb_vectors import extensions
+from duckdb_vectors import extensions, schema
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.store import open_when_free
 from duckdb_vectors.views import ensure_temporary_views
@@ -156,7 +156,12 @@ def connect(db_path: str) -> duckdb.DuckDBPyConnection:
     if not Path(db_path).is_file():
         raise FileNotFoundError(f"{db_path}: no such database")
     con = extensions.connect(db_path, read_only=True)
-    ensure_temporary_views(con)
+    try:
+        schema.require_supported(con, db_path)
+        ensure_temporary_views(con)
+    except BaseException:
+        con.close()
+        raise
     return con
 
 

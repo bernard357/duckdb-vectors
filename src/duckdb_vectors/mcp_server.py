@@ -71,6 +71,7 @@ from duckdb_vectors.labels import (
 )
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.provenance import EmbeddingMismatchError
+from duckdb_vectors.schema import NewerSchemaError
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
 from duckdb_vectors.strength import SHARE, Selection, is_cut, select
@@ -230,6 +231,8 @@ def open_catalog(settings: Settings) -> Iterator[duckdb.DuckDBPyConnection]:
         con = connect_locked(settings.db_path, settings.lock_timeout)
     except (FileNotFoundError, duckdb.CatalogException) as error:
         raise NoIndexError from error
+    except NewerSchemaError as error:
+        raise ToolError(str(error)) from error
     except (TimeoutError, duckdb.Error) as error:
         raise ToolError(f"cannot open {settings.db_path}: {error}") from error
     try:
@@ -252,7 +255,7 @@ def _writable(settings: Settings, shared: "_SharedEmbedder") -> Iterator[VectorS
     store = VectorStore(settings=settings, embedder=shared.for_store())
     try:
         yield store
-    except (CatalogError, ReadOnlyDatabaseError) as error:
+    except (CatalogError, NewerSchemaError, ReadOnlyDatabaseError) as error:
         raise ToolError(str(error)) from error
     finally:
         store.close()
@@ -648,7 +651,12 @@ def build_server(
                 values = catalog.attributes_of_chunks(
                     store._con, names, [result.chunk.chunk_id for result in results]
                 )
-        except (FilterError, EmbeddingMismatchError, ReadOnlyDatabaseError) as error:
+        except (
+            FilterError,
+            EmbeddingMismatchError,
+            NewerSchemaError,
+            ReadOnlyDatabaseError,
+        ) as error:
             raise ToolError(str(error)) from error
         finally:
             store.close()

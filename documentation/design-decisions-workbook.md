@@ -76,7 +76,7 @@ A passage that is not returned cannot be used, while an agent skips a useless on
 | --- | --- |
 | `chunks` | One row per passage: its text, title, locator, position, metadata, fingerprint and vector |
 | `chunk_attributes` | The metadata again, one row per value, so that filters are typed |
-| `index_state` | The model that built the file, the last indexing job, and whether the keyword index is up to date |
+| `index_state` | The version of the schema, the model that built the file, the last indexing job, and whether the keyword index is up to date |
 
 Tables can change from one release to the next. Write your own SQL against the [views](sql-reference), which are kept stable.
 

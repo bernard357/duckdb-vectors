@@ -567,6 +567,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | --- | --- | --- |
 | `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
 | `FileNotFoundError`, `NotADirectoryError`, or another `OSError` | | The folder given to `index_folder` is missing, is not a folder, or cannot be read. The index is unchanged. |
+| `NewerSchemaError` | `ValueError` | A newer release wrote the file, in a form that this one could misread. The file is unchanged. Upgrade the package, or [index into another file](upgrade-reference#versions-of-a-file). |
 | `EmptyFolderError` | `RuntimeError` | `index_folder` found nothing to index, and the database holds files. The index is unchanged. |
 | `ReadOnlyDatabaseError` | `PermissionError` | A write on a file that cannot be written, or a search whose keyword index is out of date on such a file. Close the store after the last write, before you ship the file. |
 | `DatabaseLockedError` | `TimeoutError` | [Another process](settings-reference#database-lock) holds the file for too long. |
@@ -590,6 +591,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `EmptyFolderError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
+| `NewerSchemaError` | this page, under [errors](#errors) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
 | `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
 | `SearchResult` | this page, under [results](#results) |

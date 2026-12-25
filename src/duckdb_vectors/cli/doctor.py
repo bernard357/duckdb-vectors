@@ -257,7 +257,7 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
     """The database file, schema, dimensions and lock, and the index job."""
     import duckdb
 
-    from duckdb_vectors import provenance
+    from duckdb_vectors import provenance, schema
     from duckdb_vectors.extensions import connect
     from duckdb_vectors.indexer import read_index_job
     from duckdb_vectors.store import DatabaseLockedError, open_when_free
@@ -287,6 +287,13 @@ def database_findings(settings: Settings) -> tuple[Finding, Finding]:
             _fail("index_job", "not read: the database failed to open"),
         )
     try:
+        try:
+            schema.require_supported(connection, str(path))
+        except schema.NewerSchemaError as error:
+            return (
+                _fail("database", str(error), "upgrade duckdb-vectors"),
+                _fail("index_job", "not read: the database is newer"),
+            )
         try:
             counted = connection.execute("SELECT COUNT(*) FROM chunks").fetchone()
             chunks = int(counted[0]) if counted else 0

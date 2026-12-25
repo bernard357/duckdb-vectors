@@ -25,15 +25,16 @@ def main(prog_name: str | None = None) -> None:
     The console script calls this rather than ``app`` so that the message of
     :class:`~duckdb_vectors.embedders.base.ModelNotAvailableError` reaches the
     user with no traceback, whichever command needed the model. So do a model
-    that did not build the database, a write to a read-only database, and a run
-    that would empty the index. A packaged install passes ``prog_name`` so that
-    the help names the command it typed.
+    that did not build the database, a database of a newer release, a write to a
+    read-only database, and a run that would empty the index. A packaged install
+    passes ``prog_name`` so that the help names the command it typed.
     """
     import typer
 
     from duckdb_vectors.embedders.base import ModelNotAvailableError
     from duckdb_vectors.indexer import EmptyFolderError
     from duckdb_vectors.provenance import EmbeddingMismatchError
+    from duckdb_vectors.schema import NewerSchemaError
     from duckdb_vectors.store import ReadOnlyDatabaseError
 
     try:
@@ -42,6 +43,7 @@ def main(prog_name: str | None = None) -> None:
         ModelNotAvailableError,
         EmbeddingMismatchError,
         EmptyFolderError,
+        NewerSchemaError,
         ReadOnlyDatabaseError,
     ) as error:
         typer.echo(f"error: {error}", err=True)

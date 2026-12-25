@@ -22,7 +22,7 @@ from pathlib import Path
 
 import duckdb
 
-from duckdb_vectors import extensions, fragments, provenance
+from duckdb_vectors import extensions, fragments, provenance, schema
 from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import (
     ATTRIBUTES_DDL,
@@ -96,8 +96,6 @@ GRAPH_TABLES = {
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
-_SCHEMA_KEY = "schema_version"
-_SCHEMA_VERSION = "2"
 _KEYWORD_LOCKS: dict[str, threading.RLock] = {}
 _KEYWORD_LOCKS_GUARD = threading.Lock()
 
@@ -271,14 +269,16 @@ class VectorStore:
             if self._connection is None:
                 self._connection = self._connect()
                 self._owner = threading.get_ident()
-                if self._read_only:
-                    try:
+                try:
+                    schema.require_supported(self._connection, self.settings.db_path)
+                    if self._read_only:
                         self._check_read_only_schema()
-                    except BaseException:
-                        self.release()
-                        raise
-                else:
-                    self._ensure_schema()
+                    else:
+                        self._ensure_schema()
+                except BaseException:
+                    # Or the next use would find it open, and not checked.
+                    self.release()
+                    raise
                 self._ready = True
             return self._connection
 
@@ -320,9 +320,12 @@ class VectorStore:
             and os.access(os.path.dirname(path) or os.curdir, os.W_OK)
         )
         mode = {"read_only": True} if self._read_only else {}
-        return open_when_free(
-            lambda: extensions.connect(path, **mode), path, self.settings.lock_timeout
-        )
+
+        def open_() -> duckdb.DuckDBPyConnection:
+            schema.create_file(path)
+            return extensions.connect(path, **mode)
+
+        return open_when_free(open_, path, self.settings.lock_timeout)
 
     def _check_read_only_schema(self) -> None:
         """Check that a read-only file has the current schema, and add the views.
@@ -432,6 +435,13 @@ class VectorStore:
                 "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
                 [VIEWS_KEY, VIEWS_VERSION],
             )
+        # Last: a migration that fails leaves the former version.
+        current = str(schema.SCHEMA_VERSION)
+        if schema.recorded(self._con) != current:
+            self._con.execute(
+                "INSERT OR REPLACE INTO index_state VALUES (?, ?)",
+                [schema.SCHEMA_KEY, current],
+            )
 
     def _metadata_as_json(self) -> None:
         """Convert a ``metadata`` column written as TEXT to the JSON type.
@@ -503,7 +513,6 @@ class VectorStore:
                 "cannot migrate the legacy source column to locator; make the "
                 "database writable, or rebuild the index"
             ) from error
-        self.write_state(_SCHEMA_KEY, _SCHEMA_VERSION)
 
     @staticmethod
     def _legacy_locator(value: str, chunk_id: str, root: Path) -> str:

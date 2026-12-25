@@ -14,6 +14,18 @@ This page says what to change when you install a newer release. It is organized 
 
 The safest way is to [build a new file](refresh-documents-procedure#step-3-erase-a-document-for-good) and to replace the old one.
 
+## Versions of a file
+
+A database file has two versions, so that another release does not misread it.
+
+| Version | Now | What it protects from |
+| --- | --- | --- |
+| Schema, `schema_version` in the table `index_state` | `2` | A release that finds a higher version raises `NewerSchemaError`, and changes nothing. A release up to v261223 does not check it |
+| Storage, set when the file is created | `v2.0.0` | A later DuckDB keeps writing the file in the form that DuckDB 2.0 reads |
+
+- __Nothing to do for your files.__ A file without a schema version gets one the first time that it is opened for writing. A read-only file without one still works, if its tables are current.
+- __An existing file keeps its storage version.__ To change it, build a new file.
+
 ## From `source` to `locator`
 
 The name of a document is now its `locator`, and starts with where it comes from: `file://faq/billing.md` for a file, `memory://notes` for a text added by a program. The old `source` was the path alone, `faq/billing.md`.
