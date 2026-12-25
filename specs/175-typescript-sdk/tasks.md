@@ -34,11 +34,11 @@
 
 **Purpose**: the contract, and an engine that several databases share. It blocks every story.
 
-- [ ] T006 Test in `tests/test_scripts_make_conformance_set.py`, then write in `scripts/make_conformance_set.py`, the changes of data-model "Conformance set, changes": built-in fields, missing attribute refused, attributes in each `expected.json`, code `newer`
-- [ ] T007 [P] Write `typescript/src/types.ts` from `contracts/sdk-api.ts`, and a test in `typescript/tests/types.test.ts` that fails when both differ
-- [ ] T008 [P] Write `typescript/tests/conformance-set.ts`: build the set once with the `hashing` embedder in a temporary folder, by calling `scripts/make_conformance_set.py`, and load its files. Try it on Windows early
-- [ ] T009 Test in `typescript/tests/engine.test.ts`, then write `typescript/src/engine.ts`, per research 1: start DuckDB-Wasm in memory, attach a database read-only under its own name, one connection each, detach one while the other answers, use a name again, refuse a write (FR-001)
-- [ ] T010 [P] Test in `typescript/tests/locator.test.ts`, then write `typescript/src/locator.ts`: schemes, local paths
+- [X] T006 Test in `tests/test_scripts_make_conformance_set.py`, then write in `scripts/make_conformance_set.py`, the changes of data-model "Conformance set, changes": built-in fields, missing attribute refused, attributes in each `expected.json`, code `newer`
+- [X] T007 [P] Write `typescript/src/types.ts` from `contracts/sdk-api.ts`, and a test in `typescript/tests/types.test.ts` that fails when both differ
+- [X] T008 [P] Write `typescript/tests/conformance-set.ts`: build the set once with the `hashing` embedder in a temporary folder, by calling `scripts/make_conformance_set.py`, and load its files. Try it on Windows early
+- [X] T009 Test in `typescript/tests/engine.test.ts`, then write `typescript/src/engine.ts`, per research 1: start DuckDB-Wasm in memory, attach a database read-only under its own name, one connection each, detach one while the other answers, use a name again, refuse a write (FR-001)
+- [X] T010 [P] Test in `typescript/tests/locator.test.ts`, then write `typescript/src/locator.ts`: schemes, local paths
 
 **Checkpoint**: two databases of the set answer an SQL query in one engine.
 

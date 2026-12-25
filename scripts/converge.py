@@ -56,7 +56,10 @@ SCENARIO = re.compile(r"^\s*Scenario(?: Outline)?:\s*(.+?)\s*$")
 FEATURE = re.compile(r"^\s*Feature:")
 SOURCE = re.compile(r"^#\s*Source:\s*(.+?)\s*$")
 TYPESCRIPT_SOURCE = re.compile(r"^//\s*Source:\s*(.+?)\s*$", re.MULTILINE)
-TYPESCRIPT_TEST = re.compile(r"""^\s*(?:test|it)\(\s*(["'`])(.+?)\1""", re.MULTILINE)
+# ``test("…")``, and ``await t.test("…")`` for a test inside another one.
+TYPESCRIPT_TEST = re.compile(
+    r"""^\s*(?:await\s+)?(?:\w+\.)?(?:test|it)\(\s*(["'`])(.+?)\1""", re.MULTILINE
+)
 CITED = re.compile(r"\[([^\[\]]*)\]$")
 REQUIREMENT = re.compile(r"\b(FR-\d{3})\b")
 REQUIREMENT_LINE = re.compile(r"^\s*-\s+\*\*(FR-\d{3})\*\*:\s*(.+?)\s*$")

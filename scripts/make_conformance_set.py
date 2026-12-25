@@ -1,4 +1,4 @@
-"""Build the conformance set of the read-only TypeScript SDK (#173).
+"""Build the conformance set of the read-only TypeScript SDK (#175).
 
 The contract between the Python package and another reader is the DuckDB file.
 This script indexes fixtures of this repository, asks their questions with the
@@ -6,9 +6,11 @@ Python package, and writes what it answers. The other implementation opens the
 same files and must answer the same.
 
 Each corpus gets a folder with ``kb.duckdb`` and ``expected.json``: the tokens
-and the vector of each question, both rankings, the fused results, and documents
-as they are read from the stored chunks. The folder ``refused`` holds files that
-a reader must not search, and filters that it must not accept. The corpus
+and the vector of each question, both rankings, the fused results, the attributes
+that a filter accepts, and documents as they are read from the stored chunks. The
+filters are those of the MCP tools, with the built-in fields. The folder
+``refused`` holds files that a reader must not search, and filters that it must
+not accept. The corpus
 ``long`` is made here: one document longer than a reading returns by default.
 
 Run from the repository root:
@@ -36,7 +38,7 @@ from development.paths import FIXTURES, REPO_ROOT
 from duckdb_vectors import VectorStore, catalog, index_folder, schema
 from duckdb_vectors.config import DEFAULT_GET_MAX_BYTES
 from duckdb_vectors.embedders.base import embed_queries
-from duckdb_vectors.filters import FilterError, compile_filters
+from duckdb_vectors.filters import FIELDS, FilterError, compile_filters
 
 DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
 TOP_K = 10
@@ -57,36 +59,38 @@ EDGE_QUERIES = (
     "retention " * 200,
 )
 
-TYPED_FILTERS: tuple[tuple[dict[str, Any], bool], ...] = (
-    ({"audience": "staff"}, False),
-    ({"audience": {"ne": "staff"}}, False),
-    ({"audience": {"eq": "STAFF", "caseInsensitive": True}}, False),
-    ({"topics": {"in": ["sql", "reliability"]}}, False),
-    ({"topics": {"nin": ["sql"]}}, False),
-    ({"topics": {"all": ["sql", "duckdb"]}}, False),
-    ({"priority": {"gte": 2}}, False),
-    ({"priority": {"gt": 0, "lt": 3}}, False),
-    ({"priority": {"in": [1, "3"]}}, False),
-    ({"reviewed": {"eq": True}}, False),
-    ({"reviewed": {"exists": False}}, False),
-    ({"date": {"gte": "2026-01-01"}}, False),
-    ({"kind": {"prefix": "run"}}, False),
-    ({"kind": {"contains": "uid"}}, False),
-    ({"priority": {"type": "number"}}, False),
-    ({"missing": {"eq": "x"}}, False),
-    ({"audience": "staff", "priority": {"lte": 3}}, False),
-    ({"title": {"contains": "guide", "caseInsensitive": True}}, True),
-    ({"position": {"gte": 1}}, True),
-    ({"locator": {"in": ["notes.md", "file://incidents.md"]}}, True),
-    ({"locator": {"prefix": "file://public"}}, True),
-    ({"indexed_at": {"gte": "2020-01-01T00:00:00+02:00"}}, True),
-    ({"indexed_at": {"lt": "2020-01-01"}}, True),
+TYPED_FILTERS: tuple[dict[str, Any], ...] = (
+    {"audience": "staff"},
+    {"audience": {"ne": "staff"}},
+    {"audience": {"eq": "STAFF", "caseInsensitive": True}},
+    {"topics": {"in": ["sql", "reliability"]}},
+    {"topics": {"nin": ["sql"]}},
+    {"topics": {"all": ["sql", "duckdb"]}},
+    {"priority": {"gte": 2}},
+    {"priority": {"gt": 0, "lt": 3}},
+    {"priority": {"in": [1, "3"]}},
+    {"reviewed": {"eq": True}},
+    {"reviewed": {"exists": False}},
+    {"date": {"gte": "2026-01-01"}},
+    {"kind": {"prefix": "run"}},
+    {"kind": {"contains": "uid"}},
+    {"priority": {"type": "number"}},
+    {"audience": "staff", "priority": {"lte": 3}},
+    {"title": {"contains": "guide", "caseInsensitive": True}},
+    {"title": {"prefix": "Detect"}},
+    {"$.title": {"contains": "guide", "caseInsensitive": True}},
+    {"$.title": {"exists": False}},
+    {"position": {"gte": 1}},
+    {"locator": {"in": ["notes.md", "file://incidents.md"]}},
+    {"locator": {"prefix": "file://public"}},
+    {"indexed_at": {"gte": "2020-01-01T00:00:00+02:00"}},
+    {"indexed_at": {"lt": "2020-01-01"}},
 )
 
-SKOS_FILTERS: tuple[tuple[dict[str, Any], bool], ...] = (
-    ({"skos.subject": {"under": "kb:database"}}, False),
-    ({"skos.subject": {"under": "kb:duckdb"}}, True),
-    ({"skos.subject": {"eq": "kb:postgresql"}}, False),
+SKOS_FILTERS: tuple[dict[str, Any], ...] = (
+    {"skos.subject": {"under": "kb:database"}},
+    {"skos.subject": {"under": "kb:duckdb"}},
+    {"skos.subject": {"eq": "kb:postgresql"}},
 )
 
 REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
@@ -98,7 +102,18 @@ REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
     {"audience": {"exists": "yes"}},
     {"a'; DROP TABLE chunks": "x"},
     {"audience": {"eq": None}},
+    {"missing": {"eq": "x"}},
+    {"audiance": "staff"},
+    {"title": {"gt": "a"}},
+    {"title": {"exists": True}},
+    {"position": {"prefix": "1"}},
+    {"indexed_at": {"gte": "soon"}},
+    {"skos.subject": {"under": "kb:database"}},
 )
+# The refused filters are about the attributes of this corpus.
+FILTERED = "typed-metadata"
+
+_FIELD_TYPES = {"text": "string", "number": "number", "time": "time"}
 
 
 class Corpus(BaseModel):
@@ -108,7 +123,7 @@ class Corpus(BaseModel):
     pages: Path
     questions: Path | None = None
     queries: tuple[str, ...] = ()
-    filters: tuple[tuple[dict[str, Any], bool], ...] = ()
+    filters: tuple[dict[str, Any], ...] = ()
     manifest: Path | None = None
 
     def asked(self) -> list[str]:
@@ -173,27 +188,23 @@ def _case(
     store: VectorStore,
     query: str,
     filter: dict[str, Any] | None,
-    fields: bool,
     concepts: dict[str, str] | None,
 ) -> dict[str, Any]:
     """One question, with every intermediate result a reader can compare."""
     embedding = embed_queries(store.embedder, [query])[0]
     depth = TOP_K * 4
     hits = store.query(
-        query, top_k=TOP_K, filter=filter, fields=fields, concepts=concepts
+        query, top_k=TOP_K, filter=filter, fields=True, concepts=concepts
     )
     return {
         "query": query,
         "filter": filter,
-        "fields": fields,
         "tokens": _tokens(store, query),
         "embedding": embedding,
         "vector_ranking": store._vector_ranking(
-            embedding, depth, filter, None, fields, concepts
+            embedding, depth, filter, None, True, concepts
         ),
-        "text_ranking": store._text_ranking(
-            query, depth, filter, None, fields, concepts
-        ),
+        "text_ranking": store._text_ranking(query, depth, filter, None, True, concepts),
         "results": [
             {
                 "chunk_id": hit.chunk.chunk_id,
@@ -205,6 +216,28 @@ def _case(
             for hit in hits
         ],
     }
+
+
+def _attributes(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    """What a filter accepts: the built-in fields, then the attributes by name.
+
+    The groups of a draft are not in the SDK, so ``cluster_group`` is left out.
+    """
+    listed = [
+        {"name": name, "types": [_FIELD_TYPES[kind]], "list": False}
+        for name, (_, kind) in FIELDS.items()
+        if kind in _FIELD_TYPES
+    ]
+    rows = con.execute(
+        "SELECT substr(regexp_replace(path, '\\[\\*\\]$', ''), 3) AS name, "
+        "list_sort(list(DISTINCT type)), bool_or(ends_with(path, '[*]')) "
+        "FROM chunk_attributes GROUP BY name ORDER BY name"
+    ).fetchall()
+    # A built-in field owns the bare name.
+    return listed + [
+        {"name": f"$.{name}" if name in FIELDS else name, "types": types, "list": many}
+        for name, types, many in rows
+    ]
 
 
 def _reads(store: VectorStore) -> list[dict[str, Any]]:
@@ -245,10 +278,10 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
     with VectorStore(db_path=str(database), embeddings=embeddings) as store:
         concepts = catalog.concept_iris(store._con)
         queries = corpus.asked()
-        cases = [_case(store, query, None, False, concepts) for query in queries]
+        cases = [_case(store, query, None, concepts) for query in queries]
         cases += [
-            _case(store, query, filter, fields, concepts)
-            for filter, fields in corpus.filters
+            _case(store, query, filter, concepts)
+            for filter in corpus.filters
             for query in queries
         ]
         expected = {
@@ -258,6 +291,7 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
             "top_k": TOP_K,
             "concepts": concepts,
             "documents": store.locator_slugs(),
+            "attributes": _attributes(store._con),
             "cases": cases,
             "reads": _reads(store),
         }
@@ -265,7 +299,7 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
     return database
 
 
-def build_refused(database: Path, out: Path) -> None:
+def build_refused(database: Path, filtered: Path, out: Path) -> None:
     """Copies of ``database`` that a reader must refuse, and filters too."""
     folder = out / "refused"
     folder.mkdir(parents=True)
@@ -284,7 +318,7 @@ def build_refused(database: Path, out: Path) -> None:
         ),
         "old-schema": ("schema", "DROP TABLE chunk_attributes"),
         "newer-schema": (
-            "schema",
+            "newer",
             f"UPDATE index_state SET value = '{schema.SCHEMA_VERSION + 1}' "
             f"WHERE key = '{schema.SCHEMA_KEY}'",
         ),
@@ -303,13 +337,21 @@ def build_refused(database: Path, out: Path) -> None:
     with duckdb.connect(str(folder / "no-index.duckdb")) as con:
         con.execute("CREATE TABLE other (a INTEGER)")
     files.append({"file": "no-index.duckdb", "error": "empty"})
+    with duckdb.connect(str(filtered), read_only=True) as con:
+        known = [
+            path
+            for (path,) in con.execute("SELECT path FROM chunk_attributes").fetchall()
+        ]
     for filter in REFUSED_FILTERS:
         try:
-            compile_filters(filter, strict=False)
+            compile_filters(filter, known, fields=True)
         except FilterError:
             continue
         raise AssertionError(f"Python accepts the filter {filter!r}")
-    _write(folder / "expected.json", {"files": files, "filters": list(REFUSED_FILTERS)})
+    _write(
+        folder / "expected.json",
+        {"files": files, "filters_on": FILTERED, "filters": list(REFUSED_FILTERS)},
+    )
 
 
 def _write(path: Path, content: dict[str, Any]) -> None:
@@ -324,8 +366,11 @@ def build(out: Path, embeddings: str = "local") -> None:
         pages=write_long_pages(out / LONG_PAGES),
         queries=("température du relevé 12",),
     )
-    databases = [build_corpus(corpus, out, embeddings) for corpus in (*CORPORA, long)]
-    build_refused(databases[0], out)
+    databases = {
+        corpus.name: build_corpus(corpus, out, embeddings)
+        for corpus in (*CORPORA, long)
+    }
+    build_refused(databases[CORPORA[0].name], databases[FILTERED], out)
 
 
 def main() -> None:

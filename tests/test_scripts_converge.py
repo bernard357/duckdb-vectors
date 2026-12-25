@@ -169,6 +169,7 @@ def typescript_tests(tmp_path):
         'import test from "node:test";\n'
         'test("one [FR-001]", () => {});\n'
         "test(\n  `two [FR-002, FR-003]`,\n  () => {},\n);\n"
+        '  await t.test("nested [FR-003]", async () => {});\n'
         'test("FR-004 is not between brackets", () => {});\n'
         'const text = "a string [FR-005]";\n',
         encoding="utf-8",
@@ -184,6 +185,7 @@ def test_parse_typescript_tests_reads_the_titles(typescript_tests):
     assert [(item.feature, item.tags) for item in cited] == [
         ("demo.test.ts", ["FR-001"]),
         ("demo.test.ts", ["FR-002", "FR-003"]),
+        ("demo.test.ts", ["FR-003"]),
     ]
     assert {item.source for item in cited} == {"specs/141-demo/spec.md"}
 
@@ -201,7 +203,7 @@ def test_a_typescript_test_is_evidence_for_a_requirement(
         detectors={"coverage"},
     )
     assert found.findings == []
-    assert found.tests == 2
+    assert found.tests == 3
 
 
 def test_a_unit_test_is_evidence_for_a_requirement(feature, features, unit_tests):

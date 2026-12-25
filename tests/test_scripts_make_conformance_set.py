@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import duckdb
 import pytest
 
 from duckdb_vectors import (
@@ -10,7 +11,9 @@ from duckdb_vectors import (
     NewerSchemaError,
     ReadOnlyDatabaseError,
     VectorStore,
+    catalog,
 )
+from duckdb_vectors.filters import FIELDS, FilterError, compile_filters
 from scripts import make_conformance_set as conformance
 
 
@@ -63,7 +66,7 @@ def test_a_case_replays_on_its_database(built: Path) -> None:
                     case["query"],
                     top_k=conformance.TOP_K,
                     filter=case["filter"],
-                    fields=case["fields"],
+                    fields=True,
                     concepts=concepts,
                 )
                 assert [hit.chunk.chunk_id for hit in hits] == [
@@ -99,9 +102,11 @@ def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
         "model",
         "dimensions",
         "schema",
+        "newer",
         "keyword-index",
         "empty",
     }
+    assert kinds["newer-schema.duckdb"] == "newer"
     path = built / "refused"
     with VectorStore(
         db_path=str(path / "other-model.duckdb"), embeddings="hashing"
@@ -123,6 +128,34 @@ def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
         stale.chmod(0o644)
 
 
-def test_bad_filters_are_recorded_as_errors(built: Path) -> None:
+def test_bad_filters_are_refused_on_the_corpus_that_they_name(built: Path) -> None:
     refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
-    assert len(refused["filters"]) >= 5
+    assert {"audiance": "staff"} in refused["filters"]
+    assert {"missing": {"eq": "x"}} in refused["filters"]
+    path = built / refused["filters_on"] / "kb.duckdb"
+    with duckdb.connect(str(path), read_only=True) as con:
+        rows = con.execute("SELECT path FROM chunk_attributes").fetchall()
+        known = [path for (path,) in rows]
+    for filter in refused["filters"]:
+        with pytest.raises(FilterError):
+            compile_filters(filter, known, fields=True)
+
+
+def test_a_filter_reaches_the_built_in_field_and_the_attribute(built: Path) -> None:
+    filters = [c["filter"] for c in _expected(built, "typed-metadata")["cases"]]
+    names = {name for filter in filters if filter for name in filter}
+    assert {"title", "$.title", "locator", "position", "indexed_at"} <= names
+
+
+def test_the_attributes_are_those_that_the_mcp_tools_describe(built: Path) -> None:
+    for corpus in conformance.CORPORA:
+        listed = _expected(built, corpus.name)["attributes"]
+        path = built / corpus.name / "kb.duckdb"
+        with duckdb.connect(str(path), read_only=True) as con:
+            described = catalog.describe_attributes(con)["attributes"]
+        fields = [name for name in FIELDS if name != "cluster_group"]
+        assert [item["name"] for item in listed[: len(fields)]] == fields
+        assert {
+            (item["name"], item["types"][0], item["list"])
+            for item in listed[len(fields) :]
+        } == {(item["name"], item["type"], item["list"]) for item in described}
