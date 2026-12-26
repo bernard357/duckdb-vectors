@@ -185,4 +185,19 @@ December 25, 2026, with a page that tests itself: both layouts, 118 questions an
 | Chrome, on a page in `http` | failed on two documents of one name, `notes.md` and `notes.html`: corrected, then passes |
 | Electron 45 on macOS, packaged, network cut | passes, with no request outside. A minimized window is slowed down by Electron: more than 150 s instead of 34 s for the whole check, unless `backgroundThrottling` is `false` |
 | Safari 27.3 on a simulated iPhone 17, small and default models | passes, no near tie. Longest pause of the page in four runs, from the start of Safari: 143, 70, 37 and 21 ms, for a limit of 50 ms (SC-006). The cause of the first two is not known |
-| A real phone, a packaged application on Windows, a real host, SC-008 | not done yet |
+| Safari 27.2 on an iPhone 13, in `http` on a local network, small model, December 26 | passes, no near tie, longest pause 15 ms. A search takes about 600 ms, and an opening 4 to 6 s: see below |
+| A packaged application on Windows, a real host, SC-008 | not done yet |
+
+The iPhone 13 is slow in the engine only. Medians on the corpus `typed-metadata`, in milliseconds, with Safari on the simulated iPhone 17 for comparison:
+
+| Part | iPhone 13 | Simulator |
+| --- | --- | --- |
+| A loop in JavaScript | 1,445 | 1,155 |
+| A sum of a million square roots, by DuckDB | 67 | 8 |
+| Vector of the question, once its rows are read | 0 | 0 |
+| Ranking by meaning | 135 | 6 |
+| Ranking by words | 400 | 24 |
+| Reading the passages | 56 | 5 |
+| Complete search | 592 | 37 |
+
+On the simulator, a search goes from 187 to about 32 ms after some questions. On the iPhone, the first five and the last five of 40 questions all take 567 to 611 ms. Safari may not optimize the code of DuckDB there: this is not proven. Low Power Mode and Lockdown Mode were off.
