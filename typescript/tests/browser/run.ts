@@ -21,7 +21,7 @@ import playwright, { type Browser } from "playwright-core";
 
 import type { Filter } from "../../src/types.ts";
 import type { Expected } from "../replay.ts";
-import type { Harness } from "./page.ts";
+import type { Harness, Pause } from "./page.ts";
 import { type Host, startHost } from "./server.ts";
 
 declare const harness: Harness;
@@ -99,9 +99,12 @@ async function prepare(): Promise<void> {
     });
   }
   await build({
-    entryPoints: ["page.ts", "replay-worker.ts"].map((name) =>
-      path.join(import.meta.dirname, name),
-    ),
+    entryPoints: [
+      "page.ts",
+      "replay-worker.ts",
+      "control-worker.ts",
+      "ticker-worker.ts",
+    ].map((name) => path.join(import.meta.dirname, name)),
     outdir: path.join(site, "test"),
     bundle: true,
     format: "iife",
@@ -147,7 +150,21 @@ async function check(
   const browser = await launch(name);
   try {
     const proxy = { server: host.address };
-    const page = await (await browser.newContext({ proxy })).newPage();
+    const context = await browser.newContext({ proxy });
+    // The same downloads without the SDK, to know whose pauses they are.
+    const plain = await context.newPage();
+    await plain.goto(host.address);
+    await plain.evaluate(() => harness.watch());
+    const control = await plain.evaluate((files) => harness.control(files), {
+      engine: `${host.address}/knowledge/engine/duckdb-base.wasm`,
+      tokenizer: `${host.address}/knowledge/model/tokenizer.json`,
+    });
+    if (control !== "done") say(`the page without the SDK: ${control}`);
+    const without = await plain.evaluate(() => harness.pauses());
+    await plain.close();
+    host.served.length = 0;
+
+    const page = await context.newPage();
     page.setDefaultTimeout(120_000);
     let faults = false; // The browser reports the faults made on purpose too.
     page.on("console", (line) => {
@@ -227,6 +244,7 @@ async function check(
     if (ended !== "closed") say(`a search ended by close: ${ended}`);
     await ask(1, questions[0]!);
     const pause = await page.evaluate(() => harness.longestPause());
+    const pauses = await page.evaluate(() => harness.pauses());
     // The same with an engine of its own, to see what sharing saves.
     await open(first, "knowledge/worker.js?other");
     await ask(2, questions[0]!);
@@ -370,6 +388,8 @@ async function check(
         medianSearchMs: Math.round(times[Math.floor(times.length / 2)]!),
         slowestSearchMs: Math.round(times.at(-1)!),
         longestPauseMs: Math.round(pause),
+        pauses: pauses.map(told),
+        pausesWithoutSdk: without.map(told),
         failedAfterMs: Object.fromEntries(
           failing.map(([what, milliseconds]) => [what, Math.round(milliseconds)]),
         ),
@@ -384,6 +404,11 @@ async function check(
     await browser.close();
     host.close();
   }
+}
+
+/** Such as "318 ms, 120 ms after open, by timer". */
+function told({ seenBy, during, after, milliseconds }: Pause): string {
+  return `${milliseconds} ms, ${after} ms after ${during}, by ${seenBy}`;
 }
 
 /** Bytes sent by a host that compresses, databases excluded (SC-003). */

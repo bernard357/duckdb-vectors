@@ -9,19 +9,71 @@ import type { Report } from "../replay.ts";
 import type { ReplayRequest } from "./replay-worker.ts";
 
 const opened: KnowledgeBase[] = [];
+
+/** A moment when the page did not answer, and the last call made before it ended. */
+export interface Pause {
+  /** By a timer of the page, which a browser may delay, or by messages of a worker. */
+  seenBy: "timer" | "messages";
+  during: string;
+  /** Milliseconds from the start of this call to the end of the pause. */
+  after: number;
+  milliseconds: number;
+}
+
+const WORTH_TELLING = 25;
+const pauses: Pause[] = [];
 let longest = 0;
+let doing = { name: "nothing", since: performance.now() };
+
+function begin(name: string) {
+  doing = { name, since: performance.now() };
+}
+
+/** Gives the function to call at each sign of life of the page. */
+function pulse(seenBy: Pause["seenBy"]): () => void {
+  let before = performance.now();
+  return () => {
+    const now = performance.now();
+    const milliseconds = now - before;
+    before = now;
+    if (seenBy === "timer") longest = Math.max(longest, milliseconds);
+    if (milliseconds < WORTH_TELLING) return;
+    const after = Math.round(now - doing.since);
+    pauses.push({
+      seenBy,
+      during: doing.name,
+      after,
+      milliseconds: Math.round(milliseconds),
+    });
+  };
+}
 
 /** A page that is free runs this every few milliseconds. */
-function watch(before = performance.now()) {
-  setTimeout(() => {
-    longest = Math.max(longest, performance.now() - before);
-    watch();
-  });
+function watch() {
+  const beat = pulse("timer");
+  const again = () => {
+    beat();
+    setTimeout(again);
+  };
+  setTimeout(again);
+  new Worker("test/ticker-worker.js").onmessage = pulse("messages");
 }
 
 const harness = {
   watch: () => watch(),
   longestPause: () => longest,
+  pauses: () => pauses,
+
+  /** The downloads of the SDK, by a worker that knows nothing of it. */
+  control(files: { engine: string; tokenizer: string }) {
+    const worker = new Worker("test/control-worker.js");
+    return new Promise<string>((resolve) => {
+      worker.onerror = (event) => resolve(`failed: ${event.message}`);
+      worker.onmessage = ({ data }: MessageEvent<string>) =>
+        data.startsWith("control: ") ? begin(data) : resolve(data);
+      worker.postMessage(files);
+    }).finally(() => worker.terminate());
+  },
 
   /** Relative addresses, as an application writes them. */
   async open(database: string, model: string, worker = "knowledge/worker.js") {
@@ -131,4 +183,13 @@ const harness = {
 };
 
 export type Harness = typeof harness;
-Object.assign(window, { harness });
+// Each call gives its name to the pauses that follow it.
+const SILENT = ["watch", "longestPause", "pauses"];
+const named = Object.entries(harness).map(([name, run]) => [
+  name,
+  (...args: unknown[]) => {
+    if (!SILENT.includes(name)) begin(name);
+    return (run as (...args: unknown[]) => unknown)(...args);
+  },
+]);
+Object.assign(window, { harness: Object.fromEntries(named) });
