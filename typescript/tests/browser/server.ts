@@ -36,8 +36,10 @@ export interface Host {
 
 export async function startHost(
   folders: Record<string, string>,
-  { ranges, policy }: { ranges: boolean; policy: boolean },
+  options: { ranges: boolean; policy: boolean; opaque?: boolean },
 ): Promise<Host> {
+  /** `opaque` serves the JSON files as bytes, whose type says nothing. */
+  const { ranges, policy, opaque = false } = options;
   const host: Host = {
     address: "",
     served: [],
@@ -76,6 +78,9 @@ export async function startHost(
       return response.writeHead(404, headers).end();
     }
     headers["Content-Type"] = TYPES[path.extname(file)] ?? "application/octet-stream";
+    if (opaque && file.endsWith(".json")) {
+      headers["Content-Type"] = "application/octet-stream";
+    }
     if (fault === "type") headers["Content-Type"] = "text/plain";
     if (request.method === "HEAD") return response.writeHead(200, headers).end();
     const range = ranges && /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? "");

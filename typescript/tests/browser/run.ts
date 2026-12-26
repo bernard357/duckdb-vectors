@@ -136,7 +136,13 @@ async function check(
       knowledge: path.join(site, layout, "knowledge"),
       set,
     },
-    { ranges: layout === "range", policy: layout === "range" },
+    {
+      ranges: layout === "range",
+      policy: layout === "range",
+      // Playwright keeps the text that WebKit receives, which stops the page during
+      // the download of the tokenizer. WebKit alone does not: do not measure it.
+      opaque: name === "webkit",
+    },
   );
   const browser = await launch(name);
   try {
@@ -144,7 +150,11 @@ async function check(
     const page = await (await browser.newContext({ proxy })).newPage();
     page.setDefaultTimeout(120_000);
     let faults = false; // The browser reports the faults made on purpose too.
-    page.on("console", (line) => line.type() === "error" && !faults && say(line.text()));
+    page.on("console", (line) => {
+      // Firefox asks for an icon by itself, and the policy refuses it.
+      const icon = line.text().includes(`${host.address}/favicon.ico`);
+      if (line.type() === "error" && !faults && !icon) say(line.text());
+    });
     page.on("pageerror", (error) => !faults && say(error.message));
     await page.goto(host.address);
     await page.evaluate(() => harness.watch());

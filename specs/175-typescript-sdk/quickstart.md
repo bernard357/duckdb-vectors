@@ -33,7 +33,7 @@ Each browser runs twice: partial requests with the policy of FR-020, then small 
 
 ### Results of phase 3
 
-On the reference computer of #173, December 25, 2026, in Chrome 159. Firefox and WebKit are not measured yet.
+On the reference computer of #173, December 25, 2026, in Chrome 159. The other browsers are in [Results in the three browsers](#results-in-the-three-browsers).
 
 | Measure | Partial requests | Small files | Limit |
 | --- | --- | --- | --- |
@@ -125,6 +125,23 @@ The same day, in Chrome 159, on the 10,000 synthetic chunks of #173, 30 MB. The 
 | Opening | 1.2 s | 1.2 s | |
 
 The guide was followed in an empty project, with its own code and the packed package: the page answers from `garantie.md`. This is not SC-008, which needs a developer who does not know the SDK.
+
+### Results in the three browsers
+
+December 26, 2026, on the same computer, with `make test-browsers`. Each browser gives the results of Python on 119 questions and 125 readings, in both layouts, with no near tie and no request outside the site.
+
+| Browser of Playwright | Longest pause of the page | Median question | Opening |
+| --- | --- | --- | --- |
+| Chromium 161 | 5 and 6 ms | 43 and 45 ms | 0.9 and 1.0 s |
+| Firefox 162 | 29 and 6 ms | 47 and 44 ms | 1.3 and 1.1 s |
+| WebKit 27.2, three runs | 13 to 18 ms | 40 to 96 ms | 0.7 to 1.0 s |
+
+The first run on GitHub failed for two reasons that came from the test, now corrected:
+
+- Firefox asks for an icon by itself, and the policy of FR-020 refuses it.
+- WebKit stopped the page for 318 and 654 ms. Playwright causes it, during the download of `tokenizer.json`: the same download stops the page for 29 to 42 ms in the WebKit of Playwright, and for 7 or 8 ms in the WebKit of macOS without Playwright, as a page that does nothing. The test now serves the JSON files to WebKit as bytes.
+
+One opening in WebKit failed after the limit of 60 seconds, less than 30 seconds after the computer woke up: DuckDB-Wasm did not start. It did not happen again in 40 openings and in three complete runs. The cause is not known.
 
 ## 3. A site, from a database
 

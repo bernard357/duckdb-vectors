@@ -62,8 +62,8 @@
 
 - [X] T016 [US1] Test in `typescript/tests/client.test.ts`, with a worker played by the test, then write `typescript/src/client.ts`: runtime for each pair of addresses, count of the open knowledge bases, calls and answers matched when two questions run at once (FR-021)
 - [X] T017 [US1] Write `typescript/src/worker.ts`, `typescript/src/index.ts` and `typescript/scripts/build.mjs`: `tsc` for modules and types, `esbuild` for the worker in one file; add `build-typescript` to `Makefile`
-- [ ] T018 [US1] Write `typescript/tests/browser/` and the target `test-browsers`: a static server with the policy of FR-020 that records every request, Playwright with Chromium, Firefox and WebKit, the replay with the default model from the folder of `fetch-models`, the cosine of each vector (SC-002), the requests outside (FR-019, SC-005) and the longest pause of the page (SC-006). Written, and run in Chrome 159; still open: Firefox and WebKit
-- [ ] T019 [US1] Run `make test-browsers`, and record in `specs/175-typescript-sdk/quickstart.md` the results, the size of the first load (SC-003), and the memory of the shared engine in a page. Recorded for Chrome; still open: Firefox and WebKit
+- [X] T018 [US1] Write `typescript/tests/browser/` and the target `test-browsers`: a static server with the policy of FR-020 that records every request, Playwright with Chromium, Firefox and WebKit, the replay with the default model from the folder of `fetch-models`, the cosine of each vector (SC-002), the requests outside (FR-019, SC-005) and the longest pause of the page (SC-006).
+- [X] T019 [US1] Run `make test-browsers`, and record in `specs/175-typescript-sdk/quickstart.md` the results, the size of the first load (SC-003), and the memory of the shared engine in a page.
 
 **Checkpoint**: first useful state. Stop, and try it in a real page before going on.
 
