@@ -6,19 +6,10 @@ import {
   openKnowledgeBase,
 } from "../../src/index.ts";
 import type { Report } from "../replay.ts";
+import type { Pause } from "./pauses.ts";
 import type { ReplayRequest } from "./replay-worker.ts";
 
 const opened: KnowledgeBase[] = [];
-
-/** A moment when the page did not answer, and the last call made before it ended. */
-export interface Pause {
-  /** By a timer of the page, which a browser may delay, or by messages of a worker. */
-  seenBy: "timer" | "messages";
-  during: string;
-  /** Milliseconds from the start of this call to the end of the pause. */
-  after: number;
-  milliseconds: number;
-}
 
 const WORTH_TELLING = 25;
 const pauses: Pause[] = [];

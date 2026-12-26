@@ -136,10 +136,10 @@ December 26, 2026, on the same computer, with `make test-browsers`. Each browser
 | Firefox 162 | 29 and 6 ms | 47 and 44 ms | 1.3 and 1.1 s |
 | WebKit 27.2, three runs | 13 to 18 ms | 40 to 96 ms | 0.7 to 1.0 s |
 
-On GitHub, on Linux, Chromium and Firefox pass and WebKit does not yet:
+On GitHub, on Linux, the answers are the same, with these differences:
 
 - Firefox failed first, because it asks for an icon by itself and the policy of FR-020 refuses it. The test now ignores it.
-- WebKit stopped the page for 318 and 654 ms, then for 484 and 441 ms with the change below. The cause on Linux is not known.
+- WebKit stopped the page for 318 and 654 ms, then for 425 to 484 ms with the change below, once, during the opening. The SDK does not cause it: a page without the SDK stops for 442 and 489 ms when it downloads the engine. Whether WebKit or Playwright causes it is not known. The test accepts a pause during an opening up to twice the one of the page without the SDK, when that one is above 50 ms. Searches, readings and filters keep the limit of 50 ms.
 - On macOS, Playwright causes the pauses of its WebKit, during the download of `tokenizer.json`: the same download stops the page for 29 to 42 ms in the WebKit of Playwright, and for 7 or 8 ms in the WebKit of macOS without Playwright, as a page that does nothing. The test now serves the JSON files to WebKit as bytes.
 
 One opening in WebKit failed after the limit of 60 seconds, less than 30 seconds after the computer woke up: DuckDB-Wasm did not start. It did not happen again in 40 openings and in three complete runs. The cause is not known.

@@ -21,12 +21,12 @@ import playwright, { type Browser } from "playwright-core";
 
 import type { Filter } from "../../src/types.ts";
 import type { Expected } from "../replay.ts";
-import type { Harness, Pause } from "./page.ts";
+import type { Harness } from "./page.ts";
+import { type Pause, tooLong } from "./pauses.ts";
 import { type Host, startHost } from "./server.ts";
 
 declare const harness: Harness;
 
-const LONGEST_PAUSE = 50;
 const FIRST_LOAD = 60_000_000;
 const PER_QUESTION = 1_000_000;
 const PACKAGE = path.resolve(import.meta.dirname, "../..");
@@ -371,7 +371,7 @@ async function check(
     if (empty !== undefined && two! - one! > (one! - empty) / 2) {
       say(`a second knowledge base takes ${two! - one!} MB`); // SC-007
     }
-    if (pause > LONGEST_PAUSE) say(`the page stopped for ${Math.round(pause)} ms`);
+    for (const one of tooLong(pauses, without)) say(`the page stopped: ${told(one)}`);
     if (load > FIRST_LOAD) say(`the first load is ${megabytes(load)}`);
     if (heaviest > PER_QUESTION) say(`a question loads ${megabytes(heaviest)}`);
 
