@@ -37,20 +37,43 @@ The search runs in a worker, so the page stays responsive. Nothing is asked to a
 
 ## What do you need?
 
-- The [Python package](quickstart-tutorial), to build the database.
+- Python 3.12, 3.13 or 3.14, to build the database. Python 3.15 does not work yet: `pip` then installs a very old release. Step 1 installs the package.
 - Node.js 22.18 or later, to prepare the files. The page itself does not need Node.
 - A database built with a static model: the default one, or another `potion` model of the [embedders reference](embedders-reference). For another model, see [Step 7](#step-7-use-several-knowledge-bases-or-your-own-model).
 
 ## Step 1: Build the database
 
-Index your documents, then put the model in a folder:
+Run all the commands of this guide from the folder of your project. Install the Python package there, in an environment of its own:
 
-```shell
-$ duckdb-vectors index ./docs --database vectors.duckdb
-$ duckdb-vectors fetch-models local --to models
+::: code-group
+
+```shell [uv]
+$ uv venv --python 3.12
+$ source .venv/bin/activate
+$ uv pip install duckdb-vectors
 ```
 
-`local` is the default model. When you index with another one, name it in both commands.
+```shell [pip]
+$ python3.12 -m venv .venv
+$ source .venv/bin/activate
+$ pip install duckdb-vectors
+```
+
+:::
+
+On Windows, the second line is `.venv\Scripts\activate`. In a new terminal, activate the environment again. If you have the package already, go on.
+
+Download the model in a folder, then index your documents with it:
+
+```shell
+$ duckdb-vectors fetch-models local --to models
+$ export DUCKDB_VECTORS_MODELS_FOLDER=models
+$ duckdb-vectors index ./docs --database vectors.duckdb
+```
+
+The model takes about 500 MB. The second line makes `index` read it from the folder; without it, `index` downloads the model again in its own cache. On Windows, or to keep this choice, set `embeddings.models_folder` in the [manifest](settings-reference) instead.
+
+`local` is the default model. To index with another one, name it in `fetch-models`, and in `index` with `--embeddings`.
 
 ## Step 2: Prepare the files of the page
 
@@ -78,7 +101,7 @@ Create `public/index.html`:
 <script src="app.js"></script>
 ```
 
-Create `app.ts`:
+Create `app.ts` in the folder of your project, beside `public` and not in it. The page does not load this file, but the `public/app.js` that a bundler makes from it:
 
 ```typescript
 import { openKnowledgeBase } from "duckdb-vectors";
