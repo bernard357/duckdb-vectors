@@ -796,8 +796,9 @@ def test_a_note_keeps_the_hash_of_its_documents(memory, root):
     assert rows == [(source,)]
     # The line ends of Windows make no difference.
     policy = root / "pages" / "policy.md"
-    policy.write_bytes(policy.read_bytes().replace(b"\n", b"\r\n"))
-    assert written_one(memory, text="Other.", origin=origin[:1]).sources == [source]
+    for text, newline in (("Unix.", "\n"), ("Windows.", "\r\n")):
+        policy.write_text(policy.read_text(), newline=newline)
+        assert written_one(memory, text=text, origin=origin[:1]).sources == [source]
     assert written_one(memory, text="None.").sources == []
 
 
