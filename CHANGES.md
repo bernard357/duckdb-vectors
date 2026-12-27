@@ -10,6 +10,62 @@
 
 ### Removed
 
+## v261227
+
+A web page or a desktop application can search a knowledge base without Python
+or a server, with the new TypeScript SDK on npm. Over MCP, agents group
+documents and, with your permission, write the labels that you approve; the
+tools `cluster` and `clusters` are replaced, so read the
+[upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference#mcp-tools)
+before you install.
+
+### Added
+
+- [TypeScript SDK](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide),
+  `npm install duckdb-vectors`: search, filter and read a database built by
+  Python, in the browser; it is read-only (#175)
+- the command `duckdb-vectors-site`, in the npm package, prepares the files
+  that a web page needs (#175)
+- MCP tools `cluster_documents` and `describe_clusters` save named groups of
+  documents or of sections, and tell what each one is about (#170)
+- MCP tools `assign_labels` and `update_vocabulary` write approved labels, only
+  with `mcp.write: true` in the manifest; the prompt `organise_knowledge_base`
+  guides the agent (#170)
+- labels under the `assigned` key of a sidematter file are read for every
+  format (#170)
+
+### Changed
+
+- a database records its `schema_version`, and one of a newer release is
+  refused with `NewerSchemaError`; new files use the storage version v2.0.0
+  (#175)
+- numpy is a declared dependency; fastembed already installed it (#170)
+
+### Fixed
+
+- the keyword search keeps digits, so `404` and `E404` are found; run `index`
+  again, which embeds nothing again; the order of some results changes (#177)
+- text before the first heading of a Markdown page, or a page without heading,
+  is indexed; run `index` again to add it (#171)
+- an impossible date in a front matter or a sidematter file no longer makes the
+  document unreadable, nor stops `init` (#171)
+- `annotate` stops rather than replace a sidematter file that it cannot parse
+  (#171)
+- PDF files with pages to read by OCR are no longer skipped when several are
+  read at once; run `index` again to add them (#151)
+- agents can call the MCP tools in parallel (#172)
+- the indexing job of the MCP server no longer fails when clients poll it
+
+### Removed
+
+- the MCP tools `cluster` and `clusters`; the command `dv cluster` does not
+  change (#170)
+
+### Metrics
+
+- test coverage: 94% (2391 tests)
+- python: 45302 lines (266 files)
+
 ## v261223
 
 Agents use the knowledge base as data over MCP: they describe, count, list and
