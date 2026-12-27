@@ -259,3 +259,54 @@ def test_main_prints_the_problems(tmp_path: Path, capsys) -> None:
     (root / "a.md").write_text("Cite the `source`.\n", encoding="utf-8")
     assert check.main(["--root", str(root)]) == 1
     assert "documentation/a.md:1: deprecated field" in capsys.readouterr().out
+
+
+@pytest.mark.requirement("176-memory-skills", "FR-016")
+@pytest.mark.parametrize(
+    ("command", "message"),
+    [
+        (
+            "$ uvx duckdb-vectors mcp --manifest /kb",
+            "mcp has no option --manifest: write it before the command",
+        ),
+        ("$ dv index docs --recursif", "index has no option --recursif"),
+        ("$ duckdb-vectors --databse a.duckdb status", "no global option --databse"),
+        ("$ dv index docs \\\n    --recursif", "index has no option --recursif"),
+        ("$ dv search q --nothing=3 | jq", "search has no option --nothing"),
+    ],
+)
+def test_an_option_that_the_command_does_not_have(problems, command, message) -> None:
+    assert problems(fenced("shell", f"$ echo hello\n{command}")) == [f"5: {message}"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "$ duckdb-vectors --manifest /kb mcp --index docs --recursive",
+        "$ duckdb-vectors --manifest index mcp",
+        "$ dv status --help",
+        "$ dv search q | jq --raw-output .",
+        "$ dv status && ls --all",
+        '$ dv search "what does --nothing do"',
+        "$ claude mcp add kb -- duckdb-vectors --manifest /kb mcp",
+        "The duckdb-vectors package --nothing to see",
+    ],
+)
+def test_the_options_of_a_command_pass(problems, command) -> None:
+    assert problems(fenced("shell", command)) == []
+
+
+def test_the_line_is_right_after_a_command_on_several_lines(problems) -> None:
+    text = fenced("shell", "$ dv index docs \\\n    --recursive\n$ dv status --old")
+    assert problems(text) == ["6: status has no option --old"]
+
+
+def test_an_option_is_checked_in_a_sentence_too(problems) -> None:
+    text = "Start\nit.\n\nRun `duckdb-vectors mcp --manifest kb` or `mcp`.\n"
+    (problem,) = problems(text)
+    assert problem.startswith("4: mcp has no option --manifest")
+
+
+def test_a_skipped_example_may_have_an_old_option(problems) -> None:
+    text = "<!-- example: skip, removed since -->\n```shell\n$ dv index --old\n```\n"
+    assert problems(text) == []

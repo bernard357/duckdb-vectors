@@ -67,6 +67,7 @@ The conditions, the corpora, the metric and the decision rule are written in a c
 
 Run every condition on the development split of each corpus and model. `--index-dir` keeps one index per model and condition, named `<model>-<condition>.duckdb`. The questions of the dev and test splits differ, but the chunks do not, so a later run on the other split finds every etag in the kept indexes and embeds nothing. The same holds after a failed run: the next run embeds only what is missing. `--free-tags` adds the conditions T, H, P, TH, and THF and THC from the sets named F and C.
 
+<!-- example: skip, options removed since this record -->
 ```shell
 $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --embeddings local:minishlab/potion-multilingual-128M --split dev \
@@ -89,6 +90,7 @@ Nothing in the conditions or in the rule changes because of what this step shows
 
 Time to embed is not read from the evaluation runs: the runs share a caching embedder between conditions, which hides the cost of longer texts. With `--time-embedding`, the script embeds the texts of each condition again with the wrapped model, with no cache, and keeps the best of three runs. Run it with potion-256 on each corpus and with nothing else busy on the machine.
 
+<!-- example: skip, options removed since this record -->
 ```shell
 $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --embeddings local:minishlab/potion-multilingual-128M --split test \

@@ -7,7 +7,8 @@ one checks what a page tells the reader to do:
   runs on a small knowledge base built with the ``hashing`` embedder;
 - every ``yaml`` block that is a manifest loads through the manifest parser;
 - a list or a count of MCP tools matches the tools that ``build_server`` gives;
-- a deprecated command or field is not shown as a current one.
+- a deprecated command or field is not shown as a current one;
+- an option is one that its command has, and is written on the right side of it.
 
 It reads the pages, their include fragments, the README and the shipped skills.
 An example that cannot run here is left out with a comment on the line before its
@@ -20,6 +21,7 @@ import argparse
 import asyncio
 import os
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -33,6 +35,8 @@ from pydantic import BaseModel
 SKIP = re.compile(r"<!--\s*example: skip, \S.*-->")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<language>\w*)")
 SQL_COMMAND = re.compile(r'(?:duckdb-vectors|dv) sql\b[^"\n]*"([^"]+)"')
+COMMAND = re.compile(r"(?<![\w./-])(?:duckdb-vectors|dv) (?=\S)")
+INLINE_CODE = re.compile(r"`([^`]+)`")
 SQL_NOISE = re.compile(r"--[^\n]*|'[^']*'")
 SOURCE_IN_CODE = re.compile(
     r"\.source\b|[\"']source[\"']|\b(?:select|distinct|by)\s+(?:\w+\.)?source\b",
@@ -262,6 +266,75 @@ def deprecated_commands() -> list[str]:
     ]
 
 
+def words(command: str) -> list[str]:
+    """Split a command as a shell does, up to a pipe, a comment or the next one."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    found: list[str] = []
+    try:
+        for word in lexer:
+            if word[0] in "|&;<>()":
+                break
+            found.append(word)
+    except ValueError:  # a quote closed on another line
+        pass
+    return found
+
+
+def option_problem(command: str) -> str | None:
+    """Check the options of one command, written after ``duckdb-vectors``."""
+    from typer.main import get_command
+
+    from duckdb_vectors.cli import app
+
+    root = current = get_command(app)
+    name = ""
+    skip = False
+    for word in words(command):
+        if skip:
+            skip = False
+            continue
+        option, assigned, _ = word.partition("=")
+        if re.fullmatch(r"--[a-z][a-z0-9-]*", option):
+            known = {
+                flag: parameter
+                for parameter in current.params
+                for flag in (*parameter.opts, *parameter.secondary_opts)
+            }
+            if option == "--help":
+                continue
+            if option not in known:
+                if current is root:
+                    return f"no global option {option}"
+                elsewhere = any(option in parameter.opts for parameter in root.params)
+                advice = ": write it before the command" if elsewhere else ""
+                return f"{name} has no option {option}{advice}"
+            skip = not assigned and not getattr(known[option], "is_flag", False)
+        elif hasattr(current, "commands"):
+            if word not in current.commands:
+                return None  # a sentence, or a placeholder
+            current = current.commands[word]
+            name = f"{name} {word}".strip()
+    return None
+
+
+def option_problems(
+    blocks: list[Block], prose: list[Paragraph]
+) -> Iterator[tuple[int, str]]:
+    """Check the options of every command of the blocks and of the inline code."""
+    texts = [(block.line, block.text) for block in blocks if not block.skipped]
+    for paragraph in prose:
+        for code in INLINE_CODE.findall(paragraph.text):
+            texts.append((paragraph.line, code))
+    for start, text in texts:
+        for match in COMMAND.finditer(text):
+            rest = text[match.end() :].replace("\\\n", " ")
+            line = rest.partition("\n")[0]
+            problem = option_problem(line)
+            if problem:
+                yield start + text.count("\n", 0, match.start()), problem
+
+
 def list_problem(names: set[str], tools: list[Tool]) -> str | None:
     """Compare a list of tool names with the tools of the server."""
     unknown = sorted(names - {tool.name for tool in tools})
@@ -386,6 +459,7 @@ def check_text(
                 problems.append((block.line, f"manifest refused: {error}"))
     problems.extend(tool_problems(prose, tools))
     problems.extend(deprecation_problems(blocks, prose, commands))
+    problems.extend(option_problems(blocks, prose))
     return sorted(set(problems))
 
 

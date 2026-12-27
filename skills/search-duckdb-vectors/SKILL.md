@@ -97,7 +97,7 @@ walking up from the current folder.
 
 ```shell
 $ uvx duckdb-vectors --manifest /abs/path/to/kb search "how does the retry policy work?"
-$ uvx duckdb-vectors mcp --manifest /abs/path/to/kb
+$ uvx duckdb-vectors --manifest /abs/path/to/kb mcp
 ```
 
 ## Improving and measuring the results
