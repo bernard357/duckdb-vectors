@@ -692,6 +692,24 @@ def test_index_folder_leaves_keyword_index_current(tmp_path, monkeypatch):
     assert calls[0] == 0
 
 
+def test_indexing_again_replaces_a_keyword_index_without_digits(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("# Codes\n\nThe gateway answers E404.\n")
+    store = _store(tmp_path)
+    index_folder(store, docs)
+    store._con.execute(
+        "PRAGMA create_fts_index('chunks', 'chunk_id', 'text', 'title', "
+        "stemmer = 'none', stopwords = 'none', overwrite = 1)"
+    )
+    assert store._text_ranking("E500", 5, None, None)
+    report = index_folder(store, docs)
+    assert report.written == 0
+    assert store._text_ranking("E404", 5, None, None)
+    assert store._text_ranking("E500", 5, None, None) == []
+    store.close()
+
+
 DATED = "---\nstarted: 2026-05-30\n---\n# Run\n\nDecommissioning run text.\n"
 
 

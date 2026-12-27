@@ -469,7 +469,12 @@ def index_folder(
             _embed_other_documents(store, scheme, stamp, report, kept)
         if changing or (
             (written or kept)
-            and (report.written or report.pruned or store.keyword_fields_changed())
+            and (
+                report.written
+                or report.pruned
+                or store.keyword_fields_changed()
+                or store._keyword_tokens_changed()
+            )
         ):
             store._rebuild_fts()
         store.settle_embedding_model()

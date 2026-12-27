@@ -102,6 +102,21 @@ def test_two_documents_with_one_name_have_different_slugs(built: Path) -> None:
     assert all(re.fullmatch(r"notes-[0-9a-f]{4}", slug) for slug in documents.values())
 
 
+def test_the_keyword_ranking_tells_codes_apart(built: Path) -> None:
+    cases = _expected(built, conformance.CODES)["cases"]
+    found = {
+        case["query"]: [chunk.split(".md")[0] for chunk in case["text_ranking"]]
+        for case in cases
+    }
+    assert found["E404"] == ["gateway"]
+    assert found["e500"] == ["server"]
+    assert found["404"] == ["page"]
+    assert found["E999"] == []
+    assert found["ISO-9001"] == ["quality", "safety"]
+    assert found["9001"] == ["quality"]
+    assert found["v2.0.0"] == ["releases"]
+
+
 def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
     refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
     kinds = {entry["file"]: entry["error"] for entry in refused["files"]}

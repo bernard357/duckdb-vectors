@@ -14,7 +14,15 @@ import {
   replaySearches,
 } from "./replay.ts";
 
-const CORPORA = ["tagged", "typed-metadata", "skos", "multilingual", "long", "twins"];
+const CORPORA = [
+  "tagged",
+  "typed-metadata",
+  "skos",
+  "multilingual",
+  "long",
+  "twins",
+  "codes",
+];
 
 test("the answers are those of the Python package [FR-025, FR-026]", async (t) => {
   const set = await conformanceSet();

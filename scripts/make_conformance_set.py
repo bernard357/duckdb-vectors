@@ -11,8 +11,8 @@ that a filter accepts, and documents as they are read from the stored chunks. Th
 filters are those of the MCP tools, with the built-in fields. The folder
 ``refused`` holds files that a reader must not search, one that it must accept,
 and filters that it must not accept. The corpus ``long`` is made here: one
-document longer than a reading returns by default. So is ``twins``: two documents
-with one name.
+document longer than a reading returns by default. So are ``twins``, two documents
+with one name, and ``codes``, texts that differ by a code with digits.
 
 Run from the repository root:
 
@@ -47,6 +47,8 @@ LONG = "long"
 LONG_PAGES = "long-pages"
 TWINS = "twins"
 TWINS_PAGES = "twins-pages"
+CODES = "codes"
+CODES_PAGES = "codes-pages"
 
 # Questions that stress the tokenizers more than the meaning.
 EDGE_QUERIES = (
@@ -62,6 +64,18 @@ EDGE_QUERIES = (
     "retention " * 200,
     # Over the 512 tokens that the default model reads, unknown ones included.
     "🦆 zzzxqv " * 100 + "backups " * 600,
+)
+
+# Codes and numbers, which the keyword search finds and the vectors miss.
+CODE_QUERIES = (
+    "E404",
+    "e500",
+    "404",
+    "E999",
+    "ISO-9001",
+    "9001",
+    "v2.0.0",
+    "l'été 2026",
 )
 
 TYPED_FILTERS: tuple[dict[str, Any], ...] = (
@@ -214,6 +228,22 @@ def write_twin_pages(folder: Path) -> Path:
     pages = {
         "notes.md": "# Backups\n\nBackups run at night.\n",
         "notes.html": "<html><body><h1>Repairs</h1><p>A week.</p></body></html>\n",
+    }
+    for name, text in pages.items():
+        (folder / name).write_text(text, encoding="utf-8")
+    return folder
+
+
+def write_code_pages(folder: Path) -> Path:
+    """Short texts that only a code or a number tells apart."""
+    folder.mkdir(parents=True)
+    pages = {
+        "gateway.md": "# Gateway\n\nThe code E404 of the gateway.\n",
+        "server.md": "# Server\n\nThe code E500 of the gateway.\n",
+        "page.md": "# Page\n\nThe error 404 of the site.\n",
+        "quality.md": "# Quality\n\nThe norm ISO-9001 of the site.\n",
+        "safety.md": "# Safety\n\nThe norm ISO-45001 of the site.\n",
+        "releases.md": "# Releases\n\nVersion v2.0.0, then v3.1.0, in l'été 2026.\n",
     }
     for name, text in pages.items():
         (folder / name).write_text(text, encoding="utf-8")
@@ -427,9 +457,14 @@ def build(out: Path, embeddings: str = "local") -> None:
         pages=write_twin_pages(out / TWINS_PAGES),
         queries=("when do backups run?",),
     )
+    codes = Corpus(
+        name=CODES,
+        pages=write_code_pages(out / CODES_PAGES),
+        queries=CODE_QUERIES,
+    )
     databases = {
         corpus.name: build_corpus(corpus, out, embeddings)
-        for corpus in (*CORPORA, long, twins)
+        for corpus in (*CORPORA, long, twins, codes)
     }
     build_refused(databases[CORPORA[0].name], databases[FILTERED], out)
 
@@ -440,7 +475,7 @@ def main() -> None:
     parser.add_argument("--embeddings", default="local")
     options = parser.parse_args()
     names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES]
-    names += [TWINS, TWINS_PAGES, "refused"]
+    names += [TWINS, TWINS_PAGES, CODES, CODES_PAGES, "refused"]
     for name in names:  # only the folders that this script writes
         shutil.rmtree(options.output / name, ignore_errors=True)
     build(options.output, options.embeddings)

@@ -41,7 +41,7 @@ An embedding is a list of numbers that places a chunk, or a question, on a map o
 A search runs two methods, then merges their results.
 
 - __By meaning.__ The question is embedded, and the closest chunks win. This finds a paraphrase.
-- __By exact token.__ A keyword search, called BM25, finds chunks that contain the very same words. It does not stem words and does not know any language, so acronyms, codes and identifiers match as written.
+- __By exact token.__ A keyword search, called BM25, finds chunks that contain the very same words. It does not stem words and does not know any language, so acronyms, codes and identifiers match as written. A word is a run of letters and digits: `E404` finds `E404`, and neither `E500` nor `404`. Punctuation cuts words, so `ISO-9001` is searched as `ISO` and `9001`, and a passage with both ranks first.
 
 Each method ranks the chunks. The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk that both methods like rises to the top. Every hit carries its score, and the rank that each method gave it. The reasons for these choices are in [Design decisions](design-decisions-workbook).
 

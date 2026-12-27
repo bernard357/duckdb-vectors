@@ -209,6 +209,19 @@ def test_a_stale_keyword_index_is_an_error_not_a_weaker_search(tmp_path, docs, r
         assert store.query("alpha", hybrid=False)
 
 
+def test_a_keyword_index_without_digits_still_answers(tmp_path, docs, release):
+    def former(store):
+        store._con.execute(
+            "PRAGMA create_fts_index('chunks', 'chunk_id', 'text', 'title', "
+            "stemmer = 'none', stopwords = 'none', overwrite = 1)"
+        )
+
+    path = build(tmp_path, docs, former)
+    with VectorStore(db_path=str(path), backend="hashing") as store:
+        assert store._keyword_tokens_changed()
+        assert any(hit.text_rank for hit in store.query("alpha"))
+
+
 def test_an_older_schema_asks_for_one_writable_open(tmp_path):
     path = tmp_path / "old.duckdb"
     con = duckdb.connect(str(path))

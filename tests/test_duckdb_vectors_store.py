@@ -562,7 +562,6 @@ def _text_rank(store, query, chunk_id):
 def test_many_small_writes_cost_one_rebuild(db_path, monkeypatch):
     rebuilds = _count_rebuilds(monkeypatch)
     store = _store(db_path)
-    # Letter-only tokens: the full-text tokenizer drops digits.
     tokens = ["kappa", "lambda", "sigma", "theta", "upsilon"]
     for batch, token in enumerate(tokens):
         store.add_texts(ids=[f"c{batch}"], texts=[f"{token} words"], source="doc.md")
@@ -668,6 +667,80 @@ def test_rows_without_full_text_index_get_one(db_path):
     reader = _store(db_path)
     assert _text_rank(reader, "alpha", "a") == 1
     reader.close()
+
+
+def _matches(store, query):
+    """The chunks that the keyword search finds, best first."""
+    return store._text_ranking(query, 10, None, None)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("E404", ["code"]),
+        ("e500", ["other"]),
+        ("404", ["number"]),  # a whole token, not a part of E404
+        ("ISO-9001", ["iso", "bare-iso"]),  # cut at the hyphen: iso, 9001
+        ("9001", ["iso"]),
+        ("v2.0.0", ["release", "older-release"]),  # v2, 0, 0
+        ("été", ["accents"]),
+        ("ETE", ["accents"]),
+        ("поиск", ["cyrillic"]),
+        ("数据库", ["chinese"]),
+        ("البيانات", ["arabic"]),
+        ("snake_case", ["identifier"]),
+        ("?!", []),
+    ],
+)
+def test_the_keyword_search_matches_whole_tokens_with_digits(db_path, query, expected):
+    texts = {
+        "code": "code E404 gateway",
+        "other": "code E500 gateway",
+        "number": "error 404, page missing",
+        "iso": "certified ISO-9001",
+        "bare-iso": "an ISO image",
+        "release": "release v2.0.0",
+        "older-release": "release v1.0.0",
+        "accents": "l'été à Zürich",
+        "cyrillic": "быстрый поиск",
+        "chinese": "数据库 搜索",
+        "arabic": "قاعدة البيانات",
+        "identifier": "call snake_case now",
+    }
+    store = _store(db_path)
+    store.add_texts(ids=list(texts), texts=list(texts.values()), source="doc.md")
+    assert _matches(store, query) == expected
+    store.close()
+
+
+def _build_with_former_tokens(db_path):
+    """Give a database the keyword index of an older release, without digits."""
+    with duckdb.connect(db_path) as con:
+        con.execute("LOAD fts")
+        con.execute(
+            "PRAGMA create_fts_index('chunks', 'chunk_id', 'text', 'title', "
+            "stemmer = 'none', stopwords = 'none', overwrite = 1)"
+        )
+
+
+def test_a_search_keeps_the_former_tokens_and_a_write_replaces_them(
+    db_path, monkeypatch
+):
+    store = _store(db_path)
+    assert not store._keyword_tokens_changed()  # nothing is indexed
+    store.add_texts(ids=["a", "b"], texts=["code E404", "code E500"], source="doc.md")
+    store.close()
+    _build_with_former_tokens(db_path)
+    rebuilds = _count_rebuilds(monkeypatch)
+    store = _store(db_path)
+    # The query is cut as the index was: the answer is weaker, never empty.
+    assert _matches(store, "E404") == ["a", "b"]
+    assert store._keyword_tokens_changed()
+    assert rebuilds[0] == 0
+    store.add_texts(ids=["c"], texts=["code E503"], source="doc.md")
+    assert _matches(store, "E404") == ["a"]
+    assert not store._keyword_tokens_changed()
+    store.close()
 
 
 def test_vector_only_queries_never_rebuild(db_path, monkeypatch):

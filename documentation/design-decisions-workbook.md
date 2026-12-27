@@ -54,7 +54,7 @@ The scan costs about 1 ms per 1,000 passages, so it still answers in about 105 m
 
 ## Why no stemming?
 
-Vectors already handle meaning, synonyms and word forms, across languages. What they miss is the exact short token: an acronym, an error code, a product number. BM25 is there for that, so `ESRS` finds `ESRS`, and `run` does not find `running`.
+Vectors already handle meaning, synonyms and word forms, across languages. What they miss is the exact short token: an acronym, an error code, a product number. BM25 is there for that, so `ESRS` finds `ESRS`, `E404` does not find `E500`, and `run` does not find `running`.
 
 Stemming would tie the index to one language, and blur the exact tokens. If you want it, build your own full-text index and pass a [custom `text_sql`](ranking-sql-reference).
 
@@ -83,7 +83,7 @@ Tables can change from one release to the next. Write your own SQL against the [
 Two details matter when you write from code:
 
 - __The fingerprint__ (`etag`) covers the text and the model. An unchanged passage is not embedded again.
-- __The keyword index is a snapshot.__ A write marks it out of date in the file, and it is rebuilt when the store closes, or at the next keyword search. A writer that crashes leaves the mark, so the next search repairs the index.
+- __The keyword index is a snapshot.__ A write marks it out of date in the file, and it is rebuilt when the store closes, or at the next keyword search. A writer that crashes leaves the mark, so the next search repairs the index. The index also holds the rule that cuts a text into words, so a question is always cut as the passages were, in Python and in the TypeScript SDK.
 
 ## What are the building blocks?
 

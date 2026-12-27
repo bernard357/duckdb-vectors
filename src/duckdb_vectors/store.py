@@ -96,6 +96,11 @@ GRAPH_TABLES = {
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
+# What separates two tokens of the keyword index, besides spaces: the default of
+# ``create_fts_index`` without its digits, or "E404" would be the token "e". Every
+# other character belongs to a token, whatever its script. The quote is written
+# four times: it is in a SQL string, which DuckDB copies into another one.
+_TOKEN_SEPARATORS = r"""[!@#$%^&*()_+={}\[\]:;<>,.?~\\/\|''''"`-]+"""
 _KEYWORD_LOCKS: dict[str, threading.RLock] = {}
 _KEYWORD_LOCKS_GUARD = threading.Lock()
 
@@ -640,6 +645,21 @@ class VectorStore:
         return self.count() > 0 and (
             self._stored_keyword_fields() != self._keyword_fields()
         )
+
+    def _keyword_tokens_changed(self) -> bool:
+        """True when an older release built the index, without the digits.
+
+        The index itself answers, not a value recorded beside it: an older
+        release that writes to the file would leave that value wrong. As with
+        :meth:`keyword_fields_changed`, only a writer acts on it. A search cuts
+        its question with the tokenizer stored in the index, so the older index
+        still answers, as it did.
+        """
+        try:
+            row = self._con.execute("SELECT fts_main_chunks.tokenize('0')").fetchone()
+        except duckdb.CatalogException:
+            return False  # No index: the next keyword search builds it.
+        return row is not None and "0" not in row[0]
 
     def _stored_keyword_fields(self) -> list[str]:
         """The columns the persisted index was built over.
@@ -1737,7 +1757,8 @@ class VectorStore:
         — exact short tokens such as acronyms, codes, and single-keyword
         queries. Stemming and stopword removal would tie this to one language
         and blur exact tokens without improving relevance, so BM25 here is a
-        language-agnostic exact-token match.
+        language-agnostic exact-token match. Digits are part of the tokens: see
+        ``_TOKEN_SEPARATORS``.
         """
         with _keyword_lock(self.settings.db_path):
             self._rebuild_fts_locked()
@@ -1756,7 +1777,8 @@ class VectorStore:
                 f"""
                 PRAGMA create_fts_index(
                     'chunks', 'chunk_id', {columns},
-                    stemmer = 'none', stopwords = 'none', overwrite = 1
+                    stemmer = 'none', stopwords = 'none',
+                    ignore = '{_TOKEN_SEPARATORS}', overwrite = 1
                 )
                 """
             )
