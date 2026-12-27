@@ -37,7 +37,7 @@ The search runs in a worker, so the page stays responsive. Nothing is asked to a
 
 ## What do you need?
 
-- Python 3.12, 3.13 or 3.14, to build the database. Python 3.15 does not work yet: `pip` then installs a very old release. Step 1 installs the package.
+- Python 3.12, to build the database. With a later Python, `pip` installs an old release without a warning. Step 1 installs the package.
 - Node.js 22.18 or later, to prepare the files. The page itself does not need Node.
 - A database built with a static model: the default one, or another `potion` model of the [embedders reference](embedders-reference). For another model, see [Use several knowledge bases, or your own model](#use-several-knowledge-bases-or-your-own-model).
 
