@@ -147,6 +147,8 @@ const more = await kb.read(hits[0].fragment, { maxLines: 80 });
 | `attributes()` | The names that a filter accepts, with their types. Put them in the description of the tool |
 | `close()` | Nothing. It frees the memory, and ends the running calls |
 
+`topK` also changes the order. Each of the two rankings, by meaning and by words, gives [four times `topK` passages](design-decisions-workbook#how-is-a-search-answered), so a passage can move up when you ask for more. To show 5 results chosen among more passages, ask for 20 and keep the first 5. To compare with Python, use the same number on both sides: the command line gives 20 by default.
+
 The passage to cite is `hit.fragment`, such as `warranty-md#3`. The package has the types of all options and results.
 
 Every error of the SDK is a `KnowledgeBaseError`, with a `code` to test and a message that says what to do:
