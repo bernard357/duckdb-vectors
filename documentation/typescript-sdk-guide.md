@@ -39,7 +39,7 @@ The search runs in a worker, so the page stays responsive. Nothing is asked to a
 
 - Python 3.12, 3.13 or 3.14, to build the database. Python 3.15 does not work yet: `pip` then installs a very old release. Step 1 installs the package.
 - Node.js 22.18 or later, to prepare the files. The page itself does not need Node.
-- A database built with a static model: the default one, or another `potion` model of the [embedders reference](embedders-reference). For another model, see [Step 7](#step-7-use-several-knowledge-bases-or-your-own-model).
+- A database built with a static model: the default one, or another `potion` model of the [embedders reference](embedders-reference). For another model, see [Use several knowledge bases, or your own model](#use-several-knowledge-bases-or-your-own-model).
 
 ## Step 1: Build the database
 
@@ -86,7 +86,7 @@ $ npx duckdb-vectors-site vectors.duckdb --model models --output public/knowledg
 
 The folder holds the database, the model, DuckDB compiled for browsers, the worker, and the licences of these parts. The command refuses a database that the page could not search, and says why. It ends with the code to copy in your page.
 
-`--layout files` works on any host. [Step 6](#step-6-put-the-files-on-a-host) says when to leave it out.
+`--layout files` works on any host. [Put the files on a host](#put-the-files-on-a-host) says when to leave it out.
 
 ## Step 3: Write the page
 
@@ -148,9 +148,11 @@ $ npx esbuild app.ts --bundle --outfile=public/app.js
 $ python -m http.server 8000 --directory public
 ```
 
-Go to `http://localhost:8000` and ask a question. A page opened as a file, with an address in `file://`, does not work: browsers refuse its worker.
+Go to `http://localhost:8000` and ask a question. The page lists the five best passages of your documents.
 
-## Step 5: Give the knowledge base to your agent
+__You are done: your page searches your knowledge base.__ The sections below are optional. Read the one that you need, when you connect an agent, publish the page, or change the model.
+
+## Give the knowledge base to your agent
 
 An agent needs two tools: one that searches, and one that reads on.
 
@@ -187,7 +189,7 @@ Every error of the SDK is a `KnowledgeBaseError`, with a `code` to test and a me
 
 An opening that does not end fails after 60 seconds. Set `timeout`, in milliseconds, to change it.
 
-## Step 6: Put the files on a host
+## Put the files on a host
 
 Any static host works when it does these three things:
 
@@ -205,7 +207,7 @@ To publish new documents, build the database and run the command again: the next
 
 In a desktop application, serve the same folder to the page through the application, not through `file://`. An application that reads the database itself can give its bytes, in a `Uint8Array`, as `database`. Electron slows down a hidden window so much that a search can take many seconds: when your agent works while its window is minimized, set `backgroundThrottling: false` in the `webPreferences` of the window.
 
-## Step 7: Use several knowledge bases, or your own model
+## Use several knowledge bases, or your own model
 
 Call `openKnowledgeBase` once for each database. When `engine`, `worker` and `model` are the same, they are loaded once, and the second knowledge base adds about 30 MB of memory and its own file.
 
