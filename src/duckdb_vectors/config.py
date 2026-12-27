@@ -316,3 +316,9 @@ class Settings(BaseModel):
     def pages(self) -> Path:
         """The pages folder: what the indexer reads and ``get`` re-reads."""
         return Path(resolve_setting("pages", None, self.manifest).value)
+
+    @property
+    def memory_folder(self) -> Path | None:
+        """The folder of the notes, or ``None`` when no memory is configured."""
+        memory = self.manifest.memory if self.manifest is not None else None
+        return self.pages / memory.folder if memory is not None else None

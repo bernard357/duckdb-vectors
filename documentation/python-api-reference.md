@@ -1,6 +1,6 @@
 ---
 description: "Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns."
-budget: 3000
+budget: 3300
 ---
 # Python API
 
@@ -218,6 +218,61 @@ It returns an `IndexReport`:
 | `pinned_clusters` | Groups set by hand in the front matter, which `cluster` keeps. |
 
 A file or a sub-folder that cannot be read keeps its passages in the index until a later run reads it, or finds it deleted. The report names it with the reason `unreadable`. A mail archive with a damaged message is named too, and the passages of that message stay.
+
+## Keep notes
+
+A `Memory` holds the notes of an agent, when the manifest has a [section `memory`](settings-reference#memory-of-notes). A note is a Markdown file that is written once, with a sidematter file for what can be corrected. The files are the truth: after an `index`, a lost database gives the same notes. Your agent writes the text and the attributes, and no language model is called here.
+
+```python
+from duckdb_vectors import Memory, NewNote, VectorStore
+from duckdb_vectors.manifest import load_manifest
+
+manifest = load_manifest(".")
+with VectorStore(manifest=manifest) as store:
+    memory = Memory(store, manifest)
+    [written] = memory.write([
+        NewNote(
+            title="Refund delay",
+            text="Refunds take 30 days for consumers.",
+            kind="semantic",
+            keywords=["refund", "delay", "consumer"],
+            tags=["billing"],
+            context="Rule on refunds, given by the finance team.",
+        )
+    ])
+    for note, score in memory.search("how long for a refund"):
+        print(note.locator, note.text)
+    memory.correct(written.note.id, written.note.version, tags=["billing", "rules"])
+```
+
+| Method | What it does |
+| --- | --- |
+| `write(notes, by="agent", dry_run=False)` | Writes 1 to 20 notes, all or none. They can be found at once. |
+| `correct(id, version, ...)` | Changes `keywords`, `tags`, `context`, `status` or `links`. What is not given stays. `version` is that of the copy that you read. |
+| `get(id)` | The note as its files are now. |
+| `search(query, top_k=None, status="active", filter=None)` | Pairs of a note and its score. `status=None` also gives the superseded and retired notes. |
+
+`write` and `correct` return `Written` objects: the `note`, its `outcome` (`written`, `corrected`, `exists` for a text that an active note has already, or `planned` with `dry_run`), and `searchable`. When it is false, `reason` says why, and the next `index` finds the note.
+
+| Field of `NewNote` | Rule |
+| --- | --- |
+| `text`, `title` | At most 300 words and 2,400 characters of text. They never change. |
+| `kind` | `episodic` (what happened), `semantic` (what is true) or `procedural` (how to do). |
+| `keywords`, `tags`, `context` | 3 to 7 keywords, 1 to 5 tags, and one sentence. They are embedded and found by the keyword search. |
+| `observed`, `origin` | Optional: when the fact was seen, and where it comes from. |
+| `links` | A `NoteLinks`: ids of other notes, by type. A target under `supersedes` becomes `superseded`, and leaves the default search. |
+
+A `Note` adds `id`, `created`, `status`, `revision`, `version`, `updated`, `updated_by` and `locator`. Its dates are in UTC. When a fact changes, write a new note that supersedes the old one.
+
+A refused call raises `MemoryRefusedError` and writes nothing. Its `code` is one of:
+
+| Code | What to do |
+| --- | --- |
+| `no-memory`, `read-only`, `ignored`, `outside` | Change the manifest, or the folder that the message names. |
+| `invalid` | Correct every problem that the message lists. |
+| `unknown-note`, `ambiguous`, `loop` | Give another id. For `ambiguous`, a person must first change one of the two files. |
+| `conflict` | Start again from `current`, the note as it is now. |
+| `busy` | Try again: another writer held the lock for `lock_timeout` seconds. |
 
 ## Add and remove texts
 
@@ -570,6 +625,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | `NewerSchemaError` | `ValueError` | A newer release wrote the file, in a form that this one could misread. The file is unchanged. Upgrade the package, or [index into another file](upgrade-reference#versions-of-a-file). |
 | `EmptyFolderError` | `RuntimeError` | `index_folder` found nothing to index, and the database holds files. The index is unchanged. |
 | `ReadOnlyDatabaseError` | `PermissionError` | A write on a file that cannot be written, or a search whose keyword index is out of date on such a file. Close the store after the last write, before you ship the file. |
+| `MemoryRefusedError` | `ValueError` | A [memory](#keep-notes) refuses a call. Nothing is written. |
 | `DatabaseLockedError` | `TimeoutError` | [Another process](settings-reference#database-lock) holds the file for too long. |
 
 ## Methods for the package itself
@@ -591,7 +647,12 @@ These methods are used by the indexer and the commands. They can change without 
 | `EmptyFolderError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
+| `Memory` | this page, under [notes](#keep-notes) |
+| `MemoryRefusedError` | this page, under [notes](#keep-notes) |
+| `NewNote` | this page, under [notes](#keep-notes) |
 | `NewerSchemaError` | this page, under [errors](#errors) |
+| `Note` | this page, under [notes](#keep-notes) |
+| `NoteLinks` | this page, under [notes](#keep-notes) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
 | `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
 | `SearchResult` | this page, under [results](#results) |

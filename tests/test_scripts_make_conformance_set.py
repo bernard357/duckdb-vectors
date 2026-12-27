@@ -117,6 +117,25 @@ def test_the_keyword_ranking_tells_codes_apart(built: Path) -> None:
     assert found["v2.0.0"] == ["releases"]
 
 
+@pytest.mark.requirement("176-agentic-memory", "FR-026", "FR-027", "FR-029")
+def test_the_notes_are_found_by_their_attributes_and_filtered(built: Path) -> None:
+    expected = _expected(built, conformance.MEMORY)
+    old, new = "20261226-refund-delay", "20261227-refund-delay"
+    found = {
+        case["query"]: case["text_ranking"]
+        for case in expected["cases"]
+        if case["filter"] is None
+    }
+    assert found["zorglub"] == [f"memory/2026/{old}.md:0"]
+    assert found["invoice-team"][0] == f"memory/2026/{new}.md:0"
+    filtered = [case for case in expected["cases"] if case["filter"]]
+    sizes = {json.dumps(c["filter"]): len(c["vector_ranking"]) for c in filtered}
+    # Four filters keep one or two of the three notes, and one the documents.
+    assert list(sizes.values()) == [2, 2, 2, 2, 1, 2, 2]
+    read = next(r for r in expected["reads"] if new in r["reference"])
+    assert "## Since" in read["document"]["text"]
+
+
 def test_the_files_to_refuse_are_refused_by_python(built: Path) -> None:
     refused = json.loads((built / "refused" / "expected.json").read_text("utf-8"))
     kinds = {entry["file"]: entry["error"] for entry in refused["files"]}

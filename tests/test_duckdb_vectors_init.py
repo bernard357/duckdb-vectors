@@ -41,3 +41,11 @@ def test_import_does_not_load_onnx_runtime_first():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False"
+
+
+def test_the_names_of_the_memory_are_public():
+    import duckdb_vectors
+
+    names = {"Memory", "MemoryRefusedError", "NewNote", "Note", "NoteLinks"}
+    assert names <= set(duckdb_vectors.__all__)
+    assert all(hasattr(duckdb_vectors, name) for name in duckdb_vectors.__all__)

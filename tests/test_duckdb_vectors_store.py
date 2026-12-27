@@ -5,16 +5,21 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 import duckdb
 import pytest
 
+from development.memory_testing import memory_base, new_note, stored, write_note
 from duckdb_vectors import store as store_module
 from duckdb_vectors.config import DEFAULT_BACKEND, Settings
+from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
+from duckdb_vectors.notes import read_note
 from duckdb_vectors.store import (
     DatabaseLockedError,
     VectorStore,
@@ -1241,3 +1246,158 @@ def test_graph_prefixes_follow_the_graph(tmp_path):
         assert json.loads(store.read_state("graph_prefixes")) == {"x": "urn:kb:"}
         assert store.refresh_graph(None) is True
         assert store.read_state("graph_prefixes") is None
+
+
+# The answers on documents before a memory of notes existed (#176). The file was
+# written by the release before it: a difference is a change for every user.
+DOCUMENT_ANSWERS = Path(__file__).parent / "fixtures" / "document_answers.json"
+DOCUMENT_FIELDS = ["product: $.product.name", "audience: $.audience[*]"]
+
+
+def _document_answers(store: VectorStore, questions: list[str]) -> dict[str, list]:
+    return {
+        question: [
+            [hit.chunk.chunk_id, round(hit.score, 10), hit.vector_rank, hit.text_rank]
+            for hit in store.query(question, top_k=10)
+        ]
+        for question in questions
+    }
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-028")
+@pytest.mark.parametrize("bm25", [False, True])
+def test_the_answers_on_documents_do_not_change(tmp_path, tagged_folder, bm25):
+    expected = json.loads(DOCUMENT_ANSWERS.read_text("utf-8"))[f"bm25={bm25}"]
+    settings = Settings(
+        db_path=str(tmp_path / "documents.duckdb"),
+        backend="hashing",
+        prefix_fields=DOCUMENT_FIELDS,
+        bm25=bm25,
+    )
+    with VectorStore(settings=settings) as store:
+        index_folder(store, tagged_folder)
+        assert len(expected) == 20
+        assert _document_answers(store, list(expected)) == expected
+
+
+# Notes of the memory (#176)
+
+
+def _memory_store(root: Path, **options) -> VectorStore:
+    settings = Settings(
+        db_path=str(root / "notes.duckdb"),
+        backend="hashing",
+        manifest=memory_base(root),
+        **options,
+    )
+    return VectorStore(settings=settings)
+
+
+def _note_chunk(**changes) -> Chunk:
+    note = stored(new_note(**changes))
+    path = write_note(Path(tempfile.mkdtemp()), note)
+    return Chunk(
+        chunk_id=f"memory/{note.id}.md:0",
+        text=note.text,
+        title=note.title,
+        locator=f"file://memory/{note.id}.md",
+        metadata=read_note(path).metadata,
+    )
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-028")
+@pytest.mark.parametrize("bm25", [False, True])
+def test_a_memory_without_notes_does_not_change_the_answers(
+    tmp_path, tagged_folder, bm25
+):
+    expected = json.loads(DOCUMENT_ANSWERS.read_text("utf-8"))[f"bm25={bm25}"]
+    with _memory_store(tmp_path, prefix_fields=DOCUMENT_FIELDS, bm25=bm25) as store:
+        index_folder(store, tagged_folder)
+        assert _document_answers(store, list(expected)) == expected
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-026")
+def test_the_attributes_of_a_note_are_in_the_keyword_search(tmp_path):
+    changes = {"keywords": ["zorglub", "b", "c"], "context": "About quuxly things."}
+    with _memory_store(tmp_path) as store:
+        store.put_vectors([_note_chunk(tags=["blorpish"], **changes)])
+        for word in ("zorglub", "quuxly", "blorpish"):
+            assert len(store._text_ranking(word, 5, None, None)) == 1
+    # A process without the manifest builds the index again, and keeps them.
+    with _store(str(tmp_path / "notes.duckdb")) as other:
+        other.add_texts(["x"], ["other text"], locator="memory://x")
+        assert len(other._text_ranking("zorglub", 5, None, None)) == 1
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-026", "FR-028")
+def test_the_attributes_of_a_note_come_before_its_embedded_text(tmp_path):
+    lines = (
+        "context: Delay of refunds, from the policy of 2026.\n"
+        "keywords: refund, delay, consumer\n"
+        "tags: billing\n\nRefunds take 30 days for consumers."
+    )
+    page = Chunk(chunk_id="a", text="Text", metadata={"memory": {"size": "16 GB"}})
+    note = _note_chunk()
+    with _memory_store(tmp_path) as store:
+        assert store.embedded_texts([page, note]) == ["Text", lines]
+    # A field of the manifest is not repeated.
+    fields = ["labels: $.memory.tags[*]"]
+    with _memory_store(tmp_path / "b", prefix_fields=fields) as store:
+        head = "labels: billing\ncontext: Delay of refunds, from the policy of 2026.\n"
+        assert store.embedded_texts([note])[0].startswith(head + "keywords: ")
+        assert store.embedded_texts([note])[0].count("billing") == 1
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-026", "FR-028")
+def test_an_older_database_gets_the_column_and_embeds_nothing_again(
+    tmp_path, tagged_folder
+):
+    path = str(tmp_path / "notes.duckdb")
+    with _store(path) as store:
+        index_folder(store, tagged_folder)
+        store._con.execute("DROP INDEX idx_chunks_chunk_id")
+        store._con.execute("DROP INDEX idx_chunks_etag")
+        store._con.execute("ALTER TABLE chunks DROP COLUMN note_tags")
+        store._con.execute("CREATE INDEX idx_chunks_chunk_id ON chunks (chunk_id)")
+        store._con.execute("CREATE INDEX idx_chunks_etag ON chunks (etag)")
+    with _memory_store(tmp_path) as store:
+        report = index_folder(store, tagged_folder)
+        assert (report.embedded, report.written) == (0, 0)
+        store.put_vectors([_note_chunk(tags=["blorpish"])])
+        assert len(store._text_ranking("blorpish", 5, None, None)) == 1
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the permission bits do not bind")
+def test_a_read_only_database_without_the_column_is_searched(tmp_path, tagged_folder):
+    path = tmp_path / "old.duckdb"
+    with _store(str(path)) as store:
+        index_folder(store, tagged_folder)
+        store._con.execute("DROP INDEX idx_chunks_chunk_id")
+        store._con.execute("DROP INDEX idx_chunks_etag")
+        store._con.execute("ALTER TABLE chunks DROP COLUMN note_tags")
+    path.chmod(0o444)
+    with _store(str(path)) as store:
+        assert store.query("refund", top_k=3)
+        assert store.read_only
+
+
+def test_the_projection_records_the_fields_of_notes(tmp_path):
+    with _memory_store(tmp_path) as store:
+        store.put_vectors([_note_chunk()])
+        projection = json.loads(store.read_state("projection"))
+    assert projection["fields"] == []
+    assert [field["label"] for field in projection["note_fields"]] == [
+        "context",
+        "keywords",
+        "tags",
+    ]
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-028")
+def test_without_a_memory_a_page_like_a_note_is_a_page(tmp_path):
+    note = _note_chunk()
+    with VectorStore(db_path=str(tmp_path / "a.duckdb"), backend="hashing") as store:
+        assert store.embedded_texts([note]) == [note.text]
+        store.put_vectors([note])
+        assert store._con.execute("SELECT note_tags FROM chunks").fetchall() == [("",)]
+        assert store._keyword_fields() == ["text", "title"]

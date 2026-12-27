@@ -307,6 +307,19 @@ def excluded(ctx: typer.Context, settings: Settings | None = None) -> tuple[Path
     return tuple(path.resolve() for path in paths)
 
 
+def not_annotated(
+    ctx: typer.Context, settings: Settings | None = None
+) -> tuple[Path, ...]:
+    """The files that are never annotated: those of :func:`excluded`, and the notes
+    of the memory, whose attributes come from the agent that wrote them."""
+    manifest = state_of(ctx).manifest()
+    paths = excluded(ctx, settings)
+    if manifest is None or manifest.memory is None:
+        return paths
+    pages = Path(resolve_setting("pages", None, manifest).value)
+    return (*paths, (pages / manifest.memory.folder).resolve())
+
+
 def annotation_model(
     ctx: typer.Context, model: str | None = None
 ) -> tuple[str, dict[str, str]]:

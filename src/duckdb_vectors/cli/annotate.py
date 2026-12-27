@@ -16,9 +16,9 @@ from duckdb_vectors.cli._common import (
     batch_queue_for,
     chunking_of,
     emit,
-    excluded,
     exit_with,
     manifest_prompt,
+    not_annotated,
     pages_of,
     say,
     scheme_of,
@@ -102,7 +102,7 @@ def annotate(
     target = write_to or (config.write_to if config else "sidematter")
     if target not in TARGETS:
         raise typer.BadParameter("--write-to takes sidematter or frontmatter")
-    skip = excluded(ctx)
+    skip = not_annotated(ctx)
     scheme = scheme_of(ctx, skos_scheme)
     topics = topics_of(ctx)
     if no_context and (model or from_pack is not None):
@@ -213,7 +213,7 @@ def _move(ctx: typer.Context, reverse: bool, dry_run: bool, output: OutputFormat
     from duckdb_vectors.annotation.move_tags import migrate
 
     folder = pages_of(ctx)
-    report = migrate(folder, reverse, dry_run, excluded(ctx))
+    report = migrate(folder, reverse, dry_run, not_annotated(ctx))
     verb = "would move" if dry_run else "moved"
     for name, keys in report["moved"].items():
         say(f"{verb} {', '.join(keys)}: {name}")

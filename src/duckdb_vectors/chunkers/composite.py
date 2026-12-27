@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
+from duckdb_vectors.chunkers.notes import NoteChunker
 from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
@@ -107,3 +108,11 @@ class CompositeChunker(FilesystemChunker):
                     first_error = exc
         if first_error is not None:
             raise first_error
+
+
+def with_notes(chunker: FilesystemChunker, folder: Path) -> CompositeChunker:
+    """``chunker``, with the Markdown files of the memory ``folder`` as notes."""
+    members = chunker._chunkers if isinstance(chunker, CompositeChunker) else [chunker]
+    combined = CompositeChunker([NoteChunker(folder), *members])
+    combined.rules = chunker.rules
+    return combined

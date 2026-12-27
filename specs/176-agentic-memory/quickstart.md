@@ -50,6 +50,30 @@ make test
 
 ## Results
 
+### The 12 checks, 2026-12-27: all held
+
+A script outside the repository ran them on a real folder, on an Apple silicon Mac.
+
+| # | Result |
+| --- | --- |
+| 1 to 7 | Held |
+| 8 | 200 notes from two processes during 4 full runs: 200 files, 200 notes found, each one searchable at once, in 21 s |
+| 9 to 11 | Held |
+| 12 | Write and search among 1,000 notes: 0.23 s for the median, 0.25 s for the slowest of 10, with `hashing` and with the default model |
+
+In check 12, the new note is first with the default model. With `hashing`, whose vectors carry little meaning, an unrelated note can have the same score, and the new one was second in 8 cases of 10.
+
+### SC-006, 2026-12-27: held
+
+| Notes of `conv-26`, 196 questions | Within 500 tokens | Within 1,000 tokens |
+| --- | --- | --- |
+| Pilot, before the correction of the keyword search (#177) | 0.687 | 0.791 |
+| Pilot, measured again | 0.687 | 0.796 |
+| `Memory.write` | 0.687 | 0.796 |
+
+- **Same answers**: no question is better or worse than in the pilot.
+- **Two notes of 419 were refused**, with 8 and 2 keywords. The script corrected their list and sent them again, as an agent has to do. Left out, they cost 0.02 within 1,000 tokens.
+
 ### SC-007, 2026-12-27: held, at the limit
 
 | Measure | Result |
@@ -60,7 +84,7 @@ make test
 | Cost | 0.17 USD |
 
 - **Sample**: 60 random contexts of the 419 that Claude Haiku 4.5 wrote for the pilot. The judge, Claude Sonnet 5.6, saw the whole session, as the writer did, and did not know that errors were planted. The rules were written down before the run.
-- **The refused ones** (`D16-16`, `D11-3`, `D3-18`), as Claude reads them: one adds a detail that is nowhere, one stretches a word, and one is close enough to the note. No person has read them yet, and SC-007 asks for it.
+- **The refused ones** (`D16-16`, `D11-3`, `D3-18`), read by the maintainer on 2026-12-27: all three are wrong. The judge was right each time, so the result stays at 3 of 60. Claude had found `D3-18` close enough to its note, and was less strict than the maintainer.
 - **The accepted ones**: Claude compared the 57 others with the text of their note and found no clear error.
 - **What it proves**: contexts are mostly true when the writer sees the conversation and is told to add nothing else. The sample is too small to say that the real rate is under 5%.
 - **What it does not cover**: keywords and tags, another model, another kind of text, and an agent that writes during its work.

@@ -15,7 +15,7 @@ import json
 import os
 import re
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Literal
 
 import yaml
@@ -355,6 +355,28 @@ class McpConfig(_Strict):
     write: bool = False
 
 
+class MemoryConfig(_Strict):
+    """The ``memory`` section: the notes that agents keep, under the pages."""
+
+    # Where the notes are, relative to the pages.
+    folder: str = "memory"
+    # Whether agents may write and correct notes, without approval.
+    write: bool = False
+
+    @field_validator("folder")
+    @classmethod
+    def _folder(cls, value: str) -> str:
+        path = PurePosixPath(value.strip().replace("\\", "/"))
+        windows = PureWindowsPath(value.strip())
+        outside = path.is_absolute() or windows.drive or ".." in path.parts
+        if outside or not path.parts:
+            raise ValueError(
+                "must be a folder under the pages, such as 'memory', and not the "
+                "pages themselves"
+            )
+        return path.as_posix()
+
+
 class Manifest(_Strict):
     """The manifest of a knowledge base, schema version 1."""
 
@@ -380,6 +402,7 @@ class Manifest(_Strict):
     skos: SkosConfig = SkosConfig()
     topics: TopicsConfig = TopicsConfig()
     mcp: McpConfig = McpConfig()
+    memory: MemoryConfig | None = None
     prompts: PromptsConfig = PromptsConfig()
     batch: BatchConfig | None = None
 

@@ -375,7 +375,7 @@ def manifest_defaults() -> dict[str, Any]:
     """Return the default of every manifest key, by dotted path."""
     from pydantic import BaseModel as Model
 
-    from duckdb_vectors.manifest import BatchConfig, Manifest
+    from duckdb_vectors.manifest import BatchConfig, Manifest, MemoryConfig
 
     def walk(model: Model, prefix: str) -> dict[str, Any]:
         found: dict[str, Any] = {}
@@ -387,7 +387,7 @@ def manifest_defaults() -> dict[str, Any]:
                 found[key] = value
         return found
 
-    return walk(Manifest(batch=BatchConfig()), "")
+    return walk(Manifest(batch=BatchConfig(), memory=MemoryConfig()), "")
 
 
 def setting_variables() -> dict[str, str]:

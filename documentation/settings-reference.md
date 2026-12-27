@@ -59,6 +59,8 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | `skos.scheme` | The [concept scheme](organize-concepts-with-skos-procedure). Without it, `.skos.ttl` at the root of `pages` is used if it exists. | none | Turtle file | `DUCKDB_VECTORS_SKOS_SCHEME` | `--skos-scheme` |
 | `topics.scheme` | The [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics). Without it, `.topics.yaml` at the root of `pages` is used if it exists. | none | YAML file | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
 | `mcp.write` | Lets the agents connected with MCP write labels and vocabulary entries in files under `pages`. They never change a document. Without it, the tools that write files do not exist. | `false` | boolean | none | none |
+| `memory.folder` | The folder of the [notes](#memory-of-notes), relative to `pages` and inside it. Every Markdown file in it must be a note. | `memory` | folder | none | none |
+| `memory.write` | Lets a program or an agent write and correct notes, without approval, in this folder only. It gives no right on labels, and `mcp.write` gives none on notes. | `false` | boolean | none | none |
 | `prompts.generate-section-context` | Prompt of the contexts of `annotate`. | none | text or file | none | none |
 | `prompts.generate-local-questions` | Prompt of `generate-questions --local`. | none | text or file | none | none |
 | `prompts.generate-contextual-questions` | Prompt of `generate-questions --contextual`. | none | text or file | none | none |
@@ -127,6 +129,9 @@ topics:
   scheme: .topics.yaml          # topic vocabulary, proposed by assess-topics
 mcp:
   write: false                  # agents may write labels and vocabulary
+memory:                         # without this section, there is no memory
+  folder: memory                # notes, inside pages
+  write: false                  # agents may write notes in it
 prompts:                        # init lists every key, commented out
   generate-local-questions: prompts/local-questions.md   # a copy, tuned
   generate-section-context: |   # or the text itself
@@ -200,6 +205,15 @@ Each run moves the work forward. It fetches the answers of completed jobs, answe
 
 Any string value may hold `${VAR}` or `${VAR:-default}`, substituted from the environment when the manifest is loaded. `$${` writes a literal `${`, and the `$.` of tag specs is untouched. A missing variable with no default fails, naming the variable and the key, only when the back-end that uses it is active.
 A key ending in `_api_key` or `_token` accepts only a `${VAR}` reference, never a literal, so that a committed manifest cannot carry a secret.
+
+## Memory of notes
+
+With a section `memory`, such as `memory: {}`, the knowledge base holds [notes](python-api-reference#keep-notes) that an agent writes and finds again. Without it, nothing changes. A Markdown file of the folder that is not a note is not indexed: `index` names it, with the reason `invalid_note`.
+
+- __Put the folder under version control.__ Agents write without approval, so git is how you review and undo. `doctor` warns when it is missing.
+- __Give a large memory its own knowledge base.__ The first keyword search after a write rebuilds the keyword index of the whole file, which is slow in a large one.
+- __Mind the window of the model.__ A note is one chunk of at most 300 words. Its attributes are embedded before its text, and [some models](embedders-reference) read 256 or 512 tokens only.
+- __Keep it on a local disk.__ Writers take turns with the file `memory.lock` of the `work` folder, and a network folder does not always honour such a lock.
 
 ## Database lock
 

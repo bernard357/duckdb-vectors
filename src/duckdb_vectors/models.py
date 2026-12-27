@@ -23,6 +23,11 @@ def _string_keys(value: Any) -> Any:
     return value
 
 
+def json_native(value: dict) -> dict:
+    """``value`` as it comes back from JSON: ISO 8601 dates, and text keys."""
+    return json.loads(json.dumps(_string_keys(value), default=_jsonable))
+
+
 class Chunk(BaseModel):
     """A unit of text with metadata, stored and retrieved as one row.
 
@@ -49,7 +54,7 @@ class Chunk(BaseModel):
         8601 text, any other non-JSON value becomes its ``str()``, and keys
         become strings.
         """
-        return json.loads(json.dumps(_string_keys(value), default=_jsonable))
+        return json_native(value)
 
 
 class DocumentText(BaseModel):

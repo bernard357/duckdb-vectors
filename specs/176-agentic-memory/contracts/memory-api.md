@@ -6,7 +6,7 @@ Public names, exported by `duckdb_vectors`: `Memory`, `NewNote`, `Note`, `NoteLi
 class NewNote(BaseModel):
     text: str
     title: str
-    kind: Literal["episodic", "semantic", "procedural"]
+    kind: str           # episodic, semantic or procedural: listed in the JSON schema
     keywords: list[str]
     tags: list[str]
     context: str
@@ -58,6 +58,7 @@ class Memory:
 | `write`, same text as an active note | `exists`, with the first note. The other notes of the call are written |
 | `correct` | What is not given does not change. `links` replaces all the links of the note |
 | `correct`, nothing changes | The note as it is, and the same revision |
+| `kind`, wrong value | Refused with `invalid`, beside every other problem of the call, and not by Pydantic one note at a time |
 | `dry_run` | Same checks and same refusals. `planned`, with the id and the locator, and no change |
 | `search` | The search of the store, limited to the notes. `status=None` gives all of them. Links are not followed |
 | `store.query` | Finds notes among documents, as before, with filters such as `{"memory.kind": "semantic"}` |

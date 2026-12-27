@@ -21,10 +21,16 @@ from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import register_embedder, resolve_embedder
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.formatting import format_context
-from duckdb_vectors.indexer import EmptyFolderError, IndexReport, index_folder
+from duckdb_vectors.indexer import (
+    EmptyFolderError,
+    IndexReport,
+    index_folder,
+)
 from duckdb_vectors.indexing import SkippedFile
 from duckdb_vectors.mcp_server import build_server
+from duckdb_vectors.memory import Memory, MemoryRefusedError
 from duckdb_vectors.models import Chunk, SearchResult
+from duckdb_vectors.notes import NewNote, Note, NoteLinks
 from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.schema import NewerSchemaError
 from duckdb_vectors.store import (
@@ -43,7 +49,12 @@ __all__ = [
     "EmptyFolderError",
     "IndexReport",
     "MarkdownChunker",
+    "Memory",
+    "MemoryRefusedError",
+    "NewNote",
     "NewerSchemaError",
+    "Note",
+    "NoteLinks",
     "PdfChunker",
     "ReadOnlyDatabaseError",
     "SearchResult",

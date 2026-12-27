@@ -400,13 +400,13 @@ def annotations_finding(
     if manifest is None:
         return _warn("annotations", "no manifest; no pages to inspect")
     from duckdb_vectors.annotation.annotate import stale_pages
-    from duckdb_vectors.cli._common import excluded
+    from duckdb_vectors.cli._common import not_annotated
 
     folder = Path(resolve_setting("pages", None, manifest).value).expanduser()
     if not folder.is_dir():
         return _fail("annotations", f"{folder}: pages folder not found", "fix pages")
     try:
-        stale = stale_pages(folder, exclude=excluded(ctx, settings))
+        stale = stale_pages(folder, exclude=not_annotated(ctx, settings))
     except Exception as error:  # noqa: BLE001 - an unreadable page is a finding
         return _fail("annotations", str(error), "check the pages folder")
     if stale:
@@ -417,6 +417,76 @@ def annotations_finding(
             "duckdb-vectors annotate",
         )
     return _ok("annotations", "up to date")
+
+
+def memory_findings(manifest: Manifest | None) -> list[Finding]:
+    """The notes of the memory, and the history of their files.
+
+    Nothing when the manifest has no memory. The files are read, not the index.
+    """
+    if manifest is None or manifest.memory is None:
+        return []
+    from duckdb_vectors.memory import MemoryRefusedError, memory_place
+
+    try:
+        pages, folder = memory_place(manifest)
+    except MemoryRefusedError as error:
+        return [_fail("memory", str(error), "fix memory.folder, or the rule")]
+    findings = [_notes_finding(pages, folder)]
+    if manifest.memory.write:
+        versioned = any((parent / ".git").exists() for parent in folder.parents)
+        findings.append(
+            _ok("memory_history", "under version control")
+            if versioned
+            else _warn(
+                "memory_history",
+                "agents write notes, and no change can be reviewed or undone: "
+                f"{folder} is not under version control",
+                f"git init {pages}",
+            )
+        )
+    return findings
+
+
+def _notes_finding(pages: Path, folder: Path) -> Finding:
+    """What a person must repair in the notes."""
+    from duckdb_vectors.chunkers.notes import NoteChunker
+    from duckdb_vectors.indexing import list_files
+    from duckdb_vectors.notes import InvalidNoteError, Note, read_note
+
+    chunker = NoteChunker(folder)
+    notes: dict[str, list[Note]] = {}
+    problems: list[str] = []
+    for path in list_files(folder) if folder.is_dir() else []:
+        if not chunker.handles(path):
+            continue
+        name = path.relative_to(pages).as_posix()
+        try:
+            note = read_note(path, name).note
+        except (InvalidNoteError, OSError) as error:
+            problems.append(f"{name} is not a note ({error})")
+            continue
+        notes.setdefault(note.id, []).append(note)
+    for note_id, held in notes.items():
+        if len(held) > 1:
+            files = " and ".join(note.locator for note in held)
+            problems.append(f"the id {note_id} is in {files}")
+        for note in held:
+            for target in note.links.targets():
+                if target not in notes:
+                    problems.append(f"{note.locator} links to {target}, not found")
+                elif target in note.links.supersedes and any(
+                    old.status == "active" for old in notes[target]
+                ):
+                    problems.append(f"{target} is active, and {note_id} supersedes it")
+    count = sum(len(held) for held in notes.values())
+    if not problems:
+        return _ok("memory", f"{count} notes in {folder}")
+    shown = "; ".join(problems[:5])
+    more = f"; and {len(problems) - 5} more" if len(problems) > 5 else ""
+    return _warn(
+        "memory", f"{count} notes, {shown}{more}", "correct these files, then index"
+    )
 
 
 def mcp_finding() -> Finding:
@@ -445,8 +515,9 @@ def doctor(
     It probes the Python and DuckDB runtime, the extensions, the embedder and
     its model files, the database file, schema, dimensions and lock, the
     manifest and its paths, the work folder, the last index job, the
-    annotations and the MCP command. Each finding carries a one-line fix, the
-    command is read-only, and it exits 1 only when a check fails.
+    annotations, the notes of the memory and the MCP command. Each finding
+    carries a one-line fix, the command is read-only, and it exits 1 only when a
+    check fails.
     """
     try:
         manifest: Manifest | None = state_of(ctx).manifest()
@@ -475,6 +546,7 @@ def doctor(
         work_finding(work),
         job_finding,
         annotations_finding(ctx, settings, manifest),
+        *memory_findings(manifest),
         mcp_finding(),
     ]
     if output is DoctorFormat.table:

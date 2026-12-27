@@ -27,6 +27,7 @@ from duckdb_vectors.cli._common import (
     excluded,
     exit_with,
     first,
+    not_annotated,
     pages_of,
     require_pages,
     scheme_of,
@@ -113,7 +114,9 @@ def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> 
     block: dict = {"folder": str(folder), "documents": len(found)}
     if resolve_setting("annotation_model", None, manifest).value:
         target = manifest.annotation.write_to if manifest else "sidematter"
-        block["stale_annotations"] = stale_pages(folder, target, skip)
+        block["stale_annotations"] = stale_pages(
+            folder, target, not_annotated(ctx, settings)
+        )
     block["not_indexed"] = [
         name for name in found if name not in {local_path(value) for value in indexed}
     ]

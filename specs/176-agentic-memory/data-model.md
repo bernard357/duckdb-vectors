@@ -61,8 +61,8 @@ A target of `supersedes` also gets one more revision. When the link is taken awa
 | Place | Content |
 | --- | --- |
 | `chunks` | One row for a note. `text` is the body, `title` the title, `metadata` the merge of both files |
-| `chunks.note_tags` | New column, text, empty by default. Lines `context`, `keywords` and `tags` of a note |
-| `index_state`, fields of the keyword index | `note_tags` is added when a memory is configured |
+| `chunks.note_tags` | New column, text, empty by default, and always empty without a memory in the manifest. Lines `context`, `keywords` and `tags` of a note |
+| `index_state`, fields of the keyword index | `note_tags` is added when the file holds a note |
 | `index_state`, projection | New key `note_fields`, beside `fields` |
 
 Schema version: 2, unchanged. An existing database gets the column when it is opened for writing.

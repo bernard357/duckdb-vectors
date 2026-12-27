@@ -35,10 +35,12 @@ from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.filters import attribute_rows, compile_filters
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, DocumentText, SearchResult
+from duckdb_vectors.notes import is_note
 from duckdb_vectors.provenance import EmbeddingMismatchError, EmbeddingRecord
 from duckdb_vectors.tagging import (
     TagField,
     parse_tag_fields,
+    project_many,
     project_placed,
     projected_text,
     render_block,
@@ -101,6 +103,14 @@ _KEYWORD_FIELDS_KEY = "keyword_fields"
 # other character belongs to a token, whatever its script. The quote is written
 # four times: it is in a SQL string, which DuckDB copies into another one.
 _TOKEN_SEPARATORS = r"""[!@#$%^&*()_+={}\[\]:;<>,.?~\\/\|''''"`-]+"""
+# What helps to find a note of the memory, in its vector and by exact word.
+NOTE_FIELDS = parse_tag_fields(
+    [
+        "context: $.memory.context",
+        "keywords: $.memory.keywords[*]",
+        "tags: $.memory.tags[*]",
+    ]
+)
 _KEYWORD_LOCKS: dict[str, threading.RLock] = {}
 _KEYWORD_LOCKS_GUARD = threading.Lock()
 
@@ -450,13 +460,18 @@ class VectorStore:
                 etag        TEXT NOT NULL DEFAULT '',
                 stamped_at  TIMESTAMP,
                 embedding   FLOAT[{self._dimensions}],
-                tags        TEXT NOT NULL DEFAULT ''
+                tags        TEXT NOT NULL DEFAULT '',
+                note_tags   TEXT NOT NULL DEFAULT ''
             )
             """
         )
         # Databases written before tagged retrieval have no ``tags`` column.
         self._con.execute(
             "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''"
+        )
+        # Nor a ``note_tags`` column before the memory. A reader can ignore it.
+        self._con.execute(
+            "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS note_tags TEXT DEFAULT ''"
         )
         self._con.execute(
             "CREATE TABLE IF NOT EXISTS index_state "
@@ -629,14 +644,24 @@ class VectorStore:
         return not (has_index and has_index[0]) and self.count() > 0
 
     def _keyword_fields(self) -> list[str]:
-        """The chunk columns the full-text index covers, in index order."""
+        """The chunk columns the full-text index covers, in index order.
+
+        The attributes of notes have a column of their own, covered as soon as
+        there is a note, whatever ``bm25`` says. The file answers, not the
+        manifest: a process without it must not build an index without them.
+        """
         fields = ["text", "title"]
         if self.settings.bm25:
             fields.append("tags")
+        noted = self._con.execute(
+            "SELECT 1 FROM chunks WHERE note_tags <> '' LIMIT 1"
+        ).fetchall()
+        if noted:
+            fields.append("note_tags")
         return fields
 
     def keyword_fields_changed(self) -> bool:
-        """True when this store's ``bm25`` differs from the built index.
+        """True when this store's fields differ from those of the built index.
 
         Only a writer acts on it (the folder indexer rebuilds); a reader keeps
         whatever index the file holds, so processes with different settings do
@@ -825,17 +850,40 @@ class VectorStore:
         its metadata, are put before and after its text (see
         :mod:`duckdb_vectors.tagging`). The stored text and the text returned
         by a search stay raw; only the embedding and the etag see the blocks.
+
+        A note of the memory also gets its context, its keywords and its tags
+        before its text, except those that a field of the settings gives already.
         """
         prefix, suffix = self._fields()
-        if not prefix and not suffix:
+        given = {field.path.removesuffix("[*]") for field in (*prefix, *suffix)}
+        own = [f for f in NOTE_FIELDS if f.path.removesuffix("[*]") not in given]
+        notes = self._note_tags(chunks, own)
+        if not prefix and not suffix and not any(notes):
             return [chunk.text for chunk in chunks]
         heads, tails = project_placed(
             [chunk.metadata for chunk in chunks], prefix, suffix
         )
         return [
-            projected_text(chunk.text, head, tail)
-            for chunk, head, tail in zip(chunks, heads, tails, strict=True)
+            projected_text(chunk.text, [*head, *note], tail)
+            for chunk, head, note, tail in zip(chunks, heads, notes, tails, strict=True)
         ]
+
+    def _note_tags(
+        self, chunks: list[Chunk], fields: list[TagField]
+    ) -> list[list[tuple[str, str]]]:
+        """The attributes of each note, and nothing for each document.
+
+        Without a memory in the manifest there is no note: a page that has the
+        same front matter keeps the vector and the words that it had.
+        """
+        if self.settings.memory_folder is None:
+            return [[] for _ in chunks]
+        noted = [i for i, chunk in enumerate(chunks) if is_note(chunk.metadata)]
+        found: list[list[tuple[str, str]]] = [[] for _ in chunks]
+        projected = project_many([chunks[i].metadata for i in noted], fields)
+        for i, tags in zip(noted, projected, strict=True):
+            found[i] = tags
+        return found
 
     def _fields(self) -> tuple[list[TagField], list[TagField]]:
         return (
@@ -1014,7 +1062,10 @@ class VectorStore:
             for placement, group in (("prefix", prefix), ("suffix", suffix))
             for field in group
         ]
-        value = json.dumps({"fields": fields, "bm25": bool(self.settings.bm25)})
+        projection: dict = {"fields": fields, "bm25": bool(self.settings.bm25)}
+        if self.settings.memory_folder is not None:
+            projection["note_fields"] = [field.model_dump() for field in NOTE_FIELDS]
+        value = json.dumps(projection)
         self._con.execute(
             "INSERT OR REPLACE INTO index_state VALUES (?, ?)", [PROJECTION_KEY, value]
         )
@@ -1026,6 +1077,7 @@ class VectorStore:
         stamp: datetime.datetime,
     ) -> None:
         ids = [chunk.chunk_id for chunk, _, _ in rows]
+        noted = self._note_tags([chunk for chunk, _, _ in rows], NOTE_FIELDS)
         self._con.execute(
             "DELETE FROM chunks WHERE chunk_id IN (SELECT unnest(?))", [ids]
         )
@@ -1033,12 +1085,12 @@ class VectorStore:
             f"""
             INSERT INTO chunks
                 (chunk_id, text, locator, position, title, metadata,
-                 etag, stamped_at, embedding, tags)
+                 etag, stamped_at, embedding, tags, note_tags)
             SELECT unnest($ids), unnest($texts), unnest($locators),
                    unnest($positions), unnest($titles), unnest($metadatas),
                    unnest($etags), unnest($stamps),
                    unnest($embeddings)::FLOAT[{self._dimensions}],
-                   unnest($tags)
+                   unnest($tags), unnest($note_tags)
             """,
             {
                 "ids": ids,
@@ -1051,6 +1103,7 @@ class VectorStore:
                 "stamps": [stamp] * len(rows),
                 "embeddings": [vector for _, _, vector in rows],
                 "tags": prefixes,
+                "note_tags": [render_block(tags) for tags in noted],
             },
         )
         self.sync_attributes([chunk for chunk, _, _ in rows])
@@ -1749,7 +1802,8 @@ class VectorStore:
         """Rebuild the BM25 index over the chunk text and title.
 
         With ``settings.bm25`` the tag lines are indexed too (the ``tags``
-        column), so a query token that only a tag carries still matches.
+        column), so a query token that only a tag carries still matches. So are
+        the attributes of notes, with any setting (the ``note_tags`` column).
 
         The index is built with ``stemmer='none'`` and ``stopwords='none'`` on
         purpose. Semantic (vector) search already covers meaning and synonyms

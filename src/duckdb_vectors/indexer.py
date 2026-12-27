@@ -15,6 +15,7 @@ file lock covers only the lookups and the writes. A row's ``stamped_at`` records
 when it was last written.
 """
 
+import contextlib
 import datetime
 import json
 import logging
@@ -30,11 +31,20 @@ from pydantic import BaseModel, ValidationError
 from duckdb_vectors import locator as locators
 from duckdb_vectors.attribute_stats import rebuild as rebuild_stats
 from duckdb_vectors.chunkers.base import Chunker
+from duckdb_vectors.chunkers.composite import with_notes
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker, reserve
+from duckdb_vectors.chunkers.notes import NoteChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.clustering import invalidate
 from duckdb_vectors.etag import compute_etag
-from duckdb_vectors.indexing import SkippedFile, WalkRules
+from duckdb_vectors.indexing import (
+    RepositoryWalk,
+    SkippedFile,
+    WalkRules,
+    list_files,
+)
+from duckdb_vectors.locks import LockBusyError, file_lock
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.skos import SKOS_KEY, Scheme, graph_rows, load_scheme, subjects_of
 from duckdb_vectors.store import VectorStore
@@ -44,6 +54,8 @@ logger = logging.getLogger(__name__)
 
 # Chunks per write batch; a batch ends at the first file boundary past it.
 BATCH_CHUNKS = 256
+# The lock file of the writers of notes, in the work folder.
+MEMORY_LOCK = "memory.lock"
 
 
 class IndexProgress(BaseModel):
@@ -302,6 +314,9 @@ def index_folder(
     mount point. ``allow_empty`` accepts it, and empties the index of its files.
     A walk that could not read its files keeps their chunks and does not raise.
 
+    With a memory of notes, the run ends with a last look at them, under the lock
+    of their writers: a note written or corrected during the run is indexed.
+
     Raises:
         FileNotFoundError: the folder does not exist.
         NotADirectoryError: the path is not a folder.
@@ -311,7 +326,7 @@ def index_folder(
         EmbeddingMismatchError: the model does not fit the stored vectors.
     """
     require_folder(folder)
-    chunker = chunker or resolve_chunker("composite")
+    chunker = _with_memory(store, chunker or resolve_chunker("composite"))
     if workers < 1:
         raise ValueError("workers must be at least 1")
     if rules is not None:
@@ -326,6 +341,8 @@ def index_folder(
     scheme = _scheme(store)
     stamp = datetime.datetime.now(datetime.UTC)
     report = IndexReport()
+    # Before the files are listed: what changes later is seen as changed.
+    watch = _MemoryWatch.of(store, folder, chunker, recursive, skipped)
     paths = (
         chunker.files(folder, recursive)
         if isinstance(chunker, FilesystemChunker)
@@ -433,37 +450,50 @@ def index_folder(
         report.skipped = _walk_skips(chunker)
         report.skipped_files = _walk_skipped_files(chunker)
 
-        if cancelled:
-            report.files = len(done)
-            finish("cancelled")
-            return report
-
-        report.files = getattr(chunker, "_files_seen", len(done))
-        current = {chunk.chunk_id for chunk in written}
+        report.files = len(done) if cancelled else 0
+        if not cancelled:
+            report.files = getattr(chunker, "_files_seen", len(done))
         unread = {path.strip() for path in getattr(chunker, "unread", ())}
-        unread_ids = tuple(getattr(chunker, "unread_ids", ()))
-        kept = _kept_chunks(store, folder, current, unread, unread_ids, skipped)
-        if not written and not kept and not allow_empty:
-            _refuse_to_empty(store, folder)
-        namespace = scheme.namespace if scheme is not None else ""
-        names = scheme.prefixes if scheme is not None else None
-        graph = None
-        if scheme is not None:
-            stored = (
-                [c for c in store.list_vectors() if c.chunk_id in kept] if kept else []
-            )
-            graph = graph_rows(scheme, [*written, *stored])
-        if not written and not kept:
-            report.pruned = _purge_all(store)
-        else:
-            rows = store._con.execute(
-                "SELECT chunk_id FROM chunks WHERE starts_with(locator, ?)",
-                [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
-            ).fetchall()
-            seen = current | kept
-            report.pruned = _delete_chunks(
-                store, [row[0] for row in rows if row[0] not in seen]
-            )
+        with contextlib.ExitStack() as held:
+            if watch is not None:
+                try:
+                    held.enter_context(watch.lock())
+                    walk_rules = getattr(chunker, "rules", None) or WalkRules()
+                    watch.catch_up(walk_rules, written, unread, scheme, stamp, report)
+                except (LockBusyError, OSError) as error:
+                    # The notes stay as they are: the next run reads them again.
+                    logger.warning("the notes were not read a last time: %s", error)
+                    unread.add(watch.source)
+            if cancelled:
+                finish("cancelled")
+                return report
+
+            current = {chunk.chunk_id for chunk in written}
+            unread_ids = tuple(getattr(chunker, "unread_ids", ()))
+            kept = _kept_chunks(store, folder, current, unread, unread_ids, skipped)
+            if not written and not kept and not allow_empty:
+                _refuse_to_empty(store, folder)
+            namespace = scheme.namespace if scheme is not None else ""
+            names = scheme.prefixes if scheme is not None else None
+            graph = None
+            if scheme is not None:
+                stored = (
+                    [c for c in store.list_vectors() if c.chunk_id in kept]
+                    if kept
+                    else []
+                )
+                graph = graph_rows(scheme, [*written, *stored])
+            if not written and not kept:
+                report.pruned = _purge_all(store)
+            else:
+                rows = store._con.execute(
+                    "SELECT chunk_id FROM chunks WHERE starts_with(locator, ?)",
+                    [f"{locators.FILE_SCHEME}{locators.SEPARATOR}"],
+                ).fetchall()
+                seen = current | kept
+                report.pruned = _delete_chunks(
+                    store, [row[0] for row in rows if row[0] not in seen]
+                )
         changing = store.changing_embedding_model()
         if changing:
             _embed_other_documents(store, scheme, stamp, report, kept)
@@ -501,6 +531,176 @@ def index_folder(
     finally:
         with _ACTIVE_LOCK:
             _ACTIVE_RUNS.discard(job.run_id)
+
+
+def _with_memory(store: VectorStore, chunker: Chunker) -> Chunker:
+    """``chunker``, which reads the notes of the memory when there is one."""
+    memory = store.settings.memory_folder
+    if memory is None or not isinstance(chunker, FilesystemChunker):
+        return chunker
+    return with_notes(chunker, memory)
+
+
+def index_files(
+    store: VectorStore,
+    folder: str | Path,
+    paths: Iterable[Path],
+    chunker: Chunker | None = None,
+) -> IndexReport:
+    """Index the files ``paths`` of ``folder``, and leave every other one alone.
+
+    Their chunks are those of :func:`index_folder` with the same ``chunker``,
+    and nothing is removed. The rules of the walk are not applied: a file that
+    it skips would leave the index at the next full run. The next keyword search
+    rebuilds its index.
+
+    Raises:
+        ReadOnlyDatabaseError: the database file cannot be written.
+        EmbeddingMismatchError: another model built the stored vectors.
+    """
+    chunker = _with_memory(store, chunker or resolve_chunker("composite"))
+    if not isinstance(chunker, FilesystemChunker):
+        raise TypeError("index_files needs a FilesystemChunker")
+    store.require_writable()
+    store.check_embedding_model()
+    report = IndexReport()
+    chunker.begin_indexing()
+    try:
+        chunks = list(chunker.chunk_files(Path(folder), list(paths)))
+    finally:
+        chunker.end_indexing()
+    if chunks:
+        stamp = datetime.datetime.now(datetime.UTC)
+        _write_batch(store, chunks, _scheme(store), stamp, report)
+    else:
+        store.release()
+    report.files = chunker._files_seen
+    report.skipped = _walk_skips(chunker)
+    report.skipped_files = _walk_skipped_files(chunker)
+    return report
+
+
+type _FileState = tuple[int, int, int] | None
+
+
+def _file_state(path: Path) -> _FileState:
+    """What changes when a file is written or replaced."""
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size, found.st_ino
+
+
+class _MemoryWatch:
+    """The notes that other writers change while a full run is going on.
+
+    The run reads each note once, then removes the chunks of the files that it
+    did not list. Without a last look, a note written meanwhile would leave the
+    search, and a correction would be covered by the state that the run read.
+    """
+
+    def __init__(
+        self, store: VectorStore, folder: Path, memory: Path, skipped: list[Path]
+    ) -> None:
+        self._store = store
+        self._folder = folder
+        self._skipped = skipped
+        self.source = memory.resolve().relative_to(folder.resolve()).as_posix()
+        self._memory = folder / self.source
+        self._chunker = NoteChunker(memory)
+        self._before = self._states()
+
+    @classmethod
+    def of(
+        cls,
+        store: VectorStore,
+        folder: Path,
+        chunker: Chunker,
+        recursive: bool,
+        skipped: list[Path],
+    ) -> "_MemoryWatch | None":
+        """The watch of a run that reads the notes, or ``None``."""
+        memory = store.settings.memory_folder
+        if memory is None or not recursive:
+            return None
+        if not isinstance(chunker, FilesystemChunker):
+            return None
+        if not memory.resolve().is_relative_to(folder.resolve()):
+            return None
+        return cls(store, folder, memory, skipped)
+
+    def _states(self) -> dict[Path, tuple[_FileState, _FileState]]:
+        return {
+            path: (_file_state(path), _file_state(sidematter_path(path)))
+            for path in list_files(self._memory)
+            if self._chunker.handles(path)
+        }
+
+    def lock(self) -> contextlib.AbstractContextManager[None]:
+        """The lock of the writers of notes. The database is let go first: a
+        writer that has the lock waits for it."""
+        self._store.release()
+        settings = self._store.settings
+        return file_lock(settings.work / MEMORY_LOCK, settings.lock_timeout)
+
+    def _kept(self, paths: list[Path], rules: WalkRules) -> list[Path]:
+        """The files that the walk of the run would keep."""
+        ignores = [*list_files(self._folder, False), *list_files(self._memory)]
+        for parent in self._memory.parents:
+            if parent == self._folder:
+                break
+            ignores += list_files(parent, False)
+        walk = RepositoryWalk(self._folder, rules, entries=ignores)
+        return [
+            path
+            for path in paths
+            if walk.reason(path) is None
+            and walk.content_reason(path) is None
+            and not _is_excluded(
+                self._folder, path.relative_to(self._folder).as_posix(), self._skipped
+            )
+        ]
+
+    def catch_up(
+        self,
+        rules: WalkRules,
+        written: list[Chunk],
+        unread: set[str],
+        scheme: Scheme | None,
+        stamp: datetime.datetime,
+        report: IndexReport,
+    ) -> None:
+        """Index what changed since the start; the caller holds the lock.
+
+        ``written`` and ``unread`` become those of a run that would start now.
+        """
+        now = self._states()
+        changed = [p for p, state in now.items() if state != self._before.get(p)]
+        gone = [path for path in self._before if path not in now]
+        if not changed and not gone:
+            return
+        sources = {p.relative_to(self._folder).as_posix() for p in (*changed, *gone)}
+        names = {str(locators.for_path(source)) for source in sources}
+        written[:] = [chunk for chunk in written if chunk.locator not in names]
+        unread -= {source.strip() for source in sources}
+        refused = [file for file in report.skipped_files if file.path in sources]
+        for file in refused:
+            report.skipped_files.remove(file)
+            report.skipped[file.reason] -= 1
+
+        kept = self._kept(changed, rules)
+        chunks = list(self._chunker.chunk_files(self._folder, kept))
+        if chunks:
+            _write_batch(self._store, chunks, scheme, stamp, report)
+        written.extend(chunks)
+        report.chunks = len(written)
+        report.files += len(set(changed) - set(self._before)) - len(gone)
+        unread |= {source.strip() for source in self._chunker.unread}
+        for reason, count in _walk_skips(self._chunker).items():
+            report.skipped[reason] = report.skipped.get(reason, 0) + count
+        report.skipped = {k: count for k, count in report.skipped.items() if count}
+        report.skipped_files += _walk_skipped_files(self._chunker)
 
 
 def _is_unread(locator: str, unread: set[str]) -> bool:

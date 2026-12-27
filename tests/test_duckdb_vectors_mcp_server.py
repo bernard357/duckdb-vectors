@@ -1288,7 +1288,10 @@ def test_a_server_without_a_folder_writes_no_file(tmp_path):
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-020")
-@pytest.mark.parametrize("text", ["", "mcp:\n  write: false\n"])
+@pytest.mark.requirement("176-agentic-memory", "FR-008")
+@pytest.mark.parametrize(
+    "text", ["", "mcp:\n  write: false\n", "memory:\n  write: true\n"]
+)
 def test_the_tools_that_write_files_are_absent_by_default(tmp_path, text):
     manifest = tmp_path / ".duckdb-vectors.yaml"
     manifest.write_text("embeddings: hashing\n" + text)

@@ -180,6 +180,18 @@ class SkipReason(StrEnum):
     TOO_LARGE = "too_large"
     BINARY = "binary"
     UNREADABLE = "unreadable"
+    INVALID_NOTE = "invalid_note"
+
+
+class RefusedFileError(ValueError):
+    """A file that a chunker read, and that is not what its folder holds.
+
+    Unlike an unreadable file, it keeps nothing in the index.
+    """
+
+    def __init__(self, reason: SkipReason, message: str) -> None:
+        self.reason = reason
+        super().__init__(message)
 
 
 class SkippedFile(BaseModel):

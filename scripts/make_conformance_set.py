@@ -12,7 +12,8 @@ filters are those of the MCP tools, with the built-in fields. The folder
 ``refused`` holds files that a reader must not search, one that it must accept,
 and filters that it must not accept. The corpus ``long`` is made here: one
 document longer than a reading returns by default. So are ``twins``, two documents
-with one name, and ``codes``, texts that differ by a code with digits.
+with one name, ``codes``, texts that differ by a code with digits, and ``memory``,
+notes of agents beside a document (#176).
 
 Run from the repository root:
 
@@ -26,6 +27,7 @@ The default model is downloaded on first use. The output goes to
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import shutil
 from pathlib import Path
@@ -35,11 +37,19 @@ import duckdb
 import yaml
 from pydantic import BaseModel
 
+from development.memory_testing import (
+    CREATED,
+    memory_base,
+    new_note,
+    stored,
+    write_note,
+)
 from development.paths import FIXTURES, REPO_ROOT
 from duckdb_vectors import VectorStore, catalog, index_folder, schema
 from duckdb_vectors.config import DEFAULT_GET_MAX_BYTES
 from duckdb_vectors.embedders.base import embed_queries
 from duckdb_vectors.filters import FIELDS, FilterError, compile_filters
+from duckdb_vectors.notes import NoteLinks
 
 DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
 TOP_K = 10
@@ -49,6 +59,8 @@ TWINS = "twins"
 TWINS_PAGES = "twins-pages"
 CODES = "codes"
 CODES_PAGES = "codes-pages"
+MEMORY = "memory"
+MEMORY_PAGES = "memory-pages"
 
 # Questions that stress the tokenizers more than the meaning.
 EDGE_QUERIES = (
@@ -76,6 +88,19 @@ CODE_QUERIES = (
     "9001",
     "v2.0.0",
     "l'été 2026",
+)
+
+# The first two are answered by an attribute of a note only.
+MEMORY_QUERIES = ("zorglub", "invoice-team", "how long does a refund take?")
+
+MEMORY_FILTERS: tuple[dict[str, Any], ...] = (
+    {"memory.kind": "semantic"},
+    {"memory.status": "active"},
+    {"memory.tags": {"in": ["invoice-team", "travel"]}},
+    {"memory.created": {"gte": "2026-12-27"}},
+    {"memory.links.supersedes": "20261226-refund-delay"},
+    {"memory.id": {"exists": False}},
+    {"memory.status": "active", "locator": {"prefix": "file://memory/"}},
 )
 
 TYPED_FILTERS: tuple[dict[str, Any], ...] = (
@@ -247,6 +272,41 @@ def write_code_pages(folder: Path) -> Path:
     }
     for name, text in pages.items():
         (folder / name).write_text(text, encoding="utf-8")
+    return folder
+
+
+def write_memory_pages(folder: Path) -> Path:
+    """A document, and three notes of which one replaces another."""
+    manifest = memory_base(folder)
+    memory = Path(manifest.pages) / "memory" / "2026"
+    old = stored(
+        new_note(keywords=["zorglub", "delay", "consumer"]),
+        id="20261226-refund-delay",
+        created=CREATED - datetime.timedelta(days=1),
+        status="superseded",
+        revision=2,
+    )
+    new = stored(
+        new_note(
+            text="Refunds take 14 days.\n\n## Since\n\nSince the policy of January.",
+            tags=["invoice-team"],
+            links=NoteLinks(supersedes=[old.id]),
+        )
+    )
+    event = stored(
+        new_note(
+            text="L'équipe a visité Zürich en été.",
+            title="Visite à Zürich",
+            kind="episodic",
+            keywords=["Zürich", "équipe", "été"],
+            tags=["travel"],
+            context="A trip of the team.",
+            observed="2026-07-14",
+        ),
+        id="20261227-visite-a-zurich",
+    )
+    for note in (old, new, event):
+        write_note(memory, note)
     return folder
 
 
@@ -462,9 +522,17 @@ def build(out: Path, embeddings: str = "local") -> None:
         pages=write_code_pages(out / CODES_PAGES),
         queries=CODE_QUERIES,
     )
+    write_memory_pages(out / MEMORY_PAGES)
+    memory = Corpus(
+        name=MEMORY,
+        pages=out / MEMORY_PAGES / "pages",
+        queries=MEMORY_QUERIES,
+        filters=MEMORY_FILTERS,
+        manifest=out / MEMORY_PAGES,
+    )
     databases = {
         corpus.name: build_corpus(corpus, out, embeddings)
-        for corpus in (*CORPORA, long, twins, codes)
+        for corpus in (*CORPORA, long, twins, codes, memory)
     }
     build_refused(databases[CORPORA[0].name], databases[FILTERED], out)
 
@@ -475,7 +543,8 @@ def main() -> None:
     parser.add_argument("--embeddings", default="local")
     options = parser.parse_args()
     names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES]
-    names += [TWINS, TWINS_PAGES, CODES, CODES_PAGES, "refused"]
+    names += [TWINS, TWINS_PAGES, CODES, CODES_PAGES]
+    names += [MEMORY, MEMORY_PAGES, "refused"]
     for name in names:  # only the folders that this script writes
         shutil.rmtree(options.output / name, ignore_errors=True)
     build(options.output, options.embeddings)

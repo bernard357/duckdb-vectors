@@ -330,3 +330,13 @@ def test_bundled_models_are_a_default_below_the_manifest(tmp_path, monkeypatch):
         }
     with mock.patch.dict("os.environ", {"DUCKDB_VECTORS_OFFLINE": "false"}):
         assert ModelLocation.resolve().offline is False
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-008")
+def test_the_memory_folder_follows_the_pages(tmp_path):
+    from duckdb_vectors.manifest import MANIFEST_NAME
+
+    assert Settings().memory_folder is None
+    (tmp_path / MANIFEST_NAME).write_text("pages: docs\nmemory: {folder: notes}\n")
+    settings = Settings(manifest=tmp_path)
+    assert settings.memory_folder == (tmp_path / "docs" / "notes").resolve()

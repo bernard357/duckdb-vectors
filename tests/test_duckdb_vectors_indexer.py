@@ -13,6 +13,12 @@ import pytest
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from development.memory_testing import (
+    memory_base,
+    new_note,
+    stored,
+    write_note,
+)
 from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.filesystem import FilesystemChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
@@ -22,6 +28,7 @@ from duckdb_vectors.indexer import (
     EmptyFolderError,
     IndexJob,
     IndexProgress,
+    index_files,
     index_folder,
     read_index_job,
     resolve_concepts,
@@ -35,7 +42,9 @@ from duckdb_vectors.indexing import (
     list_files,
 )
 from duckdb_vectors.locator import local_path
+from duckdb_vectors.locks import file_lock
 from duckdb_vectors.models import Chunk
+from duckdb_vectors.notes import NoteLinks
 from duckdb_vectors.store import VectorStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -1385,3 +1394,225 @@ def test_the_record_starts_with_the_time_of_the_chunks(tmp_path, monkeypatch):
         started = datetime.fromisoformat(read_index_job(store).started_at)
         (stamp,) = store._con.execute("SELECT max(stamped_at) FROM chunks").fetchone()
     assert started.replace(tzinfo=None) <= stamp
+
+
+# Notes of the memory (#176)
+
+
+def _memory(tmp_path, **options):
+    manifest = memory_base(tmp_path, **options)
+    return VectorStore(manifest=manifest), Path(manifest.pages)
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-001", "FR-021", "FR-026", "FR-032")
+def test_notes_written_by_hand_are_found_by_their_attributes(tmp_path, caplog):
+    store, pages = _memory(tmp_path)
+    write_note(pages / "memory", stored(new_note(keywords=["zorglub", "b", "c"])))
+    (pages / "memory" / "README.md").write_text("# Memory\n\nHow we use it.\n")
+    with store:
+        report = index_folder(store, pages)
+        assert report.chunks == 3
+        assert report.skipped == {"invalid_note": 1}
+        assert [(f.path, f.reason) for f in report.skipped_files] == [
+            ("memory/README.md", "invalid_note")
+        ]
+        assert "memory/README.md" in caplog.text.replace("\\", "/")
+        assert "memory.id" in caplog.text
+        best = store.query("zorglub")[0].chunk
+        assert best.locator == "file://memory/20261227-refund-delay.md"
+        again = index_folder(store, pages)
+        assert (again.embedded, again.written, again.pruned) == (0, 0, 0)
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-032")
+def test_a_note_that_becomes_invalid_leaves_the_search(tmp_path):
+    store, pages = _memory(tmp_path)
+    path = write_note(pages / "memory", stored(new_note()))
+    with store:
+        index_folder(store, pages)
+        path.write_text("Only text.\n")
+        report = index_folder(store, pages)
+        assert (report.pruned, report.skipped) == (1, {"invalid_note": 1})
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-027")
+def test_notes_are_filtered_and_their_links_are_not_followed(tmp_path):
+    store, pages = _memory(tmp_path)
+    old = stored(new_note(kind="episodic", tags=["old"]), id="old", status="superseded")
+    links = NoteLinks(supersedes=["old"])
+    new = stored(
+        new_note(text="Refunds take 14 days.", links=links, observed="2026-12-20"),
+        id="new",
+    )
+    write_note(pages / "memory", old)
+    write_note(pages / "memory", new)
+    with store:
+        index_folder(store, pages)
+
+        def found(filter: dict) -> set[str]:
+            hits = store.query("refunds", filter=filter)
+            return {hit.chunk.metadata["memory"]["id"] for hit in hits}
+
+        assert found({"memory.kind": "semantic"}) == {"new"}
+        assert found({"memory.tags": "old"}) == {"old"}
+        assert found({"memory.status": "active"}) == {"new"}
+        assert found({"memory.created": {"gte": "2026-12-27"}}) == {"new", "old"}
+        assert found({"memory.created": {"lt": "2026-12-27"}}) == set()
+        assert found({"memory.observed": {"gte": "2026-12-01"}}) == {"new"}
+        assert found({"memory.links.supersedes": "old"}) == {"new"}
+
+
+def _rows(store):
+    return store._con.execute(
+        "SELECT chunk_id, text, title, locator, position, metadata, etag, tags, "
+        "note_tags FROM chunks ORDER BY chunk_id"
+    ).fetchall()
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-025")
+def test_some_files_are_indexed_as_a_full_run_does(tmp_path):
+    store, pages = _memory(tmp_path)
+    path = write_note(pages / "memory", stored(new_note()))
+    with store:
+        index_folder(store, pages)
+        expected = _rows(store)
+    (tmp_path / "vectors.duckdb").unlink()
+    with VectorStore(manifest=tmp_path) as store:
+        index_files(store, pages, [pages / "backup.md", pages / "policy.md"])
+        report = index_files(store, pages, [path])
+        assert (report.files, report.chunks, report.written) == (1, 1, 1)
+        assert _rows(store) == expected
+        assert store.query("consumer")[0].chunk.locator.endswith("refund-delay.md")
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-021")
+def test_a_lost_database_gives_the_same_notes_and_answers(tmp_path):
+    store, pages = _memory(tmp_path)
+    words = ["apple", "bridge", "copper", "desert", "engine", "forest", "garden"]
+    for number in range(20):
+        word, other = words[number % 7], words[number // 7]
+        links = NoteLinks(related=[f"note-{number - 1}"] if number else [])
+        note = new_note(
+            text=f"The {word} of the {other}, number {number}.",
+            keywords=[word, other, f"k{number}"],
+            links=links,
+        )
+        saved = stored(note, id=f"note-{number}", revision=number + 1)
+        write_note(pages / "memory" / "2026", saved)
+    questions = [f"{word} k{n}" for n, word in enumerate([*words, *words, *words[:6]])]
+
+    def answers(store):
+        return [
+            [(hit.chunk.chunk_id, hit.score) for hit in store.query(question, top_k=5)]
+            for question in questions
+        ]
+
+    with store:
+        index_folder(store, pages)
+        rows, before = _rows(store), answers(store)
+    (tmp_path / "vectors.duckdb").unlink()
+    with VectorStore(manifest=tmp_path) as store:
+        index_folder(store, pages)
+        assert len(questions) == 20
+        assert _rows(store) == rows
+        assert answers(store) == before
+
+
+def _during(pages, change):
+    """A ``progress`` that calls ``change`` once, after the first batch."""
+    calls = []
+
+    def progress(status):
+        if status.files_done and not calls:
+            calls.append(1)
+            change()
+
+    return progress
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-030")
+def test_a_note_written_during_a_run_stays_in_the_search(tmp_path):
+    store, pages = _memory(tmp_path)
+
+    def write():
+        path = write_note(pages / "memory", stored(new_note()))
+        with VectorStore(manifest=tmp_path) as other:
+            index_files(other, pages, [path])
+
+    with store:
+        report = index_folder(
+            store, pages, batch_size=1, progress=_during(pages, write)
+        )
+        assert (report.files, report.chunks, report.pruned) == (3, 3, 0)
+        assert store.query("consumer")[0].chunk.metadata["memory"]["revision"] == 1
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-030")
+@pytest.mark.parametrize("cancel", [False, True])
+def test_a_correction_is_not_covered_by_an_older_state(tmp_path, cancel):
+    store, pages = _memory(tmp_path)
+    memory = pages / "a-memory"
+    (tmp_path / ".duckdb-vectors.yaml").write_text(
+        "pages: pages\nembeddings: hashing\nmemory: {folder: a-memory}\n"
+    )
+    store = VectorStore(manifest=tmp_path)
+    write_note(memory, stored(new_note()))
+    calls = []
+
+    def progress(status):
+        # The run holds the first state, and has not written it yet.
+        if not calls:
+            calls.append(1)
+            return None
+        if len(calls) == 1:
+            calls.append(2)
+            path = write_note(memory, stored(new_note(tags=["new"]), revision=2))
+            with VectorStore(manifest=tmp_path) as other:
+                index_files(other, pages, [path])
+            store._con.execute("UPDATE chunks SET metadata = '{}'")
+            return not cancel
+        return None
+
+    with store:
+        index_folder(store, pages, batch_size=1, progress=progress)
+        found = store.get_vectors(["a-memory/20261227-refund-delay.md:0"])[0]
+        assert found.metadata["memory"]["tags"] == ["new"]
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-030", "FR-032")
+def test_the_last_look_sees_what_people_do(tmp_path, caplog):
+    store, pages = _memory(tmp_path)
+    memory = pages / "memory"
+    notes = [stored(new_note(), id=name) for name in ("gone", "broken", "same")]
+    paths = [write_note(memory, note) for note in notes]
+    (pages / ".gitignore").write_text("draft-*\n")
+
+    def change():
+        paths[0].unlink()
+        paths[1].write_text("Only text.\n")
+        write_note(memory, stored(new_note(), id="draft-1"))
+
+    with store:
+        index_folder(store, pages)
+        store.close()
+        (pages / "policy.md").write_text("# Policy\n\nAnother one.\n")
+        report = index_folder(
+            store, pages, batch_size=1, progress=_during(pages, change)
+        )
+        assert report.skipped == {"invalid_note": 1}
+        ids = [row[0] for row in _rows(store) if row[0] != ".gitignore:0"]
+        assert ids == ["backup.md:0", "memory/same.md:0", "policy.md:0"]
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-030")
+def test_a_run_that_cannot_have_the_lock_removes_no_note(tmp_path, caplog):
+    store, pages = _memory(tmp_path)
+    path = write_note(pages / "memory", stored(new_note()))
+    with store:
+        index_folder(store, pages)
+        path.unlink()
+        store.settings.lock_timeout = 0.1
+        with file_lock(store.settings.work / "memory.lock", 1):
+            assert index_folder(store, pages).pruned == 0
+        assert "a last time" in caplog.text
+        assert index_folder(store, pages).pruned == 1

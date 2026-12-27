@@ -4,11 +4,20 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
+from development.memory_testing import (
+    memory_base,
+    new_note,
+    stored,
+    write_note,
+)
+from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.cli import app
 from duckdb_vectors.config import Settings
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.notes import NoteLinks
 from duckdb_vectors.store import VectorStore
 
 runner = CliRunner(env={"NO_COLOR": "1", "COLUMNS": "200", "TERM": "dumb"})
@@ -179,3 +188,59 @@ def test_doctor_json_findings_carry_the_contract(tmp_path, monkeypatch):
         assert set(finding) == {"check", "status", "detail", "fix"}
         assert finding["status"] in {"ok", "warn", "fail"}
         assert finding["fix"] is None or isinstance(finding["fix"], str)
+
+
+# The memory of notes (#176)
+
+
+def memory_checks(root: Path) -> dict[str, dict]:
+    result = runner.invoke(app, ["--manifest", str(root), "doctor", "--output", "json"])
+    assert result.exit_code == 0, result.output
+    return {finding["check"]: finding for finding in findings(result.output)}
+
+
+def test_doctor_says_nothing_of_a_memory_that_is_not_configured(tmp_path):
+    write_manifest(tmp_path)
+    assert not {"memory", "memory_history"} & set(memory_checks(tmp_path))
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-024")
+def test_doctor_warns_when_agents_write_without_version_control(tmp_path):
+    memory_base(tmp_path)
+    checks = memory_checks(tmp_path)
+    assert checks["memory"]["status"] == "ok"
+    assert checks["memory_history"]["status"] == "warn"
+    assert "git init" in checks["memory_history"]["fix"]
+    (tmp_path / ".git").mkdir()
+    assert memory_checks(tmp_path)["memory_history"]["status"] == "ok"
+    memory_base(tmp_path, write=False)
+    assert "memory_history" not in memory_checks(tmp_path)
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-032")
+def test_doctor_names_the_notes_to_repair(tmp_path):
+    memory = Path(memory_base(tmp_path).pages) / "memory"
+    links = NoteLinks(supersedes=["old"], related=["lost"])
+    write_note(memory, stored(new_note(), id="old"))
+    write_note(memory, stored(new_note(links=links), id="new"))
+    write_note(memory / "copy", stored(new_note(), id="old"))
+    (memory / "README.md").write_text("# Memory\n")
+    checks = memory_checks(tmp_path)
+    detail = checks["memory"]["detail"]
+    assert checks["memory"]["status"] == "warn"
+    assert "memory/README.md is not a note" in detail
+    assert "the id old is in memory/copy/old.md and memory/old.md" in detail
+    assert "old is active, and new supersedes it" in detail
+    assert "links to lost, not found" in detail
+
+
+def test_notes_are_not_pages_to_annotate(tmp_path):
+    manifest = memory_base(tmp_path)
+    path = write_note(Path(manifest.pages) / "memory", stored(new_note()))
+    before = path.read_bytes(), sidematter_path(path).read_bytes()
+    assert memory_checks(tmp_path)["annotations"]["detail"].startswith("2 pages")
+    options = ["--manifest", str(tmp_path), "annotate", "--model", "fake"]
+    result = runner.invoke(app, options)
+    assert result.exit_code == 0, result.output
+    assert memory_checks(tmp_path)["annotations"]["status"] == "ok"
+    assert (path.read_bytes(), sidematter_path(path).read_bytes()) == before

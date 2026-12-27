@@ -4,7 +4,7 @@ Decisions behind the [plan](plan.md). "Measured" means run on 2026-12-27 on an A
 
 ## 1. Attributes of notes in the exact-word search
 
-**Decision**: a new column `note_tags` in `chunks`, filled for notes only. The keyword index covers it as soon as a memory is configured, with or without `bm25: true`.
+**Decision**: a new column `note_tags` in `chunks`, filled for notes only. The keyword index covers it as soon as the file holds a note, with or without `bm25: true`. A row is filled only when the manifest has a memory.
 
 **Rationale**: FR-026 wants the attributes of notes in the keyword search, and FR-028 wants the same answers on documents. The existing column `tags` holds the labels of documents too, so indexing it changes their ranking.
 
@@ -19,6 +19,8 @@ Measured on 40 questions, with the 80 first passages of each:
 Scores differ by 9e-16 at most, as they do when the same index is asked twice. The search already rounds them. A word that only an attribute has finds its note.
 
 **Consequences**: the schema version does not change, since a reader can ignore the column. The TypeScript SDK reads the index stored in the file, so its code does not change. Once there are notes, they compete with documents as any new document does.
+
+**Changed while building**: the plan had the manifest decide whether the index covers the column. The file decides instead, or a process without the manifest would build an index that loses the attributes of notes.
 
 **Alternatives considered**:
 

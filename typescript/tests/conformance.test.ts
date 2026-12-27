@@ -22,6 +22,7 @@ const CORPORA = [
   "long",
   "twins",
   "codes",
+  "memory",
 ];
 
 test("the answers are those of the Python package [FR-025, FR-026]", async (t) => {
@@ -40,7 +41,7 @@ test("the answers are those of the Python package [FR-025, FR-026]", async (t) =
       assert.deepEqual(report.failures, []);
       assert.ok(report.cases > 0);
       const filtered = expected.cases.some((one) => one.filter);
-      assert.equal(filtered, ["typed-metadata", "skos"].includes(corpus));
+      assert.equal(filtered, ["typed-metadata", "skos", "memory"].includes(corpus));
       await database.close();
     });
   }

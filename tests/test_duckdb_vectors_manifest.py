@@ -489,3 +489,24 @@ def test_a_title_or_description_over_its_limit_is_refused(tmp_path, line, messag
 def test_agents_write_no_file_by_default():
     assert Manifest().mcp.write is False
     assert Manifest.model_validate({"mcp": {"write": True}}).mcp.write is True
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-008")
+def test_a_memory_is_absent_by_default_and_read_only_when_it_is_set():
+    assert Manifest().memory is None
+    memory = Manifest.model_validate({"memory": {}}).memory
+    assert memory is not None
+    assert (memory.folder, memory.write) == ("memory", False)
+
+
+@pytest.mark.requirement("176-agentic-memory", "FR-008", "FR-010")
+@pytest.mark.parametrize("folder", ["", ".", "./", "..", "a/../..", "/tmp/x", "C:\\x"])
+def test_the_memory_folder_is_under_the_pages(folder):
+    with pytest.raises(ValueError, match="folder under the pages"):
+        Manifest.model_validate({"memory": {"folder": folder}})
+
+
+def test_the_memory_folder_has_one_form():
+    memory = Manifest.model_validate({"memory": {"folder": "./agents/notes/"}}).memory
+    assert memory is not None
+    assert memory.folder == "agents/notes"

@@ -35,6 +35,7 @@ from duckdb_vectors import locator as locators
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, Assigned, orphans
 from duckdb_vectors.indexing import (
     MAX_REPORTED_SKIPS,
+    RefusedFileError,
     RepositoryWalk,
     SkippedFile,
     SkipReason,
@@ -174,6 +175,14 @@ class FilesystemChunker:
             self._unread = []
         self._unread.append(path.relative_to(folder).as_posix())
         self._count_unreadable(folder, path)
+
+    def _record_refused(
+        self, folder: Path, path: Path, error: RefusedFileError
+    ) -> None:
+        """Count and name one file that is not what its folder holds."""
+        logger.warning("%s: is not indexed: %s", path, error)
+        self._skipped[error.reason] = self._skipped.get(error.reason, 0) + 1
+        self._record_skip(folder, path, error.reason)
 
     def _count_unreadable(self, folder: Path, path: Path) -> None:
         """Add ``path`` to the report with the reason ``unreadable``."""
@@ -374,6 +383,8 @@ class FilesystemChunker:
                             )
                             chunk.chunk_id = self._chunk_id(source, chunk)
                             yield chunk
+                    except RefusedFileError as error:
+                        self._record_refused(folder, path, error)
                     except Exception:
                         # One unreadable file (a corrupt PDF, a vanished file)
                         # must not abort the whole repository walk.
@@ -391,6 +402,21 @@ class FilesystemChunker:
             logger.warning(
                 "%s: sidematter has no document; was the document moved?", orphan
             )
+
+    def chunk_files(self, folder: Path, paths: list[Path]) -> Iterator[Chunk]:
+        """Yield the chunks of ``paths``, as a walk of ``folder`` would.
+
+        The folder is not listed: the caller knows that the walk keeps these
+        files. What could not be read is reported as after a walk.
+        """
+        folder = Path(folder)
+        self._files_seen = 0
+        self._skipped, self._skipped_files = {}, []
+        self._unread, self._unread_ids = [], []
+        for path in paths:
+            owner = self.owner(path)
+            if owner is not None:
+                yield from self._deliver(path, owner, None, folder)
 
     def _parallel(self, path: Path) -> bool:
         """Whether ``path`` can be read and chunked concurrently."""
@@ -441,6 +467,8 @@ class FilesystemChunker:
         self.begin_file(path)
         try:
             chunks = list(owner.chunk_file(path)) if future is None else future.result()
+        except RefusedFileError as error:
+            self._record_refused(folder, path, error)
         except Exception:
             self._record_unread(folder, path)
         else:
