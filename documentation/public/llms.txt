@@ -24,6 +24,7 @@
 - [Connect a framework](https://bernard357.github.io/duckdb-vectors/frameworks-guide): Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors.
 - [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through its MCP tools.
 - [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
+- [Give a memory to an agent](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure): Let an agent keep notes in your knowledge base, find them in later sessions, and stay under your control with git.
 - [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
 
 ## Build your knowledge base

@@ -494,6 +494,7 @@ The Windows entries were not run in an agent on Windows. If one is wrong, please
 
 ## Next steps {#next-steps}
 
+- [Give a memory to an agent](setup-agent-memory-procedure): let it keep notes from one session to the next.
 - [Build a knowledge base](build-knowledge-base-procedure): prepare documents that retrieve well.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.
 - [Connect to your agent or editor](connect-guide): frameworks, and the choice between SDK and MCP.

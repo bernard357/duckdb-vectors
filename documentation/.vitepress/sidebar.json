@@ -72,6 +72,10 @@
         "link": "/setup-windows-offline-procedure"
       },
       {
+        "text": "Give a memory to an agent",
+        "link": "/setup-agent-memory-procedure"
+      },
+      {
         "text": "Let an agent pick its skills",
         "link": "/setup-skills-search-procedure"
       }

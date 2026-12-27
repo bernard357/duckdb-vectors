@@ -208,7 +208,7 @@ A key ending in `_api_key` or `_token` accepts only a `${VAR}` reference, never 
 
 ## Memory of notes
 
-With a section `memory`, such as `memory: {}`, the knowledge base holds [notes](python-api-reference#keep-notes) that an agent writes and finds again. Without it, nothing changes. A Markdown file of the folder that is not a note is not indexed: `index` names it, with the reason `invalid_note`.
+With a section `memory`, such as `memory: {}`, the knowledge base holds [notes](python-api-reference#keep-notes) that an agent writes and finds again. [Give a memory to an agent](setup-agent-memory-procedure) shows the steps. Without it, nothing changes. A Markdown file of the folder that is not a note is not indexed: `index` names it, with the reason `invalid_note`.
 
 - __Put the folder under version control.__ Agents write without approval, so git is how you review and undo. `doctor` warns when it is missing.
 - __Give a large memory its own knowledge base.__ The first keyword search after a write rebuilds the keyword index of the whole file, which is slow in a large one.
