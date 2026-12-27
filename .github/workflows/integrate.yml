@@ -89,7 +89,7 @@ jobs:
       - name: Build the wheel
         run: pip wheel --no-deps --wheel-dir dist .
       - name: Install the wheel, with no compiler
-        run: pip install --only-binary :all: dist/*.whl
+        run: "pip install --only-binary :all: dist/*.whl"
       - name: Index a scanned PDF and search it
         run: |
           mkdir kb
