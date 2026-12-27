@@ -145,13 +145,13 @@ def selfcheck(pdf: str) -> int:
         index_markdown(Path(folder))
     import onnxruntime
     import pypdfium2
-    from rapidocr_onnxruntime import RapidOCR
+    from rapidocr import RapidOCR
 
     print("onnxruntime", onnxruntime.__version__, onnxruntime.get_available_providers())
     page = pypdfium2.PdfDocument(pdf)[0]
-    result, _ = RapidOCR()(page.render(scale=2).to_numpy())
-    text = " ".join(line[1] for line in result or [])
-    print("ocr", len(result or []), "lines:", text[:120])
+    lines = RapidOCR()(page.render(scale=2).to_numpy()).txts or ()
+    text = " ".join(lines)
+    print("ocr", len(lines), "lines:", text[:120])
     print("models", MODELS if MODELS.is_dir() else "none")
     print("extensions", EXTENSIONS if EXTENSIONS.is_dir() else "none")
     return 0 if text else 1

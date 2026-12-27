@@ -145,7 +145,7 @@ $ aws lambda create-function \
 ## What about image size?
 
 The base install now bundles PDF ingestion and local OCR — `pypdf`,
-`pypdfium2` (which ships its own PDFium binary), and `rapidocr-onnxruntime`
+`pypdfium2` (which ships its own PDFium binary), and `rapidocr`
 (which pulls OpenCV; its ONNX runtime is shared with `fastembed`). That grows
 the image, so keep it lean:
 

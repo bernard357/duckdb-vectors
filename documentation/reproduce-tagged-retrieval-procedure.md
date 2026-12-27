@@ -11,7 +11,7 @@ This procedure reproduces the measurements of tagged retrieval reported in the [
 
 ## What do you need?
 
-- Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+- Python 3.12, 3.13 or 3.14, and [uv](https://docs.astral.sh/uv/).
 - About 1 GB of disk for the embedding models, which are downloaded on first use.
 - For FinanceBench only: AWS credentials with access to Claude Haiku 4.5 on Amazon Bedrock, an S3 bucket and a role that Bedrock can assume for batch jobs.
 

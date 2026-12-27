@@ -7,6 +7,7 @@ no binaries are committed.
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -62,7 +63,7 @@ class _StubEngine:
     """Stand in for RapidOCR so born-digital tests never touch a model."""
 
     def __call__(self, image):  # pragma: no cover - born-digital never OCRs
-        return [], 0.0
+        return SimpleNamespace(txts=None)
 
 
 def _build_mixed_folder(root: Path) -> None:

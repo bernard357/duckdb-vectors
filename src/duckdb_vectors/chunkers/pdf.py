@@ -26,9 +26,9 @@ to the whole document through its top-level keys, and to one page through the
 entry of a reserved ``pages`` mapping keyed by the 1-based page number. The
 document information wins on a collision, with a warning.
 
-PDF support ships in the base install (``pypdf``, ``pypdfium2``,
-``rapidocr-onnxruntime``), but the imports stay lazy so a core import never
-drags the OCR stack in until a PDF is actually indexed.
+PDF support ships in the base install (``pypdf``, ``pypdfium2``, ``rapidocr``, on
+the onnxruntime that ``fastembed`` brings), but the imports stay lazy so a core
+import never drags the OCR stack in until a PDF is actually indexed.
 """
 
 import logging
@@ -70,7 +70,7 @@ DEFAULT_MIN_CHARS = 16
 DEFAULT_OCR_SCALE = 2.0
 
 _IMPORT_ERROR = (
-    "The 'pdf' chunker requires pypdf, pypdfium2, and rapidocr-onnxruntime. "
+    "The 'pdf' chunker requires pypdf, pypdfium2, and rapidocr. "
     "They ship with the base install; reinstall with 'pip install duckdb-vectors'."
 )
 
@@ -175,10 +175,11 @@ class PdfChunker(FilesystemChunker):
             try:
                 import pypdf  # noqa: F401
                 import pypdfium2  # noqa: F401
-                from rapidocr_onnxruntime import RapidOCR
+                from rapidocr import RapidOCR
             except ImportError as exc:  # pragma: no cover - import guard
                 raise ImportError(_IMPORT_ERROR) from exc
-            self._engine = RapidOCR()
+            # By default it logs its model files and each blank page on stderr.
+            self._engine = RapidOCR(params={"Global.log_level": "error"})
 
     def end_indexing(self) -> None:
         """Release the OCR engine at the end of the run."""
@@ -214,10 +215,8 @@ class PdfChunker(FilesystemChunker):
             finally:
                 document.close()
         with self._engine_lock:
-            result, _ = self._engine(image)
-        if not result:
-            return ""
-        return "\n".join(line[1] for line in result)
+            lines = self._engine(image).txts
+        return "\n".join(lines or ())
 
     def page_texts(self, path: Path) -> dict[int, str]:
         """The text of each page, ``{page_number: text}`` with 1-based numbers.

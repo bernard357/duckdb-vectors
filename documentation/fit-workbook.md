@@ -40,7 +40,7 @@ Below that scale, the server is machinery that you deploy, secure, monitor and p
 
 Little, and you can leave:
 
-- __One Python package__, version 3.12 or later, under the MIT license. On Windows, one installer with no Python and no network.
+- __One Python package__, for Python 3.12 to 3.14, under the MIT license. On Windows, one installer with no Python and no network.
 - __One file.__ It is an ordinary DuckDB file: text, metadata, vectors and SQL views. Any DuckDB client reads it, so you can take your data out.
 - __A young project.__ It is published as beta, and maintained by one person. Pin the version that you tested.
 

@@ -24,7 +24,7 @@ flowchart LR
 
 ## What do you need?
 
-Python 3.12 or later, the key of a model provider, and the packages of your framework:
+Python 3.12, 3.13 or 3.14, the key of a model provider, and the packages of your framework:
 
 ::: code-group
 

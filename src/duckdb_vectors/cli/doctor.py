@@ -102,7 +102,7 @@ def render(findings: list[Finding]) -> str:
 
 
 def python_finding() -> Finding:
-    """The interpreter version against the ``>=3.12`` of ``pyproject.toml``."""
+    """The interpreter version against the lower bound of ``pyproject.toml``."""
     version = platform.python_version()
     if sys.version_info >= (3, 12):  # noqa: UP036 - doctor checks the runtime
         return _ok("python", version)

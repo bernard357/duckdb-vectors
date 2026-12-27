@@ -3,7 +3,7 @@ description: "Index three small pages, search them by meaning and by exact token
 ---
 # Try it in 5 minutes
 
-In five minutes you will index three small pages, run two searches, repeat one in Python, and get an answer with its source in a coding agent. You need Python 3.12 or later, a terminal, and a network connection for the install. Only the last step needs an agent.
+In five minutes you will index three small pages, run two searches, repeat one in Python, and get an answer with its source in a coding agent. You need Python 3.12, 3.13 or 3.14, a terminal, and a network connection for the install. Only the last step needs an agent.
 
 On a Windows machine with no Python or no network, take the [offline path](windows-offline-tutorial) instead.
 
@@ -26,6 +26,10 @@ $ uv add duckdb-vectors
 :::
 
 With `uv`, put `uv run` in front of each command of this page.
+
+::: warning Python 3.15 is not supported yet
+`onnxruntime`, which computes the embeddings, has no release for Python 3.15. There, `pip` and `uv` can install a very old release of `duckdb-vectors`, whose command stops with `No module named 'typer'`. Run `python3 --version` first. If it says 3.15, create a virtual environment with an older Python, for example `python3.14 -m venv .venv`, and install in it.
+:::
 
 The install brings the `duckdb-vectors` command and the Python package. The first index downloads a small embedding model once. After that, everything runs offline.
 

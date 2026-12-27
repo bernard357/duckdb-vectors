@@ -7,7 +7,10 @@ name = "duckdb-vectors"
 dynamic = ["version"]
 description = "Frugal, embeddable semantic-search building block for agentic systems — hybrid vector + exact-token search over a local DuckDB file, no external vector database."
 readme = "README.md"
-requires-python = ">=3.12"
+# The upper bound follows onnxruntime, which fastembed needs: it has no wheel for
+# Python 3.15 and no source release. Without the bound, pip on 3.15 goes back in
+# silence to an old release. Raise it, the classifiers and the CI matrix together.
+requires-python = ">=3.12,<3.15"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Bernard Paques", email = "bernard.paques@gmail.com" }]
@@ -61,7 +64,7 @@ dependencies = [
     "python-pptx>=1.0",
     "openpyxl>=3.1",
     "odfdo>=3.28",
-    "rapidocr-onnxruntime>=1.3,<2",
+    "rapidocr>=3.10,<4",
     "beautifulsoup4>=4.12",
     "markdownify>=0.13",
     "tree-sitter>=0.25",
@@ -261,8 +264,8 @@ module = [
     "pypdf.*",
     "pypdfium2",
     "pypdfium2.*",
-    "rapidocr_onnxruntime",
-    "rapidocr_onnxruntime.*",
+    "rapidocr",
+    "rapidocr.*",
     "tiktoken",
     "tokenizers",
     "tree_sitter",

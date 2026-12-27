@@ -9,6 +9,7 @@ none), so no PDF binaries are committed.
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from pypdf import PdfWriter
@@ -64,8 +65,7 @@ class _StubEngine:
 
     def __call__(self, image):
         self.calls += 1
-        result = [[None, line, 0.99] for line in self.lines]
-        return result, 0.0
+        return SimpleNamespace(txts=tuple(self.lines) or None)
 
 
 def test_handles_matches_pdf_case_insensitively():
@@ -118,6 +118,31 @@ def test_scanned_page_routes_through_ocr(tmp_path):
     assert "recognized line two" in chunks[0].text
 
 
+def test_a_scanned_page_with_no_text_gives_no_chunk(tmp_path):
+    pdf = _write_scanned(tmp_path / "blank.pdf", page_count=1)
+    stub = _StubEngine([])
+    chunker = PdfChunker()
+    chunker._engine = stub
+
+    assert list(chunker.chunk_file(pdf)) == []
+    assert stub.calls == 1
+
+
+def test_the_engine_logs_errors_only(tmp_path, monkeypatch):
+    # RapidOCR logs its model files and each blank page on stderr by default.
+    built = {}
+
+    class _Recording(_StubEngine):
+        def __init__(self, params=None):
+            super().__init__()
+            built.update(params or {})
+
+    monkeypatch.setattr("rapidocr.RapidOCR", _Recording, raising=False)
+    pdf = _write_scanned(tmp_path / "scanned.pdf", page_count=1)
+    list(PdfChunker().chunk_file(pdf))
+    assert built["Global.log_level"] == "error"
+
+
 def test_threshold_routes_below_min_chars_to_ocr(tmp_path):
     pdf = _write_born_digital(tmp_path / "short.pdf", ["hi"])
     stub = _StubEngine(["ocr text"])
@@ -153,7 +178,7 @@ def counting_engine(monkeypatch):
             super().__init__()
             built["count"] += 1
 
-    monkeypatch.setattr("rapidocr_onnxruntime.RapidOCR", _Counting, raising=False)
+    monkeypatch.setattr("rapidocr.RapidOCR", _Counting, raising=False)
     return built
 
 

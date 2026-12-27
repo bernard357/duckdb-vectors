@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12", "3.13", "3.14"]
         include:
           - os: windows-latest
             python-version: "3.12"
@@ -70,3 +70,30 @@ jobs:
           fi
       - name: Test
         run: make test
+
+  # uv ignores the upper bound that a dependency puts on Python, and pip obeys
+  # it. A dependency that refuses a Python makes pip go back in silence to an old
+  # release, so install the wheel with pip on each supported Python.
+  install:
+    name: pip install (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build the wheel
+        run: pip wheel --no-deps --wheel-dir dist .
+      - name: Install the wheel, with no compiler
+        run: pip install --only-binary :all: dist/*.whl
+      - name: Index a scanned PDF and search it
+        run: |
+          mkdir kb
+          cp fixtures/pdf/synthetic-scanned.pdf kb/
+          duckdb-vectors index kb --embeddings hashing --database kb.duckdb
+          duckdb-vectors search "marker words" --embeddings hashing \
+            --database kb.duckdb | grep "ESRS alpha bravo"

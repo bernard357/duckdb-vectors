@@ -8,6 +8,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from pypdf import PdfWriter
@@ -88,7 +89,7 @@ class _StubEngine:
     """Stand in for RapidOCR so born-digital tests never touch a model."""
 
     def __call__(self, image):  # pragma: no cover - born-digital never OCRs
-        return [], 0.0
+        return SimpleNamespace(txts=None)
 
 
 def test_first_run_embeds_all(tmp_path):
