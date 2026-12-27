@@ -99,7 +99,19 @@ The agent did not label whole groups. It read 13 of 40 groups, and picked the se
 | Best half | 42 of 64 (66%) | 42 of 61 (69%) |
 | Whole group | 61 of 125 (49%) | 100% |
 
-In five groups, the 17 sections of the best quarter were all picks of the agent. In the two subjects that merge mixed groups, 7 of 18 were. The agent also gave 18 labels to sections outside of these groups, which no selection inside a group can find. FR-033 follows from this. No person has judged the picks yet, and these groups are small: 8 to 21 sections each, against more than 200 in the first trial.
+In five groups, the 17 sections of the best quarter were all picks of the agent. In the two subjects that merge mixed groups, 7 of 18 were. The agent also gave 18 labels to sections outside of these groups, which no selection inside a group can find. FR-033 follows from this. These groups are small: 8 to 21 sections each, against more than 200 in the first trial.
+
+On 2026-12-27, the maintainer judged 66 of the picks, at most 10 per concept, drawn at random, from an excerpt of each. 57 fit their concept (86%, 95% interval 76 to 93%), above the target of two thirds. The person knew that the agent had picked them all, so this says how many picks are right, and not how many sections the agent missed.
+
+| Concept | Fit |
+| --- | --- |
+| Cost and speed, Embedding models, SQL queries | 30 of 30 |
+| Relevance judging | 6 of 7 |
+| Controlled vocabulary | 8 of 10 |
+| Measured gain | 7 of 10 |
+| Concurrent access | 6 of 9 |
+
+Among these 66 picks, 20 of the 21 that the best quarter also selects fit, and 37 of the 45 others.
 
 ### Size and time
 
