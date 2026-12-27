@@ -2,7 +2,9 @@
 
 A read-only SDK that searches, in a web page or a desktop application, a knowledge base built by the [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) Python package. The search runs in the browser, with no server, and gives the passages that Python gives.
 
-Not on npm yet: the first version comes with the next release of the Python package.
+```shell
+$ npm install duckdb-vectors
+```
 
 ```typescript
 import { openKnowledgeBase } from "duckdb-vectors";

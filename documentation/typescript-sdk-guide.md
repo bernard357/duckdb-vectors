@@ -11,10 +11,6 @@ Search a knowledge base inside a page, with no server and no Python on the compu
 
 The SDK only reads. It has no command to search, and no MCP server: the [Python package](connect-guide) has both.
 
-::: tip Not on npm yet
-The first version comes to npm with the next release of `duckdb-vectors`. Until then, build the package from a [clone of the repository](developer-workbook#how-do-i-set-up-a-development-environment) with `make setup-typescript build-typescript`, then `npm pack ./typescript`, and give the path of the `.tgz` file to `npm install`.
-:::
-
 ## When should I use the TypeScript SDK?
 
 - Your agent runs in a web page, or in a desktop application made of web pages.
