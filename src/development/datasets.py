@@ -356,6 +356,8 @@ def parse_multihop(
             article["body"], MULTIHOP_TARGET_WORDS, MULTIHOP_OVERLAP_WORDS
         )
         by_url[article["url"]] = []
+        # A locator has no empty segment, and an address can end with a slash.
+        path = article["url"].split("://", 1)[-1].rstrip("/")
         for number, window in enumerate(windows):
             chunk_id = f"{article['url']}#{number}"
             by_url[article["url"]].append((chunk_id, _squash(window)))
@@ -363,7 +365,7 @@ def parse_multihop(
                 Chunk(
                     chunk_id=chunk_id,
                     text=window,
-                    locator="memory://datasets/" + article["url"].split("://", 1)[-1],
+                    locator=f"memory://datasets/{path}",
                     position=number,
                     title=article["title"],
                     metadata=tags,

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from development.datasets import parse_anthropic
+from duckdb_vectors import locator as locators
 from duckdb_vectors.evaluation import metrics
 from duckdb_vectors.evaluation.evaluate import Scenario
 from scripts.benchmark_tagged import (
@@ -248,6 +249,17 @@ def _article(url, title, words):
         "url": url,
         "body": " ".join(words),
     }
+
+
+def test_multihop_names_an_article_whose_address_ends_with_a_slash():
+    from development.datasets import parse_multihop
+
+    url = "https://example.com/news/title/"
+    (chunk,) = parse_multihop([_article(url, "One", ["short"])], []).chunks
+    assert locators.validate(chunk.locator) == (
+        "memory://datasets/example.com/news/title"
+    )
+    assert chunk.chunk_id == f"{url}#0"  # the results of former runs keep their ids
 
 
 def test_multihop_maps_facts_to_every_chunk_that_holds_them():
