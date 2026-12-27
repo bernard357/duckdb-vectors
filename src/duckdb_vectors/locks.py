@@ -5,7 +5,7 @@ stay: only the lock on it counts. Network folders do not honour it reliably.
 """
 
 import contextlib
-import os
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,16 +19,17 @@ class LockBusyError(TimeoutError):
     """Another process or thread kept the lock for the whole wait."""
 
 
-if os.name == "nt":
+# The type checker follows this test, and not one on ``os.name``.
+if sys.platform == "win32":
     import msvcrt
 
     def _take(file: IO[bytes]) -> None:
         file.seek(0)
-        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
 
     def _give_back(file: IO[bytes]) -> None:
         file.seek(0)
-        msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+        msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 else:
     import fcntl
