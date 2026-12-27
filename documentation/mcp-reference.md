@@ -1,6 +1,6 @@
 ---
 description: "The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index."
-budget: 3800
+budget: 3900
 ---
 # MCP
 
@@ -39,6 +39,10 @@ from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
 | `update_vocabulary` | Add approved topics, concepts and aliases; present only with a folder and [`mcp.write`](#write-approved-labels) |
 | `assign_labels` | Give an approved label to documents or sections; same conditions |
+| `recall` | What was [noted](#the-shape-of-a-recall-result) before? Present only with a folder and a [memory](settings-reference#memory-of-notes) |
+| `remember` | Keep [notes](#the-shape-of-a-remember-result) for later sessions; present only with a memory and `memory.write` |
+| `correct_notes` | Correct the attributes, status and links of notes; same conditions |
+| `review_memory` | What to repair in the notes? Present with `recall` |
 
 At the `initialize` handshake, the server introduces the knowledge base with the
 `title` and `description` of the [manifest](settings-reference#the-manifest), so
@@ -195,6 +199,7 @@ tells the steps.
 | `locator` | string | The scheme-prefixed locator of the document the chunk came from: `file://faq/billing.md`, or `memory://` for injected content. |
 | `title` | string | The section heading for Markdown, the document title for text before the first heading, or `Page N` for a PDF page. |
 | `attributes` | object | The attributes named in the request, when the chunk carries them. Absent when none is named. |
+| `note` | object | The `id`, `status` and `created` of a note of the memory. Absent for a document. Superseded and retired notes come only when `filters` names `memory.status`. |
 | `score` | number | The fused Reciprocal Rank Fusion score, higher is better. It is not a probability: compare scores within one result set only. |
 
 ```json
@@ -240,6 +245,7 @@ When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), 
 | `embedding` | The `model` that built the index, and its `dimensions`. |
 | `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
 | `cluster_drafts` | The names of the saved drafts of groups. |
+| `memory` | `active_notes`, and whether agents may write notes (`writable`). Present with `recall`. |
 | `indexing` | The indexing job, described below. |
 
 The `indexing` object, which `index` also returns, has these fields:
@@ -313,6 +319,40 @@ With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when
 ## The shape of a `read_document` result
 
 `read_document` takes a `reference` (a locator, slug, fragment or chunk id), and optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator`, `slug`, `fragment`, `text` (with line numbers unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` (the file was gone, so its chunks were joined) and `stale` (the file is newer than the index). The byte cap defaults to `get_max_bytes`, within `get_hard_max_bytes`; the text is cut at the end of a line.
+
+## The shape of a `recall` result
+
+`recall` takes a `query`, or up to 20 `ids`, or neither: it then gives the latest notes. `filters` works with a question or without. `notes` holds the current notes, 8 by default, and `more` tells that others match.
+
+Each note has its text and attributes, its `links`, and `linked_from`, the notes that link to it. To correct a note, give the `version` you received. An id that no note has is in `unknown`, with the closest ones.
+
+## The shape of a `remember` result
+
+`remember` takes 1 to 20 `notes` and writes all of them or none, without approval. A refusal lists every problem. With `dry_run`, nothing is written. For each note, `notes` gives its `id`, `version`, `outcome` and `searchable`, as [in Python](python-api-reference#keep-notes), then two hints:
+
+- `close` has at most 5 notes that resemble it. `probable_duplicate` marks those that probably say the same thing. It misses some and is wrong on others, so read both notes before you retire one.
+- `close_tags` has the tags in use that differ from a new one by a plural or a sign, such as `invoice` and `invoices`. It does not know synonyms.
+
+## The shape of a `correct_notes` result
+
+`correct_notes` takes 1 to 20 `changes`, each with the `id` and the `version` of a note. What is not given stays. `link` adds links, and `unlink` removes ids. The text never changes: write a note that supersedes the old one.
+
+`notes` gives the new `version` and the `outcome`: `corrected`, `unchanged` or `planned`. A note that changed since your version is not touched: it comes back whole in `conflicts`, and the other corrections are made. An invalid correction refuses them all.
+
+## The shape of a `review_memory` result
+
+`review_memory` changes nothing. `counts` has the number of problems of each check, and `items` the first ones, 20 by default, with a share for each check. An item has a `reason`, the `notes` to read, and `values`. Choose the `checks`, or run them all:
+
+| Check | Finds | Usual repair |
+| --- | --- | --- |
+| `duplicates` | Active notes that probably say the same thing. In a memory of a few notes, expect wrong ones | Retire one |
+| `tags` | Tags that differ by a plural or a sign | Correct the less used one |
+| `links` | Links to an id that no note has | `unlink` |
+| `contradictions` | Active notes that contradict or supersede each other | Retire one |
+| `sources` | Notes with a document in `origin` that changed or is missing | Give the id and version alone to confirm, or supersede |
+| `files` | Files that are not notes, and ids in two files | A person corrects the file |
+
+Two prompts guide an agent: `remember_session` keeps what a session taught, and `tidy_memory`, with an optional `subject`, repairs what the review finds. Both end with a report. Without `memory.write`, they stop at proposals.
 
 ## The shape of a `cluster_documents` result
 

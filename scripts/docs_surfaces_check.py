@@ -114,7 +114,9 @@ def mcp_tools() -> list[str]:
 
     with tempfile.TemporaryDirectory() as folder:
         manifest = Path(folder) / ".duckdb-vectors.yaml"
-        manifest.write_text("embeddings: hashing\nmcp:\n  write: true\n")
+        manifest.write_text(
+            "embeddings: hashing\nmcp:\n  write: true\nmemory:\n  write: true\n"
+        )
         server = build_server(Settings(manifest=manifest), pages=folder)
         return sorted(tool.name for tool in asyncio.run(server.list_tools()))
 

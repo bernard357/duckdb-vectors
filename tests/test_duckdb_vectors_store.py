@@ -1401,3 +1401,49 @@ def test_without_a_memory_a_page_like_a_note_is_a_page(tmp_path):
         store.put_vectors([note])
         assert store._con.execute("SELECT note_tags FROM chunks").fetchall() == [("",)]
         assert store._keyword_fields() == ["text", "title"]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-006")
+def test_a_query_can_leave_out_the_notes_that_were_replaced(tmp_path):
+    chunks = [
+        _note_chunk(),
+        _note_chunk(title="Second"),
+        Chunk(
+            chunk_id="own.md:0",
+            text="Refunds take 30 days for a person.",
+            locator="file://own.md",
+            metadata={"memory": {"status": "retired"}},
+        ),
+    ]
+    for chunk, name, status in zip(
+        chunks, ("active", "gone"), ("active", "superseded"), strict=False
+    ):
+        chunk.chunk_id = name
+        chunk.locator = f"file://memory/{name}.md"
+        chunk.metadata["memory"] |= {"id": name, "status": status}
+    with _memory_store(tmp_path) as store:
+        store.put_vectors(chunks)
+
+        def found(**options) -> set[str]:
+            return {
+                hit.chunk.chunk_id
+                for hit in store.query("refunds take days", **options)
+            }
+
+        assert found() == {"active", "gone", "own.md:0"}
+        assert found(current_notes=True) == {"active", "own.md:0"}
+        notes = {"memory.id": {"exists": True}}
+        assert found(current_notes=True, filter=notes) == {"active"}
+        # Each ranking leaves them out, and not only their fusion.
+        assert found(current_notes=True, top_k=2) == {"active", "own.md:0"}
+        # The condition of a ranking of the owner is their own: the answer obeys.
+        sql = "SELECT chunk_id FROM {table} ORDER BY {distance} LIMIT {top_k}"
+        assert found(current_notes=True, vector_sql=sql) == {"active", "own.md:0"}
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-006")
+def test_without_a_memory_no_page_is_a_replaced_note(db_path):
+    metadata = {"memory": {"id": "a", "status": "retired"}}
+    with _store(db_path) as store:
+        store.add_texts(["a"], ["text"], [metadata], locator="file://memory/a.md")
+        assert len(store.query("text", current_notes=True)) == 1

@@ -54,7 +54,7 @@ _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _TAG_SEPARATORS = re.compile(r"[\s_,;-]+")
 # The attributes of a note that can be corrected, in the order of the file.
 _CORRECTABLE = (
-    *("keywords", "tags", "context", "links", "status"),
+    *("keywords", "tags", "context", "links", "sources", "status"),
     *("revision", "updated", "updated_by"),
 )
 
@@ -110,7 +110,11 @@ class NewNote(BaseModel):
 
 
 class Note(NewNote):
-    """A note of the memory, as its files have it."""
+    """A note of the memory, as its files have it.
+
+    ``sources`` has the hash of each document of ``origin``, as ``<hash> <locator>``.
+    The memory writes it, to tell later that a document changed.
+    """
 
     id: str
     created: datetime.datetime
@@ -118,6 +122,7 @@ class Note(NewNote):
     revision: int
     updated: datetime.datetime
     updated_by: Author
+    sources: list[str] = []
     version: str = ""
     locator: str = ""
 
@@ -340,6 +345,7 @@ def _attributes(note: Note) -> dict[str, Any]:
         "tags": list(note.tags),
         "context": note.context,
         **({"links": links} if links else {}),
+        **({"sources": list(note.sources)} if note.sources else {}),
         "status": note.status,
         "revision": note.revision,
         "updated": format_time(note.updated),
@@ -454,6 +460,7 @@ def read_note(path: Path, locator: str = "") -> ReadNote:
         observed=observed,
         origin=_unique(_strings(memory.get("origin"))),
         links=_links(memory.get("links"), warnings),
+        sources=_strings(memory.get("sources")),
         created=created,
         status=memory["status"],
         revision=revision,
@@ -473,13 +480,24 @@ def read_note(path: Path, locator: str = "") -> ReadNote:
         **({"origin": note.origin} if note.origin else {}),
         **_attributes(note),
     }
-    replaced = {"observed", "origin", "links"}
+    replaced = {"observed", "origin", "links", "sources"}
     others = {k: v for k, v in memory.items() if k not in known and k not in replaced}
     metadata = json_native({**merged, "title": title, MEMORY_KEY: {**known, **others}})
     note.version = _version(title, text, metadata[MEMORY_KEY])
     in_note = native.get(MEMORY_KEY)
     fixed = set(_CORRECTABLE) & set(in_note if isinstance(in_note, dict) else ())
     return ReadNote(note=note, metadata=metadata, warnings=warnings, fixed=fixed)
+
+
+def note_metadata(note: Note) -> dict[str, Any]:
+    """The metadata of a note that has no file yet, to embed it as the others."""
+    memory = {
+        "id": note.id,
+        "kind": note.kind,
+        "created": format_time(note.created),
+        **_attributes(note),
+    }
+    return json_native({"title": note.title, MEMORY_KEY: memory})
 
 
 def is_note(metadata: dict[str, Any]) -> bool:
@@ -500,6 +518,8 @@ def note_from_metadata(
     """The note of a search result, from what :func:`read_note` gave the index."""
     memory = metadata[MEMORY_KEY]
     fields = {name: memory[name] for name in Note.model_fields if name in memory}
+    # An index of an earlier release may hold another form, from a person.
+    fields["sources"] = _strings(memory.get("sources"))
     return Note(
         **{**fields, "text": text, "title": title, "locator": locator},
         version=_version(title, text, memory),

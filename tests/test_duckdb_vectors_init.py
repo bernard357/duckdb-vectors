@@ -47,5 +47,6 @@ def test_the_names_of_the_memory_are_public():
     import duckdb_vectors
 
     names = {"Memory", "MemoryRefusedError", "NewNote", "Note", "NoteLinks"}
+    names |= {"Correction"}
     assert names <= set(duckdb_vectors.__all__)
     assert all(hasattr(duckdb_vectors, name) for name in duckdb_vectors.__all__)

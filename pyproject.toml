@@ -207,7 +207,10 @@ markers = [
     "FR-020: a requirement of the spec that the feature file names",
     "FR-021: a requirement of the spec that the feature file names",
     "FR-023: a requirement of the spec that the feature file names",
+    "FR-025: a requirement of the spec that the feature file names",
     "FR-026: a requirement of the spec that the feature file names",
+    "FR-027: a requirement of the spec that the feature file names",
+    "FR-028: a requirement of the spec that the feature file names",
 ]
 
 [tool.coverage.run]

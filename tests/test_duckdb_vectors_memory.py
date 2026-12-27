@@ -21,7 +21,7 @@ from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locks import file_lock
 from duckdb_vectors.manifest import load_manifest
-from duckdb_vectors.memory import Memory, MemoryRefusedError
+from duckdb_vectors.memory import Correction, Memory, MemoryRefusedError
 from duckdb_vectors.notes import NoteLinks
 from duckdb_vectors.store import VectorStore
 
@@ -494,7 +494,7 @@ def test_a_busy_lock_writes_nothing(memory, root):
 WRITER = """
 import json, sys
 from duckdb_vectors.manifest import load_manifest
-from duckdb_vectors.memory import Memory, MemoryRefusedError
+from duckdb_vectors.memory import Correction, Memory, MemoryRefusedError
 from duckdb_vectors.store import VectorStore
 from development.memory_testing import new_note
 
@@ -605,3 +605,420 @@ def test_the_answers_are_plain_data(memory):
     data = json.loads(written.model_dump_json())
     assert data["note"]["origin"] == ["session:abc"]
     assert data["note"]["links"]["supersedes"] == []
+
+
+# Phase 2: what the tools of an agent read
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-001", "FR-002")
+def test_the_recent_notes_come_first(memory, root):
+    for day in (3, 1, 2):
+        note = new_note(text=f"Day {day}.", kind="episodic")
+        created = datetime.datetime(2026, 12, day, tzinfo=datetime.UTC)
+        write_note(
+            root / "pages" / "memory",
+            stored(note, id=f"day-{day}", created=created),
+        )
+    write_note(
+        root / "pages" / "memory",
+        stored(new_note(text="Gone."), id="gone", status="retired"),
+    )
+    index_folder(memory._store, root / "pages")
+
+    def ids(*arguments, **options) -> list[str]:
+        return [note.id for note in memory.recent(*arguments, **options)]
+
+    assert ids() == ["day-3", "day-2", "day-1"]
+    assert ids(2) == ["day-3", "day-2"]
+    assert ids(filter={"memory.created": {"lt": "2026-12-03"}}) == ["day-2", "day-1"]
+    assert ids(filter={"memory.status": "retired"}) == ["gone"]
+    assert ids(filter={"memory.kind": "procedural"}) == []
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-001")
+def test_notes_of_the_same_second_follow_what_they_observed(memory, root):
+    created = datetime.datetime(2026, 12, 27, 16, 43, 33, tzinfo=datetime.UTC)
+    seen = {
+        "a": datetime.date(2023, 10, 20),
+        "b": datetime.datetime(2023, 10, 22, 9, 55, tzinfo=datetime.UTC),
+        "c": datetime.date(2023, 10, 22),
+        # Without a date, what a note says was seen when it was written.
+        "d": None,
+    }
+    for name, observed in seen.items():
+        note = new_note(text=f"Note {name}.", observed=observed)
+        write_note(root / "pages" / "memory", stored(note, id=name, created=created))
+    older = created - datetime.timedelta(seconds=1)
+    note = new_note(text="Older.", observed=datetime.date(2026, 12, 27))
+    write_note(root / "pages" / "memory", stored(note, id="e", created=older))
+    index_folder(memory._store, root / "pages")
+    assert [note.id for note in memory.recent()] == ["d", "b", "c", "a", "e"]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-004")
+def test_the_notes_of_the_index_have_the_version_of_the_files(memory):
+    memory.write([new_note(origin=["file://policy.md"], observed="2026-12-01")])
+    [note] = memory.recent()
+    assert note == memory.get(note.id)
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-001", "FR-002", "FR-005")
+def test_notes_are_read_by_id_with_the_links_that_come_to_them(memory):
+    [old] = memory.write([new_note(title="Old", text="It was 14 days.")])
+    old_id = old.note.id
+    links = NoteLinks(supersedes=[old_id], supports=[old_id])
+    [new] = memory.write([new_note(title="New", links=links)])
+    notes, unknown = memory.read([new.note.id, old_id, "20261227-olt", old_id])
+    assert [note.id for note in notes] == [new.note.id, old_id]
+    assert notes[1].status == "superseded"
+    assert list(unknown) == ["20261227-olt"]
+    assert old_id in unknown["20261227-olt"]
+    assert memory.linked_from([new.note.id, old_id]) == {
+        old_id: {"supports": [new.note.id], "supersedes": [new.note.id]}
+    }
+    assert memory.linked_from([]) == {}
+
+
+# Phase 2: what the tools of an agent write
+
+
+def written_one(memory, **changes):
+    [written] = memory.write([new_note(**changes)])
+    return written.note
+
+
+def alike(similar: str):
+    """Texts with the same words: the hashing embedder finds them similar."""
+    return {"text": f"Refunds of Atlas take 30 days {similar}", "title": similar}
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-008", "FR-009")
+def test_a_new_note_comes_with_the_close_ones(memory):
+    first = written_one(memory, **alike("today"))
+    other = written_one(
+        memory,
+        title="Lunch",
+        text="Everybody eats soup at noon.",
+        keywords=["soup", "noon", "eat"],
+        tags=["life"],
+        context="Habit of a kitchen.",
+    )
+    new = written_one(memory, **alike("now"))
+    [close] = memory.close_to([new])
+    assert [note.id for note in close] == [first.id, other.id]
+    assert close[0].similarity > close[1].similarity
+    assert [note.probable_duplicate for note in close] == [True, False]
+    assert close[0].model_dump(exclude={"similarity", "probable_duplicate"}) == {
+        "id": first.id,
+        "title": "today",
+        "context": first.context,
+        "status": "active",
+        "version": first.version,
+    }
+    assert memory.close_to([]) == []
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-008", "FR-009")
+def test_replaced_notes_are_never_duplicates_and_come_after_the_active_ones(memory):
+    olds = [written_one(memory, **alike(f"old {n}")) for n in range(6)]
+    active = written_one(memory, title="Lunch", text="Soup at noon.", tags=["life"])
+    for old in olds:
+        memory.correct(old.id, old.version, status="retired")
+    [close] = memory.close_to([written_one(memory, **alike("old"))])
+    assert len(close) == 5
+    assert active.id in [note.id for note in close]
+    assert {n.status for n in close if n.id != active.id} == {"retired"}
+    assert not any(n.probable_duplicate for n in close if n.status == "retired")
+    assert [n.similarity for n in close] == sorted(
+        (n.similarity for n in close), reverse=True
+    )
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-008", "FR-009", "FR-015")
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_the_notes_of_one_call_are_compared_and_not_what_they_replace(
+    memory, root, dry_run
+):
+    old = written_one(memory, **alike("yesterday"))
+    before = files(root)
+    links = NoteLinks(supersedes=[old.id])
+    notes = [new_note(**alike("one"), links=links), new_note(**alike("two"))]
+    results = memory.write(notes, dry_run=dry_run)
+    one, two = memory.close_to([result.note for result in results])
+    assert [note.id for note in one] == [results[1].note.id]
+    # The old note is not active any more, so it does not hide the pair.
+    assert one[0].probable_duplicate
+    assert results[0].note.id in [note.id for note in two]
+    assert (files(root) == before) is dry_run
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-010")
+def test_new_tags_come_with_the_close_ones(memory):
+    written_one(memory, tags=["invoices", "well-being"])
+    gone = written_one(memory, text="Gone.", tags=["refunds"])
+    memory.correct(gone.id, gone.version, status="retired")
+    notes = memory.write(
+        [
+            new_note(text="a", tags=["invoice", "well-being", "refund"]),
+            new_note(text="b", tags=["wellbeing", "trip"]),
+            new_note(text="c", tags=["trips"]),
+        ]
+    )
+    assert memory.close_tags([written.note for written in notes]) == [
+        {"invoice": ["invoices"]},
+        {"wellbeing": ["well-being"], "trip": ["trips"]},
+        {"trips": ["trip"]},
+    ]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016")
+def test_a_note_keeps_the_hash_of_its_documents(memory, root):
+    outside = root / "secret.md"
+    outside.write_text("secret")
+    origin = [
+        "file://policy.md",
+        "file://missing.md",
+        "file://../secret.md",
+        "https://example.com/policy.md",
+        "session of 2026-12-27",
+        "memory://policy.md",
+    ]
+    note = written_one(memory, origin=origin)
+    [source] = note.sources
+    digest, _, locator = source.partition(" ")
+    assert (len(digest), locator) == (8, "file://policy.md")
+    assert memory.get(note.id) == note
+    assert memory.recent()[0] == note
+    assert "sources" not in note_file(root, note.id).read_text()
+    rows = memory._store._con.execute(
+        "SELECT value FROM chunk_attributes WHERE path = '$.memory.sources[*]'"
+    ).fetchall()
+    assert rows == [(source,)]
+    # The line ends of Windows make no difference.
+    policy = root / "pages" / "policy.md"
+    policy.write_bytes(policy.read_bytes().replace(b"\n", b"\r\n"))
+    assert written_one(memory, text="Other.", origin=origin[:1]).sources == [source]
+    assert written_one(memory, text="None.").sources == []
+
+
+@NO_SYMLINK
+@pytest.mark.requirement("176-memory-tools", "FR-016")
+def test_a_link_out_of_the_pages_is_not_a_source(memory, root):
+    (root / "secret.md").write_text("secret")
+    (root / "pages" / "link.md").symlink_to(root / "secret.md")
+    assert written_one(memory, origin=["file://link.md"]).sources == []
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016")
+def test_an_id_and_a_version_confirm_a_note_whose_document_changed(memory, root):
+    note = written_one(memory, origin=["file://policy.md"])
+    same = Correction(id=note.id, version=note.version)
+    [result] = memory.correct_many([same])
+    assert (result.outcome, result.note) == ("unchanged", note)
+    (root / "pages" / "policy.md").write_text("# Policy\n\nNew delay.\n")
+    [planned] = memory.correct_many([same], dry_run=True)
+    assert (planned.outcome, memory.get(note.id)) == ("planned", note)
+    [result] = memory.correct_many([same])
+    assert result.outcome == "corrected"
+    assert result.note.revision == 2
+    assert result.note.sources != note.sources
+    assert result.note == memory.get(note.id) == memory.recent()[0]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-011", "FR-012")
+def test_outdated_corrections_are_put_aside_and_the_others_are_made(memory):
+    a, b, c = (written_one(memory, text=text, title=text) for text in "abc")
+    newer = memory.correct(b.id, b.version, tags=["newer"], by="person").note
+    results = memory.correct_many(
+        [
+            Correction(id=a.id, version=a.version, tags=["Mine"], context="New."),
+            Correction(id=b.id, version=b.version, tags=["mine"]),
+            Correction(id=c.id, version=c.version, status="retired"),
+        ]
+    )
+    assert [r.outcome for r in results] == ["corrected", "conflict", "corrected"]
+    assert results[1].note == newer == memory.get(b.id)
+    now = memory.get(a.id)
+    assert results[0].note == now
+    # What is not given stays.
+    assert (now.tags, now.context, now.keywords) == (["mine"], "New.", a.keywords)
+    assert (now.revision, memory.get(c.id).status) == (2, "retired")
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-011", "FR-012", "FR-015")
+def test_one_wrong_correction_changes_nothing(memory, root):
+    a, b = (written_one(memory, text=text, title=text) for text in "ab")
+    before = files(root)
+    good = Correction(id=a.id, version=a.version, tags=["x"])
+
+    def change(**values):
+        return Correction(**{"id": b.id, "version": b.version, **values})
+
+    with refused("invalid", "(?s)note 2: keywords.*note 2: context"):
+        memory.correct_many([good, change(keywords=["a"], context="x\ny")])
+    with refused("unknown-note", "closest"):
+        memory.correct_many([good, change(id="b")])
+    with refused("unknown-note"):
+        memory.correct_many([good, change(link=NoteLinks(related=["b"]))])
+    with refused("invalid", f"{a.id}.*twice"):
+        memory.correct_many([good, good])
+    with refused("invalid", "is not linked"):
+        memory.correct_many([good, change(unlink=[a.id])])
+    for number in (0, 21):
+        with refused("invalid", "1 to 20"):
+            memory.correct_many([good] * number)
+    assert files(root) == before
+    [planned] = memory.correct_many([good], dry_run=True)
+    assert (planned.outcome, planned.searchable) == ("planned", False)
+    assert files(root) == before
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-013")
+def test_one_link_is_added_or_removed_without_the_others(memory):
+    a, b, c = (written_one(memory, text=text, title=text) for text in "abc")
+
+    def change(**values):
+        now = memory.get(a.id)
+        change = Correction(id=a.id, version=now.version, **values)
+        return memory.correct_many([change])[0]
+
+    change(link=NoteLinks(related=[b.id]))
+    linked = change(link=NoteLinks(related=[c.id], supports=[b.id])).note.links
+    assert linked == NoteLinks(related=[b.id, c.id], supports=[b.id])
+    assert change(link=NoteLinks(related=[c.id])).outcome == "unchanged"
+    # An id leaves every type, and can come back under another one.
+    moved = change(unlink=[b.id], link=NoteLinks(refines=[b.id])).note.links
+    assert moved == NoteLinks(related=[c.id], refines=[b.id])
+    # A link to a note that is lost can be removed.
+    path = note_file(memory._pages.parent, b.id)
+    sidematter_path(path).unlink()
+    path.unlink()
+    assert change(unlink=[b.id]).note.links == NoteLinks(related=[c.id])
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-013")
+def test_an_added_link_does_not_replace_again_a_note_that_came_back(memory):
+    a = written_one(memory, text="a")
+    b = written_one(memory, text="b", links=NoteLinks(supersedes=[a.id]))
+    c = written_one(memory, text="c")
+    memory.correct(a.id, memory.get(a.id).version, status="active")
+    link = NoteLinks(related=[c.id])
+    memory.correct_many([Correction(id=b.id, version=b.version, link=link)])
+    assert memory.get(a.id).status == "active"
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-012", "FR-013")
+@pytest.mark.parametrize("target_first", [True, False])
+def test_a_note_is_corrected_and_superseded_in_one_call(memory, target_first):
+    a, b = (written_one(memory, text=text, title=text) for text in "ab")
+    changes = [
+        Correction(id=a.id, version=a.version, tags=["old"]),
+        Correction(id=b.id, version=b.version, link=NoteLinks(supersedes=[a.id])),
+    ]
+    results = memory.correct_many(changes if target_first else changes[::-1])
+    now = memory.get(a.id)
+    assert (now.status, now.tags, now.revision) == ("superseded", ["old"], 2)
+    assert now in [result.note for result in results]
+    assert memory.recent(filter={"memory.id": a.id}, status=None) == [now]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-012", "FR-013")
+def test_the_corrections_of_one_call_agree(memory, root):
+    a, b = (written_one(memory, text=text, title=text) for text in "ab")
+    before = files(root)
+    replaces_b = Correction(
+        id=a.id, version=a.version, link=NoteLinks(supersedes=[b.id])
+    )
+    replaces_a = Correction(
+        id=b.id, version=b.version, link=NoteLinks(supersedes=[a.id])
+    )
+    with refused("loop"):
+        memory.correct_many([replaces_b, replaces_a])
+    active = Correction(id=b.id, version=b.version, status="retired")
+    with refused("invalid", "superseded in the same call"):
+        memory.correct_many([replaces_b, active])
+    assert files(root) == before
+    # A note put aside can still be superseded, and comes back as it is now.
+    old = Correction(id=b.id, version="1-00000000", tags=["x"])
+    result = memory.correct_many([replaces_b, old])[1]
+    assert (result.outcome, result.note.status) == ("conflict", "superseded")
+    assert result.note == memory.get(b.id)
+
+
+def planted(memory, root) -> None:
+    """One problem of each kind, among notes that have none."""
+    twins = {"text": "Refunds of Atlas take 30 days", "title": "Refunds"}
+    written_one(memory, **twins, tags=["invoices"])
+    written_one(memory, **{**twins, "text": twins["text"] + " now"}, tags=["billing"])
+    opposite = written_one(
+        memory,
+        title="Lunch",
+        text="Soup is served at noon.",
+        keywords=["soup", "noon", "kitchen"],
+        context="Habit of a kitchen.",
+        tags=["invoice"],
+        origin=["file://backup.md"],
+    )
+    links = NoteLinks(contradicts=[opposite.id])
+    other = written_one(
+        memory,
+        title="Evening",
+        text="Dinner begins after sunset.",
+        keywords=["dinner", "sunset", "evening"],
+        context="Another habit.",
+        tags=["life"],
+        links=links,
+    )
+    side = sidematter_path(note_file(root, other.id))
+    side.write_text(
+        side.read_text().replace("  links:", "  links:\n    related: [lost]")
+    )
+    (root / "pages" / "backup.md").write_text("# Backups\n\nBackups run at noon.\n")
+    (root / "pages" / "memory" / "README.md").write_text("# Memory\n")
+    index_folder(memory._store, root / "pages")
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016", "FR-017", "FR-018")
+def test_the_review_finds_one_problem_of_each_kind(memory, root):
+    planted(memory, root)
+    before = files(root)
+    items = memory.review()
+    assert [item.check for item in items] == [
+        *("duplicates", "tags", "links", "contradictions", "sources", "files"),
+    ]
+    assert files(root) == before
+    for item in items[:-1]:
+        assert item.notes
+        assert all(memory.get(n.id).version == n.version for n in item.notes)
+    assert [item.check for item in memory.review(["files", "links"])] == [
+        "links",
+        "files",
+    ]
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016", "FR-018")
+def test_a_clean_memory_has_nothing_to_repair(memory):
+    assert memory.review() == []
+    subjects = "ab cd ef gh ij kl mn op qr st uv wx yz ba dc fe hg ji lk nm".split()
+    for word in subjects:
+        written_one(
+            memory,
+            title=word,
+            text=" ".join(f"{word}{n}" for n in range(9)),
+            keywords=[f"{word}{letter}" for letter in "xyz"],
+            tags=[f"{word}-tag"],
+            context=f"{word}ctx",
+            origin=["file://policy.md"],
+        )
+    assert memory.review() == []
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016")
+def test_a_confirmed_note_leaves_the_review(memory, root):
+    note = written_one(memory, origin=["file://policy.md"])
+    (root / "pages" / "policy.md").write_text("# Policy\n\nOther.\n")
+    [item] = memory.review(["sources"])
+    [ref] = item.notes
+    assert (ref.id, ref.version, ref.title) == (note.id, note.version, note.title)
+    memory.correct_many([Correction(id=ref.id, version=ref.version)])
+    assert memory.review() == []

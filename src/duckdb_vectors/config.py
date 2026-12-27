@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from duckdb_vectors.locator import for_path
 from duckdb_vectors.manifest import (
     DEFAULT_EMBEDDINGS,
     Manifest,
@@ -322,3 +323,11 @@ class Settings(BaseModel):
         """The folder of the notes, or ``None`` when no memory is configured."""
         memory = self.manifest.memory if self.manifest is not None else None
         return self.pages / memory.folder if memory is not None else None
+
+    @property
+    def memory_prefix(self) -> str | None:
+        """How the locator of a note starts, or ``None`` without a memory."""
+        memory = self.manifest.memory if self.manifest is not None else None
+        if memory is None:
+            return None
+        return str(for_path(f"{memory.folder}/x")).removesuffix("x")

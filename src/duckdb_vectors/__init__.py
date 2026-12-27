@@ -28,7 +28,7 @@ from duckdb_vectors.indexer import (
 )
 from duckdb_vectors.indexing import SkippedFile
 from duckdb_vectors.mcp_server import build_server
-from duckdb_vectors.memory import Memory, MemoryRefusedError
+from duckdb_vectors.memory import Correction, Memory, MemoryRefusedError
 from duckdb_vectors.models import Chunk, SearchResult
 from duckdb_vectors.notes import NewNote, Note, NoteLinks
 from duckdb_vectors.provenance import EmbeddingMismatchError
@@ -43,6 +43,7 @@ __all__ = [
     "Chunk",
     "Chunker",
     "CompositeChunker",
+    "Correction",
     "DatabaseLockedError",
     "Embedder",
     "EmbeddingMismatchError",

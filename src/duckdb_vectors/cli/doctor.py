@@ -450,36 +450,18 @@ def memory_findings(manifest: Manifest | None) -> list[Finding]:
 
 def _notes_finding(pages: Path, folder: Path) -> Finding:
     """What a person must repair in the notes."""
-    from duckdb_vectors.chunkers.notes import NoteChunker
-    from duckdb_vectors.indexing import list_files
-    from duckdb_vectors.notes import InvalidNoteError, Note, read_note
+    from duckdb_vectors.memory_review import (
+        file_items,
+        link_items,
+        read_files,
+        replaced_items,
+    )
 
-    chunker = NoteChunker(folder)
-    notes: dict[str, list[Note]] = {}
-    problems: list[str] = []
-    for path in list_files(folder) if folder.is_dir() else []:
-        if not chunker.handles(path):
-            continue
-        name = path.relative_to(pages).as_posix()
-        try:
-            note = read_note(path, name).note
-        except (InvalidNoteError, OSError) as error:
-            problems.append(f"{name} is not a note ({error})")
-            continue
-        notes.setdefault(note.id, []).append(note)
-    for note_id, held in notes.items():
-        if len(held) > 1:
-            files = " and ".join(note.locator for note in held)
-            problems.append(f"the id {note_id} is in {files}")
-        for note in held:
-            for target in note.links.targets():
-                if target not in notes:
-                    problems.append(f"{note.locator} links to {target}, not found")
-                elif target in note.links.supersedes and any(
-                    old.status == "active" for old in notes[target]
-                ):
-                    problems.append(f"{target} is active, and {note_id} supersedes it")
-    count = sum(len(held) for held in notes.values())
+    files = read_files(pages, folder)
+    notes = files.all()
+    items = [*file_items(files), *link_items(files), *replaced_items(notes)]
+    problems = [item.reason for item in items]
+    count = len(notes)
     if not problems:
         return _ok("memory", f"{count} notes in {folder}")
     shown = "; ".join(problems[:5])

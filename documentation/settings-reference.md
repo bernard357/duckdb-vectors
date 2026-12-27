@@ -60,7 +60,7 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | `topics.scheme` | The [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics). Without it, `.topics.yaml` at the root of `pages` is used if it exists. | none | YAML file | `DUCKDB_VECTORS_TOPICS_SCHEME` | none |
 | `mcp.write` | Lets the agents connected with MCP write labels and vocabulary entries in files under `pages`. They never change a document. Without it, the tools that write files do not exist. | `false` | boolean | none | none |
 | `memory.folder` | The folder of the [notes](#memory-of-notes), relative to `pages` and inside it. Every Markdown file in it must be a note. | `memory` | folder | none | none |
-| `memory.write` | Lets a program or an agent write and correct notes, without approval, in this folder only. It gives no right on labels, and `mcp.write` gives none on notes. | `false` | boolean | none | none |
+| `memory.write` | Lets a program or an agent write and correct notes, without approval, in this folder only. The MCP server then has [`remember` and `correct_notes`](mcp-reference). It gives no right on labels, and `mcp.write` gives none on notes. | `false` | boolean | none | none |
 | `prompts.generate-section-context` | Prompt of the contexts of `annotate`. | none | text or file | none | none |
 | `prompts.generate-local-questions` | Prompt of `generate-questions --local`. | none | text or file | none | none |
 | `prompts.generate-contextual-questions` | Prompt of `generate-questions --contextual`. | none | text or file | none | none |

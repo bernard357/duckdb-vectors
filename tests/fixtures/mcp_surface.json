@@ -1,0 +1,1546 @@
+{
+ "read": {
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Organise the documents: `cluster_documents` finds groups, `describe_clusters`\n  tells what they are about.\n- Save labels or subjects: this server cannot. Tell the person that the owner\n  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "prompts": [
+   {
+    "arguments": [
+     {
+      "description": "Part to organise; everything by default",
+      "name": "subject",
+      "required": false
+     }
+    ],
+    "description": "Find groups of documents, agree on their names, and keep them.",
+    "name": "organise_knowledge_base",
+    "title": "Organise the knowledge base"
+   }
+  ],
+  "tools": {
+   "cluster_documents": {
+    "annotations": {
+     "destructive_hint": false,
+     "idempotent_hint": true,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Group similar documents into a named draft, to organise them.\n\nThe draft changes no document. Read it with ``describe_clusters``, and\nselect a group in any filter with ``{\"cluster_group\": {\"eq\": id}}``,\nwhere number 0 is for the members in no group.\n\nArgs:\n    kind: ``categories`` for families of documents, ``facets`` for\n        subjects found in sections across documents, ``revisions`` for\n        versions of the same document.\n    filters: as in ``count_documents``, to group a part only.\n    groups: maximum number of groups; not for ``revisions``.\n    name: name of the draft, replaced if it exists; ``kind`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
+    "input_schema": {
+     "properties": {
+      "delete": {
+       "default": false,
+       "title": "Delete",
+       "type": "boolean"
+      },
+      "dry_run": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "groups": {
+       "anyOf": [
+        {
+         "maximum": 100,
+         "minimum": 2,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Groups"
+      },
+      "kind": {
+       "default": "categories",
+       "enum": [
+        "categories",
+        "facets",
+        "revisions"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      }
+     },
+     "title": "cluster_documentsArguments",
+     "type": "object"
+    }
+   },
+   "count_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, all, exists, and under for a concept. Every document\n        also has ``locator``, ``title`` (of a section), ``position`` and\n        ``indexed_at``.",
+    "input_schema": {
+     "properties": {
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      }
+     },
+     "title": "count_documentsArguments",
+     "type": "object"
+    }
+   },
+   "describe_attributes": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Learn which attributes exist and how to filter on them.\n\nWithout ``names``: one line per attribute. With names: level (document\nor section), coverage, frequent values, range, operators, and an example\nfilter that works as given.\n\nArgs:\n    names: attributes to describe in detail.\n    filters: as in ``count_documents``.\n    cursor: ``next_cursor`` of the previous page, without ``names``.",
+    "input_schema": {
+     "properties": {
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "names": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 10,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Names"
+      }
+     },
+     "title": "describe_attributesArguments",
+     "type": "object"
+    }
+   },
+   "describe_clusters": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages and members, and\nthe topics and concepts that its members have, with their share. A\ndraft is ``outdated`` when the text it was made from has changed.\n\nArgs:\n    name: a draft of ``cluster_documents``.\n    groups: ids to describe; the ten largest by default.",
+    "input_schema": {
+     "properties": {
+      "groups": {
+       "anyOf": [
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "integer"
+           }
+          ]
+         },
+         "maxItems": 20,
+         "minItems": 1,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Groups"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      }
+     },
+     "title": "describe_clustersArguments",
+     "type": "object"
+    }
+   },
+   "describe_database": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, and the state of ``indexing``.",
+    "input_schema": {
+     "properties": {},
+     "title": "describe_databaseArguments",
+     "type": "object"
+    }
+   },
+   "describe_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Look at chosen documents before reading them, without their text.\n\nEach has its attributes, its size, and the outline of its sections with\ntheir ``position``. Read from a section with ``list_chunks`` and\n``{\"locator\": {\"eq\": ...}, \"position\": {\"gte\": ...}}``.\n\nArgs:\n    locators: as ``list_documents`` returns them.",
+    "input_schema": {
+     "properties": {
+      "locators": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "minItems": 1,
+       "title": "Locators",
+       "type": "array"
+      }
+     },
+     "required": [
+      "locators"
+     ],
+     "title": "describe_documentsArguments",
+     "type": "object"
+    }
+   },
+   "index": {
+    "annotations": {
+     "destructive_hint": false,
+     "idempotent_hint": true,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Refresh the index after documents were added, changed or removed.\n\nIt returns at once. Call ``describe_database`` until ``indexing.state`` is\n``idle`` or ``failed``. To see what was indexed again, call\n``list_documents`` with ``{\"indexed_at\": {\"gte\": started_at}}``.\n\nArgs:\n    cancel: stop the running job; the next ``index`` continues it.\n    workers: files read at the same time.",
+    "input_schema": {
+     "properties": {
+      "cancel": {
+       "default": false,
+       "title": "Cancel",
+       "type": "boolean"
+      },
+      "workers": {
+       "default": 16,
+       "title": "Workers",
+       "type": "integer"
+      }
+     },
+     "title": "indexArguments",
+     "type": "object"
+    }
+   },
+   "list_chunks": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Read the text of every passage that matches, in reading order.\n\nUse it to read whole documents, with a filter on ``locator``, or all\nabout a subject. To quote the original, use ``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "order": {
+       "default": "reading",
+       "enum": [
+        "reading",
+        "indexed_at"
+       ],
+       "title": "Order",
+       "type": "string"
+      }
+     },
+     "title": "list_chunksArguments",
+     "type": "object"
+    }
+   },
+   "list_concepts": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Walk the SKOS concepts, from broad to narrow.\n\n``documents`` counts those of the concept alone, ``documents_under`` those\nof its whole branch. Select a branch with\n``{\"skos.subject\": {\"under\": id}}``.\n\nArgs:\n    root: id of the concept to start from; the top ones by default.\n    depth: number of levels, the root included.",
+    "input_schema": {
+     "properties": {
+      "depth": {
+       "default": 2,
+       "maximum": 20,
+       "minimum": 1,
+       "title": "Depth",
+       "type": "integer"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "root": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Root"
+      }
+     },
+     "title": "list_conceptsArguments",
+     "type": "object"
+    }
+   },
+   "list_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "List every document that matches, with its title and size.\n\nArgs:\n    filters: as in ``count_documents``.\n    attributes: attributes to return with each document.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "order": {
+       "default": "locator",
+       "enum": [
+        "locator",
+        "title",
+        "indexed_at"
+       ],
+       "title": "Order",
+       "type": "string"
+      }
+     },
+     "title": "list_documentsArguments",
+     "type": "object"
+    }
+   },
+   "list_values": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "List the values of an attribute, the most frequent first.\n\nEach has its numbers of documents and chunks, which groups documents by\nvalue. Filter a value marked ``truncated`` with the operator prefix.\n\nArgs:\n    attribute: a name from ``describe_attributes``.\n    filters: as in ``count_documents``.\n    prefix: keep the values that start with it, whatever the case.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attribute": {
+       "title": "Attribute",
+       "type": "string"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "prefix": {
+       "default": "",
+       "title": "Prefix",
+       "type": "string"
+      }
+     },
+     "required": [
+      "attribute"
+     ],
+     "title": "list_valuesArguments",
+     "type": "object"
+    }
+   },
+   "read_document": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Read the original text of a document, to quote it exactly.\n\nAfter a cut (``truncated``), continue from ``next_from_line``. The text\nis ``reassembled`` from chunks when the file is gone, and ``stale`` when\nthe file is newer than the index.\n\nArgs:\n    reference: a locator (``file://faq/billing.md``) or slug\n        (``faq-billing``); a fragment (``faq-billing#3``) or chunk id\n        starts at that chunk.\n    from_line: first line, from 1.\n    max_bytes: maximum size of the text.\n    line_numbers: start each line with its number.",
+    "input_schema": {
+     "properties": {
+      "from_line": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "From Line"
+      },
+      "line_numbers": {
+       "default": true,
+       "title": "Line Numbers",
+       "type": "boolean"
+      },
+      "max_bytes": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Bytes"
+      },
+      "max_lines": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Lines"
+      },
+      "reference": {
+       "title": "Reference",
+       "type": "string"
+      }
+     },
+     "required": [
+      "reference"
+     ],
+     "title": "read_documentArguments",
+     "type": "object"
+    }
+   },
+   "search": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Find the passages of the knowledge base most relevant to a query.\n\nIt combines search by meaning with search for exact words, such as\nacronyms and product codes. For every match, use ``list_chunks``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "format": {
+       "default": "json",
+       "enum": [
+        "json",
+        "context"
+       ],
+       "title": "Format",
+       "type": "string"
+      },
+      "query": {
+       "title": "Query",
+       "type": "string"
+      },
+      "top_k": {
+       "default": 20,
+       "title": "Top K",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "title": "searchArguments",
+     "type": "object"
+    }
+   }
+  }
+ },
+ "write": {
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Organise the documents: `cluster_documents` finds groups, `describe_clusters`\n  tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "prompts": [
+   {
+    "arguments": [
+     {
+      "description": "Part to organise; everything by default",
+      "name": "subject",
+      "required": false
+     }
+    ],
+    "description": "Find groups of documents, agree on their names, and keep them.",
+    "name": "organise_knowledge_base",
+    "title": "Organise the knowledge base"
+   }
+  ],
+  "tools": {
+   "assign_labels": {
+    "annotations": {
+     "destructive_hint": true,
+     "idempotent_hint": true,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Give a label that a person approved to documents or sections.\n\nIt is written next to the documents, which do not change. Filters\nsee it after the next ``index``.\n\nArgs:\n    label: a topic, or a concept id, of the vocabulary.\n    group: id of a group of a draft; or give ``targets``.\n    targets: locators, or ``locator#section_path``.\n    exclude: members to leave out, written as ``targets``.\n    share: part of a ``facets`` group to label, the sections that fit\n        best; 0.25 by default, since many of the others do not fit.\n    remove: take the label away; only one given by this tool.\n    dry_run: return what would change, and write nothing.",
+    "input_schema": {
+     "properties": {
+      "dry_run": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      },
+      "exclude": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 200,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Exclude"
+      },
+      "group": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Group"
+      },
+      "label": {
+       "title": "Label",
+       "type": "string"
+      },
+      "remove": {
+       "default": false,
+       "title": "Remove",
+       "type": "boolean"
+      },
+      "share": {
+       "anyOf": [
+        {
+         "exclusiveMinimum": 0,
+         "maximum": 1,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Share"
+      },
+      "targets": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 200,
+         "minItems": 1,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Targets"
+      }
+     },
+     "required": [
+      "label"
+     ],
+     "title": "assign_labelsArguments",
+     "type": "object"
+    }
+   },
+   "cluster_documents": {
+    "annotations": {
+     "destructive_hint": false,
+     "idempotent_hint": true,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Group similar documents into a named draft, to organise them.\n\nThe draft changes no document. Read it with ``describe_clusters``, and\nselect a group in any filter with ``{\"cluster_group\": {\"eq\": id}}``,\nwhere number 0 is for the members in no group.\n\nArgs:\n    kind: ``categories`` for families of documents, ``facets`` for\n        subjects found in sections across documents, ``revisions`` for\n        versions of the same document.\n    filters: as in ``count_documents``, to group a part only.\n    groups: maximum number of groups; not for ``revisions``.\n    name: name of the draft, replaced if it exists; ``kind`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
+    "input_schema": {
+     "properties": {
+      "delete": {
+       "default": false,
+       "title": "Delete",
+       "type": "boolean"
+      },
+      "dry_run": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "groups": {
+       "anyOf": [
+        {
+         "maximum": 100,
+         "minimum": 2,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Groups"
+      },
+      "kind": {
+       "default": "categories",
+       "enum": [
+        "categories",
+        "facets",
+        "revisions"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      }
+     },
+     "title": "cluster_documentsArguments",
+     "type": "object"
+    }
+   },
+   "count_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, all, exists, and under for a concept. Every document\n        also has ``locator``, ``title`` (of a section), ``position`` and\n        ``indexed_at``.",
+    "input_schema": {
+     "properties": {
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      }
+     },
+     "title": "count_documentsArguments",
+     "type": "object"
+    }
+   },
+   "describe_attributes": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Learn which attributes exist and how to filter on them.\n\nWithout ``names``: one line per attribute. With names: level (document\nor section), coverage, frequent values, range, operators, and an example\nfilter that works as given.\n\nArgs:\n    names: attributes to describe in detail.\n    filters: as in ``count_documents``.\n    cursor: ``next_cursor`` of the previous page, without ``names``.",
+    "input_schema": {
+     "properties": {
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "names": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 10,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Names"
+      }
+     },
+     "title": "describe_attributesArguments",
+     "type": "object"
+    }
+   },
+   "describe_clusters": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages and members, and\nthe topics and concepts that its members have, with their share. A\ndraft is ``outdated`` when the text it was made from has changed.\n\nArgs:\n    name: a draft of ``cluster_documents``.\n    groups: ids to describe; the ten largest by default.",
+    "input_schema": {
+     "properties": {
+      "groups": {
+       "anyOf": [
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "integer"
+           }
+          ]
+         },
+         "maxItems": 20,
+         "minItems": 1,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Groups"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      }
+     },
+     "title": "describe_clustersArguments",
+     "type": "object"
+    }
+   },
+   "describe_database": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, and the state of ``indexing``.",
+    "input_schema": {
+     "properties": {},
+     "title": "describe_databaseArguments",
+     "type": "object"
+    }
+   },
+   "describe_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Look at chosen documents before reading them, without their text.\n\nEach has its attributes, its size, and the outline of its sections with\ntheir ``position``. Read from a section with ``list_chunks`` and\n``{\"locator\": {\"eq\": ...}, \"position\": {\"gte\": ...}}``.\n\nArgs:\n    locators: as ``list_documents`` returns them.",
+    "input_schema": {
+     "properties": {
+      "locators": {
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "minItems": 1,
+       "title": "Locators",
+       "type": "array"
+      }
+     },
+     "required": [
+      "locators"
+     ],
+     "title": "describe_documentsArguments",
+     "type": "object"
+    }
+   },
+   "index": {
+    "annotations": {
+     "destructive_hint": false,
+     "idempotent_hint": true,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Refresh the index after documents were added, changed or removed.\n\nIt returns at once. Call ``describe_database`` until ``indexing.state`` is\n``idle`` or ``failed``. To see what was indexed again, call\n``list_documents`` with ``{\"indexed_at\": {\"gte\": started_at}}``.\n\nArgs:\n    cancel: stop the running job; the next ``index`` continues it.\n    workers: files read at the same time.",
+    "input_schema": {
+     "properties": {
+      "cancel": {
+       "default": false,
+       "title": "Cancel",
+       "type": "boolean"
+      },
+      "workers": {
+       "default": 16,
+       "title": "Workers",
+       "type": "integer"
+      }
+     },
+     "title": "indexArguments",
+     "type": "object"
+    }
+   },
+   "list_chunks": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Read the text of every passage that matches, in reading order.\n\nUse it to read whole documents, with a filter on ``locator``, or all\nabout a subject. To quote the original, use ``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "order": {
+       "default": "reading",
+       "enum": [
+        "reading",
+        "indexed_at"
+       ],
+       "title": "Order",
+       "type": "string"
+      }
+     },
+     "title": "list_chunksArguments",
+     "type": "object"
+    }
+   },
+   "list_concepts": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Walk the SKOS concepts, from broad to narrow.\n\n``documents`` counts those of the concept alone, ``documents_under`` those\nof its whole branch. Select a branch with\n``{\"skos.subject\": {\"under\": id}}``.\n\nArgs:\n    root: id of the concept to start from; the top ones by default.\n    depth: number of levels, the root included.",
+    "input_schema": {
+     "properties": {
+      "depth": {
+       "default": 2,
+       "maximum": 20,
+       "minimum": 1,
+       "title": "Depth",
+       "type": "integer"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "root": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Root"
+      }
+     },
+     "title": "list_conceptsArguments",
+     "type": "object"
+    }
+   },
+   "list_documents": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "List every document that matches, with its title and size.\n\nArgs:\n    filters: as in ``count_documents``.\n    attributes: attributes to return with each document.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "order": {
+       "default": "locator",
+       "enum": [
+        "locator",
+        "title",
+        "indexed_at"
+       ],
+       "title": "Order",
+       "type": "string"
+      }
+     },
+     "title": "list_documentsArguments",
+     "type": "object"
+    }
+   },
+   "list_values": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "List the values of an attribute, the most frequent first.\n\nEach has its numbers of documents and chunks, which groups documents by\nvalue. Filter a value marked ``truncated`` with the operator prefix.\n\nArgs:\n    attribute: a name from ``describe_attributes``.\n    filters: as in ``count_documents``.\n    prefix: keep the values that start with it, whatever the case.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "input_schema": {
+     "properties": {
+      "attribute": {
+       "title": "Attribute",
+       "type": "string"
+      },
+      "cursor": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cursor"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "limit": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      },
+      "prefix": {
+       "default": "",
+       "title": "Prefix",
+       "type": "string"
+      }
+     },
+     "required": [
+      "attribute"
+     ],
+     "title": "list_valuesArguments",
+     "type": "object"
+    }
+   },
+   "read_document": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Read the original text of a document, to quote it exactly.\n\nAfter a cut (``truncated``), continue from ``next_from_line``. The text\nis ``reassembled`` from chunks when the file is gone, and ``stale`` when\nthe file is newer than the index.\n\nArgs:\n    reference: a locator (``file://faq/billing.md``) or slug\n        (``faq-billing``); a fragment (``faq-billing#3``) or chunk id\n        starts at that chunk.\n    from_line: first line, from 1.\n    max_bytes: maximum size of the text.\n    line_numbers: start each line with its number.",
+    "input_schema": {
+     "properties": {
+      "from_line": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "From Line"
+      },
+      "line_numbers": {
+       "default": true,
+       "title": "Line Numbers",
+       "type": "boolean"
+      },
+      "max_bytes": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Bytes"
+      },
+      "max_lines": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Max Lines"
+      },
+      "reference": {
+       "title": "Reference",
+       "type": "string"
+      }
+     },
+     "required": [
+      "reference"
+     ],
+     "title": "read_documentArguments",
+     "type": "object"
+    }
+   },
+   "search": {
+    "annotations": {
+     "destructive_hint": null,
+     "idempotent_hint": null,
+     "open_world_hint": false,
+     "read_only_hint": true,
+     "title": null
+    },
+    "description": "Find the passages of the knowledge base most relevant to a query.\n\nIt combines search by meaning with search for exact words, such as\nacronyms and product codes. For every match, use ``list_chunks``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
+    "input_schema": {
+     "properties": {
+      "attributes": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Attributes"
+      },
+      "filters": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Filters"
+      },
+      "format": {
+       "default": "json",
+       "enum": [
+        "json",
+        "context"
+       ],
+       "title": "Format",
+       "type": "string"
+      },
+      "query": {
+       "title": "Query",
+       "type": "string"
+      },
+      "top_k": {
+       "default": 20,
+       "title": "Top K",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "title": "searchArguments",
+     "type": "object"
+    }
+   },
+   "update_vocabulary": {
+    "annotations": {
+     "destructive_hint": false,
+     "idempotent_hint": false,
+     "open_world_hint": false,
+     "read_only_hint": false,
+     "title": null
+    },
+    "description": "Add topics, concepts or aliases that a person approved.\n\nExisting entries stay as they are. All the changes are applied, or\nnone.\n\nArgs:\n    dry_run: return the text to be added, and write nothing.",
+    "input_schema": {
+     "$defs": {
+      "Change": {
+       "additionalProperties": false,
+       "description": "One addition to the vocabulary.",
+       "properties": {
+        "add": {
+         "enum": [
+          "topic",
+          "concept",
+          "aliases"
+         ],
+         "title": "Add",
+         "type": "string"
+        },
+        "aliases": {
+         "default": [],
+         "items": {
+          "type": "string"
+         },
+         "title": "Aliases",
+         "type": "array"
+        },
+        "broader": {
+         "default": "",
+         "description": "Id of the parent concept",
+         "title": "Broader",
+         "type": "string"
+        },
+        "description": {
+         "default": "",
+         "title": "Description",
+         "type": "string"
+        },
+        "id": {
+         "default": "",
+         "description": "Made from the label by default",
+         "title": "Id",
+         "type": "string"
+        },
+        "label": {
+         "default": "",
+         "description": "Name of the topic or concept",
+         "title": "Label",
+         "type": "string"
+        },
+        "of": {
+         "default": "",
+         "description": "With aliases: the topic or concept",
+         "title": "Of",
+         "type": "string"
+        }
+       },
+       "required": [
+        "add"
+       ],
+       "title": "Change",
+       "type": "object"
+      }
+     },
+     "properties": {
+      "changes": {
+       "items": {
+        "$ref": "#/$defs/Change"
+       },
+       "maxItems": 50,
+       "minItems": 1,
+       "title": "Changes",
+       "type": "array"
+      },
+      "dry_run": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "changes"
+     ],
+     "title": "update_vocabularyArguments",
+     "type": "object"
+    }
+   }
+  }
+ }
+}

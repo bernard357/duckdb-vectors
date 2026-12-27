@@ -1,14 +1,19 @@
 """Run Claude Code on a prompt, with one MCP server and nothing else.
 
 ``pytest-agent-bdd`` needs an adapter for the agent under test. This one runs
-``claude --print`` once per prompt and turns its event stream into an
+``claude --print`` once per message and turns its event stream into an
 ``AgentExecution``. The run is isolated: no built-in tool, no setting, plugin
 or memory of the person who records, and an empty working folder. The agent
 only has the tools of the knowledge base, so a run tells how well the server
 guides an agent, not what an agent finds by reading the files itself.
+
+Claude Code still tells the agent about a memory of its own, in files. That
+folder is new and empty for each session, and the agent cannot write in it. It
+competes with the memory of the server, as it does for a real user.
 """
 
 import json
+import re
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -36,6 +41,8 @@ class World(BaseModel):
     """The knowledge base; its path never reaches a recording."""
     state: Callable[[], dict[str, Any]]
     """What the run left behind, as JSON values."""
+    prompt: Callable[[str], str] | None = None
+    """The text of a prompt of the server, as a client gets it from its name."""
 
 
 class ClaudeCode:
@@ -54,13 +61,35 @@ class ClaudeCode:
         self._timeout = timeout
 
     def run(self, input: Any) -> AgentExecution:
-        """Run the agent on the ``message`` of ``input``."""
+        """Run the agent on the ``message`` of ``input``, or on its ``messages``.
+
+        A ``prompt`` names a prompt of the server, and its text is the message.
+        Each message is a new session of the agent, on the same knowledge base: what
+        it learned in one is known in the next only if it wrote it down.
+        """
         world = self._world()
+        if "messages" not in input:
+            message = input.get("message")
+            if message is None:
+                assert world.prompt is not None
+                message = world.prompt(input["prompt"])
+            stream, problem = self._session(message, world)
+            return parse(input, stream, world.state(), problem)
+        sessions = []
+        for message in input["messages"]:
+            stream, problem = self._session(message, world)
+            sessions.append(parse({"message": message}, stream, {}, problem))
+            if not sessions[-1].succeeded:
+                break
+        return joined(input, sessions, world.state())
+
+    def _session(self, prompt: str, world: World) -> tuple[str, str | None]:
+        """The event stream of one session, and why it failed."""
         problem = None
         with tempfile.TemporaryDirectory() as empty:
             try:
                 done = subprocess.run(
-                    self._arguments(input["message"], world.command),
+                    self._arguments(prompt, world.command),
                     cwd=empty,
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
@@ -73,8 +102,7 @@ class ClaudeCode:
                     problem = f"claude exited with status {done.returncode}"
             except subprocess.TimeoutExpired:
                 stream, problem = "", f"no answer after {self._timeout:g} seconds"
-        stream = without_path(stream, world.folder)
-        return parse(input, stream, world.state(), problem)
+        return without_home(without_path(stream, world.folder)), problem
 
     def _arguments(self, prompt: str, server: list[str]) -> list[str]:
         command, *arguments = server
@@ -108,6 +136,12 @@ def without_path(text: str, folder: Path) -> str:
     for path in (folder.resolve(), folder):
         text = text.replace(str(path), f"/{folder.name}")
     return text
+
+
+def without_home(text: str) -> str:
+    """``text`` without the home folder of the person who records."""
+    text = text.replace(Path.home().as_posix(), "~")
+    return re.sub(r"(\.claude/projects/)[^/\s\"]+", r"\1session", text)
 
 
 def parse(
@@ -158,6 +192,36 @@ def parse(
         status=FAILED if problem else COMPLETED,
         error=ClaudeCodeError(problem) if problem else None,
         metadata=metadata,
+    )
+
+
+def joined(
+    input: Any, sessions: list[AgentExecution], state: dict[str, Any]
+) -> AgentExecution:
+    """One execution for several sessions.
+
+    It has the calls of all of them and the answer of the last one. The trace tells
+    the sessions apart.
+    """
+    last = sessions[-1]
+    costs = [session.metadata.get("cost_usd") or 0 for session in sessions]
+    problem = None if last.succeeded else f"session {len(sessions)}: {last.error}"
+    return AgentExecution(
+        input=input,
+        output=last.output,
+        tool_calls=[call for session in sessions for call in session.tool_calls],
+        trace=[
+            {
+                "message": session.input["message"],
+                "output": session.output,
+                "calls": session.tool_names,
+            }
+            for session in sessions
+        ],
+        final_state=state,
+        status=last.status,
+        error=ClaudeCodeError(problem) if problem else None,
+        metadata={**last.metadata, "cost_usd": round(sum(costs), 6)},
     )
 
 

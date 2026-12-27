@@ -1,9 +1,18 @@
 """The adapter that runs Claude Code for the journeys in ``features/``."""
 
 import json
+import subprocess
 from pathlib import Path
 
-from development.claude_code import parse, without_path
+import pytest
+
+from development.claude_code import (
+    ClaudeCode,
+    World,
+    parse,
+    without_home,
+    without_path,
+)
 
 INPUT = {"message": "How many?"}
 
@@ -90,3 +99,93 @@ def test_a_recording_does_not_tell_where_it_was_made():
     folder = Path("/home/someone/tmp/notes")
     text = without_path(f'"{folder}/a.md" in {folder}', folder)
     assert text == '"/notes/a.md" in /notes'
+
+
+@pytest.fixture
+def sessions(monkeypatch, tmp_path):
+    """Claude Code with the given event streams, one per session.
+
+    It gives the agent, the prompts with their working folders, and the number of
+    knowledge bases that were built.
+    """
+    seen: list[tuple[str, str]] = []
+    built: list[Path] = []
+
+    def ready(*streams: str) -> tuple[ClaudeCode, list, list]:
+        left = iter(streams)
+
+        def run(arguments, cwd, **options):
+            seen.append((arguments[arguments.index("--print") + 1], cwd))
+            return subprocess.CompletedProcess(arguments, 0, next(left), "")
+
+        def world() -> World:
+            built.append(tmp_path)
+            return World(
+                command=["server"],
+                folder=tmp_path,
+                state=lambda: {"sessions": len(seen)},
+                prompt=lambda name: f"The text of {name}.",
+            )
+
+        monkeypatch.setattr(subprocess, "run", run)
+        return ClaudeCode(world, "a-model"), seen, built
+
+    return ready
+
+
+def test_each_message_is_a_new_session_on_the_same_knowledge_base(sessions):
+    agent, seen, built = sessions(
+        _stream(_start(), _call(1, "remember"), _answer(1, "kept"), END),
+        _stream(
+            _start(), _call(1, "recall"), _answer(1, "found"), {**END, "result": "Yes."}
+        ),
+    )
+    execution = agent.run({"messages": ["Remember it.", "Do you know it?"]})
+    assert execution.succeeded
+    assert [prompt for prompt, _ in seen] == ["Remember it.", "Do you know it?"]
+    assert len({folder for _, folder in seen}) == 2
+    assert len(built) == 1
+    # The ids of the calls start again in each session.
+    assert [(call.name, call.result) for call in execution.tool_calls] == [
+        ("remember", "kept"),
+        ("recall", "found"),
+    ]
+    assert execution.output == "Yes."
+    assert execution.trace == [
+        {"message": "Remember it.", "output": "Two.", "calls": ["remember"]},
+        {"message": "Do you know it?", "output": "Yes.", "calls": ["recall"]},
+    ]
+    assert execution.final_state == {"sessions": 2}
+    assert execution.metadata == {"model": "a-model", "cost_usd": 0.04}
+
+
+def test_a_session_that_fails_ends_the_run(sessions):
+    agent, seen, _ = sessions(_stream(_start("failed"), END), _stream(_start(), END))
+    execution = agent.run({"messages": ["One", "Two"]})
+    assert not execution.succeeded
+    assert "session 1: the MCP server is failed" in str(execution.error)
+    assert len(seen) == 1
+
+
+def test_one_message_is_saved_as_before(sessions):
+    stream = _stream(_start(), _call(1, "search"), _answer(1, "x"), END)
+    agent, _, _ = sessions(stream)
+    assert agent.run(INPUT) == parse(INPUT, stream, {"sessions": 1})
+
+
+def test_a_prompt_of_the_server_is_sent_as_the_message(sessions):
+    agent, seen, _ = sessions(_stream(_start(), END))
+    execution = agent.run({"prompt": "tidy_memory"})
+    assert execution.succeeded
+    assert execution.input == {"prompt": "tidy_memory"}
+    assert [message for message, _ in seen] == ["The text of tidy_memory."]
+
+
+def test_a_recording_does_not_tell_who_made_it(sessions):
+    """Claude Code gives the agent a memory folder in the home of the person."""
+    memory = Path.home() / ".claude" / "projects" / "-private-tmp-x1" / "memory"
+    text = f"Add it to `{memory.as_posix()}/MEMORY.md`."
+    cleaned = "Add it to `~/.claude/projects/session/memory/MEMORY.md`."
+    assert without_home(text) == cleaned
+    agent, _, _ = sessions(_stream(_start(), {**END, "result": text}))
+    assert agent.run(INPUT).output == cleaned

@@ -17,6 +17,7 @@ import duckdb
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from development.memory_testing import memory_base, new_note
 from duckdb_vectors.attribute_stats import rebuild
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.config import Settings
@@ -31,7 +32,9 @@ from duckdb_vectors.mcp_server import (
     flagged,
     open_catalog,
 )
+from duckdb_vectors.memory import Memory
 from duckdb_vectors.models import Chunk
+from duckdb_vectors.notes import NoteLinks, format_time
 from duckdb_vectors.store import VectorStore
 
 
@@ -1867,3 +1870,99 @@ def test_the_recipe_without_the_permission_ends_with_the_proposals(surface):
     assert "Stop at these proposals" in recipe
     assert "write: true" in recipe
     assert not any(name in recipe for name in WRITING_TOOLS)
+
+
+# The server before the tools of the memory (#176). A change made on purpose is
+# copied to the fixture, from the file that the test names.
+SURFACE = Path(__file__).parent / "fixtures" / "mcp_surface.json"
+ANSWERS = Path(__file__).parent / "fixtures" / "document_answers.json"
+
+
+def _surface(root, settings="") -> dict:
+    """What an agent gets when it connects: tools, prompts and instructions."""
+    root.mkdir()
+    manifest = root / ".duckdb-vectors.yaml"
+    manifest.write_text("title: Handbook\nembeddings: hashing\n" + settings)
+    server = build_server(Settings(manifest=manifest), pages=str(root))
+    return {
+        "instructions": server.instructions,
+        "tools": {
+            name: tool.model_dump(
+                mode="json", include={"description", "input_schema", "annotations"}
+            )
+            for name, tool in _definitions(server).items()
+        },
+        "prompts": [
+            prompt.model_dump(mode="json", exclude_none=True)
+            for prompt in asyncio.run(server.list_prompts())
+        ],
+    }
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-019")
+def test_nothing_changes_for_an_agent_without_a_memory(tmp_path):
+    found = {
+        "read": _surface(tmp_path / "read"),
+        "write": _surface(tmp_path / "write", "mcp:\n  write: true\n"),
+    }
+    actual = tmp_path / "mcp_surface.json"
+    actual.write_text(json.dumps(found, indent=1, sort_keys=True) + "\n")
+    assert found == json.loads(SURFACE.read_text("utf-8")), f"see {actual}"
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-006")
+@pytest.mark.parametrize("memory", ["", "memory: {}\n"])
+def test_the_search_tool_keeps_its_answers_on_documents(
+    tmp_path, tagged_folder, memory
+):
+    """They are the answers of the release before the memory (SC-007)."""
+    expected = json.loads(ANSWERS.read_text("utf-8"))["bm25=False"]
+    manifest = tmp_path / ".duckdb-vectors.yaml"
+    manifest.write_text("embeddings: hashing\n" + memory)
+    settings = Settings(
+        manifest=manifest,
+        prefix_fields=["product: $.product.name", "audience: $.audience[*]"],
+    )
+    with VectorStore(settings=settings) as store:
+        index_folder(store, tagged_folder)
+    server = build_server(settings, pages=str(tmp_path))
+    for question, passages in expected.items():
+        hits = _structured(server, "search", {"query": question, "top_k": 10})["result"]
+        assert [[hit["chunk_id"], round(hit["score"], 10)] for hit in hits] == [
+            passage[:2] for passage in passages
+        ]
+        assert all("note" not in hit for hit in hits)
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-006")
+def test_the_search_tool_leaves_out_replaced_notes(tmp_path):
+    manifest = memory_base(tmp_path)
+    # A page of a person may have an attribute of the same name.
+    (tmp_path / "pages" / "own.md").write_text(
+        "---\nmemory:\n  status: retired\n---\n# Own\n\nRefunds of a person.\n"
+    )
+    with VectorStore(manifest=manifest) as store:
+        index_folder(store, tmp_path / "pages")
+        memory = Memory(store, manifest)
+        [old] = memory.write([new_note(title="Old", text="Refunds take 14 days.")])
+        links = NoteLinks(supersedes=[old.note.id])
+        [new] = memory.write([new_note(title="New", links=links)])
+    server = build_server(Settings(manifest=manifest), pages=str(tmp_path / "pages"))
+
+    def found(**arguments) -> dict:
+        arguments = {"query": "refunds take days", "top_k": 20, **arguments}
+        hits = _structured(server, "search", arguments)["result"]
+        return {hit["locator"]: hit.get("note") for hit in hits}
+
+    current = found()
+    assert old.note.locator not in current
+    assert current["file://own.md"] is None
+    assert current[new.note.locator] == {
+        "id": new.note.id,
+        "status": "active",
+        "created": format_time(new.note.created),
+    }
+    assert set(found(filters={"title": {"in": ["Old", "New"]}})) == {new.note.locator}
+    for name in ("memory.status", "$.memory.status"):
+        replaced = found(filters={name: "superseded"})
+        assert replaced[old.note.locator]["status"] == "superseded"

@@ -1,6 +1,6 @@
 ---
 description: "Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns."
-budget: 3300
+budget: 3400
 ---
 # Python API
 
@@ -74,6 +74,7 @@ query(
     fields: bool = False,
     concepts: Mapping[str, str] | None = None,
     groups: Iterable[str] | None = None,
+    current_notes: bool = False,
 ) -> list[SearchResult]
 ```
 
@@ -90,6 +91,7 @@ query(
 | `fields` | `False` | `True` reads `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
 | `concepts` | `None` | The IRI of each SKOS concept id, for the operator `under` in `filter`. |
 | `groups` | `None` | The ids of the groups of the saved drafts, for `cluster_group` in `filter`. |
+| `current_notes` | `False` | Leave out superseded and retired [notes](#keep-notes). |
 
 ```python
 hits = store.query("refund window", top_k=5, filter={"kind": "faq"})
@@ -249,8 +251,14 @@ with VectorStore(manifest=manifest) as store:
 | --- | --- |
 | `write(notes, by="agent", dry_run=False)` | Writes 1 to 20 notes, all or none. They can be found at once. |
 | `correct(id, version, ...)` | Changes `keywords`, `tags`, `context`, `status` or `links`. What is not given stays. `version` is that of the copy that you read. |
+| `correct_many(changes)` | Makes 1 to 20 `Correction`, all or none. A note that changed since its version is left aside, as a `conflict`. |
 | `get(id)` | The note as its files are now. |
 | `search(query, top_k=None, status="active", filter=None)` | Pairs of a note and its score. `status=None` also gives the superseded and retired notes. |
+| `recent(top_k=None, status="active", filter=None)` | The latest notes first. |
+| `read(ids)` | These notes, whatever their status, then the unknown ids. |
+| `linked_from(ids)` | The notes that link to each id, by type. |
+| `close_to(notes)`, `close_tags(notes)` | Similar notes, and similar tags, of the notes just written. |
+| `review(checks=())` | What to repair, as the tool [`review_memory`](mcp-reference#the-shape-of-a-review-memory-result) finds it. |
 
 `write` and `correct` return `Written` objects: the `note`, its `outcome` (`written`, `corrected`, `exists` for a text that an active note has already, or `planned` with `dry_run`), and `searchable`. When it is false, `reason` says why, and the next `index` finds the note.
 
@@ -262,7 +270,7 @@ with VectorStore(manifest=manifest) as store:
 | `observed`, `origin` | Optional: when the fact was seen, and where it comes from. |
 | `links` | A `NoteLinks`: ids of other notes, by type. A target under `supersedes` becomes `superseded`, and leaves the default search. |
 
-A `Note` adds `id`, `created`, `status`, `revision`, `version`, `updated`, `updated_by` and `locator`. Its dates are in UTC. When a fact changes, write a new note that supersedes the old one.
+A `Note` adds `id`, `created`, `status`, `revision`, `version`, `updated`, `updated_by`, `sources` and `locator`. `sources` has a hash of each document of `origin`, renewed by each correction. Its dates are in UTC. When a fact changes, write a new note that supersedes the old one.
 
 A refused call raises `MemoryRefusedError` and writes nothing. Its `code` is one of:
 
@@ -653,6 +661,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `NewerSchemaError` | this page, under [errors](#errors) |
 | `Note` | this page, under [notes](#keep-notes) |
 | `NoteLinks` | this page, under [notes](#keep-notes) |
+| `Correction` | this page, under [notes](#keep-notes) |
 | `PdfChunker` | [Chunkers reference](chunkers-reference) |
 | `ReadOnlyDatabaseError` | this page, under [errors](#errors) |
 | `SearchResult` | this page, under [results](#results) |

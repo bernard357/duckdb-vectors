@@ -8,7 +8,7 @@ A replay does not notice a change in the server, so record the runs again when y
 change a tool, its description or the server instructions, and before each release:
 
 ```shell
-make record-agents                              # every journey, about 1 USD
+make record-agents                              # every journey, about 2 USD
 make record-agents RECORD_ARGS="-k approved"    # one scenario
 ```
 

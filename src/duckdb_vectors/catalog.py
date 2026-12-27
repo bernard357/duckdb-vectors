@@ -116,6 +116,16 @@ def concept_iris(con: duckdb.DuckDBPyConnection) -> dict[str, str] | None:
     return {scheme.compact(iri): iri for (iri,) in rows}
 
 
+def count_active_notes(con: duckdb.DuckDBPyConnection, prefix: str) -> int:
+    """The active notes of the memory whose locators start with ``prefix``."""
+    row = con.execute(
+        "SELECT count(*) FROM chunks WHERE starts_with(locator, ?) "
+        "AND json_extract_string(metadata, '$.memory.status') = 'active'",
+        [prefix],
+    ).fetchone()
+    return row[0] if row else 0
+
+
 def group_ids(con: duckdb.DuckDBPyConnection) -> set[str]:
     """The groups of the saved drafts, as ``cluster_group`` names them."""
     if not _has_table(con, "cluster_members"):

@@ -1581,6 +1581,7 @@ class VectorStore:
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
         groups: Iterable[str] | None = None,
+        hidden: str = "",
     ) -> tuple[str, dict]:
         """Build a named-parameter WHERE clause for the convenience filter.
 
@@ -1589,18 +1590,35 @@ class VectorStore:
         ``embedding`` / ``q`` / ``top_k`` names. A list attribute matches with
         or without ``[*]``; an attribute that no chunk carries is absent, not
         an error. ``fields`` and ``concepts`` are those of :meth:`query`.
+        ``hidden`` is the condition of the chunks to leave out.
         """
-        if filter is None:
-            return "", {}
-        predicate = compile_filters(
-            filter,
-            self.attribute_paths(),
-            strict=False,
-            fields=fields,
-            concepts=concepts,
-            groups=groups,
+        conditions = [f"NOT ({hidden})"] if hidden else []
+        if filter is not None:
+            predicate = compile_filters(
+                filter,
+                self.attribute_paths(),
+                strict=False,
+                fields=fields,
+                concepts=concepts,
+                groups=groups,
+            )
+            conditions += [predicate] if predicate else []
+        return (" WHERE " + " AND ".join(conditions) if conditions else ""), {}
+
+    def _replaced_notes(self) -> str:
+        """The SQL condition of a note that is superseded or retired.
+
+        Empty without a memory. A page outside of its folder is never a note,
+        even with an attribute ``memory.status`` of its own.
+        """
+        prefix = self.settings.memory_prefix
+        if prefix is None:
+            return ""
+        quoted = prefix.replace("'", "''")
+        return (
+            f"starts_with(locator, '{quoted}') AND coalesce(json_extract_string("
+            "metadata, '$.memory.status') IN ('superseded', 'retired'), false)"
         )
-        return (" WHERE " + predicate if predicate else ""), {}
 
     def _distance_expr(self) -> str:
         return (
@@ -1623,13 +1641,14 @@ class VectorStore:
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
         groups: Iterable[str] | None = None,
+        hidden: str = "",
     ) -> list[str]:
         template = vector_sql or self._vector_sql
         params: dict = {"embedding": embedding, "top_k": top_k}
         if template is None:
             # Default path keeps the convenience ``filter`` dict active.
             where, where_params = self._metadata_clause(
-                filter, fields, concepts, groups
+                filter, fields, concepts, groups, hidden
             )
             params.update(where_params)
             table = f"chunks{where}"
@@ -1654,6 +1673,7 @@ class VectorStore:
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
         groups: Iterable[str] | None = None,
+        hidden: str = "",
     ) -> list[str]:
         bm25 = "fts_main_chunks.match_bm25(chunk_id, $q)"
         template = text_sql or self._text_sql
@@ -1665,7 +1685,7 @@ class VectorStore:
         params: dict = {"q": text, "top_k": top_k}
         if template is None:
             where, where_params = self._metadata_clause(
-                filter, fields, concepts, groups
+                filter, fields, concepts, groups, hidden
             )
             params.update(where_params)
             table = f"chunks{where}"
@@ -1734,6 +1754,7 @@ class VectorStore:
         fields: bool = False,
         concepts: Mapping[str, str] | None = None,
         groups: Iterable[str] | None = None,
+        current_notes: bool = False,
     ) -> list[SearchResult]:
         """Hybrid search from a query string (embeds internally).
 
@@ -1754,6 +1775,9 @@ class VectorStore:
         IRIs, for the operator ``under``, and ``groups`` holds the group ids of
         the drafts, for ``cluster_group``.
 
+        ``current_notes`` leaves out the notes of the memory that are superseded
+        or retired. Documents are never concerned.
+
         Raises:
             EmbeddingMismatchError: another model built the stored vectors.
             ReadOnlyDatabaseError: the keyword index is out of date and the
@@ -1763,14 +1787,24 @@ class VectorStore:
         self.check_embedding_model()
         embedding = embed_queries(self.embedder, [text])[0]
         fetch = max(top_k * 4, top_k)
+        hidden = self._replaced_notes() if current_notes else ""
         vector_ranking = self._vector_ranking(
-            embedding, fetch, filter, vector_sql, fields, concepts, groups
+            embedding, fetch, filter, vector_sql, fields, concepts, groups, hidden
         )
         text_ranking = (
-            self._text_ranking(text, fetch, filter, text_sql, fields, concepts, groups)
+            self._text_ranking(
+                text, fetch, filter, text_sql, fields, concepts, groups, hidden
+            )
             if hybrid
             else []
         )
+        custom = vector_sql or text_sql or self._vector_sql or self._text_sql
+        if hidden and custom:
+            # A custom SELECT owns its WHERE, so its ranking may still hold some.
+            rows = self._con.execute(f"SELECT chunk_id FROM chunks WHERE {hidden}")
+            replaced = {row[0] for row in rows.fetchall()}
+            vector_ranking = [cid for cid in vector_ranking if cid not in replaced]
+            text_ranking = [cid for cid in text_ranking if cid not in replaced]
 
         vector_rank = {cid: i + 1 for i, cid in enumerate(vector_ranking)}
         text_rank = {cid: i + 1 for i, cid in enumerate(text_ranking)}

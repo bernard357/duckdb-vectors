@@ -302,3 +302,12 @@ def test_links_that_a_person_wrote_badly_are_left_out(tmp_path):
     read = read_note(path)
     assert read.note.links == NoteLinks(related=["other"])
     assert any("similar" in warning for warning in read.warnings)
+
+
+@pytest.mark.requirement("176-memory-tools", "FR-016")
+def test_an_older_index_with_other_sources_is_still_read(tmp_path):
+    note = stored(new_note())
+    metadata = read_note(write_note(tmp_path, note)).metadata
+    metadata["memory"]["sources"] = {"file://a.md": "1234abcd"}
+    found = note_from_metadata(note.text, note.title, metadata, "file://memory/a.md")
+    assert found.sources == []
