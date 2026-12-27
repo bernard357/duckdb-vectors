@@ -16,6 +16,9 @@ and is published in the HOL Guard Extensions Directory:
 
 ## Files
 
+- `mcp.duckdb-vectors.json` — the next version of the listing, as it goes to
+  `contributions/mcp-servers/` in HOL-Guard. It validates against
+  `contracts/mcp-servers/contribution.v1.schema.json` of that repository.
 - `duckdb-vectors-tools.json` — the MCP tool inventory: a complete JSON-RPC 2.0
   `tools/list` result for the twelve tools of a server started with no folder,
   captured from `src/duckdb_vectors/mcp_server.py` via the server's own
@@ -29,15 +32,19 @@ and is published in the HOL Guard Extensions Directory:
   (`local-file-read`). `search` and `read_document` open a store that connects
   writable and ensures schema (`local-file-write`), and `search` embeds via the
   configured backend, a network call under the opt-in Bedrock backend
-  (`external-network-read`). `cluster_documents` writes drafts of groups in the database. `index`,
-  `update_vocabulary` and `assign_labels` need a folder, so this launch has none
-  of them.
+  (`external-network-read`). A search can also rebuild an outdated keyword index,
+  which may download the `fts` extension of DuckDB. `cluster_documents` writes
+  drafts of groups in the database. `index`, `update_vocabulary` and
+  `assign_labels` need a folder, so the inventory has none of them; the policy
+  lists them, since HOL-Guard does not look at the arguments of a launch.
   The server publishes MCP annotations, and the classification is still
   justified from the source.
 
 The merged listing describes an earlier surface. The twelve tools of
-[#170](https://github.com/bernard357/duckdb-vectors/issues/170) replace it, so the
-next version needs a new HOL-Guard review.
+[#170](https://github.com/bernard357/duckdb-vectors/issues/170) replace it, since
+v261227, so the next version needs a new HOL-Guard review: a pull request that
+changes `contributions/mcp-servers/mcp.duckdb-vectors.json` only. The trust
+binding does not change.
 
 ## What is NOT here
 
@@ -50,7 +57,7 @@ using these files as inputs.
 
 - Launcher: `uvx` · Package: `duckdb-vectors`
 - Homepage: <https://github.com/bernard357/duckdb-vectors>
-- Upstream version: `261026`
+- Upstream version: `261227`
 - Publisher: `community.bernardpaques` (Bernard Paques)
 
 ## Regenerating the inventory
