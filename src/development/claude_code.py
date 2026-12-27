@@ -10,13 +10,18 @@ guides an agent, not what an agent finds by reading the files itself.
 Claude Code still tells the agent about a memory of its own, in files. That
 folder is new and empty for each session, and the agent cannot write in it. It
 competes with the memory of the server, as it does for a real user.
+
+A world may give skills to the agent. It then sees their names and descriptions, and
+opens one with the tool ``Skill``. A run whose agent did not get them has failed: it
+would look like a test of the skill, and test nothing.
 """
 
 import json
 import re
+import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +30,7 @@ from pytest_agent_bdd import AgentExecution, ToolCall
 from pytest_agent_bdd.models import COMPLETED, FAILED
 
 SERVER = "kb"
+SKILL_TOOL = "Skill"
 _PREFIX = f"mcp__{SERVER}__"
 
 
@@ -43,6 +49,10 @@ class World(BaseModel):
     """What the run left behind, as JSON values."""
     prompt: Callable[[str], str] | None = None
     """The text of a prompt of the server, as a client gets it from its name."""
+    skills: list[Path] = []
+    """The folders of the skills that the agent may open."""
+    skill_tool: bool = False
+    """Give the tool ``Skill`` without a skill, to compare a run with one."""
 
 
 class ClaudeCode:
@@ -74,11 +84,13 @@ class ClaudeCode:
                 assert world.prompt is not None
                 message = world.prompt(input["prompt"])
             stream, problem = self._session(message, world)
-            return parse(input, stream, world.state(), problem)
+            return parse(input, stream, world.state(), problem, world.skills)
         sessions = []
         for message in input["messages"]:
             stream, problem = self._session(message, world)
-            sessions.append(parse({"message": message}, stream, {}, problem))
+            sessions.append(
+                parse({"message": message}, stream, {}, problem, world.skills)
+            )
             if not sessions[-1].succeeded:
                 break
         return joined(input, sessions, world.state())
@@ -86,10 +98,20 @@ class ClaudeCode:
     def _session(self, prompt: str, world: World) -> tuple[str, str | None]:
         """The event stream of one session, and why it failed."""
         problem = None
-        with tempfile.TemporaryDirectory() as empty:
+        with (
+            tempfile.TemporaryDirectory() as empty,
+            tempfile.TemporaryDirectory() as plugin,
+        ):
+            arguments = self._arguments(prompt, world.command)
+            if world.skills or world.skill_tool:
+                arguments[arguments.index("--tools") + 1] = SKILL_TOOL
+                arguments[arguments.index("--allowedTools") + 1] += f",{SKILL_TOOL}"
+            if world.skills:
+                make_plugin(Path(plugin), world.skills)
+                arguments += ["--plugin-dir", plugin]
             try:
                 done = subprocess.run(
-                    self._arguments(prompt, world.command),
+                    arguments,
                     cwd=empty,
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
@@ -131,6 +153,28 @@ class ClaudeCode:
         ]
 
 
+def make_plugin(folder: Path, skills: Sequence[Path]) -> None:
+    """Put a copy of the skills in a plugin, which one session can load."""
+    manifest = folder / ".claude-plugin" / "plugin.json"
+    manifest.parent.mkdir()
+    about = {"name": SERVER, "version": "0.0.0", "description": "Skills under test"}
+    manifest.write_text(json.dumps(about), encoding="utf-8")
+    for skill in skills:
+        shutil.copytree(skill, folder / "skills" / skill.name)
+
+
+def missing_skill(event: dict[str, Any], skills: Sequence[Path]) -> str | None:
+    """What the start of a session lacks to use ``skills``."""
+    if not skills:
+        return None
+    for skill in skills:
+        if f"{SERVER}:{skill.name}" not in event.get("skills", []):
+            return f"the session is without the skill {skill.name}"
+    if SKILL_TOOL not in event.get("tools", []):
+        return f"the session is without the tool {SKILL_TOOL}"
+    return None
+
+
 def without_path(text: str, folder: Path) -> str:
     """``text`` without the place of ``folder`` on the machine that records."""
     for path in (folder.resolve(), folder):
@@ -145,7 +189,11 @@ def without_home(text: str) -> str:
 
 
 def parse(
-    input: Any, stream: str, state: dict[str, Any], problem: str | None = None
+    input: Any,
+    stream: str,
+    state: dict[str, Any],
+    problem: str | None = None,
+    skills: Sequence[Path] = (),
 ) -> AgentExecution:
     """The execution that a ``stream-json`` output of Claude Code describes."""
     calls: dict[str, ToolCall] = {}
@@ -161,6 +209,7 @@ def parse(
             servers = {item["name"]: item["status"] for item in event["mcp_servers"]}
             if servers.get(SERVER) != "connected":
                 problem = problem or f"the MCP server is {servers.get(SERVER)}"
+            problem = problem or missing_skill(event, skills)
         elif event["type"] in ("assistant", "user"):
             for block in _blocks(event):
                 if block["type"] == "tool_use":

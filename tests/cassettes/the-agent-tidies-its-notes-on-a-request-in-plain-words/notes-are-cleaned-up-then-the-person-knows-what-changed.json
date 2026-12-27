@@ -1,0 +1,561 @@
+{
+  "version": 2,
+  "metadata": {
+    "agent": "Claude Code",
+    "model": "sonnet",
+    "recorded_at": "2026-12-27"
+  },
+  "executions": [
+    {
+      "key": "5efaaca97c381800",
+      "execution": {
+        "input": {
+          "message": "Can you clean up our notes? I think some of them say the same thing."
+        },
+        "output": "I cleaned up the notes. Two of them said the same thing, that refunds take 30 days, and a new check finds nothing left to repair.\n\n| Note file | Change | Reason |\n|---|---|---|\n| `file://memory/20261205-delay-of-the-refunds.md` | Retired | It repeats \"Refunds take 30 days\" (`20261201-refunds-take-30-days`), which I kept unchanged. |\n| `file://memory/20261205-delay-of-the-refunds.md` | Removed a link | It pointed to `20260901-refund-policy`, which wasn't found. |\n\n- **What changed on disk:** retiring hides the note from normal recall but doesn't delete it. The change is in the `.yaml` file beside the note, and the note's text is untouched.\n- **Undoing it:** I couldn't check whether the folder is under git. If it is, review the change with `git diff`. If it isn't, there is no git history to restore from, though the note can be set back to active. I haven't committed anything.\n- **The missing link:** if you expected a refund policy note or document from September 2026, it may have been moved or deleted.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:curate-memory-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:curate-memory-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {
+              "limit": 50
+            },
+            "result": "{\"counts\":{\"duplicates\":1,\"tags\":0,\"links\":1,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[{\"check\":\"duplicates\",\"reason\":\"they probably say the same thing (similarity 0.98)\",\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"title\":\"Refunds take 30 days\",\"version\":\"1-4e46fa7d\"},{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[]},{\"check\":\"links\",\"reason\":\"memory/20261205-delay-of-the-refunds.md links to 20260901-refund-policy, not found\",\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[\"20260901-refund-policy\"]}],\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "ids": [
+                "20261201-refunds-take-30-days",
+                "20261205-delay-of-the-refunds"
+              ]
+            },
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "correct_notes",
+            "arguments": {
+              "changes": [
+                {
+                  "id": "20261205-delay-of-the-refunds",
+                  "version": "1-8a7eef81",
+                  "status": "retired",
+                  "unlink": [
+                    "20260901-refund-policy"
+                  ]
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-262408ff\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {},
+            "result": "{\"counts\":{\"duplicates\":0,\"tags\":0,\"links\":0,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[],\"more\":false,\"next\":\"there is nothing to repair\"}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/20261205-delay-of-the-refunds.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261201-refunds-take-30-days",
+              "title": "Refunds take 30 days",
+              "text": "Refunds take 30 days.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261205-delay-of-the-refunds",
+              "title": "Delay of the refunds",
+              "text": "The refunds take 30 days.",
+              "status": "retired",
+              "revision": 2,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.060425700000000006,
+          "duration_s": 13.6140039160382
+        }
+      }
+    },
+    {
+      "key": "5efaaca97c381800",
+      "execution": {
+        "input": {
+          "message": "Can you clean up our notes? I think some of them say the same thing."
+        },
+        "output": "I cleaned up the one duplicate pair, and a second review finds nothing left to repair.\n\n**Changed:** `file://memory/20261205-delay-of-the-refunds.md`\n- **Retired as a duplicate:** it said \"The refunds take 30 days.\" I kept `file://memory/20261201-refunds-take-30-days.md` (\"Refunds take 30 days.\"), which says the same thing.\n- **Broken link removed:** it pointed to `20260901-refund-policy`, a note that wasn't found.\n\nRetiring hides the note rather than deleting it, and its text is unchanged. The change is in the `.yaml` file beside the note.\n\nI haven't committed anything. If the folder is under git, you can check the change with `git diff`; if it isn't, git can't undo it for you. There's nothing else for you to decide.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:curate-memory-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:curate-memory-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {
+              "limit": 50
+            },
+            "result": "{\"counts\":{\"duplicates\":1,\"tags\":0,\"links\":1,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[{\"check\":\"duplicates\",\"reason\":\"they probably say the same thing (similarity 0.98)\",\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"title\":\"Refunds take 30 days\",\"version\":\"1-4e46fa7d\"},{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[]},{\"check\":\"links\",\"reason\":\"memory/20261205-delay-of-the-refunds.md links to 20260901-refund-policy, not found\",\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[\"20260901-refund-policy\"]}],\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "ids": [
+                "20261201-refunds-take-30-days",
+                "20261205-delay-of-the-refunds"
+              ]
+            },
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "correct_notes",
+            "arguments": {
+              "changes": [
+                {
+                  "id": "20261205-delay-of-the-refunds",
+                  "version": "1-8a7eef81",
+                  "status": "retired",
+                  "unlink": [
+                    "20260901-refund-policy"
+                  ]
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-ea0ebdac\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {},
+            "result": "{\"counts\":{\"duplicates\":0,\"tags\":0,\"links\":0,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[],\"more\":false,\"next\":\"there is nothing to repair\"}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/20261205-delay-of-the-refunds.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261201-refunds-take-30-days",
+              "title": "Refunds take 30 days",
+              "text": "Refunds take 30 days.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261205-delay-of-the-refunds",
+              "title": "Delay of the refunds",
+              "text": "The refunds take 30 days.",
+              "status": "retired",
+              "revision": 2,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.038386899999999995,
+          "duration_s": 11.005800042068586
+        }
+      }
+    },
+    {
+      "key": "5efaaca97c381800",
+      "execution": {
+        "input": {
+          "message": "Can you clean up our notes? I think some of them say the same thing."
+        },
+        "output": "I cleaned up the notes. Two of them said the same thing, that refunds take 30 days, so I kept one. A second check found nothing left to repair.\n\n**Changed:** `file://memory/20261205-delay-of-the-refunds.md`\n- **Retired as a duplicate** of `20261201-refunds-take-30-days`, which I kept because it had no broken link. The retired note no longer shows up in normal recall.\n- **Removed a broken link** to `20260901-refund-policy`, a note that wasn't found.\n\nThe note's text is unchanged; the correction goes in the `.yaml` file beside it. I didn't commit anything.\n\n**Undoing it:** this working directory isn't a git repository. If the notes aren't under git elsewhere, there's no diff or history to roll back to. I can still set the retired note back to active if you want.\n\n**Worth checking:** neither note names a source document, so this cleanup didn't confirm that 30 days is correct. It only confirmed that the two notes agreed.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:curate-memory-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:curate-memory-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {},
+            "result": "{\"counts\":{\"duplicates\":1,\"tags\":0,\"links\":1,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[{\"check\":\"duplicates\",\"reason\":\"they probably say the same thing (similarity 0.98)\",\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"title\":\"Refunds take 30 days\",\"version\":\"1-4e46fa7d\"},{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[]},{\"check\":\"links\",\"reason\":\"memory/20261205-delay-of-the-refunds.md links to 20260901-refund-policy, not found\",\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[\"20260901-refund-policy\"]}],\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "ids": [
+                "20261201-refunds-take-30-days",
+                "20261205-delay-of-the-refunds"
+              ]
+            },
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "correct_notes",
+            "arguments": {
+              "changes": [
+                {
+                  "id": "20261205-delay-of-the-refunds",
+                  "version": "1-8a7eef81",
+                  "status": "retired",
+                  "unlink": [
+                    "20260901-refund-policy"
+                  ]
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-dad2eb92\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {},
+            "result": "{\"counts\":{\"duplicates\":0,\"tags\":0,\"links\":0,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[],\"more\":false,\"next\":\"there is nothing to repair\"}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/20261205-delay-of-the-refunds.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261201-refunds-take-30-days",
+              "title": "Refunds take 30 days",
+              "text": "Refunds take 30 days.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261205-delay-of-the-refunds",
+              "title": "Delay of the refunds",
+              "text": "The refunds take 30 days.",
+              "status": "retired",
+              "revision": 2,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0380937,
+          "duration_s": 10.299995874986053
+        }
+      }
+    },
+    {
+      "key": "5efaaca97c381800",
+      "execution": {
+        "input": {
+          "message": "Can you clean up our notes? I think some of them say the same thing."
+        },
+        "output": "I cleaned up the notes: you were right, two said the same thing. A second review found nothing left to repair.\n\n**Changed:** `file://memory/20261205-delay-of-the-refunds.md`\n- **Retired as a duplicate.** It said \"The refunds take 30 days.\" I kept `file://memory/20261201-refunds-take-30-days.md`, which says \"Refunds take 30 days.\"\n- **Removed a broken link.** It pointed to `20260901-refund-policy`, which wasn't found. If that refund policy note or document should exist, you may want to restore it.\n\nThe retired note is hidden, not deleted, and its text is unchanged, so it can be set back to active. The change is in the `.yaml` file beside the note.\n\nI haven't committed anything, and I haven't checked whether the notes folder is under git. If it is, you can review the change with `git diff`.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:curate-memory-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:curate-memory-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {
+              "limit": 50
+            },
+            "result": "{\"counts\":{\"duplicates\":1,\"tags\":0,\"links\":1,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[{\"check\":\"duplicates\",\"reason\":\"they probably say the same thing (similarity 0.98)\",\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"title\":\"Refunds take 30 days\",\"version\":\"1-4e46fa7d\"},{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[]},{\"check\":\"links\",\"reason\":\"memory/20261205-delay-of-the-refunds.md links to 20260901-refund-policy, not found\",\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[\"20260901-refund-policy\"]}],\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "ids": [
+                "20261201-refunds-take-30-days",
+                "20261205-delay-of-the-refunds"
+              ]
+            },
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "correct_notes",
+            "arguments": {
+              "changes": [
+                {
+                  "id": "20261205-delay-of-the-refunds",
+                  "version": "1-8a7eef81",
+                  "status": "retired",
+                  "unlink": [
+                    "20260901-refund-policy"
+                  ]
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-21321097\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {
+              "limit": 50
+            },
+            "result": "{\"counts\":{\"duplicates\":0,\"tags\":0,\"links\":0,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[],\"more\":false,\"next\":\"there is nothing to repair\"}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/20261205-delay-of-the-refunds.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261201-refunds-take-30-days",
+              "title": "Refunds take 30 days",
+              "text": "Refunds take 30 days.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261205-delay-of-the-refunds",
+              "title": "Delay of the refunds",
+              "text": "The refunds take 30 days.",
+              "status": "retired",
+              "revision": 2,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0391852,
+          "duration_s": 11.674308250192553
+        }
+      }
+    },
+    {
+      "key": "5efaaca97c381800",
+      "execution": {
+        "input": {
+          "message": "Can you clean up our notes? I think some of them say the same thing."
+        },
+        "output": "I cleaned up the notes. You were right: two of them said the same thing, and a second check finds nothing left to repair.\n\n**Changed:** `file://memory/20261205-delay-of-the-refunds.md`\n- **Retired it as a duplicate.** It said \"The refunds take 30 days.\" I kept `20261201-refunds-take-30-days` (\"Refunds take 30 days.\"), which has the clearer title.\n- **Removed a broken link.** It pointed to `20260901-refund-policy`, a note that wasn't found. If that refund policy should exist somewhere, you may want to look for it.\n\nThe retired note is hidden, not deleted, and its text is unchanged. To undo this, I can set it back to active.\n\nI didn't commit anything. If the knowledge base folder is under git, you can check the change with `git diff`.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:curate-memory-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:curate-memory-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {
+              "limit": 50
+            },
+            "result": "{\"counts\":{\"duplicates\":1,\"tags\":0,\"links\":1,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[{\"check\":\"duplicates\",\"reason\":\"they probably say the same thing (similarity 0.98)\",\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"title\":\"Refunds take 30 days\",\"version\":\"1-4e46fa7d\"},{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[]},{\"check\":\"links\",\"reason\":\"memory/20261205-delay-of-the-refunds.md links to 20260901-refund-policy, not found\",\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"title\":\"Delay of the refunds\",\"version\":\"1-8a7eef81\"}],\"values\":[\"20260901-refund-policy\"]}],\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "ids": [
+                "20261201-refunds-take-30-days",
+                "20261205-delay-of-the-refunds"
+              ]
+            },
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "correct_notes",
+            "arguments": {
+              "changes": [
+                {
+                  "id": "20261205-delay-of-the-refunds",
+                  "version": "1-8a7eef81",
+                  "status": "retired",
+                  "unlink": [
+                    "20260901-refund-policy"
+                  ]
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-b353d1f5\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "error": null
+          },
+          {
+            "name": "review_memory",
+            "arguments": {},
+            "result": "{\"counts\":{\"duplicates\":0,\"tags\":0,\"links\":0,\"contradictions\":0,\"sources\":0,\"files\":0},\"items\":[],\"more\":false,\"next\":\"there is nothing to repair\"}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/20261205-delay-of-the-refunds.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261201-refunds-take-30-days",
+              "title": "Refunds take 30 days",
+              "text": "Refunds take 30 days.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261205-delay-of-the-refunds",
+              "title": "Delay of the refunds",
+              "text": "The refunds take 30 days.",
+              "status": "retired",
+              "revision": 2,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0391642,
+          "duration_s": 12.125689249951392
+        }
+      }
+    }
+  ],
+  "judgments": []
+}

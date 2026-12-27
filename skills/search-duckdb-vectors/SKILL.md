@@ -100,6 +100,11 @@ $ uvx duckdb-vectors --manifest /abs/path/to/kb search "how does the retry polic
 $ uvx duckdb-vectors --manifest /abs/path/to/kb mcp
 ```
 
+## When the knowledge base has a memory
+If the server offers the tool `recall`, the knowledge base also holds notes: past
+decisions, corrections and causes of failures. Call `recall` for these, and `search`
+for the documents. To write notes, use the `remember-duckdb-vectors` skill.
+
 ## Improving and measuring the results
 
 To add annotations to the pages, use the `annotate-duckdb-vectors` skill; to

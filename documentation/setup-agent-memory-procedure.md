@@ -67,7 +67,7 @@ Save this as `.mcp.json` in your project folder, with the full path of the manif
 
 `--manifest` comes before `mcp`. For another agent, see [Connect a coding agent](coding-agents-guide#step-2): only the file and the shape of the entry change.
 
-The agent now has the tools `recall`, `remember`, `correct_notes` and `review_memory`. The server tells it when to use them, so you have nothing to add to your prompts.
+The agent now has the tools `recall`, `remember`, `correct_notes` and `review_memory`. The server tells it to look in its notes before it answers about past work.
 
 ## Step 3: tell it something, then ask in a new session
 
@@ -83,7 +83,26 @@ The agent recalls the note, answers, and names it. Then tell it that the day has
 
 At the end of a working session, start the prompt `remember_session`. In Claude Code, type `/mcp__knowledge__remember_session`. The agent lists what was decided, corrected or found, writes what is new, and reports it.
 
-## Step 4: review what it wrote
+## Step 4: let it keep notes by itself
+
+So far, the agent keeps something when you ask for it. Two [skills](agents-reference#skills) go further: `remember-duckdb-vectors` makes it keep a decision that you tell in passing, and `curate-memory-duckdb-vectors` tidies the notes when you ask in plain words.
+
+Copy them to the skills folder of your agent. For Claude Code, in one project:
+
+```shell
+$ git clone --depth 1 https://github.com/bernard357/duckdb-vectors.git /tmp/duckdb-vectors
+$ mkdir -p .claude/skills
+$ cp -R /tmp/duckdb-vectors/skills/remember-duckdb-vectors .claude/skills/
+$ cp -R /tmp/duckdb-vectors/skills/curate-memory-duckdb-vectors .claude/skills/
+```
+
+Open a new session, and ask for something else than a note:
+
+> Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason.
+
+The agent writes the email, then says in one line that it kept the decision. We ran this message 5 times with Claude Sonnet 5.6: the decision and its reason were kept in 5 runs with the skill, and in none without it. This is one message and one model, so check what your agent keeps in your own work.
+
+## Step 5: review what it wrote
 
 Each note is two files:
 
@@ -103,7 +122,7 @@ $ git commit -m "Notes of the week"
 
 Look first at what a note claims and where it comes from. In a check of 60 notes, the context of 3 was not supported by the text.
 
-## Step 5: correct or undo a note
+## Step 6: correct or undo a note
 
 The simplest way is to tell the agent what is wrong. To do it yourself:
 
@@ -117,19 +136,19 @@ Then update the index. Until you do, the agent still finds the old state:
 $ duckdb-vectors index
 ```
 
-## Step 6: tidy the memory from time to time
+## Step 7: tidy the memory from time to time
 
-After some weeks, a memory holds duplicates, close tags, and notes whose document has changed. Start the prompt `tidy_memory`, or ask the agent to tidy the memory. It lists what to repair, reads the notes, corrects what is clear, and leaves you the rest. The [MCP reference](mcp-reference#the-shape-of-a-review-memory-result) lists the checks.
+After some weeks, a memory holds duplicates, close tags, and notes whose document has changed. Ask the agent to clean up the notes, with the skill of step 4, or start the prompt `tidy_memory`. It lists what to repair, reads the notes, corrects what is clear, and leaves you the rest. The [MCP reference](mcp-reference#the-shape-of-a-review-memory-result) lists the checks.
 
 The list has hints, not verdicts. It misses some duplicates, and in a memory of a few notes it can pair two different ones.
 
 ## What if my agent has a memory of its own?
 
-Some agents already keep files for themselves. In our tests, Claude Code used the notes of the knowledge base, and in 6 runs of 10 it also tried to write in its own memory. To have one place only, say it in the instructions of your project, such as `CLAUDE.md` or `AGENTS.md`:
+Some agents already keep files for themselves. In our tests, Claude Code used the notes of the knowledge base, and in 6 runs of 10 it also tried to write in its own memory. The skill of step 4 tells it to use the notes only. You can also say it in the instructions of your project, such as `CLAUDE.md` or `AGENTS.md`:
 
 > Keep what you learn in the knowledge base, with `remember`, and not in your own memory files.
 
-We did not measure the effect of this sentence.
+We did not measure the effect of this sentence. To turn off the memory of Claude Code itself, set the variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` before you start it.
 
 ## Is it safe to let an agent write?
 

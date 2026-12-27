@@ -124,4 +124,4 @@ Did you mention `duckdb-vectors` somewhere, or do you know a venue where it belo
 
 ## Automated discovery
 
-The project serves `llms.txt`, `AGENTS.md`, `server.json` and four agent skills for crawlers and agentic tools. The [agents reference](agents-reference) describes each one, so most venues can point at it rather than restate the content.
+The project serves `llms.txt`, `AGENTS.md`, `server.json` and six agent skills for crawlers and agentic tools. The [agents reference](agents-reference) describes each one, so most venues can point at it rather than restate the content.

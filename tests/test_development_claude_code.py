@@ -21,12 +21,13 @@ def _stream(*events: dict) -> str:
     return "\n".join(json.dumps(event) for event in events) + "\n"
 
 
-def _start(status: str = "connected") -> dict:
+def _start(status: str = "connected", **more) -> dict:
     return {
         "type": "system",
         "subtype": "init",
         "model": "a-model",
         "mcp_servers": [{"name": "kb", "status": status}],
+        **more,
     }
 
 
@@ -189,3 +190,90 @@ def test_a_recording_does_not_tell_who_made_it(sessions):
     assert without_home(text) == cleaned
     agent, _, _ = sessions(_stream(_start(), {**END, "result": text}))
     assert agent.run(INPUT).output == cleaned
+
+
+@pytest.fixture
+def skilled(monkeypatch, tmp_path):
+    """Run Claude Code once with a skill, on a session that starts with ``session``.
+
+    It gives the execution, the arguments, and the files of the plugin.
+    """
+    skill = tmp_path / "keep-notes"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("Keep notes.")
+
+    def ready(session, skills=(skill,), skill_tool=False):
+        seen = {}
+
+        def run(arguments, **options):
+            seen["arguments"] = arguments
+            if "--plugin-dir" in arguments:
+                plugin = Path(arguments[arguments.index("--plugin-dir") + 1])
+                seen["files"] = {
+                    path.relative_to(plugin).as_posix(): path.read_text()
+                    for path in plugin.rglob("*")
+                    if path.is_file()
+                }
+            stream = _stream(_start(**session), END)
+            return subprocess.CompletedProcess(arguments, 0, stream, "")
+
+        world = World(
+            command=["server"],
+            folder=tmp_path,
+            state=dict,
+            skills=list(skills),
+            skill_tool=skill_tool,
+        )
+        monkeypatch.setattr(subprocess, "run", run)
+        return ClaudeCode(lambda: world, "a-model").run(INPUT), seen
+
+    return ready
+
+
+def test_a_skill_is_loaded_as_a_plugin_with_the_tool_that_opens_it(skilled):
+    execution, seen = skilled(session={"tools": ["Skill"], "skills": ["kb:keep-notes"]})
+    assert execution.succeeded, execution.error
+    arguments = seen["arguments"]
+    assert arguments[arguments.index("--tools") + 1] == "Skill"
+    assert arguments[arguments.index("--allowedTools") + 1] == "mcp__kb,Skill"
+    assert seen["files"]["skills/keep-notes/SKILL.md"] == "Keep notes."
+    manifest = json.loads(seen["files"][".claude-plugin/plugin.json"])
+    assert manifest["name"] == "kb"
+
+
+@pytest.mark.parametrize(
+    ("session", "reason"),
+    [
+        ({"tools": ["Skill"], "skills": ["dataviz"]}, "the skill keep-notes"),
+        ({"tools": ["Skill"]}, "the skill keep-notes"),
+        ({"tools": [], "skills": ["kb:keep-notes"]}, "the tool Skill"),
+    ],
+)
+def test_a_run_that_did_not_get_its_skill_has_failed(skilled, session, reason):
+    execution, _ = skilled(session=session)
+    assert not execution.succeeded
+    assert f"the session is without {reason}" in str(execution.error)
+
+
+def test_the_tool_alone_compares_a_run_without_the_skill(skilled):
+    execution, seen = skilled(skills=(), skill_tool=True, session={"tools": ["Skill"]})
+    assert execution.succeeded, execution.error
+    assert "--plugin-dir" not in seen["arguments"]
+    assert "Skill" in seen["arguments"]
+
+
+def test_without_a_skill_the_arguments_are_those_of_before(skilled):
+    execution, seen = skilled(skills=(), session={})
+    assert execution.succeeded, execution.error
+    arguments = seen["arguments"]
+    assert arguments[arguments.index("--tools") + 1] == ""
+    assert arguments[arguments.index("--allowedTools") + 1] == "mcp__kb"
+    assert "--plugin-dir" not in arguments
+
+
+def test_the_use_of_a_skill_is_a_call(skilled):
+    call = _call(1, "Skill", skill="kb:keep-notes")
+    call["message"]["content"][0]["name"] = "Skill"
+    execution = parse(INPUT, _stream(_start(), call, _answer(1, "Launching"), END), {})
+    [used] = execution.tool_calls
+    assert (used.name, used.arguments) == ("Skill", {"skill": "kb:keep-notes"})

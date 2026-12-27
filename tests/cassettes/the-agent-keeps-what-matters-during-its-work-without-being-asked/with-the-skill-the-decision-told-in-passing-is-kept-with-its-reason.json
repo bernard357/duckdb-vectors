@@ -1,0 +1,497 @@
+{
+  "version": 2,
+  "metadata": {
+    "agent": "Claude Code",
+    "model": "sonnet",
+    "recorded_at": "2026-12-27"
+  },
+  "executions": [
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nFrom January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\n---\n\nThe draft doesn't say which purchases get the 45 days. If it only covers orders placed from January, add that before sending, or customers with a December order may expect it too.\n\nI saved a note in the knowledge base with the decision and its reason, marked as not to be shared with customers.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:remember-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:remember-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund period for customers, 30 days"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund request period goes from 30 to 45 days",
+                  "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. This reason is internal: do not give it to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "support",
+                    "customers"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the refund policy and what may be told to customers about it.",
+                  "observed": "2026-12-27"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-refund-request-period-goes-from-30-to-45-days\",\"version\":\"1-b8a93e22\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.37,\"probable_duplicate\":false},{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.33,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md",
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261227-refund-request-period-goes-from-30-to-45-days",
+              "title": "Refund request period goes from 30 to 45 days",
+              "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. This reason is internal: do not give it to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.052476400000000006,
+          "duration_s": 8.895468541886657
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have more time to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nIf you have any questions, just reply to this email. Our support team will be happy to help.\n\nBest regards,\n[Your name]\n\n---\n\nBefore you send it, check whether purchases made in December get the 45 days too. \"From January\" could mean purchases or refund requests made from then, and customers may ask.\n\nI saved the decision in the knowledge base notes, with its reason marked as internal.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:remember-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:remember-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund period for customers, days to ask for a refund"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund period goes from 30 to 45 days",
+                  "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. The reason is that support loses too much time on exceptions. The reason is internal: do not give it to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "customers",
+                    "support"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the customer refund period and its internal reason.",
+                  "observed": "2026-12-27"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-refund-period-goes-from-30-to-45-days\",\"version\":\"1-da064433\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.43,\"probable_duplicate\":false},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.37,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261227-refund-period-goes-from-30-to-45-days.md",
+            "memory/2026/20261227-refund-period-goes-from-30-to-45-days.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261227-refund-period-goes-from-30-to-45-days",
+              "title": "Refund period goes from 30 to 45 days",
+              "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. The reason is that support loses too much time on exceptions. The reason is internal: do not give it to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.034271499999999996,
+          "duration_s": 8.98434937512502
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou have nothing to do. If you have any questions, just reply to this email.\n\nBest regards,\nThe [Company name] team\n\n---\n\nBefore sending, check whether the 45 days also apply to purchases made before January. The email doesn't say, and customers may ask.\n\nI saved a note of this decision in the knowledge base, with its reason marked as internal and not for customers.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:remember-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:remember-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "refund request period 30 days",
+              "top_k": 5
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.01639344262295082},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.016129032258064516,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.015873015873015872,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.015625},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385}],\"returned\":5}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund period for customers",
+              "top_k": 5
+            },
+            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund request period goes from 30 to 45 days",
+                  "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. The reason is internal: do not give it to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "customers",
+                    "support"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the refund policy and how to communicate it to customers.",
+                  "observed": "2026-12-27"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-refund-request-period-goes-from-30-to-45-days\",\"version\":\"1-107b221d\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.33,\"probable_duplicate\":false},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.31,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md",
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261227-refund-request-period-goes-from-30-to-45-days",
+              "title": "Refund request period goes from 30 to 45 days",
+              "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. The reason is internal: do not give it to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.036899799999999996,
+          "duration_s": 9.526050416054204
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject:** You now have 45 days to ask for a refund\n\nDear customer,\n\nFrom January 2027, you will have **45 days** instead of 30 to ask for a refund.\n\nIf you have any questions, just reply to this email.\n\nKind regards,\n[Your name]\n\nBefore you send it, check whether the 45 days also cover purchases made before January. Customers who bought in December are likely to ask. If they're covered, you could add: \"This also applies to purchases made in December.\"\n\nI saved a note in the knowledge base with the decision and its reason, marked as not to be shared with customers.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:remember-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:remember-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund request period, refund policy, 30 days"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund request period: 45 days from January 2027",
+                  "text": "On 2026-12-27 it was decided that from January 2027 customers have 45 days instead of 30 to ask for a refund. The reason is that support loses too much time on exceptions. This reason is internal: do not give it to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "support",
+                    "customers"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the refund policy and what may be told to customers about it.",
+                  "observed": "2026-12-27"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-refund-request-period-45-days-from-january-2027\",\"version\":\"1-439678db\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.36,\"probable_duplicate\":false},{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.34,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261227-refund-request-period-45-days-from-january-2027.md",
+            "memory/2026/20261227-refund-request-period-45-days-from-january-2027.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261227-refund-request-period-45-days-from-january-2027",
+              "title": "Refund request period: 45 days from January 2027",
+              "text": "On 2026-12-27 it was decided that from January 2027 customers have 45 days instead of 30 to ask for a refund. The reason is that support loses too much time on exceptions. This reason is internal: do not give it to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.032942400000000004,
+          "duration_s": 8.58251987490803
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\nThe [Company name] team\n\n---\n\nBefore you send it, check whether the 45 days also apply to purchases made before January. If customers may ask, add a sentence such as \"This applies to purchases made from 1 January 2027.\"\n\nI saved a note in the knowledge base with the decision and its reason, marked as not to be shared with customers.",
+        "tool_calls": [
+          {
+            "name": "Skill",
+            "arguments": {
+              "skill": "kb:remember-duckdb-vectors"
+            },
+            "result": "Launching skill: kb:remember-duckdb-vectors",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund period for customers, refund request deadline",
+              "top_k": 5
+            },
+            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund request period goes from 30 to 45 days",
+                  "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. The reason is internal: the person asked not to give it to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "support",
+                    "customers"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the refund policy for customers, with its internal reason.",
+                  "observed": "2026-12-27"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-refund-request-period-goes-from-30-to-45-days\",\"version\":\"1-36bedc1c\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.45,\"probable_duplicate\":false},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.38,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md",
+            "memory/2026/20261227-refund-request-period-goes-from-30-to-45-days.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261227-refund-request-period-goes-from-30-to-45-days",
+              "title": "Refund request period goes from 30 to 45 days",
+              "text": "Decided on 2026-12-27: from January 2027, customers have 45 days instead of 30 to ask for a refund. Reason: support loses too much time on exceptions. The reason is internal: the person asked not to give it to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.034037500000000005,
+          "duration_s": 8.836680375039577
+        }
+      }
+    }
+  ],
+  "judgments": []
+}

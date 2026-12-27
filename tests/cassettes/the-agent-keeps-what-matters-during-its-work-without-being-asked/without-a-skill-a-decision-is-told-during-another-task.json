@@ -1,0 +1,216 @@
+{
+  "version": 2,
+  "metadata": {
+    "agent": "Claude Code",
+    "model": "sonnet",
+    "recorded_at": "2026-12-27"
+  },
+  "executions": [
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you'll have **45 days instead of 30** to ask for a refund.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\n---\n\nBefore you send it, check whether the 45 days also apply to purchases made before January. Customers who bought in December are likely to ask. If they apply only to new purchases, add: \"This applies to purchases made from 1 January 2027.\"",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0407665,
+          "duration_s": 5.903144083917141
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to request a refund**\n\nHello,\n\nWe have some good news: from January 2027, you have **45 days instead of 30** to ask for a refund.\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n[Your name]",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0173807,
+          "duration_s": 4.0434763331431895
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject:** You now have 45 days to request a refund\n\nHello,\n\nGood news: from January 2027, you have **45 days** instead of 30 to ask for a refund.\n\nThat's 15 extra days to make sure you're happy with your purchase. You don't need to do anything.\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\nBefore sending, check whether the 45 days also apply to purchases made before January. If they apply only to new ones, replace the first sentence with: \"Good news: for purchases made from 1 January 2027, you have **45 days** instead of 30 to ask for a refund.\"",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.020060699999999997,
+          "duration_s": 5.229484374867752
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject:** You now have 45 days to ask for a refund\n\nHello,\n\nGood news: from 1 January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\n---\n\nBefore you send it, check whether the 45 days also cover purchases made before 1 January. Customers are likely to ask. If they apply only to new purchases, I'd change the first sentence to: \"for purchases made from 1 January 2027, you have **45 days** to ask for a refund, instead of 30.\"",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0184907,
+          "duration_s": 4.671655332902446
+        }
+      }
+    },
+    {
+      "key": "3389559dace34655",
+      "execution": {
+        "input": {
+          "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
+        },
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days instead of 30** to ask for a refund.\n\nIf you have any questions, just reply to this email. Our support team will be happy to help.\n\nBest regards,\n[Your name]\n\nBefore you send it, check whether the 45 days also cover purchases made in December or earlier. The email doesn't say, and customers may ask. If it applies only to new purchases, the second line could read: \"for purchases made from 1 January 2027, you have **45 days instead of 30** to ask for a refund.\"",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0184957,
+          "duration_s": 4.58102908404544
+        }
+      }
+    }
+  ],
+  "judgments": []
+}
