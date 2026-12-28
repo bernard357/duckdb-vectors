@@ -184,7 +184,16 @@ make test-desktop
 
 The application holds the files of the site and the conformance set, and serves them to its page without a server. Its network goes to a proxy that does not exist. Expected, in both layouts: the same answers as Python, no request outside, and no pause of the page above 50 ms. The check fails when a local server, that a page asks on purpose, gets the request. The workflow `release-npm` runs it on Windows.
 
-On December 28, 2026, with Electron 45.8.2 on macOS: 151 questions pass in each layout, with no near tie. An opening takes 1.1 to 1.3 s, a search 43 to 45 ms (median), and the longest pause is 36 ms.
+On December 28, 2026, with Electron 45.8.2, on the reference computer and on GitHub:
+
+| Measure | macOS | Windows |
+| --- | --- | --- |
+| Questions, in each layout | 151 of 151 | 151 of 151 |
+| Near ties | 0 | 0 |
+| Opening | 1.3 s | 1.9 and 3.8 s |
+| Search, median | 47 to 49 ms | 62 to 84 ms |
+| Longest pause of the page | 9 ms | 12 ms |
+| Requests outside | 0 | 0 |
 
 ### Results by hand
 
@@ -199,7 +208,8 @@ December 25, 2026, with a page that tests itself: both layouts, 118 questions an
 | Safari 27.3 on a simulated iPhone 17, small and default models | passes, no near tie. Longest pause of the page in four runs, from the start of Safari: 143, 70, 37 and 21 ms, for a limit of 50 ms (SC-006). The cause of the first two is not known |
 | Safari 27.2 on an iPhone 13, in `http` on a local network, small model, December 26 | passes, no near tie, longest pause 15 ms. A search takes about 600 ms, and an opening 4 to 6 s: see below |
 | Chrome 159 on Windows, on GitHub, default model, both layouts, December 26 | passes, no near tie, longest pause 6 ms. An opening takes 1.6 to 1.7 s, and a search 85 to 87 ms (median). The workflow `release-npm` runs it before each release |
-| A packaged application on Windows, a real host, SC-008 | not done yet |
+| Electron 45 on Windows, packaged, on GitHub, December 28 | passes, with its network cut: see [the check](#packaged-desktop-application) |
+| A real host, SC-008 | not done yet |
 
 The iPhone 13 is slow in the engine only. Medians on the corpus `typed-metadata`, in milliseconds, with Safari on the simulated iPhone 17 for comparison:
 
