@@ -53,6 +53,17 @@ async function watch() {
   ticker.onmessage = pulse("messages");
 }
 
+/** Compares in parts: in one go, the test itself would stop the page. */
+async function same(some: Uint8Array, others: Uint8Array): Promise<boolean> {
+  const PART = 250_000;
+  for (let start = 0; start < some.length; start += PART) {
+    const part = some.subarray(start, start + PART);
+    if (!part.every((byte, i) => byte === others[start + i])) return false;
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return some.length === others.length;
+}
+
 const harness = {
   watch: () => watch(),
   longestPause: () => longest,
@@ -87,7 +98,7 @@ const harness = {
     opened.push(
       await openKnowledgeBase({ database, ...files, worker: "knowledge/worker.js" }),
     );
-    return database.length > 0 && database.every((byte, i) => byte === file[i]);
+    return database.length > 0 && (await same(database, file));
   },
 
   /** As an application with a model of its own, here the vectors of a recording. */
