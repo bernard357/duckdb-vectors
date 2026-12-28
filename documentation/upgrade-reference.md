@@ -87,6 +87,7 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 
 ## Python
 
+- __Python 3.12, 3.13 or 3.14 is needed.__ On 3.13 and 3.14, `pip` installed the old release 261019, with no error: run `pip install --upgrade duckdb-vectors`, then check the result with `duckdb-vectors --version`. Python 3.15 is [not supported yet](quickstart-tutorial#step-1-install-the-package).
 - `index_folder` reads the sub-folders. Pass `recursive=False` to keep the former behaviour.
 - A search with another model than the one that built the file raises `EmbeddingMismatchError`, where it returned meaningless results. A file built by an older release has no recorded model until its next `index`.
 - A mistake in your own ranking SQL raises an error, where it returned no result. `{distance}` is refused in `text_sql`.
@@ -108,6 +109,7 @@ These corrections change the results of `query`, `query_vectors` and the MCP too
 
 - __More files are read:__ Word, Excel and PowerPoint files, OpenDocument files, HTML and XML pages, and mail. Files up to 5 MiB are read, instead of 512 KiB. To keep the former limit, set `indexing.max_file_bytes: 524288`.
 - __Documents out of reach are kept.__ A missing folder, or a folder with nothing left to index, emptied the index with no error. `index` now stops with an error, and `index_folder` raises one. To empty the index on purpose, use `--allow-empty`, or `allow_empty=True` in Python. The passages of a file that cannot be read stay too.
+- __Scanned pages are read by another OCR engine.__ `rapidocr` replaces `rapidocr-onnxruntime`, and still needs no network. The text of a scanned page can change, and the next `index` then embeds it again. You can remove the former engine with `pip uninstall rapidocr-onnxruntime`. Leave `opencv-python` in place: it shares its files with `opencv-python-headless`, which is now used.
 - __The keyword search keeps digits.__ They were dropped, so `E404` also found `E500`, and `404` found nothing. The next `index` rebuilds the keyword index of your file, and embeds nothing again. Until then, and in a read-only file, the search answers as before, with no error. The order of some results changes.
 - __A new column, `note_tags`.__ The first time that it opens a file for writing, this release adds it to the table `chunks`. It is empty without a [memory of notes](settings-reference#memory-of-notes), and your results do not change.
 - __A new reserved key, `memory`.__ Without a memory, a page of yours that has it in its front matter keeps it as an attribute, with no other effect.
