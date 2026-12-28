@@ -91,7 +91,8 @@ jobs:
           mkdir -p tmp/electron
           curl -fsSLO --retry 3 "https://github.com/electron/electron/releases/download/v45.8.2/$ARCHIVE"
           echo "$SHA256 *$ARCHIVE" | sha256sum --check
-          unzip -q "$ARCHIVE" -d tmp/electron
+          # Git Bash has no unzip here.
+          powershell -NoProfile -Command "Expand-Archive $ARCHIVE tmp/electron"
       - name: Search in a packaged application, without network
         run: make test-desktop ELECTRON=tmp/electron
 

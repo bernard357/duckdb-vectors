@@ -39,15 +39,18 @@ function pulse(seenBy: Pause["seenBy"]): () => void {
   };
 }
 
-/** A page that is free runs this every few milliseconds. */
-function watch() {
+/** A page that is free runs this every few milliseconds. It is ready at the end. */
+async function watch() {
   const beat = pulse("timer");
   const again = () => {
     beat();
     setTimeout(again);
   };
   setTimeout(again);
-  new Worker("test/ticker-worker.js").onmessage = pulse("messages");
+  // The start of this worker is not a pause of the page: count from its first message.
+  const ticker = new Worker("test/ticker-worker.js");
+  await new Promise((ready) => (ticker.onmessage = ready));
+  ticker.onmessage = pulse("messages");
 }
 
 const harness = {
