@@ -436,6 +436,10 @@ The recorded cost is 6.79 USD. 39 more calls were killed by a time limit in the 
 - Notes were written by batches rather than one by one. The attributes and the evolved contexts can contain details from other notes of the batch. The first contexts were checked later: 3 of 60 refused, see the [quickstart](quickstart.md#results).
 - Only one embedding model was used, since no other one was available offline.
 
+### Confirmed later, on other conversations
+
+On 2026-12-28, seven other conversations and a second embedding model confirmed the attributes: +0.140 [+0.130, +0.151] with the default model, and +0.114 [+0.092, +0.134] with `embeddinggemma-300m`. The rules, the numbers and the limits are in the [measures](../176-memory-measures/plan.md#results).
+
 ### What changes in the plan
 
 1. Attributes are the core of phases 1 and 2.
