@@ -1,6 +1,6 @@
 # Plan of the measures: attributes on more conversations, then links
 
-**Date**: 2026-12-27 | **Ticket**: [#176](https://github.com/bernard357/duckdb-vectors/issues/176), section "Campaign" | **Status**: measure 1 done on 2026-12-28, see [Results](#results). Measure 2 not started
+**Date**: 2026-12-27 | **Ticket**: [#176](https://github.com/bernard357/duckdb-vectors/issues/176), section "Campaign" | **Status**: measure 1 done on 2026-12-28, see [Results](#results). Measure 2 stopped at its first step, by its rule
 
 This plan covers the two open measures of the issue. It follows the [pilot](../176-agentic-memory/roadmap.md#pilot-results), which ran on one conversation, and the [evaluation standard](../../documentation/evaluation-workbook.md).
 
@@ -164,10 +164,41 @@ On the two development conversations, the gains were +0.095 and +0.081 over 298 
 
 **Cost**: 10.58 USD for 5,463 notes and 554 calls, 0.0019 USD for each note. No call failed, and no note was left without attributes.
 
+### Measure 2, links, 2026-12-28: stopped at step 2a
+
+The rules were written in `REGISTERED-links.md` before the first call. One thing changed from this plan, before any call: both prompts ran on all the notes of `conv-26` instead of a sample, because turning off the hidden reasoning of the writer made a note cheaper. The candidates were the 16 nearest earlier notes.
+
+C against B on the default model, with the same number of tokens:
+
+| Links | Number | Needed pairs linked, of 75 | Multi-hop, 500 tokens | All, 500 tokens | Multi-hop, 1,000 tokens |
+| --- | --- | --- | --- | --- | --- |
+| Prompt `loose`: anything that helps to understand | 1,197 | 17 | -0.016 [-0.086, +0.048] | -0.013 [-0.042, +0.014] | +0.011 [-0.048, +0.070] |
+| Prompt `together`: what one question could need | 1,050 | 15 | -0.013 [-0.081, +0.054] | -0.005 [-0.031, +0.021] | +0.032 [-0.027, +0.097] |
+| Pilot, 8 candidates and a strict prompt | 541 | 6 | +0.024 [-0.062, +0.113] | +0.000 [-0.033, +0.033] | +0.067 [+0.005, +0.132] |
+| Perfect, among the 16 candidates | 40 | 40 | +0.159 [+0.065, +0.255] | +0.028 [-0.006, +0.060] | +0.108 [+0.030, +0.196] |
+
+| Rule to go on, for the better prompt | Limit | Result | Met |
+| --- | --- | --- | --- |
+| Multi-hop, 500 tokens | +0.05 | -0.013 | No |
+| All questions, 500 tokens | 0 | -0.005 | No |
+| Cost of a note | 0.004 USD | 0.0024 USD | Yes |
+
+**Decision, by the rule: stop. `recall` does not follow links**, and the other conversations are not tested.
+
+- **More links find more needed pairs, and still do not help.** About 1 link in 70 joins two notes that a question needs. The others take the place of notes that the search had ranked well.
+- **The writer cannot know the questions.** The perfect links are chosen with the answers in hand. This gap may be why none of the three prompts comes close to them.
+- **With `embeddinggemma-300m`**, the prompt `together` gains +0.075 [-0.003, +0.156] on multi-hop questions within 500 tokens, and +0.011 within 1,000. This was registered without a claim, and its interval includes zero.
+- About 1 answer in 10 named a note that was not a candidate. These links were left out.
+
+This says that links written in advance do not improve the search here. It does not say that links are useless: `supersedes` still tells which fact is current, and an agent can read the links that `recall` lists.
+
+**Cost**: 2.05 USD for 106 calls, of the 4.50 allowed. No call failed.
+
 ## Limits
 
 - LoCoMo has conversations between two friends. Notes of a coding agent are different, and shorter on small talk.
 - The measure is the evidence returned, not the quality of an answer.
-- One writer of notes. A stronger one could write better attributes, for more money.
+- One writer of notes. A stronger one could write better attributes or better links, for more money.
+- Links were tested on one conversation, with 31 multi-hop questions. A small gain would not be visible there.
 - With seven conversations, the intervals are rough.
 - LoCoMo is public since 2024, so the writer may have seen it in its training.
