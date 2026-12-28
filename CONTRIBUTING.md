@@ -72,7 +72,7 @@ Add any other venue you believe is worth the effort.
 
 ## Release the TypeScript SDK
 
-A `v*` tag publishes the Python package and the npm package of `typescript/`, in the same version: `v261223` gives `261223.0.0`, and `v261212.171028`, a second release of the same day, gives `261212.171028.0` ([`scripts/npm_version.py`](scripts/npm_version.py)). `typescript/package.json` stays at `0.0.0`. The [`release-npm`](.github/workflows/release-npm.yml) workflow checks the SDK in Chrome with the default model, on Linux and Windows, then publishes the package that it checked. It holds no token: npm trusts the workflow through the identity of GitHub. Run it by hand to check a branch without a publication, with `chromium firefox webkit` to check other browsers.
+A `v*` tag publishes the Python package and the npm package of `typescript/`, in the same version: `v261223` gives `261223.0.0`, and `v261212.171028`, a second release of the same day, gives `261212.171028.0` ([`scripts/npm_version.py`](scripts/npm_version.py)). `typescript/package.json` stays at `0.0.0`. The [`release-npm`](.github/workflows/release-npm.yml) workflow checks the SDK with the default model, in Chrome on Linux and Windows and in a packaged Electron application on Windows, then publishes the package that it checked. It holds no token: npm trusts the workflow through the identity of GitHub. Run it by hand to check a branch without a publication, with `chromium firefox webkit` to check other browsers.
 
 The first time, npm needs a package before it can trust a workflow:
 

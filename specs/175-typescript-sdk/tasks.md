@@ -160,7 +160,7 @@
 - [X] T044 Measure 95% of the questions on 10,000 synthetic chunks (SC-004) and record it in `specs/175-typescript-sdk/quickstart.md`
 - [ ] T045 Do the checks by hand of `specs/175-typescript-sdk/quickstart.md`, step 6: Safari, a phone, a packaged application on macOS and on Windows, a real host, and a developer with a clock (SC-001, SC-008). They need the maintainer
 - [X] T046 Run `/speckit.converge` and correct what it finds in `specs/175-typescript-sdk/` or in the code
-- [ ] T047 Publish the first version from `typescript/`. The maintainer follows "Release the TypeScript SDK" in `CONTRIBUTING.md`: npm account, version `0.0.0` by hand to reserve the name, link to `.github/workflows/release-npm.yml`, then the tag within two days
+- [X] T047 Publish the first version from `typescript/`. The maintainer follows "Release the TypeScript SDK" in `CONTRIBUTING.md`: npm account, version `0.0.0` by hand to reserve the name, link to `.github/workflows/release-npm.yml`, then the tag within two days
 
 ---
 

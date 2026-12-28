@@ -10,13 +10,12 @@
  * the Python package, unless a folder of `fetch-models` is given.
  */
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { build } from "esbuild";
 import playwright, { type Browser } from "playwright-core";
 
 import type { Filter } from "../../src/types.ts";
@@ -24,30 +23,22 @@ import type { Expected } from "../replay.ts";
 import type { Harness } from "./page.ts";
 import { type Pause, tooLong } from "./pauses.ts";
 import { type Host, startHost } from "./server.ts";
+import { LAYOUTS, listCorpora, modelsFolder, prepareSite } from "./site.ts";
 
 declare const harness: Harness;
 
 const FIRST_LOAD = 60_000_000;
 const PER_QUESTION = 1_000_000;
-const PACKAGE = path.resolve(import.meta.dirname, "../..");
 
 const { values, positionals } = parseArgs({
   options: { set: { type: "string" }, models: { type: "string" } },
   allowPositionals: true,
 });
 if (!values.set) throw new Error("--set is needed");
-const models =
-  values.models ??
-  process.env["FASTEMBED_CACHE_PATH"] ??
-  path.join(tmpdir(), "fastembed_cache");
 const set = path.resolve(values.set);
 const browsers = positionals.length ? positionals : ["chromium", "firefox", "webkit"];
 
-const corpora: string[] = [];
-for (const name of (await readdir(set)).sort()) {
-  const files = await readdir(path.join(set, name)).catch((): string[] => []);
-  if (files.includes("kb.duckdb")) corpora.push(name);
-}
+const corpora = await listCorpora(set);
 const [first, second] = corpora as [string, string];
 const expected: Expected = JSON.parse(
   await readFile(path.join(set, first, "expected.json"), "utf8"),
@@ -65,9 +56,10 @@ const problems: string[] = [];
 /** The compressed size of the files already met. */
 const known = new Map<string, number>();
 try {
-  await prepare();
+  const database = path.join(set, first, "kb.duckdb");
+  await prepareSite(site, database, modelsFolder(values.models));
   for (const name of browsers) {
-    for (const layout of ["range", "files"] as const) {
+    for (const layout of LAYOUTS) {
       const say = (problem: string) => problems.push(`${name}, ${layout}: ${problem}`);
       try {
         await check(name, layout, say);
@@ -85,38 +77,6 @@ process.exitCode = problems.length ? 1 : 0;
 /** The first knowledge base is the one that the command prepared. */
 function addressOf(corpus: string): string {
   return corpus === first ? "knowledge/knowledge.duckdb" : `set/${corpus}/kb.duckdb`;
-}
-
-async function prepare(): Promise<void> {
-  // The files are those that a developer gets, from the command as it is published.
-  for (const layout of ["range", "files"]) {
-    const database = path.join(set, first, "kb.duckdb");
-    const options = ["--model", path.resolve(models), "--layout", layout];
-    const output = ["--output", path.join(site, layout, "knowledge")];
-    const command = path.join(PACKAGE, "dist", "cli.js");
-    execFileSync(process.execPath, [command, database, ...options, ...output], {
-      stdio: ["ignore", "ignore", "inherit"],
-    });
-  }
-  await build({
-    entryPoints: [
-      "page.ts",
-      "replay-worker.ts",
-      "control-worker.ts",
-      "ticker-worker.ts",
-    ].map((name) => path.join(import.meta.dirname, name)),
-    outdir: path.join(site, "test"),
-    bundle: true,
-    format: "iife",
-    platform: "browser",
-    logLevel: "warning",
-  });
-  await mkdir(path.join(site, "page"));
-  await writeFile(
-    path.join(site, "page", "index.html"),
-    '<!doctype html><meta charset="utf-8"><title>Test</title>' +
-      '<script src="test/page.js"></script>',
-  );
 }
 
 async function launch(name: string): Promise<Browser> {

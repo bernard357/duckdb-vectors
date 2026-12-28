@@ -12,7 +12,7 @@ export const POLICY = [
   "connect-src 'self'",
 ].join("; ");
 
-const TYPES: Record<string, string> = {
+export const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".json": "application/json",

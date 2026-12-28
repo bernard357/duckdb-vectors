@@ -174,6 +174,18 @@ Open two databases of the set in one page. Expected: one worker, each answers fr
 - A real static host
 - A developer who follows the documentation alone, with a clock (SC-008)
 
+### Packaged desktop application
+
+Unpack an archive of [Electron](https://github.com/electron/electron/releases) for your system in `tmp/electron`, then:
+
+```bash
+make test-desktop
+```
+
+The application holds the files of the site and the conformance set, and serves them to its page without a server. Its network goes to a proxy that does not exist. Expected, in both layouts: the same answers as Python, no request outside, and no pause of the page above 50 ms. The check fails when a local server, that a page asks on purpose, gets the request. The workflow `release-npm` runs it on Windows.
+
+On December 28, 2026, with Electron 45.8.2 on macOS: 151 questions pass in each layout, with no near tie. An opening takes 1.1 to 1.3 s, a search 43 to 45 ms (median), and the longest pause is 36 ms.
+
 ### Results by hand
 
 December 25, 2026, with a page that tests itself: both layouts, 118 questions and the readings of the conformance set, two knowledge bases, one of them given as bytes, and an error.
@@ -183,7 +195,7 @@ December 25, 2026, with a page that tests itself: both layouts, 118 questions an
 | Safari 27.2 on macOS, policy of FR-020 | passes, no near tie, longest pause of the page under 50 ms |
 | Packaged application on macOS, made with the web view of the system, which serves the files of its bundle | passes, with no server |
 | Chrome, on a page in `http` | failed on two documents of one name, `notes.md` and `notes.html`: corrected, then passes |
-| Electron 45 on macOS, packaged, network cut | passes, with no request outside. A minimized window is slowed down by Electron: more than 150 s instead of 34 s for the whole check, unless `backgroundThrottling` is `false` |
+| Electron 45 on macOS, packaged | passes, with no request outside. Its network was thought to be cut, but the setting used does not stop requests: see [the check](#packaged-desktop-application) that replaces it. A minimized window is slowed down by Electron: more than 150 s instead of 34 s for the whole check, unless `backgroundThrottling` is `false` |
 | Safari 27.3 on a simulated iPhone 17, small and default models | passes, no near tie. Longest pause of the page in four runs, from the start of Safari: 143, 70, 37 and 21 ms, for a limit of 50 ms (SC-006). The cause of the first two is not known |
 | Safari 27.2 on an iPhone 13, in `http` on a local network, small model, December 26 | passes, no near tie, longest pause 15 ms. A search takes about 600 ms, and an opening 4 to 6 s: see below |
 | Chrome 159 on Windows, on GitHub, default model, both layouts, December 26 | passes, no near tie, longest pause 6 ms. An opening takes 1.6 to 1.7 s, and a search 85 to 87 ms (median). The workflow `release-npm` runs it before each release |

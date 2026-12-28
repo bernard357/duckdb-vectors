@@ -56,9 +56,8 @@ jobs:
           path: duckdb-vectors-*.tgz
           retention-days: 7
 
-  # The SDK in a page on Windows. The tests in Node already run there after each
-  # push (integrate.yml). Desktop applications made with Electron use the engine
-  # of Chrome.
+  # The SDK on Windows, in a page and in a packaged desktop application. The tests
+  # in Node already run there after each push (integrate.yml).
   check-windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -84,6 +83,17 @@ jobs:
         run: make setup-python setup-typescript
       - name: Search in Chrome with the default model
         run: make test-browsers BROWSERS=chrome
+      - name: Get Electron
+        env:
+          ARCHIVE: electron-v45.8.2-win32-x64.zip
+          SHA256: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3
+        run: |
+          mkdir -p tmp/electron
+          curl -fsSLO --retry 3 "https://github.com/electron/electron/releases/download/v45.8.2/$ARCHIVE"
+          echo "$SHA256 *$ARCHIVE" | sha256sum --check
+          unzip -q "$ARCHIVE" -d tmp/electron
+      - name: Search in a packaged application, without network
+        run: make test-desktop ELECTRON=tmp/electron
 
   publish:
     needs: [check, check-windows]

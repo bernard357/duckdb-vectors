@@ -4,6 +4,7 @@ help:
 	@echo "$$ make lint      - Run Ruff, TypeScript, Markdown, and Dockerfile lint checks"
 	@echo "$$ make test      - Run the pytest suite and the TypeScript tests"
 	@echo "$$ make test-browsers - Search in real browsers with the default model"
+	@echo "$$ make test-desktop - Search in a packaged Electron application"
 	@echo "$$ make test-wip  - Run only the tests marked wip"
 	@echo "$$ make record-agents - Run the journeys with Claude Code and record them"
 	@echo "$$ make coverage  - Run tests with coverage and write the HTML report"
@@ -205,11 +206,22 @@ build-typescript:
 #   make test-browsers BROWSERS=chrome
 BROWSERS ?= chromium firefox webkit
 
-test-browsers: build-typescript
-	@echo "Building the conformance set with the default model..."
-	uv run python -m scripts.make_conformance_set --output tmp/browsers/conformance
+test-browsers: build-typescript conformance-set
 	@echo "Searching in $(BROWSERS)..."
 	npm run --silent --prefix typescript test-browsers -- --set $(CURDIR)/tmp/browsers/conformance $(BROWSERS)
+
+# The same in a packaged application without network, from an unpacked archive of
+# https://github.com/electron/electron/releases:
+#   make test-desktop ELECTRON=tmp/electron
+ELECTRON ?= tmp/electron
+
+test-desktop: build-typescript conformance-set
+	@echo "Searching in a packaged application..."
+	npm run --silent --prefix typescript test-desktop -- --set $(CURDIR)/tmp/browsers/conformance --electron "$(abspath $(ELECTRON))"
+
+conformance-set:
+	@echo "Building the conformance set with the default model..."
+	uv run python -m scripts.make_conformance_set --output tmp/browsers/conformance
 
 test-wip:
 	@echo "Running the tests marked wip..."
