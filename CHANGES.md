@@ -10,6 +10,54 @@
 
 ### Removed
 
+## v261229
+
+Agents can keep a memory: notes that they write, search and correct, as
+Markdown files in a folder of your knowledge base, when you allow it. `pip`
+installs the current release on Python 3.13 and 3.14, where it went back to an
+old one; the [upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference#python)
+say what to check.
+
+### Added
+
+- [memory of notes](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure):
+  a section `memory` in the manifest names its folder, and agents write there
+  only with `memory.write: true`; no generation model is called (#176)
+- MCP tools `recall`, `review_memory`, `remember` and `correct_notes`, and the
+  prompts `remember_session` and `tidy_memory`, for a knowledge base with a
+  memory (#176)
+- the class `Memory` writes, corrects and supersedes notes from Python (#176)
+- skills `remember-duckdb-vectors`, which keeps notes during the work, and
+  `curate-memory-duckdb-vectors`, which tidies them on request (#176)
+- `doctor` checks the notes, and warns when their folder is not under version
+  control (#176)
+- on seven public conversations, notes with keywords, tags and a context
+  returned 70% of the evidence that the questions need, against 56% for their
+  text alone (#176)
+
+### Changed
+
+- `rapidocr` replaces `rapidocr-onnxruntime` to read scanned pages; their text
+  can change, and is then embedded again at the next `index` (#178)
+- the package declares Python 3.12 to 3.14, since `onnxruntime` has no release
+  for 3.15 (#178)
+- the first opening for writing adds the column `note_tags` to the table
+  `chunks`; without a memory it stays empty, and results do not change (#176)
+- the key `memory` is reserved in a front matter (#176)
+
+### Fixed
+
+- `pip install duckdb-vectors` on Python 3.13 and 3.14 no longer goes back to
+  v261019 in silence (#178)
+- the connection pages and the search skill give the right command for a
+  manifest, `duckdb-vectors --manifest FILE mcp`; copy the skill again if you
+  installed it (#176)
+
+### Metrics
+
+- test coverage: 94% (2724 tests)
+- python: 50207 lines (281 files)
+
 ## v261227
 
 A web page or a desktop application can search a knowledge base without Python
