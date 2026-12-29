@@ -43,6 +43,10 @@ say what to check.
   the MCP tools do; the store must be opened with a manifest (#182)
 - `query` and `query_vectors` accept `cluster_group` in their filter, and an
   unknown group is an error (#181)
+- `duckdb-vectors search --filter`
+  [keeps the passages that match a filter](https://bernard357.github.io/duckdb-vectors/cli-reference#search),
+  written as the JSON object of the MCP tools; an unknown attribute is an error
+  with the valid names (#183)
 - pages to [package a folder for RAG](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure),
   [manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure),
   [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
