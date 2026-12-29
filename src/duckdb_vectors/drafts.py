@@ -93,10 +93,9 @@ State = Literal["current", "outdated"]
 class _Answer(BaseModel):
     """An answer of both surfaces: a field that does not apply is left out."""
 
+    # No return type: it would replace the fields in the JSON schema.
     @model_serializer(mode="wrap")
-    def _only_what_applies(
-        self, handler: SerializerFunctionWrapHandler
-    ) -> dict[str, Any]:
+    def _only_what_applies(self, handler: SerializerFunctionWrapHandler):
         return {
             name: value for name, value in handler(self).items() if value is not None
         }
@@ -571,6 +570,18 @@ def cluster_documents(
     *,
     delete: Literal[True],
 ) -> ClusterDeletion: ...
+
+
+@overload
+def cluster_documents(
+    store: VectorStore,
+    kind: Kind = "categories",
+    filters: Mapping[str, Any] | None = None,
+    groups: int | None = None,
+    name: str | None = None,
+    dry_run: bool = False,
+    delete: bool = False,
+) -> ClusterDraft | ClusterDeletion: ...
 
 
 def cluster_documents(

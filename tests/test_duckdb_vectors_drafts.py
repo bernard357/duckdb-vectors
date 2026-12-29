@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import json
+from typing import Literal, get_overloads
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -11,6 +12,10 @@ from duckdb_vectors import (
     CatalogError as PublicCatalogError,
 )
 from duckdb_vectors import (
+    ClusterDeletion,
+    ClusterDescription,
+    ClusterDraft,
+    ClusterDrafts,
     ReadOnlyDatabaseError,
     Settings,
     build_server,
@@ -525,3 +530,32 @@ def test_python_and_mcp_give_the_same_answers(store, server):
     theirs = [from_mcp(*call) for call in calls]
     for call, mine, other in zip(calls, ours, theirs, strict=True):
         assert mine == other, call
+
+
+@pytest.mark.parametrize(
+    ("model", "optional"),
+    [
+        (ClusterDraft, {"replaced"}),
+        (ClusterDeletion, set()),
+        (ClusterDescription, set()),
+        (ClusterDrafts, set()),
+    ],
+)
+def test_the_schema_of_an_answer_has_its_fields(model, optional):
+    """An application that returns an answer can document it."""
+    schema = model.model_json_schema(mode="serialization")
+    assert set(schema["properties"]) == set(model.model_fields)
+    assert set(schema["required"]) == set(model.model_fields) - optional
+
+
+def test_delete_can_be_a_variable():
+    """A type checker accepts ``delete=flag``, and gives both answers."""
+    accepted = {
+        item.__annotations__["delete"]: item.__annotations__["return"]
+        for item in get_overloads(cluster_documents)
+    }
+    assert accepted == {
+        Literal[False]: ClusterDraft,
+        Literal[True]: ClusterDeletion,
+        bool: ClusterDraft | ClusterDeletion,
+    }
