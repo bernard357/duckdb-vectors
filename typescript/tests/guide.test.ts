@@ -10,18 +10,23 @@ import { POLICY } from "./browser/server.ts";
 const root = path.resolve(import.meta.dirname, "../..");
 const read = (file: string) => readFile(path.join(root, file), "utf8");
 const guide = await read("documentation/typescript-sdk-guide.md");
+const reference = await read("documentation/typescript-api-reference.md");
 
-test("the guide explains every code of error, and no other [FR-017, FR-028]", async () => {
+test("the reference explains every code of error, and no other [FR-017, FR-028]", async () => {
   const source = await read("typescript/src/errors.ts");
   const [declared = ""] = /type ErrorCode =[^;]*;/.exec(source) ?? [];
   const codes = [...declared.matchAll(/\| "([^"]+)"/g)].map(([, code]) => code);
-  const [, table = ""] = /\| Code \| What to do \|\n([^]*?)\n\n/.exec(guide) ?? [];
+  const [, table = ""] = /\| Code \| What to do \|\n([^]*?)\n\n/.exec(reference) ?? [];
   const cells = table.split("\n").map((row) => row.split("|")[1] ?? "");
   const explained = cells.flatMap((cell) =>
     [...cell.matchAll(/`([^`]+)`/g)].map(([, code]) => code),
   );
   assert.ok(codes.length > 0);
   assert.deepEqual(explained.sort(), codes.sort());
+});
+
+test("the guide links to the errors of the reference [FR-028]", () => {
+  assert.match(guide, /\(typescript-api-reference#errors\)/);
 });
 
 test("the policy of the guide is the one checked in browsers [FR-020, FR-028]", () => {

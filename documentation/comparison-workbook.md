@@ -11,7 +11,7 @@ Every statement about another product was read in its own documentation on __22 
 
 | Criterion | `duckdb-vectors` | QMD | LanceDB | Chroma | sqlite-vec | FAISS |
 | --- | --- | --- | --- | --- | --- | --- |
-| What it is | Python package, command and MCP server | Node command, library and MCP server | Embedded database, for Python, TypeScript and Rust | Database: in process, server or cloud | SQLite extension | C++ and Python library |
+| What it is | Python package, command and MCP server, and a read-only TypeScript SDK | Node command, library and MCP server | Embedded database, for Python, TypeScript and Rust | Database: in process, server or cloud | SQLite extension | C++ and Python library |
 | Where the index lives | One DuckDB file | One SQLite file | A folder, or object storage | A folder, or a server | Your SQLite file | You decide |
 | Reads your documents | Markdown, PDF, HTML, office files, mail, code | Markdown by default, code; other files through processors that you add | No, you give records | No, you give texts | No, you give vectors | No, you give vectors |
 | Ranking by meaning and by keyword | Yes, fused with RRF | Yes, fused with RRF, after a model expands the question | Yes, fused with RRF | Chroma Cloud only; locally, text filters | Vectors only | Vectors only |
@@ -25,17 +25,18 @@ Every statement about another product was read in its own documentation on __22 
 
 ## What is really different here?
 
-Hybrid ranking is not: QMD and LanceDB do it too, and with the same fusion method. Three things are, taken together:
+Hybrid ranking is not: QMD and LanceDB do it too, and with the same fusion method. Four things are, taken together:
 
 - __One file that holds everything__: text, metadata, vectors, keyword index, and [SQL views](sql-reference) that you can query with any DuckDB client.
 - __Tools made for agents__: the MCP server tells the agent [which attributes exist, their types and their values](filters-reference), so that it can build a correct filter.
+- __Knowledge management from the agent__: it [groups the documents, writes the labels that you approve](manage-knowledge-with-agent-procedure) and [keeps notes](setup-agent-memory-procedure), with no network. We did not compare this point with the other products.
 - __An evaluation workflow in the package__: [write questions, judge passages, compare two settings](evaluate-retrieval-procedure) with confidence intervals.
 
 ## When should I pick QMD?
 
 [QMD](https://github.com/tobi/qmd) is the closest neighbour: a local search over Markdown, with a command and an MCP server. It adds two local models that we do not have, one to expand the question and one to rerank the results.
 
-Pick QMD when you search your own notes on a workstation, you live in Node, and you accept about 2 GB of models. Pick `duckdb-vectors` when you work in Python, your documents are PDF or office files, you ship the index inside an image, or you need SQL.
+Pick QMD when you search your own notes on a workstation, you live in Node, and you accept about 2 GB of models. Pick `duckdb-vectors` when your documents are PDF or office files, you ship the index inside an image or a web page, you want the agent to label the documents and keep notes, or you need SQL.
 
 ## When should I pick LanceDB?
 

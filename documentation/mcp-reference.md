@@ -4,13 +4,13 @@ budget: 3900
 ---
 # MCP
 
-The third surface turns retrieval into a tool an agent can call over the
-[Model Context Protocol](https://modelcontextprotocol.io). `duckdb-vectors mcp`
-starts a Model Context Protocol server over stdio: it reads JSON-RPC from
-stdin and writes to stdout, so any MCP client — Docker Agent, Claude Desktop,
-Claude Code, Cursor — spawns it as a local subprocess and talks to it
-in-process, with no network and no port. It is the same serving path
-as the SDK and CLI, exposed as callable tools.
+The MCP server gives a whole knowledge base to an agent over the
+[Model Context Protocol](https://modelcontextprotocol.io): the agent explores it,
+searches it, organizes it and keeps notes in it. `duckdb-vectors mcp` starts the
+server over stdio: it reads JSON-RPC from stdin and writes to stdout, so any MCP
+client spawns it as a local subprocess, with no network and no port. [Manage
+knowledge with an agent](manage-knowledge-with-agent-procedure) shows them at
+work.
 
 ```shell
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
@@ -22,6 +22,8 @@ two more can write approved labels when the manifest allows it. Its settings com
 from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
 
+__Explore__ what the knowledge base holds:
+
 | Tool | Answers |
 | --- | --- |
 | `describe_database` | What does this knowledge base cover? How far is the indexing? |
@@ -31,14 +33,29 @@ from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 | `count_documents` | How many documents match? |
 | `list_documents` | Which documents match? All of them, paged |
 | `describe_documents` | What is in these documents, before reading them? |
-| `list_chunks` | What do they say? Every passage that matches, paged |
+
+__Retrieve__ the passages and the texts:
+
+| Tool | Answers |
+| --- | --- |
 | `search` | Which passages answer this question best? |
+| `list_chunks` | What do they say? Every passage that matches, paged |
 | `read_document` | What is the exact text of this document? |
-| `describe_clusters` | What is each group of similar documents about? |
-| `cluster_documents` | Group similar documents, sections or versions into a named draft |
+
+__Organize__ the documents:
+
+| Tool | Answers |
+| --- | --- |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
+| `cluster_documents` | Group similar documents, sections or versions into a named draft |
+| `describe_clusters` | What is each group of similar documents about? |
 | `update_vocabulary` | Add approved topics, concepts and aliases; present only with a folder and [`mcp.write`](#write-approved-labels) |
 | `assign_labels` | Give an approved label to documents or sections; same conditions |
+
+__Remember__ what was learned:
+
+| Tool | Answers |
+| --- | --- |
 | `recall` | What was [noted](#the-shape-of-a-recall-result) before? Present only with a folder and a [memory](settings-reference#memory-of-notes) |
 | `remember` | Keep [notes](#the-shape-of-a-remember-result) for later sessions; present only with a memory and `memory.write` |
 | `correct_notes` | Correct the attributes, status and links of notes; same conditions |
@@ -120,72 +137,87 @@ error, and searches keep working on what was indexed. A missing folder, or one w
 nothing left to index, fails the job and keeps the index; with `--foreground`,
 the command exits.
 
-## Refresh the index from the agent
+## The shared `filters` object
 
-When documents are added to the folder or changed, the agent calls the `index`
-tool to bring the index up to date, with no CLI and no restart of the server.
-The tool takes no folder argument: it re-indexes only the folder the server was
-configured with, so an agent cannot index an arbitrary path of the machine.
-It returns at once with the state of the job, and the agent calls
-`describe_database` until `indexing.state` is `idle` again. To see what was indexed
-again, it lists the documents from the start of the job:
+`search`, `count_documents`, `list_documents`, `list_chunks`, `list_values` and `describe_attributes` take the same `filters`, a mapping from an attribute to its conditions, which must all hold:
 
 ```json
-{"filters": {"indexed_at": {"gte": "2026-12-08T09:14:02.120000+00:00"}}}
+{"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
 ```
 
-A call while a job is running starts nothing: it returns the running job. Pass
-`cancel=true` to ask the running job to stop at its next batch boundary; the
-batches already written stay in the index, and a later call resumes cheaply
-through etag reuse.
+The [filters reference](filters-reference) gives the operators, the built-in fields, and the difference between a document and a passage that match. An error names what is wrong and the valid names.
 
-The tool is registered only when a folder is configured: `--index FOLDER`, or
-a manifest that names its `pages`. A search-only server keeps its read-only tools.
-With a manifest alone, the server does not index at start-up; it waits for a
-call of `index`. Sub-folders are indexed unless `--no-recursive` is given or the
-manifest says `recursive: false`.
+## Lists and pages
 
-```shell
-$ duckdb-vectors mcp --index docs/          # index at start-up, refresh with `index`
-$ duckdb-vectors --manifest kb/ mcp         # refresh the manifest's pages with `index`
+`list_documents`, `list_chunks` and `list_values` return `returned`, `total` and `next_cursor`, null on the last page. Pass it as `cursor` with the same request to get the next page. `limit` is 50 by default and 200 at most, but 20 and 100 for `list_chunks`. Following the cursor returns every item once. A cursor is refused when the index, the filter or the order changed: start again from the first page.
+
+`attributes` names up to 20 attributes to return with each item. Without it, no metadata is returned.
+
+## The shape of a `describe_database` result
+
+`describe_database` takes no argument. It works before the first indexing, with zero documents.
+
+| Field | Meaning |
+| --- | --- |
+| `title`, `description` | Of the manifest. Without a title, the name of the folder. |
+| `documents`, `chunks` | How many there are. |
+| `indexed_at` | The latest write, in UTC. |
+| `folders`, `topics` | The ten largest, as `{value, documents}`. |
+| `sample_titles` | Ten titles of documents. |
+| `attributes`, `concepts` | How many there are: zero means that the matching tools have nothing to say. |
+| `embedding` | The `model` that built the index, and its `dimensions`. |
+| `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
+| `cluster_drafts` | The names of the saved drafts of groups. |
+| `memory` | `active_notes`, and whether agents may write notes (`writable`). Present with `recall`. |
+| `indexing` | The indexing job, described below. |
+
+The `indexing` object, which `index` also returns, has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `state` | `running`, `failed` when it stopped on an error, `idle` otherwise, including before any job. |
+| `folder` | The folder of the job, or null before any job. |
+| `files_done`, `files_total` | Files read so far, and files to read. |
+| `chunks`, `embedded`, `reused` | Chunks written or kept, embedded, and kept with their stored vector. |
+| `started_at`, `ended_at` | In UTC, ISO 8601. `ended_at` is null while the job runs. |
+| `error` | The error that stopped the job. |
+| `last_job` | The saved record of the last run, which survives a restart, or null. Its `status` is `running`, `succeeded`, `failed`, `cancelled` or `interrupted`, when its process is gone. `index` does not return it. |
+
+## The shape of a `describe_attributes` result
+
+Without `names`, one entry per attribute, the most frequent first:
+
+```json
+{"name": "topics", "type": "string", "list": true, "documents": 180}
 ```
 
-The job indexes exactly as `duckdb-vectors index` does: with the chunking
-settings of the manifest and without the files it excludes, such as the work
-folder. Indexing is incremental, so a refresh after a few new files embeds
-those files only. `index` writes the database, so leave it out of the tools a
-client approves automatically and confirm each call.
+With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when it differs inside a document), `missing` (documents without it), `distinct`, `shape` (the first and last values), `top_values` (ten, with their documents), the valid `operators`, and an `example` filter that works as given. With `filters`, the figures are about the matching documents.
 
-The drafts of groups survive an index. A draft whose text changed is `outdated`:
-make it again with `cluster_documents`.
+## The shape of a `list_values` result
 
-## Group documents from the agent
+`list_values` takes an `attribute`, and an optional `prefix`. It returns `values`, each with its `documents` and `chunks`, the most frequent first. A document counts once for each of its values, so the sum can exceed the number of documents. A value longer than 200 characters is cut and marked `truncated`.
 
-`cluster_documents` finds groups and saves them as a draft, which has a name.
-`describe_clusters` gives what is needed to name each group. A draft changes
-neither the documents nor the search. The
-[clustering workbook](document-clustering-workbook) explains the three kinds of
-groups and how to choose.
+## The shape of a `list_concepts` result
 
-Unlike `index`, both tools are always registered. `cluster_documents` needs a
-writable database, except with `dry_run`, and refuses to run while an index job is
-running.
+`list_concepts` returns the [concept scheme](organize-concepts-with-skos-procedure) as a tree, from `root` or from the top concepts, over `depth` levels (default 2, the root included) and at most `limit` concepts (default 50, maximum 200):
 
-## Write approved labels
+```json
+{"id": "kb:database", "label": "database", "level": 1, "broader": [], "documents": 1, "documents_under": 2}
+```
 
-With `mcp.write: true` in the [manifest](settings-reference#the-manifest) and a
-configured folder, the server can keep what a person approved.
-`update_vocabulary` adds entries to `.topics.yaml` and `.skos.ttl`, and
-`assign_labels` writes the `assigned` key of the
-[sidematter](tags-reference#which-keys-are-reserved). Your comments and
-your own entries stay. A document that has the label already is counted in
-`unchanged`, and nothing is written for it. Filters see new labels after the next
-`index`.
+`documents_under` counts the concept and everything narrower: it is the number of documents that `{"skos.subject": {"under": "kb:database"}}` selects. `findings` lists the first 20 problems of the scheme, out of `findings_total`. Without a scheme, `available` is false and `reason` says why.
 
-The prompt `organise_knowledge_base`, with an optional `subject`, gives an agent
-the whole recipe. It is always there: without the permission, it ends with
-proposals. The [clustering workbook](document-clustering-workbook#how-do-groups-become-labels)
-tells the steps.
+## The shape of a `count_documents` result
+
+`{"documents": 42, "chunks": 318}`: the matching documents, and all the chunks they hold.
+
+## The shape of a `list_documents` result
+
+`documents`, each with `locator`, `title`, `chunks`, `indexed_at` and the `attributes` asked. `order` is `locator` (default), `title`, or `indexed_at`, the latest first.
+
+## The shape of a `describe_documents` result
+
+`describe_documents` takes 1 to 20 `locators`. Each document has its `locator`, `title`, `chunks`, `characters`, `indexed_at`, `attributes` and `outline`: the `title`, `position` and `chunks` of its sections. Long answers are cut: `attributes_truncated` names the attributes cut to 200 characters, and `outline_truncated` is true when sections are missing, beyond 100 for one document or 400 in all.
 
 ## The shape of a `search` result
 
@@ -230,88 +262,6 @@ Refunds are processed within 14 days of the request.
 When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), for example [(1)](citation#faq/billing.md:0 'faq/billing.md').
 ```
 
-## The shape of a `describe_database` result
-
-`describe_database` takes no argument. It works before the first indexing, with zero documents.
-
-| Field | Meaning |
-| --- | --- |
-| `title`, `description` | Of the manifest. Without a title, the name of the folder. |
-| `documents`, `chunks` | How many there are. |
-| `indexed_at` | The latest write, in UTC. |
-| `folders`, `topics` | The ten largest, as `{value, documents}`. |
-| `sample_titles` | Ten titles of documents. |
-| `attributes`, `concepts` | How many there are: zero means that the matching tools have nothing to say. |
-| `embedding` | The `model` that built the index, and its `dimensions`. |
-| `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
-| `cluster_drafts` | The names of the saved drafts of groups. |
-| `memory` | `active_notes`, and whether agents may write notes (`writable`). Present with `recall`. |
-| `indexing` | The indexing job, described below. |
-
-The `indexing` object, which `index` also returns, has these fields:
-
-| Field | Meaning |
-| --- | --- |
-| `state` | `running`, `failed` when it stopped on an error, `idle` otherwise, including before any job. |
-| `folder` | The folder of the job, or null before any job. |
-| `files_done`, `files_total` | Files read so far, and files to read. |
-| `chunks`, `embedded`, `reused` | Chunks written or kept, embedded, and kept with their stored vector. |
-| `started_at`, `ended_at` | In UTC, ISO 8601. `ended_at` is null while the job runs. |
-| `error` | The error that stopped the job. |
-| `last_job` | The saved record of the last run, which survives a restart, or null. Its `status` is `running`, `succeeded`, `failed`, `cancelled` or `interrupted`, when its process is gone. `index` does not return it. |
-
-## The shared `filters` object
-
-`search`, `count_documents`, `list_documents`, `list_chunks`, `list_values` and `describe_attributes` take the same `filters`, a mapping from an attribute to its conditions, which must all hold:
-
-```json
-{"audience": {"eq": "staff"}, "topics": {"in": ["sql", "duckdb"]}}
-```
-
-The [filters reference](filters-reference) gives the operators, the built-in fields, and the difference between a document and a passage that match. An error names what is wrong and the valid names.
-
-## Lists and pages
-
-`list_documents`, `list_chunks` and `list_values` return `returned`, `total` and `next_cursor`, null on the last page. Pass it as `cursor` with the same request to get the next page. `limit` is 50 by default and 200 at most, but 20 and 100 for `list_chunks`. Following the cursor returns every item once. A cursor is refused when the index, the filter or the order changed: start again from the first page.
-
-`attributes` names up to 20 attributes to return with each item. Without it, no metadata is returned.
-
-## The shape of a `describe_attributes` result
-
-Without `names`, one entry per attribute, the most frequent first:
-
-```json
-{"name": "topics", "type": "string", "list": true, "documents": 180}
-```
-
-With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when it differs inside a document), `missing` (documents without it), `distinct`, `shape` (the first and last values), `top_values` (ten, with their documents), the valid `operators`, and an `example` filter that works as given. With `filters`, the figures are about the matching documents.
-
-## The shape of a `list_values` result
-
-`list_values` takes an `attribute`, and an optional `prefix`. It returns `values`, each with its `documents` and `chunks`, the most frequent first. A document counts once for each of its values, so the sum can exceed the number of documents. A value longer than 200 characters is cut and marked `truncated`.
-
-## The shape of a `list_concepts` result
-
-`list_concepts` returns the [concept scheme](organize-concepts-with-skos-procedure) as a tree, from `root` or from the top concepts, over `depth` levels (default 2, the root included) and at most `limit` concepts (default 50, maximum 200):
-
-```json
-{"id": "kb:database", "label": "database", "level": 1, "broader": [], "documents": 1, "documents_under": 2}
-```
-
-`documents_under` counts the concept and everything narrower: it is the number of documents that `{"skos.subject": {"under": "kb:database"}}` selects. `findings` lists the first 20 problems of the scheme, out of `findings_total`. Without a scheme, `available` is false and `reason` says why.
-
-## The shape of a `count_documents` result
-
-`{"documents": 42, "chunks": 318}`: the matching documents, and all the chunks they hold.
-
-## The shape of a `list_documents` result
-
-`documents`, each with `locator`, `title`, `chunks`, `indexed_at` and the `attributes` asked. `order` is `locator` (default), `title`, or `indexed_at`, the latest first.
-
-## The shape of a `describe_documents` result
-
-`describe_documents` takes 1 to 20 `locators`. Each document has its `locator`, `title`, `chunks`, `characters`, `indexed_at`, `attributes` and `outline`: the `title`, `position` and `chunks` of its sections. Long answers are cut: `attributes_truncated` names the attributes cut to 200 characters, and `outline_truncated` is true when sections are missing, beyond 100 for one document or 400 in all.
-
 ## The shape of a `list_chunks` result
 
 `chunks`, each with `chunk_id`, `fragment`, `locator`, `position`, `title`, `text` and the `attributes` asked. `order` is `reading` (default: by document, then position), or `indexed_at`, the latest first.
@@ -319,6 +269,136 @@ With 1 to 10 `names`, each entry also has `level` (`document`, or `section` when
 ## The shape of a `read_document` result
 
 `read_document` takes a `reference` (a locator, slug, fragment or chunk id), and optional `from_line`, `max_lines`, `max_bytes` and `line_numbers`. It returns `locator`, `slug`, `fragment`, `text` (with line numbers unless disabled), `lines_returned`, `total_lines`, `truncated`, `truncation_reason`, `next_from_line`, `reassembled` (the file was gone, so its chunks were joined) and `stale` (the file is newer than the index). The byte cap defaults to `get_max_bytes`, within `get_hard_max_bytes`; the text is cut at the end of a line.
+
+## Refresh the index from the agent
+
+When documents are added to the folder or changed, the agent calls the `index`
+tool to bring the index up to date, with no CLI and no restart of the server.
+The tool takes no folder argument: it re-indexes only the folder the server was
+configured with, so an agent cannot index an arbitrary path of the machine.
+It returns at once with the state of the job, and the agent calls
+`describe_database` until `indexing.state` is `idle` again. To see what was indexed
+again, it lists the documents from the start of the job:
+
+```json
+{"filters": {"indexed_at": {"gte": "2026-12-08T09:14:02.120000+00:00"}}}
+```
+
+A call while a job is running starts nothing: it returns the running job. Pass
+`cancel=true` to ask the running job to stop at its next batch boundary; the
+batches already written stay in the index, and a later call resumes cheaply
+through etag reuse.
+
+The tool is registered only when a folder is configured: `--index FOLDER`, or
+a manifest that names its `pages`. A search-only server keeps its read-only tools.
+With a manifest alone, the server does not index at start-up; it waits for a
+call of `index`. Sub-folders are indexed unless `--no-recursive` is given or the
+manifest says `recursive: false`.
+
+```shell
+$ duckdb-vectors mcp --index docs/          # index at start-up, refresh with `index`
+$ duckdb-vectors --manifest kb/ mcp         # refresh the manifest's pages with `index`
+```
+
+The job indexes exactly as `duckdb-vectors index` does: with the chunking
+settings of the manifest and without the files it excludes, such as the work
+folder. Indexing is incremental, so a refresh after a few new files embeds
+those files only. `index` writes the database, so leave it out of the tools a
+client approves automatically and confirm each call.
+
+The drafts of groups survive an index. A draft whose text changed is `outdated`:
+make it again with `cluster_documents`.
+
+## The shape of an `index` result
+
+`index` takes optional `cancel` and `workers` (files read at the same time, default 16). It returns the `indexing` object of `describe_database`, without `last_job`: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop; `indexing.last_job.status` then gives the outcome.
+
+## Group documents from the agent
+
+`cluster_documents` finds groups and saves them as a draft, which has a name.
+`describe_clusters` gives what is needed to name each group. A draft changes
+neither the documents nor the search. The
+[clustering workbook](document-clustering-workbook) explains the three kinds of
+groups and how to choose.
+
+Unlike `index`, both tools are always registered. `cluster_documents` needs a
+writable database, except with `dry_run`, and refuses to run while an index job is
+running.
+
+## The shape of a `cluster_documents` result
+
+| Argument | Meaning |
+| --- | --- |
+| `kind` | `categories` (default), `facets` (experimental) or `revisions` |
+| `filters` | The documents to group, all by default |
+| `groups` | Maximum number of groups, from 2 to 100. By default, it depends on the size. Not for `revisions` |
+| `name` | Name of the draft, `kind` by default. A draft of the same name is replaced |
+| `dry_run` | Return the groups without saving them |
+| `delete` | Delete the draft `name` instead |
+
+It returns `saved`, `replaced`, `name`, `kind`, `members`, `ungrouped` (the members in no group) and `groups`, the largest first. Each group has its `id`, such as `categories/1`, its numbers of `documents` and, for `facets`, of `sections`, and its distinctive `terms`.
+
+Up to 100,000 chunks can be grouped at once, and up to 5,000 documents for `revisions`. Beyond, select a part with `filters`.
+
+## The shape of a `describe_clusters` result
+
+Without `name`, it returns the `drafts`, the latest first, each with `name`, `kind`, `created_at`, `state` and its number of `groups`. The `state` is `current`, or `outdated` when the text of the grouped documents has changed since, or when documents came or left.
+
+With a `name`, it returns the same fields, the `request`, the number of `ungrouped` members, and up to 20 `groups`: those you ask by id, or the ten largest. `more` is the number of groups left out.
+
+| Field of a group | Meaning |
+| --- | --- |
+| `terms` | Words that its members share, and that are rare elsewhere |
+| `headings` | The most frequent headings |
+| `passages` | The start of the two most typical passages, with their `chunk_id` |
+| `topics`, `concepts` | The labels that its members have now, with the share of members |
+| `members` | The three most typical members. For `facets`, the most typical section |
+
+To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
+
+## Write approved labels
+
+With `mcp.write: true` in the [manifest](settings-reference#the-manifest) and a
+configured folder, the server can keep what a person approved.
+`update_vocabulary` adds entries to `.topics.yaml` and `.skos.ttl`, and
+`assign_labels` writes the `assigned` key of the
+[sidematter](tags-reference#which-keys-are-reserved). Your comments and
+your own entries stay. A document that has the label already is counted in
+`unchanged`, and nothing is written for it. Filters see new labels after the next
+`index`.
+
+The prompt `organise_knowledge_base`, with an optional `subject`, gives an agent
+the whole recipe. It is always there: without the permission, it ends with
+proposals. The [clustering workbook](document-clustering-workbook#how-do-groups-become-labels)
+tells the steps.
+
+## The shape of an `update_vocabulary` result
+
+`update_vocabulary` takes 1 to 50 `changes`, and `dry_run`. Each change has an `add`:
+
+| `add` | Other fields |
+| --- | --- |
+| `topic` | `label`, and optional `id`, `aliases`, `description` |
+| `concept` | `label`, and optional `id`, `broader` (its parent), `aliases`, `description` |
+| `aliases` | `of`, a topic or a concept, and `aliases` |
+
+It returns `written`, the `files` concerned and the ids of the `entries`. With `dry_run`, `text` has the lines to be added to each file. When one change breaks a rule of the vocabulary, nothing is written and the error says why. The first concept creates the scheme, and needs the `skos` extra.
+
+## The shape of an `assign_labels` result
+
+| Argument | Meaning |
+| --- | --- |
+| `label` | A topic, or a concept id, of the vocabulary. Another label is refused, with the closest ones |
+| `group` | A group of a draft, such as `categories/1` |
+| `targets` | Instead of `group`: up to 200 locators, or `locator#section_path`, or `locator#page` for a PDF |
+| `exclude` | Members to leave out, written as `targets` |
+| `share` | For a `facets` group only: the part of its sections that gets the label, the best first. 0.25 by default, 1 for all |
+| `remove` | Take away a label given by this tool |
+| `dry_run` | Return what would change, and write nothing |
+
+It returns the `label`, its `kind`, `written`, the numbers of documents `changed` and `unchanged`, and the first 50 `documents` that change. `skipped` has a `target` and a `reason` for each one that could not change, such as a sidematter file that does not parse: that file stays as it is, and the others go on.
+
+For a `facets` group, `left_out` is the number of sections that did not get the label. With `dry_run`, `examples` shows up to six sections that would get it, from the best to the weakest, each with its `target` and the start of its `text`. With `remove`, the whole group loses the label.
 
 ## The shape of a `recall` result
 
@@ -353,69 +433,6 @@ Each note has its text and attributes, its `links`, and `linked_from`, the notes
 | `files` | Files that are not notes, and ids in two files | A person corrects the file |
 
 Two prompts guide an agent: `remember_session` keeps what a session taught, and `tidy_memory`, with an optional `subject`, repairs what the review finds. Both end with a report. Without `memory.write`, they stop at proposals.
-
-## The shape of a `cluster_documents` result
-
-| Argument | Meaning |
-| --- | --- |
-| `kind` | `categories` (default), `facets` (experimental) or `revisions` |
-| `filters` | The documents to group, all by default |
-| `groups` | Maximum number of groups, from 2 to 100. By default, it depends on the size. Not for `revisions` |
-| `name` | Name of the draft, `kind` by default. A draft of the same name is replaced |
-| `dry_run` | Return the groups without saving them |
-| `delete` | Delete the draft `name` instead |
-
-It returns `saved`, `replaced`, `name`, `kind`, `members`, `ungrouped` (the members in no group) and `groups`, the largest first. Each group has its `id`, such as `categories/1`, its numbers of `documents` and, for `facets`, of `sections`, and its distinctive `terms`.
-
-Up to 100,000 chunks can be grouped at once, and up to 5,000 documents for `revisions`. Beyond, select a part with `filters`.
-
-## The shape of a `describe_clusters` result
-
-Without `name`, it returns the `drafts`, the latest first, each with `name`, `kind`, `created_at`, `state` and its number of `groups`. The `state` is `current`, or `outdated` when the text of the grouped documents has changed since, or when documents came or left.
-
-With a `name`, it returns the same fields, the `request`, the number of `ungrouped` members, and up to 20 `groups`: those you ask by id, or the ten largest. `more` is the number of groups left out.
-
-| Field of a group | Meaning |
-| --- | --- |
-| `terms` | Words that its members share, and that are rare elsewhere |
-| `headings` | The most frequent headings |
-| `passages` | The start of the two most typical passages, with their `chunk_id` |
-| `topics`, `concepts` | The labels that its members have now, with the share of members |
-| `members` | The three most typical members. For `facets`, the most typical section |
-
-To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
-
-## The shape of an `update_vocabulary` result
-
-`update_vocabulary` takes 1 to 50 `changes`, and `dry_run`. Each change has an `add`:
-
-| `add` | Other fields |
-| --- | --- |
-| `topic` | `label`, and optional `id`, `aliases`, `description` |
-| `concept` | `label`, and optional `id`, `broader` (its parent), `aliases`, `description` |
-| `aliases` | `of`, a topic or a concept, and `aliases` |
-
-It returns `written`, the `files` concerned and the ids of the `entries`. With `dry_run`, `text` has the lines to be added to each file. When one change breaks a rule of the vocabulary, nothing is written and the error says why. The first concept creates the scheme, and needs the `skos` extra.
-
-## The shape of an `assign_labels` result
-
-| Argument | Meaning |
-| --- | --- |
-| `label` | A topic, or a concept id, of the vocabulary. Another label is refused, with the closest ones |
-| `group` | A group of a draft, such as `categories/1` |
-| `targets` | Instead of `group`: up to 200 locators, or `locator#section_path`, or `locator#page` for a PDF |
-| `exclude` | Members to leave out, written as `targets` |
-| `share` | For a `facets` group only: the part of its sections that gets the label, the best first. 0.25 by default, 1 for all |
-| `remove` | Take away a label given by this tool |
-| `dry_run` | Return what would change, and write nothing |
-
-It returns the `label`, its `kind`, `written`, the numbers of documents `changed` and `unchanged`, and the first 50 `documents` that change. `skipped` has a `target` and a `reason` for each one that could not change, such as a sidematter file that does not parse: that file stays as it is, and the others go on.
-
-For a `facets` group, `left_out` is the number of sections that did not get the label. With `dry_run`, `examples` shows up to six sections that would get it, from the best to the weakest, each with its `target` and the start of its `text`. With `remove`, the whole group loses the label.
-
-## The shape of an `index` result
-
-`index` takes optional `cancel` and `workers` (files read at the same time, default 16). It returns the `indexing` object of `describe_database`, without `last_job`: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop; `indexing.last_job.status` then gives the outcome.
 
 ## See also
 

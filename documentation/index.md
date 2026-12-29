@@ -1,12 +1,12 @@
 ---
-description: "A frugal, embeddable semantic-search building block for agentic systems, with hybrid vector and exact-token search over a local DuckDB file and no external vector database."
+description: "Package a folder of documents for RAG in one local file, manage an air-gapped knowledge base, and give a memory to agents: MCP server, command line, Python and TypeScript."
 layout: home
 title: duckdb-vectors
 
 hero:
   name: duckdb-vectors
-  text: Semantic search for agents, in one DuckDB file
-  tagline: Hybrid search by meaning and exact token, in tens of milliseconds, with no vector database to run.
+  text: Your documents, searchable by agents, in one DuckDB file
+  tagline: RAG over a folder, air-gapped knowledge bases and agent memory. Hybrid search in tens of milliseconds, with no vector database to run.
   image:
     src: /duckdb-vectors-square.png
     alt: A robot and a duck working together in a small blue house, the agent and its DuckDB file in one container.
@@ -19,41 +19,73 @@ hero:
       link: /fit-workbook
 
 features:
-  - title: One file, one index
-    details: Chunks, metadata and embeddings live in a single DuckDB file. Copy the file, or bake it into the container image of your agent.
-  - title: Fast and offline
-    details: The default embedding model runs on your machine. A search answers in tens of milliseconds, with no network hop.
-  - title: Fits any harness
-    details: Call it from Python, from the command line, or as an MCP server for your editor and your agent runtime.
+  - title: Package a folder for RAG
+    details: Turn a folder of documents into one file, and ship it with your agent, in a container, a web page or a desktop application.
+    link: /package-folder-for-rag-procedure
+    linkText: From a folder to an answer
+  - title: Manage air-gapped knowledge and code
+    details: Index, group and label documents or a code base from your agent, on a machine with no network. Then search in the part that you choose.
+    link: /manage-knowledge-with-agent-procedure
+    linkText: Manage knowledge with an agent
+  - title: Give a memory to your agents
+    details: Personal notes that stay on your machine, inspired by A-MEM, and shared by all your coding agents.
+    link: /setup-agent-memory-procedure
+    linkText: Give a memory to an agent
 ---
 
-## Get started
+## Four ways to use it
 
-Install the package, index a folder with its sub-folders, and search it:
+The same file serves an agent, a shell, a Python program and a web page. [What each one can do](connect-guide#what-can-each-surface-do) is in one table.
 
 ::: code-group
+
+```json [MCP]
+{
+  "mcpServers": {
+    "knowledge": {
+      "command": "uvx",
+      "args": ["duckdb-vectors", "mcp", "--index", "/full/path/docs", "--database", "/full/path/docs.duckdb"]
+    }
+  }
+}
+```
 
 ```shell [CLI]
 $ pip install duckdb-vectors
 $ duckdb-vectors index ./docs
-$ duckdb-vectors status
 $ duckdb-vectors search "my question"
 ```
 
 ```python [Python]
-from duckdb_vectors import VectorStore
+from duckdb_vectors import VectorStore, index_folder
 
-store = VectorStore()
-for hit in store.query("my question", top_k=3):
-    print(hit.score, hit.chunk.locator, hit.chunk.text)
+with VectorStore() as store:
+    index_folder(store, "docs", recursive=True)
+    for hit in store.query("my question", top_k=3):
+        print(hit.score, hit.chunk.locator, hit.chunk.text)
+```
+
+```typescript [TypeScript]
+// Reads a file that the package built, in a web page or a desktop application.
+import { openKnowledgeBase } from "duckdb-vectors";
+
+const kb = await openKnowledgeBase({
+  database: "knowledge/knowledge.duckdb",
+  model: "knowledge/model/",
+  engine: "knowledge/engine/",
+  worker: "knowledge/worker.js",
+});
+const hits = await kb.search("my question", { topK: 3 });
 ```
 
 :::
 
+The references have every detail: [MCP](mcp-reference), [CLI](cli-reference), [Python](python-api-reference) and [TypeScript](typescript-api-reference).
+
 ## Pick your door
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](quickstart-tutorial) or [on Windows, offline](windows-offline-tutorial).
-- __Decide.__ [Is it for me?](fit-workbook), [how it compares](comparison-workbook), the [design decisions](design-decisions-workbook), [what was measured](evidence-workbook), and what to know to [run in production](production-workbook).
-- __Connect.__ Plug it into a [coding agent](coding-agents-guide), into a [framework](frameworks-guide), or into [another tool](connect-guide).
-- __Manage knowledge.__ [Build a knowledge base](build-knowledge-base-procedure), [bring content from SharePoint or Confluence](import-wiki-content-procedure), [keep it up to date](refresh-documents-procedure), [share it safely](confidential-content-procedure), [handle several languages](multilingual-content-procedure), and [fix wrong passages](troubleshoot-retrieval-procedure).
-- __Look up a fact.__ The [command line](cli-reference), the [Python API](python-api-reference), the [MCP tools](mcp-reference), the [settings](settings-reference), and the [upgrade notes](upgrade-reference).
+- __Decide.__ [Is it for me?](fit-workbook), [how it compares](comparison-workbook), the [design decisions](design-decisions-workbook), and what to know to [run in production](production-workbook).
+- __Connect.__ Plug it into a [coding agent](coding-agents-guide), a [framework](frameworks-guide), a [web page or a desktop application](typescript-sdk-guide), or [another tool](connect-guide).
+- __Work with no network.__ [Prepare an air-gapped machine](setup-air-gapped-procedure), then [index a code base](index-code-base-procedure) or your documents.
+- __Improve.__ [Refresh the documents](refresh-documents-procedure), [share them safely](confidential-content-procedure), and [fix wrong passages](troubleshoot-retrieval-procedure).

@@ -1,37 +1,53 @@
 ---
-description: "Choose between the SDK path and the MCP path to connect an agent or editor to duckdb-vectors."
+description: "Choose between the MCP server, the command line, Python and TypeScript to connect an agent, an editor, a program or a web page."
 level: beginner
 time: 10 minutes
-path: SDK or MCP
+path: All
 ---
 
 # Connect to your agent or editor
 
-An agent reaches `duckdb-vectors` along one of two paths. With the __SDK path__, your code imports `VectorStore` and calls `query` as a function. With the __MCP path__, the agent or editor starts `duckdb-vectors mcp` as a subprocess and calls its tools, such as `search`. This page compares the two once, so that the other pages do not have to.
+There are four ways to use `duckdb-vectors`, and all of them work on the same DuckDB file. An agent or an editor starts the __MCP server__ and calls its tools. A person or a script uses the __command line__. A __Python__ program imports `VectorStore`. A web page or a desktop application opens the file with the __TypeScript__ SDK. You can build the file with one and read it with another.
 
-## SDK or MCP?
+## What can each surface do?
 
-| Question | SDK path | MCP path |
-| --- | --- | --- |
-| Latency | A local function call, in the process of your agent. | About 45 ms per search after the first, and about 2 s for the first one, which loads the embedding model. The round trip and the opening of the store add about 20 ms to an in-process query. |
-| Process model | One process: your agent opens the DuckDB file. | Two processes: the client spawns the server over stdio, with no network and no port. With `mcp --http`, several local clients share one server. |
-| Language | Python only. | Any language that has an MCP client. |
-| Who owns the loop | Your code decides when to call `query` and what to do with the chunks. | The agent runtime or the editor sees the tools and decides when to call them. |
-| When to pick it | You write the agent in Python and want the least moving parts, or you ship the index inside a container image. | You use an editor or an agent runtime that speaks MCP, or an agent that is not written in Python. |
+| | MCP | CLI | Python | TypeScript |
+| --- | --- | --- | --- | --- |
+| Index a folder | Yes, the folder that you configure | Yes | Yes | No |
+| Search by meaning and by word | Yes | Yes | Yes | Yes |
+| Filter on attributes | Yes | With `sql`, not in `search` | Yes | Yes |
+| Read, list and count documents | Yes | Yes, with `get` and `sql` | Yes | Read and list |
+| Group similar documents | Yes, as named drafts | Yes, as attributes | No public function | No |
+| Label documents | Labels that you approve, with `mcp.write` | Tags and contexts, with `annotate` | Metadata on passages, with `merge_metadata` | No |
+| Keep a memory of notes | Yes, with `memory.write` | Finds and checks them, does not write | Yes | No |
+| Check and measure | No | Yes, with `doctor` and `evaluate-retrieval` | No public function | No |
+| Needs Python on the machine | Yes, or the Windows installer | Yes, or the Windows installer | Yes | No |
 
-The [performance workbook](performance-workbook#how-fast-is-search-through-the-mcp-server) has the measurements. The tools and the shape of their results are in the [MCP reference](mcp-reference), and the Python calls are in the [Python API reference](python-api-reference).
+The references have the details: [MCP](mcp-reference), [CLI](cli-reference), [Python](python-api-reference), [TypeScript](typescript-api-reference).
+
+## Which one should I use?
+
+| Question | MCP | Python | TypeScript |
+| --- | --- | --- | --- |
+| When to pick it | You use an editor or an agent runtime that speaks MCP, or you want the agent to manage the knowledge base | You write the agent in Python, or you ship the index inside a container image | Your agent runs in a web page or a desktop application, and the knowledge base can be public |
+| Who decides when to search | The agent, which sees the tools | Your code | Your code |
+| Processes | Two: the client starts the server over stdio, with no network and no port. With `mcp --http`, several local clients share one server | One: your program opens the file | One page, and a worker inside it |
+| Speed of a search | About 45 ms after the first, and about 2 s for the first one, which loads the embedding model | A function call: the round trip of MCP adds about 20 ms to it | 64 ms or less for 95% of the questions, on 10,000 passages in Chrome |
+
+Use the command line to build the file, to check it, and in scripts. The [performance workbook](performance-workbook#how-fast-is-search-through-the-mcp-server) and the [TypeScript guide](typescript-sdk-guide#verify-what-the-page-loads) have the measurements.
 
 ## Which page covers my tool?
 
-| Your tool | Path | Page |
+| Your tool | Surface | Page |
 | --- | --- | --- |
 | Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Codex, Kilo Code, Kiro, OpenCode | MCP | [Connect a coding agent](coding-agents-guide) |
-| LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes | SDK, or MCP | [Connect a framework](frameworks-guide) |
+| LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes | Python, or MCP | [Connect a framework](frameworks-guide) |
 | n8n | MCP over HTTP | [Connect a framework](frameworks-guide#n8n) |
 | Docker Agent | MCP | [Docker Agent](docker-agent-guide) |
-| A plain Python agent, in a container image | SDK | [Your first agent](containerized-agent-guide) |
+| A plain Python agent, in a container image | Python | [Your first agent](containerized-agent-guide) |
+| A web page, or a desktop application made of web pages | TypeScript | [Web page or desktop application](typescript-sdk-guide) |
 
-## A generic SDK tool wrapper
+## A generic Python tool
 
 For a framework that is not listed, open the store once at startup, call `query` for each user turn, and hand the chunks to the model as context. The same function becomes a tool in any framework that accepts a Python callable:
 
@@ -61,5 +77,6 @@ def retrieve_context(question: str, k: int = 5) -> str:
 
 ## Next steps
 
+- [Package a folder for RAG](package-folder-for-rag-procedure) goes from your documents to a file that you ship.
 - [Your first agent](containerized-agent-guide) builds a self-contained agent image around this wrapper.
 - [MCP reference](mcp-reference) lists the tools that an MCP client sees.

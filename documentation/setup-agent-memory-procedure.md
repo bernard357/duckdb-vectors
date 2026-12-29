@@ -1,5 +1,5 @@
 ---
-description: "Let an agent keep notes in your knowledge base, find them in later sessions, and stay under your control with git."
+description: "Give your coding agents one local memory of notes, inspired by A-MEM, that works air-gapped and stays under your control with git."
 level: intermediate
 time: 15 minutes
 path: MCP
@@ -9,7 +9,7 @@ path: MCP
 
 An agent forgets what it learned when a session ends. Here you give it a folder of your knowledge base where it keeps notes, and you see how to review, correct and undo what it wrote.
 
-The agent writes the notes. `duckdb-vectors` checks them, stores them as Markdown files and finds them again, with the embedding model that it already uses. No other model is called.
+The notes stay on your machine, and keeping them needs no network once the machine is [prepared](setup-air-gapped-procedure). The agent writes the notes. `duckdb-vectors` checks them, stores them as Markdown files and finds them again, with the embedding model that it already uses. No other model is called.
 
 ::: warning Not in v261227
 The tools of this page come with the first release after v261227. With v261227 or older, the agent does not see them.
@@ -141,6 +141,54 @@ $ duckdb-vectors index
 After some weeks, a memory holds duplicates, close tags, and notes whose document has changed. Ask the agent to clean up the notes, with the skill of step 4, or start the prompt `tidy_memory`. It lists what to repair, reads the notes, corrects what is clear, and leaves you the rest. The [MCP reference](mcp-reference#the-shape-of-a-review-memory-result) lists the checks.
 
 The list has hints, not verdicts. It misses some duplicates, and in a memory of a few notes it can pair two different ones.
+
+## How do I share one memory between all my agents?
+
+A memory can live alone, with no document around it. Use this for your personal notes, those that belong to no project: how you like to work, what you decided, what you found last month. Every coding agent on your machine can then read and write the same notes.
+
+Make a folder for it, under git, with this `.duckdb-vectors.yaml`:
+
+```yaml
+title: Personal notes
+description: Preferences, decisions and lessons of the user, across all projects.
+pages: .
+memory:
+  write: true
+```
+
+Add the same `.gitignore` as in step 1. Then give this server to each agent, in its settings for all projects, with the full path of the manifest. In Claude Code:
+
+```shell
+$ claude mcp add --scope user notes -- duckdb-vectors --manifest /Users/you/notes/.duckdb-vectors.yaml mcp
+```
+
+In OpenCode, in `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "notes": {
+        "type": "local",
+        "command": ["duckdb-vectors", "--manifest", "/Users/you/notes/.duckdb-vectors.yaml", "mcp"]
+      }
+    }
+  }
+}
+```
+
+[Connect a coding agent](coding-agents-guide#step-2) has the file and the shape of the entry for the others. A note that one agent writes is found at once by the others: each one starts its own server, and they [take turns on the file](coding-agents-guide#share). We checked it with two MCP clients at the same time, on a memory with no document.
+
+Keep the facts of a project in the memory of the project, which your team can review with the code.
+
+## What comes from A-MEM?
+
+The form of a note: one idea, with keywords, tags and a sentence of context, as in the [A-MEM paper](https://arxiv.org/pdf/2502.12110). They are embedded with the text, and help to find it. Two parts of the paper are not here, on purpose:
+
+- __The search does not follow the links__ between notes. In our tests on one conversation, it found nothing more within 500 tokens with the default model. Links are kept to say what a note replaces, and to let you and the agent go from one to the other.
+- __No model rewrites the older notes__ when a new one arrives. In our pilot it brought no gain, and a judge refused 67% of the rewritten contexts. A fact that changed is a new note, which supersedes the old one.
+
+So call it a memory inspired by A-MEM, and not an implementation of the whole paper.
 
 ## What if my agent has a memory of its own?
 

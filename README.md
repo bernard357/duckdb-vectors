@@ -1,6 +1,6 @@
 # duckdb-vectors
 
-__A frugal, embeddable semantic-search building block for agentic systems — hybrid vector + exact-token search over a local DuckDB file, no external vector database.__
+__RAG over a folder of documents, air-gapped knowledge bases and agent memory, in one local DuckDB file. MCP server, command line, Python and TypeScript. No vector database to run.__
 
 [![Python](https://img.shields.io/pypi/pyversions/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![PyPI](https://img.shields.io/pypi/v/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
@@ -12,47 +12,74 @@ __A frugal, embeddable semantic-search building block for agentic systems — hy
 
 🌐 __[Browse the documentation site](https://bernard357.github.io/duckdb-vectors/)__ — a searchable guide to every use case, harness, and deployment.
 
-`duckdb-vectors` is a python package that facilitates the implementation of small-scale semantic search into any kind of agentic system, in 3 steps:
+`duckdb-vectors` turns a folder of documents into one DuckDB file that agents can search, by meaning and by exact word, in tens of milliseconds. The file ships with your agent, and everything can run on a machine with no network.
 
-1. chunk items and store their embeddings in a DuckDB database
-2. bake the database into the container that packages your agent
-3. search semantically using vector distances and BM25 in tens of milliseconds
+People use it to:
+
+- __Package a folder for RAG.__ Markdown, PDF, HTML, office files, mail and code become one file, for a container, a web page or a desktop application. [From a folder to an answer](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure)
+- __Manage an air-gapped knowledge base or code base.__ From your agent, index the documents, group them, approve labels, then search in the part that you choose. [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure), or [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
+- __Give a memory to coding agents.__ Personal notes that stay on your machine, inspired by [A-MEM](https://arxiv.org/pdf/2502.12110), and shared by all your agents. [Give a memory to an agent](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure)
 
 ![Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.](https://raw.githubusercontent.com/bernard357/duckdb-vectors/main/documentation/media/duckdb-vectors.excalidraw.png)
 
-## Install
+## Quick start
+
+There are four ways to use it. [One table](https://bernard357.github.io/duckdb-vectors/connect-guide#what-can-each-surface-do) says what each can do.
+
+__MCP server__, for Claude Code, Cursor, Copilot, Codex, OpenCode and any other MCP client. The agent indexes the folder, searches it, groups and labels the documents, and keeps notes:
+
+```json
+{
+  "mcpServers": {
+    "knowledge": {
+      "command": "uvx",
+      "args": ["duckdb-vectors", "mcp", "--index", "/full/path/docs", "--database", "/full/path/docs.duckdb"]
+    }
+  }
+}
+```
+
+__Command line.__ `dv` is a short alias for `duckdb-vectors`:
 
 ```shell
 $ pip install duckdb-vectors
-```
-
-## Quick start
-
-Index a folder of Markdown, PDF, HTML or office files, sub-folders included, into one DuckDB file, then search it:
-
-```shell
-$ duckdb-vectors index ./docs            # index a folder
+$ duckdb-vectors index ./docs            # index a folder, sub-folders included
 $ duckdb-vectors status                  # report on database content
 $ duckdb-vectors search "my question"    # hybrid search
-$ duckdb-vectors mcp                     # serve retrieval as an MCP stdio server
 ```
 
-`dv` is a short alias for the same command: `dv search "my question"` does what `duckdb-vectors search "my question"` does.
+__Python:__
 
 ```python
-from duckdb_vectors import VectorStore
+from duckdb_vectors import VectorStore, index_folder
 
-store = VectorStore()
-for hit in store.query("my question", top_k=3):
-    print(hit.score, hit.chunk.locator, hit.chunk.text)
+with VectorStore() as store:
+    index_folder(store, "docs", recursive=True)
+    for hit in store.query("my question", top_k=3):
+        print(hit.score, hit.chunk.locator, hit.chunk.text)
+```
+
+__TypeScript__, to search the same file in a web page or a desktop application, with no server and no Python. It only reads. Install it with `npm install duckdb-vectors`:
+
+```typescript
+import { openKnowledgeBase } from "duckdb-vectors";
+
+const kb = await openKnowledgeBase({
+  database: "knowledge/knowledge.duckdb",
+  model: "knowledge/model/",
+  engine: "knowledge/engine/",
+  worker: "knowledge/worker.js",
+});
+const hits = await kb.search("my question", { topK: 3 });
 ```
 
 ## Read the documentation
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) or [on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial).
-- __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook), [how it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook), the [design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook) with their evidence, and what to know to [run in production](https://bernard357.github.io/duckdb-vectors/production-workbook).
-- __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), or into a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide). To search in a web page or a desktop application, with no Python, use the [TypeScript SDK](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide).
-- __Manage knowledge.__ [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure), [inspect it](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure), and [fix wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure).
+- __Decide.__ [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook), [how it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook), the [design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook), and what to know to [run in production](https://bernard357.github.io/duckdb-vectors/production-workbook).
+- __Connect.__ Plug it into a [coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide), a [framework or a container](https://bernard357.github.io/duckdb-vectors/connect-guide), or a [web page](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide).
+- __Work with no network.__ [Prepare an air-gapped machine](https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure).
+- __Look up a fact.__ [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference), [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference), [Python](https://bernard357.github.io/duckdb-vectors/python-api-reference) and [TypeScript](https://bernard357.github.io/duckdb-vectors/typescript-api-reference).
 
 ## Related projects
 

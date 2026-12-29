@@ -118,8 +118,7 @@ With a local model, your documents and your questions are processed on the machi
 | --- | --- | --- |
 | Usage data of ONNX Runtime, sent to Microsoft | Only if your program loads ONNX Runtime before `duckdb_vectors`, or turns it on | Off by default. See below |
 | The model, from Hugging Face | First use | Ship it, and set `DUCKDB_VECTORS_OFFLINE=true` |
-| DuckDB extensions, `fts` and `markdown` | First indexing | Index where there is a network. Searching a finished file does not need them |
-| OCR models | First scanned PDF page | Bake them into the image that indexes |
+| DuckDB extensions, `fts` and `markdown` | First indexing | [Copy them](setup-air-gapped-procedure) on the machine that indexes. Searching a finished file does not need them |
 | Texts and questions, to Amazon Bedrock | Only with a `bedrock:` model | Use a local model |
 | Pages, to a language model | Only when you run `annotate` or the evaluation commands with a cloud model | Do not run them, or use a local model |
 

@@ -1,13 +1,14 @@
-"""Check the CLI, Python SDK and MCP references against the software.
+"""Check the CLI, Python, TypeScript and MCP references against the software.
 
 Each reference page declares its surface in a fixed shape: the CLI page gives
-one ``### <command>`` section per command under ``## Commands``, the SDK page
-lists every export in the table under ``## The package exports``, and the MCP
-page lists every tool in the table before its first H2 and in its ``## The
-shape of a `<tool>` result`` sections. The check reads the capabilities from
-the code -- the Typer app, ``__all__`` and ``build_server`` -- and reports a
-capability that the page never declares, a declared name that the code no
-longer has, and a name declared twice.
+one ``### <command>`` section per command under ``## Commands``, the Python and
+TypeScript pages list every export in the table under ``## The package
+exports``, and the MCP page lists every tool in the table before its first H2
+and in its ``## The shape of a `<tool>` result`` sections. The check reads the
+capabilities from the code -- the Typer app, ``__all__``, the ``index.ts`` of
+the TypeScript SDK and ``build_server`` -- and reports a capability that the
+page never declares, a declared name that the code no longer has, and a name
+declared twice.
 
 It also checks what a reader copies from the pages:
 
@@ -35,8 +36,11 @@ from pydantic import BaseModel
 PAGES = {
     "cli": "cli-reference",
     "sdk": "python-api-reference",
+    "typescript": "typescript-api-reference",
     "mcp": "mcp-reference",
 }
+TYPESCRIPT_INDEX = Path(__file__).parent.parent / "typescript" / "src" / "index.ts"
+TYPESCRIPT_EXPORT = re.compile(r"^export (?:type )?\{([^}]*)\}", re.MULTILINE)
 EXPORTS_SECTION = "The package exports"
 COMMANDS_SECTION = "Commands"
 INTERNAL_SECTION = "Methods for the package itself"
@@ -107,6 +111,21 @@ def sdk_exports() -> list[str]:
     return sorted(duckdb_vectors.__all__)
 
 
+def typescript_exports(index: Path = TYPESCRIPT_INDEX) -> list[str]:
+    """Return the names that the TypeScript SDK exports, types included.
+
+    The index only names what it re-exports, so no TypeScript parser is needed.
+    Another form of export is refused, since the check would miss its names.
+    """
+    text = index.read_text(encoding="utf-8")
+    groups = TYPESCRIPT_EXPORT.findall(text)
+    if len(groups) != len(re.findall(r"^export\b", text, re.MULTILINE)):
+        raise ValueError(f"{index.name}: write each export as `export {{ name }}`")
+    entries = [entry.split() for group in groups for entry in group.split(",")]
+    # `type Name` and `name as Other` both end with the public name.
+    return sorted(words[-1] for words in entries if words)
+
+
 def mcp_tools() -> list[str]:
     """Return the MCP tools, with those that need a folder and a permission."""
     from duckdb_vectors.config import Settings
@@ -121,7 +140,12 @@ def mcp_tools() -> list[str]:
         return sorted(tool.name for tool in asyncio.run(server.list_tools()))
 
 
-CAPABILITIES = {"cli": cli_commands, "sdk": sdk_exports, "mcp": mcp_tools}
+CAPABILITIES = {
+    "cli": cli_commands,
+    "sdk": sdk_exports,
+    "typescript": typescript_exports,
+    "mcp": mcp_tools,
+}
 
 
 def declared(surface: str, body: str) -> list[tuple[str, str]]:
@@ -133,7 +157,7 @@ def declared(surface: str, body: str) -> list[tuple[str, str]]:
     if surface == "cli":
         section_body = section(body, COMMANDS_SECTION)
         return [("commands", name) for name in HEADING.findall(section_body)]
-    if surface == "sdk":
+    if surface in ("sdk", "typescript"):
         section_body = section(body, EXPORTS_SECTION)
         return [("exports", name) for name in ROW.findall(section_body)]
     intro = body.split("\n## ", 1)[0]

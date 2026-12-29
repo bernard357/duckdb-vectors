@@ -8,19 +8,19 @@ You are about to mention `duckdb-vectors` in a post, a talk, an awesome-list or 
 In 8 words:
 
 ```text
-Semantic search for agents, in one DuckDB file.
+RAG, knowledge and memory in one file.
 ```
 
 In 1 sentence:
 
 ```text
-duckdb-vectors is a small Python package that adds hybrid semantic and exact-token search to an agent from a single DuckDB file baked into its container, with no vector database to run.
+duckdb-vectors turns a folder of documents or code into one local DuckDB file that agents search, organize and use as a memory, through MCP, the command line, Python or TypeScript, with no vector database to run.
 ```
 
 In 1 paragraph:
 
 ```text
-duckdb-vectors indexes a modest, read-mostly corpus into a single DuckDB file and answers hybrid semantic and exact-token queries with a local function call in tens of milliseconds. The file bakes into the agent's own container image, so there is no external vector database to run, pay for, or keep alive. Embedding and chunking are pluggable, and an MCP server lets any MCP client search, list and read the documents.
+duckdb-vectors indexes a folder of documents or code into a single DuckDB file, and answers questions by meaning and by exact word in tens of milliseconds. The file ships with the agent, in a container, a web page or a desktop application, so there is no external vector database to run, pay for, or keep alive. Through the MCP server, an agent also groups the documents, writes the labels that you approve and keeps notes for later sessions. Everything can run on a machine with no network.
 ```
 
 ## Quotable facts
@@ -86,13 +86,13 @@ $ duckdb-vectors search "my question"
 A short social post:
 
 ```text
-Your agent needs semantic search over a few thousand documents? Skip the vector database. duckdb-vectors keeps the index in one DuckDB file inside the agent's container: hybrid vector + BM25 search, tens of milliseconds, local and offline. https://bernard357.github.io/duckdb-vectors/
+A folder of documents, an agent, and no wish to run a vector database? duckdb-vectors packages the folder in one DuckDB file: hybrid search in tens of milliseconds, local and offline. Your agent can also label the documents and keep a memory. MCP, CLI, Python, TypeScript. https://bernard357.github.io/duckdb-vectors/
 ```
 
 A line for an awesome-list:
 
 ```markdown
-- [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) - Frugal hybrid semantic search for agents over a local DuckDB file, with an MCP server. No external vector database.
+- [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) - RAG over a folder of documents, air-gapped knowledge bases and agent memory in one local DuckDB file. MCP server, CLI, Python and TypeScript.
 ```
 
 ## Catalog fields
@@ -100,10 +100,11 @@ A line for an awesome-list:
 | Field | Value |
 | --- | --- |
 | Name | `duckdb-vectors` |
-| One-line pitch | A frugal, embeddable semantic-search building block for agentic systems: hybrid vector + exact-token search over a local DuckDB file, no external vector database. |
-| Keywords | duckdb, vectors, embeddings, semantic-search, rag, bm25, agents, mcp, llm, vector-search |
+| One-line pitch | RAG over a folder of documents, air-gapped knowledge bases and agent memory, in one local DuckDB file, with no vector database to run. |
+| Keywords | duckdb, rag, mcp, agent-memory, air-gapped, knowledge-base, semantic-search, hybrid-search, code-search, embeddings, agents, typescript |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or local HTTP, with tools to search, list, count and read the documents of the index; the [MCP reference](mcp-reference) lists them all |
+| TypeScript | `npm install duckdb-vectors`, a [read-only SDK](typescript-api-reference) for web pages and desktop applications |
+| MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or local HTTP, with tools to search, organize and read the documents of the index, and to keep notes; the [MCP reference](mcp-reference) lists them all |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |
 | Documentation | <https://bernard357.github.io/duckdb-vectors/> |

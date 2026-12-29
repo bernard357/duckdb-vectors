@@ -37,7 +37,7 @@ The search runs in a worker, so the page stays responsive. Nothing is asked to a
 
 ## What do you need?
 
-- Python 3.12, to build the database. With a later Python, `pip` installs an old release without a warning. Step 1 installs the package.
+- Python 3.12, 3.13 or 3.14, to build the database. Step 1 installs the package.
 - Node.js 22.18 or later, to prepare the files. The page itself does not need Node.
 - A database built with a static model: the default one, or another `potion` model of the [embedders reference](embedders-reference). For another model, see [Use several knowledge bases, or your own model](#use-several-knowledge-bases-or-your-own-model).
 
@@ -164,28 +164,9 @@ const hits = await kb.search("how long is a repair covered?", {
 const more = await kb.read(hits[0].fragment, { maxLines: 80 });
 ```
 
-| Function | Gives |
-| --- | --- |
-| `search(text, options)` | The best passages, 20 by default. `filter` takes the [operators of the MCP tools](filters-reference), and `hybrid: false` ranks by meaning only |
-| `read(reference, options)` | The text of a document from a passage, a document or a line on. When `truncated` is true, go on with `fromLine: nextFromLine` |
-| `documents()` | The locator and the slug of each document |
-| `attributes()` | The names that a filter accepts, with their types. Put them in the description of the tool |
-| `close()` | Nothing. It frees the memory, and ends the running calls |
+To show 5 results, ask for 20 and keep the first 5: [the number also changes the order](typescript-api-reference#search). The passage to cite is `hit.fragment`, such as `warranty-md#3`. When `truncated` is true in what `read` gives, go on with `fromLine: nextFromLine`.
 
-`topK` also changes the order. Each of the two rankings, by meaning and by words, gives [four times `topK` passages](design-decisions-workbook#how-is-a-search-answered), so a passage can move up when you ask for more. To show 5 results chosen among more passages, ask for 20 and keep the first 5. To compare with Python, use the same number on both sides: the command line gives 20 by default.
-
-The passage to cite is `hit.fragment`, such as `warranty-md#3`. The package has the types of all options and results.
-
-Every error of the SDK is a `KnowledgeBaseError`, with a `code` to test and a message that says what to do:
-
-| Code | What to do |
-| --- | --- |
-| `filter`, `reference` | Give the message to the agent: it names the valid choices |
-| `empty`, `schema`, `keyword-index` | Build the database again |
-| `model`, `dimensions` | Give the model that built the database |
-| `newer` | Upgrade the SDK: a newer release built the database |
-| `start` | Correct the site: an address, a type of file, or bytes that are not a database. You can call `openKnowledgeBase` again, with no reload |
-| `closed` | Open the knowledge base again |
+`attributes()` gives the names that a filter accepts: put them in the description of the tool. When a filter or a reference is wrong, give the message of the error to the agent, since it names the valid choices. The [TypeScript API](typescript-api-reference) has all the options, results and [errors](typescript-api-reference#errors).
 
 An opening that does not end fails after 60 seconds. Set `timeout`, in milliseconds, to change it.
 
@@ -250,6 +231,7 @@ All requests go to your own site. The SDK is checked in Chrome before each relea
 
 ## Next steps
 
+- [TypeScript API](typescript-api-reference): every option, result and error.
 - [Improve retrieval step by step](improve-retrieval-workbook): the ranking is decided when you build the database.
 - [Filters](filters-reference): all the operators.
 - [Share a knowledge base safely](confidential-content-procedure): what a public file gives away.

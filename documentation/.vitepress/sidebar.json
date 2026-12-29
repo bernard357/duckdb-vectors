@@ -68,6 +68,10 @@
         "link": "/docker-agent-guide"
       },
       {
+        "text": "Prepare an air-gapped machine",
+        "link": "/setup-air-gapped-procedure"
+      },
+      {
         "text": "Set up Windows machines",
         "link": "/setup-windows-offline-procedure"
       },
@@ -85,6 +89,18 @@
     "text": "Build your knowledge base",
     "collapsed": false,
     "items": [
+      {
+        "text": "Package a folder for RAG",
+        "link": "/package-folder-for-rag-procedure"
+      },
+      {
+        "text": "Manage knowledge with an agent",
+        "link": "/manage-knowledge-with-agent-procedure"
+      },
+      {
+        "text": "Index a code base",
+        "link": "/index-code-base-procedure"
+      },
       {
         "text": "Build a knowledge base",
         "link": "/build-knowledge-base-procedure"
@@ -190,6 +206,10 @@
       {
         "text": "Python API",
         "link": "/python-api-reference"
+      },
+      {
+        "text": "TypeScript API",
+        "link": "/typescript-api-reference"
       },
       {
         "text": "MCP",

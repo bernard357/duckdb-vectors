@@ -101,13 +101,13 @@ The two `huggingface:` rows run through the generalized Hugging Face loader. Qwe
 
 ## Offline use
 
-A machine with no network reads models from a folder. On a connected machine, fetch them:
+A machine with no network reads models from a folder. On a connected machine, fetch them, several at once if you want:
 
 ```bash
 duckdb-vectors fetch-models local:minishlab/potion-multilingual-128M huggingface:onnx-community/embeddinggemma-2-ONNX --to models
 ```
 
-Copy `models` to the offline machine, then set `embeddings.models_folder: models` and `embeddings.offline: true` in the manifest, or `DUCKDB_VECTORS_MODELS_FOLDER` and `DUCKDB_VECTORS_OFFLINE=true`. Both the `local:` and the `huggingface:` embedders read that folder. In offline mode nothing is downloaded, and a model absent from the folder stops the command at once with a message that names the model, the folder, and the file missing after an interrupted fetch. The two models above take about 0.9 GB. ONNX Runtime, which runs the local models, has its telemetry [turned off by default](production-workbook#what-leaves-the-machine).
+Both the `local:` and the `huggingface:` embedders read that folder, with `embeddings.models_folder` and `embeddings.offline` in the manifest. The two models above take about 0.9 GB. [Prepare an air-gapped machine](setup-air-gapped-procedure) gives all the steps, since indexing needs more than the model.
 
 ## The Bedrock extra
 

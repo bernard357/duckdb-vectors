@@ -19,6 +19,17 @@ Each of the steps illustrated above are described in following sections:
 4. For the creation of the DuckDB database, each page is split in meaningful chunks. Context is preserved by prefixing chunks with selected tags.
 5. At the end of the process, you can control the content of the knowledge base and play with sample searches.
 
+You can take these steps from the command line, as below, or let your agent take some of them through MCP:
+
+| Step | Command line | From your agent, through MCP |
+| --- | --- | --- |
+| Gather and transcode | Copy files in the folder, convert them | The skill `transcode-to-markdown` |
+| Tag | `annotate`, or by hand | `cluster_documents`, then `assign_labels` with the labels that you approve |
+| Index | `index` | `index`, on the folder that you configured |
+| Check | `status`, `search`, `sql --check` | `describe_database`, `count_documents`, `search` |
+
+[Manage knowledge with an agent](manage-knowledge-with-agent-procedure) is the complete path with MCP. With no network, [prepare the machine](setup-air-gapped-procedure) first.
+
 Let us dive a bit deeper into each of these steps.
 
 ## Step 1: gather relevant documents

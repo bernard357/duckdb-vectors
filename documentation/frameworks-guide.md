@@ -261,7 +261,7 @@ It has `add_texts`, `similarity_search`, `similarity_search_with_score`, `simila
 
 ## The MCP alternative
 
-Your framework can also start the [MCP server](mcp-reference) and discover all its tools, not only `search`. Choose it when the model should list, count and read documents too. The [comparison of the two paths](connect-guide#sdk-or-mcp) gives the cost in time. Use an absolute path for the database.
+Your framework can also start the [MCP server](mcp-reference) and discover all its tools, not only `search`. Choose it when the model should list, count and read documents too. The [comparison of the surfaces](connect-guide#which-one-should-i-use) gives the cost in time. Use an absolute path for the database.
 
 ::: code-group
 

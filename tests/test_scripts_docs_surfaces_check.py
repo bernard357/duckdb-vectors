@@ -10,7 +10,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import docs_surfaces_check  # noqa: E402
 
-SURFACES = ("cli", "sdk", "mcp")
+SURFACES = ("cli", "sdk", "typescript", "mcp")
 
 
 def page(surface: str, names: list[str]) -> str:
@@ -18,7 +18,7 @@ def page(surface: str, names: list[str]) -> str:
     if surface == "cli":
         sections = "".join(f"### {name}\n" for name in names)
         return f"# CLI\n## Commands\n{sections}"
-    if surface == "sdk":
+    if surface in ("sdk", "typescript"):
         rows = "".join(f"| `{name}` | this page |\n" for name in names)
         return (
             "# Python API\n## The package exports\n\n"
@@ -63,6 +63,31 @@ def test_page_reports_a_duplicated_section(surface: str) -> None:
 def test_mcp_shape_heading_declares_a_tool() -> None:
     body = "# MCP\n## The shape of an `index` result\n"
     assert docs_surfaces_check.check_page("mcp", body, ["index"]) == []
+
+
+def test_typescript_exports_are_read_from_the_index(tmp_path: Path) -> None:
+    index = tmp_path / "index.ts"
+    index.write_text(
+        "/** What an application imports. */\n"
+        'export { open } from "./client.ts";\n'
+        'export { type Code, Failure } from "./errors.ts";\n'
+        'export type {\n  Beta,\n  Hit as Alpha,\n} from "./types.ts";\n',
+        encoding="utf-8",
+    )
+    names = docs_surfaces_check.typescript_exports(index)
+    assert names == ["Alpha", "Beta", "Code", "Failure", "open"]
+
+
+def test_typescript_exports_of_the_sdk_include_the_entry_point() -> None:
+    names = docs_surfaces_check.typescript_exports()
+    assert {"openKnowledgeBase", "KnowledgeBaseError", "SearchHit"} <= set(names)
+
+
+def test_an_export_that_the_check_cannot_read_is_refused(tmp_path: Path) -> None:
+    index = tmp_path / "index.ts"
+    index.write_text('export * from "./client.ts";\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="index.ts"):
+        docs_surfaces_check.typescript_exports(index)
 
 
 def sample(text: str, top_k: int | None = None, hybrid: bool = True) -> list[str]:

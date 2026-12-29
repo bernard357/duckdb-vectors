@@ -12,6 +12,8 @@
   "configuration-reference": "settings-reference",
   "configuration-reference#deprecated-aliases": "upgrade-reference#command-line",
   "configuration-reference#settings": "settings-reference#settings",
+  "connect-guide#a-generic-sdk-tool-wrapper": "connect-guide#a-generic-python-tool",
+  "connect-guide#sdk-or-mcp": "connect-guide#which-one-should-i-use",
   "connect-guide#the-integration-guides": "connect-guide#which-page-covers-my-tool",
   "duckdb-vectors-guide": "concepts-workbook",
   "duckdb-vectors-guide#chunkers": "chunkers-reference",

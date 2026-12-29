@@ -5,6 +5,12 @@ description: "Decide in a few minutes whether a search index in one DuckDB file 
 
 `duckdb-vectors` gives an agent hybrid search over your documents, from one DuckDB file and with no service to run. This page helps you say yes or no. To choose between products, read [How it compares](comparison-workbook).
 
+## What do people use it for?
+
+- __Package a folder for RAG.__ You have documents and an agent, and you want no database service between them. [Start here](package-folder-for-rag-procedure).
+- __Manage an air-gapped knowledge base or code base.__ You index, group, label and search on a machine with no network, from your agent. [Start here](manage-knowledge-with-agent-procedure), or [with code](index-code-base-procedure).
+- __Give a memory to agents.__ Your coding agents share notes that stay on your machine. [Start here](setup-agent-memory-procedure).
+
 ## When does it fit?
 
 Say yes when most of these lines describe your case:
@@ -40,7 +46,7 @@ Below that scale, the server is machinery that you deploy, secure, monitor and p
 
 Little, and you can leave:
 
-- __One Python package__, for Python 3.12 to 3.14, under the MIT license. On Windows, one installer with no Python and no network.
+- __One Python package__, for Python 3.12 to 3.14, under the MIT license. It brings the command line and the MCP server. On Windows, one installer with no Python and no network. To read the file in a web page or a desktop application, an npm package that needs no Python there.
 - __One file.__ It is an ordinary DuckDB file: text, metadata, vectors and SQL views. Any DuckDB client reads it, so you can take your data out.
 - __A young project.__ It is published as beta, and maintained by one person. Pin the version that you tested.
 

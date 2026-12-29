@@ -111,8 +111,7 @@ Documentation lives in `documentation/`, GitHub-Flavored Markdown with mermaid
 (no ASCII art), ATX sentence-case headers, and fenced code blocks. The layout is
 flat: every page is a `documentation/{topic}-{genre}.md` file, and there is no
 sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
-- __One content type per page.__ A page teaches, or guides, or lists steps, or
-  explains, or states facts. It does not do two of these.
+- __One content type per page__: teach, guide, list steps, explain, or state facts.
 - __The genre is the suffix of the name, and decides the sidebar group.__
 
   | Genre | Content | Sidebar group |
@@ -127,7 +126,7 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   with a colon. The closing section is `Next steps` on every reading page and
   `See also` on a reference. The H1 equals the sidebar label, without the genre
   suffix; a page whose title is longer than its label sets `sidebar_label:` in
-  its front matter. `make lint-documentation` checks the three rules.
+  its front matter.
 
   | Genre | Sequence |
   | --- | --- |
@@ -137,8 +136,12 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   | `-workbook` | question headings only, plus an optional `Glossary`, then `Next steps` |
   | `-reference` | noun headings for the facts, then `See also` |
 
+- __Each use case has one `-procedure` page__, a complete path that links to the
+  owner of each detail.
+- __MCP, CLI, Python and TypeScript have the same place__: the home page, a
+  reference, a check in `scripts/docs_surfaces_check.py`, and a column in
+  `connect-guide.md`. Tabs keep the order CLI, Python, MCP, TypeScript.
 - __Platform pages carry a provider prefix__, such as `aws-lambda-guide.md`.
-  Use-case pages are named `setup-{capability}-procedure.md`.
 - __Shared steps live in `_include-*.md` fragments.__ A fragment is not a page:
   it starts with no heading, is excluded from the build, and is pulled in with a
   VitePress include.
@@ -153,15 +156,13 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   and checked by `make lint`.
 - __No table of contents in the body.__ The "On this page" aside shows it. A page
   opens with one or two sentences that say what the reader gets, then its first
-  section. `make lint-documentation` fails on three or more consecutive links to
-  the page's own sections before the first H2.
+  section.
 - __Every page stays under its word budget__, counted on the body without front
   matter and fenced code: 600 words for `index.md`, 1,200 for `*-tutorial.md`,
   2,500 for the others. `budget:` in the front matter sets an exception.
 - __No "Moved to" sections.__ When a section moves, delete it and add its old
   anchor to `documentation/.vitepress/redirects.json`, as `"page#old": "page#new"`,
   or `"page": "page#new"` for a whole page.
-  `make lint-documentation` fails on a section that holds only a "Moved to" link.
 - __The examples run.__ `scripts/docs_examples_check.py`, part of
   `make lint-documentation`, runs every `sql` block on a small database, loads
   every manifest, and compares tool lists and field names with the code. Leave out
