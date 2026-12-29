@@ -4,6 +4,9 @@ import contextlib
 import importlib.metadata
 import io
 import json
+import os
+import re
+import shutil
 import socket
 import subprocess
 from pathlib import Path
@@ -294,6 +297,61 @@ def test_search_refuses_a_filter_with_the_reason(labelled, given, reason):
     assert refused.exit_code == 2, refused.output
     assert "--filter" in refused.output
     assert reason in refused.output
+
+
+CLI_PAGE = Path(__file__).parent.parent / "documentation" / "cli-reference.md"
+
+
+def _filter_example(language: str) -> str:
+    """The command with ``--filter`` in a code block of the CLI reference."""
+    blocks = re.findall(rf"```{language}\n(.*?)```", CLI_PAGE.read_text("utf-8"), re.S)
+    (command,) = [block.strip() for block in blocks if "--filter" in block]
+    return command.removeprefix("$ ")
+
+
+@pytest.mark.parametrize(
+    ("shell", "language", "works"),
+    [
+        ("sh", "shell", True),
+        # PowerShell 7.3 and later.
+        ("pwsh", "shell", True),
+        # Windows PowerShell 5.1, which removes the inner double quotes.
+        ("powershell", "powershell", True),
+        ("powershell", "shell", False),
+    ],
+)
+def test_the_filter_examples_work_in_their_shell(tmp_path, shell, language, works):
+    windows = os.name == "nt"
+    # The Windows runner of the CI has both PowerShell: there, a missing one fails.
+    required = windows and shell != "sh" and "CI" in os.environ
+    if (shutil.which(shell) is None and not required) or (windows and shell == "sh"):
+        pytest.skip(f"no {shell} here")
+    (tmp_path / ".duckdb-vectors.yaml").write_text("version: 1\nembeddings: hashing\n")
+    for name, topic in (("restart", "Runbooks"), ("invoice", "Billing")):
+        page = f"---\ntopics: [{topic}]\n---\n# {name}\n\nhow do I restart it\n"
+        (tmp_path / f"{name}.md").write_text(page)
+    subprocess.run(["duckdb-vectors", "index", "."], cwd=tmp_path, check=True)
+    # A file, so that no other layer of quotes changes the example.
+    script = tmp_path / ("example.sh" if shell == "sh" else "example.ps1")
+    ending = "" if shell == "sh" else "\nexit $LASTEXITCODE"
+    script.write_text(_filter_example(language) + ending + "\n")
+    options = [] if shell == "sh" else ["-NoProfile", "-ExecutionPolicy", "Bypass"]
+    options += [] if shell == "sh" else ["-File"]
+    done = subprocess.run(
+        [shell, *options, str(script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if works:
+        assert done.returncode == 0, done.stderr
+        hits = json.loads(done.stdout)
+        assert [hit["chunk"]["locator"] for hit in hits] == ["file://restart.md"]
+    else:
+        assert done.returncode == 2
+        assert "not valid JSON" in done.stderr
 
 
 def test_index_with_tag_fields_shows_the_projection_in_the_report(tmp_path):
