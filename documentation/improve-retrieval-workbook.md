@@ -30,7 +30,7 @@ We measured three more, and none showed a gain. They remain available, because o
 | [A list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) put before the chunk | No gain shown: -0.006 and -0.003 | Questions name a theme that the pages never spell out |
 | [A concept scheme (SKOS)](organize-concepts-with-skos-procedure) put around the chunk | __A loss__: -0.018 to -0.038, certain with one of two models | Not for ranking. Use it to browse and to filter |
 
-These figures are on Pass@10, from the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book) and the [concept scheme page](organize-concepts-with-skos-procedure#what-does-a-scheme-do-to-the-ranking). A reranker, that is a model that sorts the results again, is not included and not measured.
+These figures are on Pass@10, from the [footnotes results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/103-footnote-chunking/footnotes-results-workbook.md#do-projected-annotations-help-on-this-book) and the [concept scheme page](organize-concepts-with-skos-procedure#what-does-a-scheme-do-to-the-ranking). A reranker, that is a model that sorts the results again, is not included and not measured.
 
 ## Why do the title and the headings come first?
 
@@ -43,7 +43,7 @@ They cost nothing, every Markdown page has them, and they never lost. A section 
 | SEC filings, FinanceBench | +0.014 | +0.155 * |
 | Code, Anthropic cookbook | +0.040 | +0.010 |
 
-A star marks a gain that remains after the correction for the number of tests. The full table is in the [results](tagged-retrieval-results-workbook#do-the-tags-that-cost-nothing-help).
+A star marks a gain that remains after the correction for the number of tests. The full table is in the [results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md#do-the-tags-that-cost-nothing-help).
 
 They cannot help when a page has a single heading, when headings are all "Overview" and "Details", or when the document is a PDF file, which has no headings to read. Go to the next step then.
 

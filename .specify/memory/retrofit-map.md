@@ -191,8 +191,8 @@ Every closed issue, its classification and its unit. `primary` opens the unit;
 | `langgraph-guide.md` | `19-framework-guides` |
 | `manifest-reference.md` | `98-flat-cli-manifest` |
 | `mcp-reference.md` | `17-mcp-server` |
-| `metainformation-evaluation-procedure.md` | `65-retrieval-evaluation` |
-| `metainformation-results-workbook.md` | `65-retrieval-evaluation` |
+| `specs/108-section-attributes/metainformation-evaluation-procedure.md` | `108-section-attributes` |
+| `specs/108-section-attributes/metainformation-results-workbook.md` | `108-section-attributes` |
 | `n8n-guide.md` | `19-framework-guides` |
 | `performance-workbook.md` | `60-write-path-performance` |
 | `project-tags-in-embeddings-procedure.md` | `64-tagged-retrieval` |
@@ -201,7 +201,7 @@ Every closed issue, its classification and its unit. `primary` opens the unit;
 | `quickstart-tutorial.md` | `4-documentation-system` |
 | `ranking-sql-reference.md` | `2-injectable-ranking-sql` |
 | `register-package-procedure.md` | `4-documentation-system` |
-| `reproduce-tagged-retrieval-procedure.md` | `65-retrieval-evaluation` |
+| `specs/64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md` | `64-tagged-retrieval` |
 | `setup-kilo-code-knowledge-base-procedure.md` | `32-agent-kb-recipes` |
 | `setup-kiro-knowledge-base-procedure.md` | `32-agent-kb-recipes` |
 | `setup-llm-wiki-to-rag-procedure.md` | `32-agent-kb-recipes` |
@@ -209,8 +209,8 @@ Every closed issue, its classification and its unit. `primary` opens the unit;
 | `setup-rag-procedure.md` | `32-agent-kb-recipes` |
 | `setup-skills-search-procedure.md` | `51-agent-skill` |
 | `strands-agent-guide.md` | `19-framework-guides` |
-| `tagged-retrieval-background-workbook.md` | `64-tagged-retrieval` |
-| `tagged-retrieval-results-workbook.md` | `64-tagged-retrieval` |
+| `specs/64-tagged-retrieval/tagged-retrieval-background-workbook.md` | `64-tagged-retrieval` |
+| `specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md` | `64-tagged-retrieval` |
 | `tagged-retrieval-workbook.md` | `64-tagged-retrieval` |
 | `tags-reference.md` | `72-sidematter` |
 | `transcode-to-markdown-procedure.md` | `69-transcode-skill` |

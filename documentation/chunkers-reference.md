@@ -80,7 +80,7 @@ Rebuild the index and generate the contextual tags again after a change: section
 
 The markdown chunker indexes a GFM footnote where it is written: calls and definitions stay in the text of their chunks. A note is often defined far from the sentence that calls it, so `duckdb-vectors annotate` copies the notes that each section calls into the `notes` attribute of that section, in its sidematter. Declare `suffix.fields: ["notes: $.notes"]` in the [manifest](settings-reference) to embed them after the text of every window of the section. The [tags reference](tags-reference#how-are-breadcrumbs-and-notes-derived) gives the rules.
 
-The options `footnotes` and `note_words` were removed. A chunker spec or a manifest that still sets one fails with a message that names `suffix.fields`. The [footnotes results](footnotes-results-workbook) measured the old trailer, which appended the notes to the chunk text.
+The options `footnotes` and `note_words` were removed. A chunker spec or a manifest that still sets one fails with a message that names `suffix.fields`. The [footnotes results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/103-footnote-chunking/footnotes-results-workbook.md) measured the old trailer, which appended the notes to the chunk text.
 
 ## Indexing a mixed folder in one pass
 

@@ -1,13 +1,8 @@
----
-description: "Rerun the tagged retrieval benchmark and compare your numbers with the published ones."
----
 # Reproduce the tagged benchmark
 
-::: info
-This page records measurements. It is not required reading: you can use the package without it.
-:::
+> This page records measurements. It is not required reading: you can use the package without it.
 
-This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else. The commands below belong to release v261127 and its `scripts/kb_*.py`. Later releases ship the same steps as `duckdb-vectors annotate`, `generate-questions` and `evaluate-retrieval`, described in the [evaluation procedure](evaluate-retrieval-procedure).
+This procedure reproduces the measurements of tagged retrieval reported in the [performance workbook](tagged-retrieval-results-workbook.md#how-much-do-tags-improve-retrieval) and in the post [Right passage, wrong document? Consider Tagged Retrieval](https://boringsteps.org/right-passage-wrong-document). Three public corpora can be checked by anyone: Anthropic's code set and LegalBench-RAG at no model cost, because their section tags are published as packs, and FinanceBench with section tags that you write yourself on Amazon Bedrock. The engineering pages are private, so their figures cannot be checked by anyone else. The commands below belong to release v261127 and its `scripts/kb_*.py`. Later releases ship the same steps as `duckdb-vectors annotate`, `generate-questions` and `evaluate-retrieval`, described in the [evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure).
 
 ## What do you need?
 
@@ -85,7 +80,7 @@ The split of the questions is frozen by page, and each result file records its d
 
 The evaluation takes about 3 minutes with potion and 33 minutes with bge-small, for 7,199 chunks embedded twice.
 
-Note that the script prints "helps" for potion here, while the published decision says that it does not pass. This is expected: run on one corpus, the script corrects for two tests, while the published decision corrects for the nine registered tests of three corpora and three embedders. The [results workbook](tagged-retrieval-results-workbook) says why the third embedder is left out.
+Note that the script prints "helps" for potion here, while the published decision says that it does not pass. This is expected: run on one corpus, the script corrects for two tests, while the published decision corrects for the nine registered tests of three corpora and three embedders. The [results workbook](tagged-retrieval-results-workbook.md) says why the third embedder is left out.
 
 ## Step 4: run FinanceBench with section tags written in batch
 
@@ -111,7 +106,7 @@ You should get our numbers within a small margin, and not exactly. There are two
 - DuckDB does not guarantee the order of results with equal scores. When we ran the same evaluation twice, nDCG moved by up to 0.0006 and Pass@5 by up to 0.001.
 - Section tags that you write yourself differ from ours, even at temperature 0. With our packs, this second source of variation is gone.
 
-To apply the same measurement to your own pages, follow the [evaluation procedure](evaluate-retrieval-procedure), and the [generation procedure](generate-contextual-tags-procedure) to write contexts. The [troubleshooting procedure](troubleshoot-retrieval-procedure) tells you which layer to start with.
+To apply the same measurement to your own pages, follow the [evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure), and the [generation procedure](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure) to write contexts. The [troubleshooting procedure](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure) tells you which layer to start with.
 
 ## Where do the numbers come from?
 
@@ -124,7 +119,7 @@ To apply the same measurement to your own pages, follow the [evaluation procedur
 
 ## How to replay a campaign with the current commands?
 
-The steps above use the scripts of release v261127. Anyone can also replay the [campaign on the code set](evaluation-workbook#how-does-a-campaign-run) with the current commands, from a clone of the main branch, with no account and no model call, in about a minute:
+The steps above use the scripts of release v261127. Anyone can also replay the [campaign on the code set](https://bernard357.github.io/duckdb-vectors/evaluation-workbook#how-does-a-campaign-run) with the current commands, from a clone of the main branch, with no account and no model call, in about a minute:
 
 ```shell
 $ make setup-python
@@ -139,10 +134,10 @@ $ uv run duckdb-vectors --manifest tmp/kb/anthropic/baseline.yaml \
     --scenarios tmp/kb/anthropic/scenarios --split test --k 20
 ```
 
-The first command downloads the code set from Anthropic's cookbook, pinned to one commit. The pack writes the contexts that Claude Haiku 4.5 wrote for our run, so the replay calls no model. The reference set must have the digest `949d4693607e5286`, else your pages differ from ours. Keep the `context` scenario alone in its folder: the SKOS scenarios of `fixtures/scenarios/` need a concept scheme, which the code set does not have, and the campaign refuses them. You should get [the table of the campaign](evaluation-workbook#how-does-a-campaign-run) within the margin of ties: failure@20 0.129, gain +0.062 [+0.018, +0.108].
+The first command downloads the code set from Anthropic's cookbook, pinned to one commit. The pack writes the contexts that Claude Haiku 4.5 wrote for our run, so the replay calls no model. The reference set must have the digest `949d4693607e5286`, else your pages differ from ours. Keep the `context` scenario alone in its folder: the SKOS scenarios of `fixtures/scenarios/` need a concept scheme, which the code set does not have, and the campaign refuses them. You should get [the table of the campaign](https://bernard357.github.io/duckdb-vectors/evaluation-workbook#how-does-a-campaign-run) within the margin of ties: failure@20 0.129, gain +0.062 [+0.018, +0.108].
 
 ## Next steps
 
-- [Tagged retrieval results](tagged-retrieval-results-workbook): the numbers to compare with.
-- [Free tags experiment](metainformation-evaluation-procedure): the second experiment.
-- [Evaluate retrieval](evaluate-retrieval-procedure): measure on your own queries.
+- [Tagged retrieval results](tagged-retrieval-results-workbook.md): the numbers to compare with.
+- [Free tags experiment](../108-section-attributes/metainformation-evaluation-procedure.md): the second experiment.
+- [Evaluate retrieval](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): measure on your own queries.

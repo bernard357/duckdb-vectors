@@ -46,7 +46,7 @@ store.close()
 
 The order of the list is the order of the lines in the prefix. A tag whose path finds nothing in a page is left out of the prefix of that page. When you index again after a change of tags or of a value, only the chunks whose prefix changed are embedded again.
 
-Without `--bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--bm25`: in our runs the keyword index carried a large share of the gain, as the [results](tagged-retrieval-results-workbook#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
+Without `--bm25`, the tags change the embedding only. With it, a question that names a product also finds chunks whose text never says it. We recommend `--bm25`: in our runs the keyword index carried a large share of the gain, as the [results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md#what-else-do-the-runs-show) shows. Note that a search follows whatever index the file holds. If you index again with the other setting, then the keyword index is rebuilt, even when no page changed.
 
 The [reference](tags-reference#which-jsonpath-expressions-work) lists the JSONPath expressions that work. The most useful ones are `$.title`, `$.product.name`, and `$.audience[*]` for a list.
 
@@ -82,7 +82,7 @@ __The document information of a PDF file.__ A PDF file has no front matter, but 
 
 Ask one question for each candidate: do people name this value in their questions?
 
-If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [results](tagged-retrieval-results-workbook#what-else-do-the-runs-show).
+If the answer is 'Yes', as for a company, a product, a year or a contract, then the tag restores what chunking removed, in the words of the searcher. If the answer is 'No', as for a repository, a directory or a file extension, then the tag adds noise. In our runs, the repository, the directory and the extension of the code set gained nothing, and cost one embedder 0.095 of Pass@20 in vector search. The company, the document type and the period of SEC filings gained 0.105 and 0.127 for two embedders. Both results are in the [results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md#what-else-do-the-runs-show).
 
 Three more rules, from the same runs:
 
@@ -141,7 +141,7 @@ suffix:
 bm25: true
 ```
 
-__No gain shown.__ On a French book of 268,000 words and 665 footnotes, Pass@10 moved by -0.011 [-0.025, +0.003] with the default model and by +0.009 [-0.012, +0.031] with mpnet, as the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book) report. Try them only if the answers of your pages are in the notes. Only footnotes written as `[^1]` are recognized.
+__No gain shown.__ On a French book of 268,000 words and 665 footnotes, Pass@10 moved by -0.011 [-0.025, +0.003] with the default model and by +0.009 [-0.012, +0.031] with mpnet, as the [footnotes results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/103-footnote-chunking/footnotes-results-workbook.md#do-projected-annotations-help-on-this-book) report. Try them only if the answers of your pages are in the notes. Only footnotes written as `[^1]` are recognized.
 
 ## What about a list of topics?
 

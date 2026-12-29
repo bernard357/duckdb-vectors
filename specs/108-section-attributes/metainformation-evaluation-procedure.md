@@ -1,23 +1,16 @@
----
-description: "Run the free tags experiment: tags written by a model compared with projected metadata."
----
 # Free tags experiment
 
-::: info
-This page records measurements. It is not required reading: you can use the package without it.
-:::
+> This page records measurements. It is not required reading: you can use the package without it.
 
-::: warning
-This record ran before [issue #108](https://github.com/bernard357/duckdb-vectors/issues/108). Its commands use `--free-tags`, `--placements` and `--tags`, and the reserved key `section.headings`, which were removed. To run a condition today, write it as a scenario manifest and pass it with `--manifest`, as in the [evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants); `breadcrumbs` replaces `section.headings`.
-:::
+> This record ran before [issue #108](https://github.com/bernard357/duckdb-vectors/issues/108). Its commands use `--free-tags`, `--placements` and `--tags`, and the reserved key `section.headings`, which were removed. To run a condition today, write it as a scenario manifest and pass it with `--manifest`, as in the [evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure#step-5-measure-the-variants); `breadcrumbs` replaces `section.headings`.
 
-This procedure measures whether the metainformation that every knowledge base already has improves retrieval: the title of a page, the chain of headings of a section, the path of a file, and the front matter that people wrote. No language model writes these tags and none runs at indexing time. The result decides whether `duckdb-vectors` projects some of them by default, so that a new user gets part of the gain of [tagged retrieval](tags-reference) with no configuration.
+This procedure measures whether the metainformation that every knowledge base already has improves retrieval: the title of a page, the chain of headings of a section, the path of a file, and the front matter that people wrote. No language model writes these tags and none runs at indexing time. The result decides whether `duckdb-vectors` projects some of them by default, so that a new user gets part of the gain of [tagged retrieval](https://bernard357.github.io/duckdb-vectors/tags-reference) with no configuration.
 
-It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the evaluation procedure](evaluate-retrieval-procedure#step-5-measure-the-variants) and uses its scripts.
+It is also the record of the evaluation: the preconditions, the pre-registered rule, the commands, and the results as they come in. The measure builds on [the tag measurement of the evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure#step-5-measure-the-variants) and uses its scripts.
 
 ## What are the tags and the conditions?
 
-The chunkers add three reserved keys to the metadata of each chunk, so a tag field can project them. The [user guide](chunkers-reference) gives their fallback order.
+The chunkers add three reserved keys to the metadata of each chunk, so a tag field can project them. The [user guide](https://bernard357.github.io/duckdb-vectors/chunkers-reference) gives their fallback order.
 
 | Key | Value |
 | --- | --- |
@@ -45,7 +38,7 @@ F is defined by one rule, so that it cannot be tuned: every page-level key of th
 ## What do you need?
 
 - `pip install duckdb-vectors`, and no AWS account: this evaluation calls no model. The analysis script `scripts/benchmark_kb_analyze.py` needs a clone of this repository.
-- The four corpora prepared as pages under `tmp/kb/<corpus>/pages`, each with a manifest `tmp/kb/<corpus>/.duckdb-vectors.yaml` that sets `pages: pages` and `work: .`, with their section tags (condition C) and their validation set `tmp/kb/<corpus>/validation.json`, as in the [reproduction procedure](reproduce-tagged-retrieval-procedure). The engineering pages are private, so their figures cannot be checked by anyone else.
+- The four corpora prepared as pages under `tmp/kb/<corpus>/pages`, each with a manifest `tmp/kb/<corpus>/.duckdb-vectors.yaml` that sets `pages: pages` and `work: .`, with their section tags (condition C) and their validation set `tmp/kb/<corpus>/validation.json`, as in the [reproduction procedure](../64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md). The engineering pages are private, so their figures cannot be checked by anyone else.
 - The frozen splits of the earlier measurement, identified by their digests: code set `da768fde2106de04`, LegalBench-RAG `3a12ea0599e4425b`, FinanceBench `a67fb18cc0c6ca02`, engineering pages `b0389e706464bead`. A run that reports another digest is not comparable.
 - The three embedding models through fastembed, downloaded once: `minishlab/potion-multilingual-128M` (potion-256, the default), `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (MiniLM-384) and `BAAI/bge-small-en-v1.5` (bge-small-384).
 - A committed working tree for the test run. Each result file records the git SHA and whether the tree was dirty, so a test run on a dirty tree is not accepted.
@@ -119,11 +112,11 @@ The script prints a table per corpus, then one line per condition: `default` or 
 ## Where do the numbers come from?
 
 - Code: the commit of each row of the run log, with `src/duckdb_vectors/evaluation/` and `scripts/benchmark_kb_analyze.py`.
-- Data and splits: the corpora and digests of [the reproduction procedure](reproduce-tagged-retrieval-procedure).
+- Data and splits: the corpora and digests of [the reproduction procedure](../64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md).
 - The method and the pre-registration are recorded in the issue that tracks this evaluation.
 
 ## Next steps
 
-- [Free tags results](metainformation-results-workbook): the measured outcome.
-- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): run the benchmarks yourself.
-- [Project tags in embeddings](project-tags-in-embeddings-procedure): declare tags in your own index.
+- [Free tags results](metainformation-results-workbook.md): the measured outcome.
+- [Reproduce the tagged benchmark](../64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md): run the benchmarks yourself.
+- [Project tags in embeddings](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): declare tags in your own index.

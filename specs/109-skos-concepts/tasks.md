@@ -87,4 +87,4 @@
 - [x] T029 Record the feature and the `skos` extra in `CHANGES.md`
 - [x] T030 Pass `make lint`, `make test` and `make build-documentation`
 - [x] T031 Run the end-to-end check on a copy of `fixtures/skos/`: `init-skos --check`, `annotate`, `index`, `search "database"`, a label edit, and `graph --format mermaid`
-- [ ] T032 Measure the labels and hierarchy scenarios with `evaluate-retrieval` on one corpus, and report the result in `documentation/tagged-retrieval-results-workbook.md`
+- [ ] T032 Measure the labels and hierarchy scenarios with `evaluate-retrieval` on one corpus, and report the result in `specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md`

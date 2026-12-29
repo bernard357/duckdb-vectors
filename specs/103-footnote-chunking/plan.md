@@ -37,7 +37,7 @@ The Markdown chunker can attach the text of each called GFM footnote to every ch
 | Principle | Verdict | Evidence |
 | --- | --- | --- |
 | I. Frugal and embeddable | Pass | Footnotes are parsed with the stdlib `re` module; no runtime dependency added. `pytest-agent-bdd` is a dev dependency only. |
-| II. Retrieval quality is a measured ladder | Pass | The option became the default only after the measure recorded in `documentation/footnotes-results-workbook.md`. The setting lives once, in the manifest `chunking` section. |
+| II. Retrieval quality is a measured ladder | Pass | The option became the default only after the measure recorded in `specs/103-footnote-chunking/footnotes-results-workbook.md`. The setting lives once, in the manifest `chunking` section. |
 | III. House code conventions | Pass | `Footnotes` and `ChunkingConfig` are Pydantic models; new code sits in the flat `src/duckdb_vectors/chunkers/` package. |
 | IV. Verification gate | Pass | `make lint` and `make test` green at each commit; the end-to-end check is the measure itself. |
 | V. Tag-driven releases with a trace | Pass | `CHANGES.md` entries under `## Unreleased`; no `wip` mark left. |

@@ -1,12 +1,6 @@
----
-description: "Semantic chunking strategies for books transcoded to Markdown, and how they are measured."
-budget: 2800
----
 # Chunking results
 
-::: info
-This page records measurements. It is not required reading: the [chunkers reference](chunkers-reference) states how the package cuts pages today, and the [settings reference](settings-reference) lists the `chunking` options.
-:::
+> This page records measurements. It is not required reading: the [chunkers reference](https://bernard357.github.io/duckdb-vectors/chunkers-reference) states how the package cuts pages today, and the [settings reference](https://bernard357.github.io/duckdb-vectors/settings-reference) lists the `chunking` options.
 
 Books transcoded to Markdown are the largest and least regular pages of a knowledge base. This page compares several ways of cutting them, on a French book of 268,000 words, then checks the recommended way on other knowledge bases. The strategies are prototypes in `scripts/benchmark_chunking_strategies.py`: the package is unchanged until a strategy wins.
 
@@ -183,7 +177,7 @@ Chunking does not change the cost of running: indexing takes 3.8 to 4.4 seconds,
 
 The baseline, the shipped chunker at `max_depth: 5`, with `none` headings. A strategy replaces the baseline only if it beats it in hybrid search, the default of an agent, at an equal word budget on the test split, with an interval clear of zero at 750, 1,500 and 3,000 words. No strategy passes: B loses at 3,000 words, and C wins at 750 words only. The heading prefix is rejected, since it loses at every budget; the headings go to the index as tags instead, as the next section shows.
 
-Footnotes are attached, the default set by #103: on the same test split and baseline, this gains about 0.02 of Pass@10, as the [footnotes results](footnotes-results-workbook) record. The comparison on the book cost about $22 of Claude Haiku 4.5 in batch.
+Footnotes are attached, the default set by #103: on the same test split and baseline, this gains about 0.02 of Pass@10, as the [footnotes results](../103-footnote-chunking/footnotes-results-workbook.md) record. The comparison on the book cost about $22 of Claude Haiku 4.5 in batch.
 
 ## What does the strategy change on other knowledge bases?
 
@@ -211,6 +205,6 @@ The package can already put the headings in the index without returning them, as
 
 ## Next steps
 
-- Read the [performance workbook](performance-workbook) for the cost of indexing and search.
-- Read the [tagged retrieval results](tagged-retrieval-results-workbook) for the contextual tags that the heading prefix competes with.
-- Follow the [evaluation procedure](evaluate-retrieval-procedure) to measure retrieval on your own pages.
+- Read the [performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook) for the cost of indexing and search.
+- Read the [tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md) for the contextual tags that the heading prefix competes with.
+- Follow the [evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure) to measure retrieval on your own pages.

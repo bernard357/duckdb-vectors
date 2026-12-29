@@ -6,7 +6,7 @@
 
 **Status**: Complete — retrofitted (2026-12-02)
 
-**Sources**: #65 (primary), #64 (measurement needs); releases v261119 … v261130; `documentation/evaluate-retrieval-procedure.md`, `documentation/metainformation-evaluation-procedure.md`, `documentation/reproduce-tagged-retrieval-procedure.md`
+**Sources**: #65 (primary), #64 (measurement needs); releases v261119 … v261130; `documentation/evaluate-retrieval-procedure.md`, `specs/108-section-attributes/metainformation-evaluation-procedure.md`, `specs/64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md`
 
 ## User Scenarios & Testing
 

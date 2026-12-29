@@ -81,7 +81,7 @@
 - [x] T020 [US3] Add `compare_results` with a paired bootstrap interval and a sign-flip test, and the `compare-results` command, in `src/duckdb_vectors/evaluation/evaluate.py` and `src/duckdb_vectors/cli/evaluate.py` (`d251102`)
 - [x] T021 [P] [US3] Test the three paths in `tests/test_duckdb_vectors_evaluation_validation.py` and `tests/test_duckdb_vectors_evaluation_evaluate.py` (`d251102`, `34bccbb`, `bee5fd3`)
 - [x] T022 [US3] Split the book into chapter pages with `scripts/benchmark_footnotes_corpus.py`, and record its source in `fixtures/benchmarks/README.md` (`d251102`)
-- [x] T023 [US3] Run the 2x2 measure and record it in `documentation/footnotes-results-workbook.md` (`7e4f021`)
+- [x] T023 [US3] Run the 2x2 measure and record it in `specs/103-footnote-chunking/footnotes-results-workbook.md` (`7e4f021`)
 - [x] T024 [US3] Score an audit that holds an ungraded passage, in `src/duckdb_vectors/evaluation/validation.py` (`d1a4530`)
 
 **Checkpoint**: the third feature file passes on its own

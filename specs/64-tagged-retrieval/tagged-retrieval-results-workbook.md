@@ -1,34 +1,29 @@
----
-description: "The published results and our own measurements of tagged retrieval."
----
 # Tagged retrieval results
 
-::: info
-This page records measurements. It is not required reading: the [tags reference](tags-reference) defines the concepts, and the [troubleshooting procedure](troubleshoot-retrieval-procedure) tells what to do.
-:::
+> This page records measurements. It is not required reading: the [tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference) defines the concepts, and the [troubleshooting procedure](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure) tells what to do.
 
 These runs used `--tag-field`, `--tag-bm25` and `--tags`. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) renamed them to `--prefix-field`, `--suffix-field` and `--bm25`, and replaced the tag sets of `evaluate-retrieval` with scenario manifests.
 
 The measurements of tagged retrieval, from the published work to our own runs, with every figure and its interval. The sections keep their order, because each one builds on the questions and the baselines of the previous one.
 
-__A third embedder is left out.__ The runs also used paraphrase-multilingual-MiniLM-L12-v2. It reads 128 tokens, and fastembed cuts the rest of each chunk: 55% of the engineering chunks and 92% to 99% of the chunks of the public corpora were cut before any tag was added, so its results measured the start of each chunk only. They are left out of this page, and the result files keep them. potion-256 and bge-small-384 read 512 tokens, and cut 1% to 9% of the chunks. The [embedders reference](embedders-reference) gives the window of each model.
+__A third embedder is left out.__ The runs also used paraphrase-multilingual-MiniLM-L12-v2. It reads 128 tokens, and fastembed cuts the rest of each chunk: 55% of the engineering chunks and 92% to 99% of the chunks of the public corpora were cut before any tag was added, so its results measured the start of each chunk only. They are left out of this page, and the result files keep them. potion-256 and bge-small-384 read 512 tokens, and cut 1% to 9% of the chunks. The [embedders reference](https://bernard357.github.io/duckdb-vectors/embedders-reference) gives the window of each model.
 
 ## Where are the results of tagged retrieval?
 
-The sections below measure the same index with different tags. They are grouped here by the layer of the [troubleshooting procedure](troubleshoot-retrieval-procedure) that they inform, from the cheapest to the most expensive. The sections keep their order, because each one builds on the questions and the baselines of the previous one.
+The sections below measure the same index with different tags. They are grouped here by the layer of the [troubleshooting procedure](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure) that they inform, from the cheapest to the most expensive. The sections keep their order, because each one builds on the questions and the baselines of the previous one.
 
 | Layer | What it costs | Sections |
 | --- | --- | --- |
 | 1. Project the metadata that you already have | No model call, minutes | [Do the tags that cost nothing help?](#do-the-tags-that-cost-nothing-help), the native page tags in [What else do the runs show?](#what-else-do-the-runs-show), and [Which tags help?](#which-tags-help) |
 | 2. Measure on your own queries | The questions and the judge | [How were the questions made?](#how-were-the-questions-made) |
-| 3. Generate contextual tags with a model | Model calls, and a longer text to embed | [How much do tags improve retrieval?](#how-much-do-tags-improve-retrieval), Does it reproduce Anthropic's result?, [What does curation cost?](tagged-retrieval-background-workbook#what-does-curation-cost) |
-| All layers | Time and file size | [What does tagging cost?](tagged-retrieval-background-workbook#what-does-tagging-cost) |
+| 3. Generate contextual tags with a model | Model calls, and a longer text to embed | [How much do tags improve retrieval?](#how-much-do-tags-improve-retrieval), Does it reproduce Anthropic's result?, [What does curation cost?](tagged-retrieval-background-workbook.md#what-does-curation-cost) |
+| All layers | Time and file size | [What does tagging cost?](tagged-retrieval-background-workbook.md#what-does-tagging-cost) |
 
-Each layer has a procedure that applies it: [project tags](project-tags-in-embeddings-procedure), [evaluate retrieval](evaluate-retrieval-procedure) and [generate contextual tags](generate-contextual-tags-procedure). The [reproduction procedure](reproduce-tagged-retrieval-procedure) re-runs the measures on public corpora.
+Each layer has a procedure that applies it: [project tags](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure), [evaluate retrieval](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure) and [generate contextual tags](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure). The [reproduction procedure](reproduce-tagged-retrieval-procedure.md) re-runs the measures on public corpora.
 
 ## How much do tags improve retrieval?
 
-__A context written offline for each section helps on every corpus; page tags help only where they carry what queries ask for.__ A language model, Claude Haiku 4.5, read each page once and wrote, for every section, the short context that situates it in its page, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt word for word. The contexts went into the pages' front matter, under the [`sections` key](tags-reference#how-to-give-each-section-its-own-context), and were indexed as an ordinary tag, `context: $.context`, in the embedding and the keyword index. No model ran at indexing or search time. The [generation procedure](generate-contextual-tags-procedure) does the same on any folder of Markdown pages.
+__A context written offline for each section helps on every corpus; page tags help only where they carry what queries ask for.__ A language model, Claude Haiku 4.5, read each page once and wrote, for every section, the short context that situates it in its page, with Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) prompt word for word. The contexts went into the pages' front matter, under the [`sections` key](https://bernard357.github.io/duckdb-vectors/tags-reference#how-to-give-each-section-its-own-context), and were indexed as an ordinary tag, `context: $.context`, in the embedding and the keyword index. No model ran at indexing or search time. The [generation procedure](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure) does the same on any folder of Markdown pages.
 
 The test was recorded in [issue #65](https://github.com/bernard357/duckdb-vectors/issues/65) before any test split was scored: context in both the embedding and the keyword index (`context:both`) against the same index without it, hybrid search, Pass@20, on the test split, in the stratum where page context should matter, for three embedders on three corpora, of which two are reported here. It "helps" when the 95% paired bootstrap interval excludes zero and the sign-flip p-value survives a Holm correction over the nine registered tests. Four of the six reported here help:
 
@@ -76,11 +71,11 @@ __The ones that restore what a passage loses when cut from its page, in the word
 
 Derived page tags are harder to get right. On the engineering pages, schema discovery proposed six fields from a sample of pages and the dev questions. Tagging every page twice, with the fields in reverse order the second time, three reached the 80% agreement bar. Leaving each out in turn on the dev split dropped `aws_service`, whose removal raised the context-dependent score. A person checked 30 pages per field: `aws_service` was right on 30, `language_or_runtime` on 27 and `framework_or_tool` on 23. The two kept fields still did not help on the test split. Agreement and precision show a tag is consistent, not that it is useful. Only a run on your own questions shows that.
 
-The `tags` report's query-mention rule, which marks a tag decorative when fewer than 20% of queries name one of its values, was not re-tested here and stays [provisional](inspect-knowledge-base-procedure#step-4-read-the-tags-report). Its threshold will change only on dev-split evidence.
+The `tags` report's query-mention rule, which marks a tag decorative when fewer than 20% of queries name one of its values, was not re-tested here and stays [provisional](https://bernard357.github.io/duckdb-vectors/inspect-knowledge-base-procedure#step-4-read-the-tags-report). Its threshold will change only on dev-split evidence.
 
 ## Do the tags that cost nothing help?
 
-__Never measurably against, often for, and not often enough to become a default.__ Every knowledge base has a title for each page, the headings that lead to each section and a path for each file, with no language model involved. The chunkers expose them as the reserved keys `document.title`, `section.headings` and `document.path` (`document.locator` is the scheme-prefixed successor of `document.path`), and a tag field such as `title: $.document.title` projects them in the embedding and the keyword index. The [evaluation procedure](metainformation-evaluation-procedure) lists the preconditions, the run log and every result. Its design was recorded in [issue #75](https://github.com/bernard357/duckdb-vectors/issues/75) before any test split was scored. It compares eight tag sets with the same index without tags, in hybrid search, Pass@20, on the test splits of the four corpora, with three embedders, of which two are reported here. The test splits are those of the previous section, and the tag set that writes a context (`C`) reproduces the figures of that section's table to the third decimal. A gain counts when the 95% paired bootstrap interval excludes zero and the sign-flip p-value survives a Holm correction over all 96 tests.
+__Never measurably against, often for, and not often enough to become a default.__ Every knowledge base has a title for each page, the headings that lead to each section and a path for each file, with no language model involved. The chunkers expose them as the reserved keys `document.title`, `section.headings` and `document.path` (`document.locator` is the scheme-prefixed successor of `document.path`), and a tag field such as `title: $.document.title` projects them in the embedding and the keyword index. The [evaluation procedure](../108-section-attributes/metainformation-evaluation-procedure.md) lists the preconditions, the run log and every result. Its design was recorded in [issue #75](https://github.com/bernard357/duckdb-vectors/issues/75) before any test split was scored. It compares eight tag sets with the same index without tags, in hybrid search, Pass@20, on the test splits of the four corpora, with three embedders, of which two are reported here. The test splits are those of the previous section, and the tag set that writes a context (`C`) reproduces the figures of that section's table to the third decimal. A gain counts when the 95% paired bootstrap interval excludes zero and the sign-flip p-value survives a Holm correction over all 96 tests.
 
 | Corpus (test questions) | Embedder | Baseline Pass@20 | Title | Headings | Path | Title and headings |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -99,8 +94,8 @@ The point estimates of title, headings and both are positive for both embedders 
 
 ## Next steps
 
-- [Tags reference](tags-reference): the concepts behind these measurements.
-- [Context prompt results](context-prompt-results-workbook): shorter prompts measured against Anthropic's.
-- [Performance workbook](performance-workbook): index size, query time and cost.
-- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure): re-run these measures on public corpora.
-- [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.
+- [Tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference): the concepts behind these measurements.
+- [Context prompt results](../120-context-prompt/context-prompt-results-workbook.md): shorter prompts measured against Anthropic's.
+- [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): index size, query time and cost.
+- [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure.md): re-run these measures on public corpora.
+- [Troubleshoot a search that returns the wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.

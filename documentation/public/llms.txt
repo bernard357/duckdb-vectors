@@ -2,37 +2,31 @@
 
 > Package a folder of documents for RAG in one local file, manage an air-gapped knowledge base, and give a memory to agents: MCP server, command line, Python and TypeScript.
 
-## Get started with duckdb-vectors
+## Get started
 
 - [Try it in 5 minutes](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial): Index three small pages, search them by meaning and by exact token, and get a cited answer in a coding agent.
 - [Try it on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial): From the MSI on your disk to a cited answer in a coding agent on Windows, in five minutes and with no download.
-- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): What duckdb-vectors does and the ideas behind it, defined once: chunks, embeddings, hybrid search, the two ways to fill an index, and a glossary.
-- [Your first agent](https://bernard357.github.io/duckdb-vectors/containerized-agent-guide): Package a small agent and its DuckDB index in one container.
-
-## Decide if it fits
-
 - [Is it for me?](https://bernard357.github.io/duckdb-vectors/fit-workbook): Decide in a few minutes whether a search index in one DuckDB file fits your use case, and when to choose something else.
-- [How it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook): duckdb-vectors compared with QMD, LanceDB, Chroma, sqlite-vec, FAISS and DuckDB VSS, criterion by criterion, with sources and dates.
-- [Design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook): Each design choice of duckdb-vectors: what, why, the evidence behind it, and when it is the wrong choice.
-- [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures.
-- [Run in production](https://bernard357.github.io/duckdb-vectors/production-workbook): Threads, replicas, read-only files, memory, upgrades, network use, access control and untrusted text, with what is not supported.
+- [Core concepts](https://bernard357.github.io/duckdb-vectors/concepts-workbook): What duckdb-vectors does and the ideas behind it, defined once: chunks, embeddings, hybrid search, the two ways to fill an index, and a glossary.
 
-## Connect your tool
-
-- [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): Choose between the MCP server, the command line, Python and TypeScript to connect an agent, an editor, a program or a web page.
-- [Connect a coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide): Give Claude Code, Claude Desktop, Cursor, VS Code Copilot, Codex, Kilo Code, Kiro or OpenCode a local knowledge base, online or offline.
-- [Connect a framework](https://bernard357.github.io/duckdb-vectors/frameworks-guide): Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors.
-- [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through its MCP tools.
-- [Prepare an air-gapped machine](https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure): Install and use duckdb-vectors on a machine with no network: what works offline, what to bring in first, and how to check it.
-- [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
-- [Give a memory to an agent](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure): Give your coding agents one local memory of notes, inspired by A-MEM, that works air-gapped and stays under your control with git.
-- [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
-
-## Build your knowledge base
+## Package a folder for RAG
 
 - [Package a folder for RAG](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure): Turn a folder of documents into one file for RAG, search it from the command line, Python, MCP or TypeScript, and ship it with your agent.
+- [Your first agent](https://bernard357.github.io/duckdb-vectors/containerized-agent-guide): Package a small agent and its DuckDB index in one container.
+- [Web page or desktop application](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide): Search a knowledge base in a web page or a desktop application, with the read-only TypeScript SDK and no server.
+- [Connect a framework](https://bernard357.github.io/duckdb-vectors/frameworks-guide): Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors.
+- [Docker Agent](https://bernard357.github.io/duckdb-vectors/docker-agent-guide): Wire a Docker Agent to duckdb-vectors through its MCP tools.
+- [AWS Lambda](https://bernard357.github.io/duckdb-vectors/aws-lambda-guide): Run duckdb-vectors search inside an AWS Lambda function with the index baked into the image.
+- [AWS Bedrock AgentCore](https://bernard357.github.io/duckdb-vectors/aws-bedrock-agentcore-guide): Bake a documentation index into an agent and deploy it on Amazon Bedrock AgentCore Runtime.
+- [Agent sandbox on Kubernetes](https://bernard357.github.io/duckdb-vectors/agent-sandbox-kubernetes-guide): Deploy an agent that searches with duckdb-vectors in an agent sandbox on Kubernetes.
+- [Run in production](https://bernard357.github.io/duckdb-vectors/production-workbook): Threads, replicas, read-only files, memory, upgrades, network use, access control and untrusted text, with what is not supported.
+
+## Manage air-gapped knowledge and code
+
 - [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure): From a folder to tagged retrieval without leaving your agent: collect documents, group them, approve labels and filter on them, through MCP.
 - [Index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure): Index a repository, old or new, with no network: which files are read, how functions are cut, and how an agent explores the code.
+- [Prepare an air-gapped machine](https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure): Install and use duckdb-vectors on a machine with no network: what works offline, what to bring in first, and how to check it.
+- [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
 - [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
 - [Bring content from SharePoint or Confluence](https://bernard357.github.io/duckdb-vectors/import-wiki-content-procedure): Export a SharePoint library or a Confluence space to a folder, clean it, index it, and keep it up to date.
 - [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
@@ -44,6 +38,13 @@
 - [Group similar documents](https://bernard357.github.io/duckdb-vectors/document-clustering-workbook): Find families of documents, recurring subjects and versions by embedding similarity: from an agent with named drafts of groups, or from the command line with metadata that DuckDB can query.
 - [Browse by concept (SKOS) <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/organize-concepts-with-skos-procedure): Keep a reviewed concept scheme with your pages, to browse them as a graph and filter them by concept. It does not improve the ranking.
 
+## Give a memory to agents
+
+- [Give a memory to an agent](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure): Give your coding agents one local memory of notes, inspired by A-MEM, that works air-gapped and stays under your control with git.
+- [Connect to your agent or editor](https://bernard357.github.io/duckdb-vectors/connect-guide): Choose between the MCP server, the command line, Python and TypeScript to connect an agent, an editor, a program or a web page.
+- [Connect a coding agent](https://bernard357.github.io/duckdb-vectors/coding-agents-guide): Give Claude Code, Claude Desktop, Cursor, VS Code Copilot, Codex, Kilo Code, Kiro or OpenCode a local knowledge base, online or offline.
+- [Let an agent pick its skills](https://bernard357.github.io/duckdb-vectors/setup-skills-search-procedure): Expose a folder of agent skills to an agent through semantic search.
+
 ## Find the right passages
 
 - [Troubleshoot wrong passages](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure): Fix a search that returns the right kind of passage from the wrong document.
@@ -53,40 +54,28 @@
 - [Measure a change <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): Measure whether a change improves retrieval on questions you did not tune it on.
 - [How gains are measured <span class="VPBadge tip">Advanced</span>](https://bernard357.github.io/duckdb-vectors/evaluation-workbook): The standard way to measure a retrieval annotation: a portable reference set, a frozen split, a judged pool, paired intervals, one correction per campaign, and the provenance to report.
 
-## Deploy your agent
-
-- [AWS Lambda](https://bernard357.github.io/duckdb-vectors/aws-lambda-guide): Run duckdb-vectors search inside an AWS Lambda function with the index baked into the image.
-- [AWS Bedrock AgentCore](https://bernard357.github.io/duckdb-vectors/aws-bedrock-agentcore-guide): Bake a documentation index into an agent and deploy it on Amazon Bedrock AgentCore Runtime.
-- [Agent sandbox on Kubernetes](https://bernard357.github.io/duckdb-vectors/agent-sandbox-kubernetes-guide): Deploy an agent that searches with duckdb-vectors in an agent sandbox on Kubernetes.
-- [Web page or desktop application](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide): Search a knowledge base in a web page or a desktop application, with the read-only TypeScript SDK and no server.
-
 ## Look up the reference
 
+- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index.
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns.
 - [TypeScript API](https://bernard357.github.io/duckdb-vectors/typescript-api-reference): Every export of the TypeScript SDK: how to open a knowledge base, search, filter and read, with the options, results, errors and limits.
-- [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index.
 - [Settings](https://bernard357.github.io/duckdb-vectors/settings-reference): Every setting on one page: its key in .duckdb-vectors.yaml, environment variable, command line option, default and meaning.
 - [Filters](https://bernard357.github.io/duckdb-vectors/filters-reference): How to limit a search to some documents: the operators, the values they accept, and what differs between Python, MCP and the command line.
-- [Upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference): What to change in your code, commands, SQL, agents and files when you install a newer release, starting with source, renamed locator.
 - [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.
 - [Ranking SQL](https://bernard357.github.io/duckdb-vectors/ranking-sql-reference): The tokens, parameter and columns that let you scope or rewrite the ranking SQL.
 - [Embedders](https://bernard357.github.io/duckdb-vectors/embedders-reference): The embeddings prefixes and models, the prefix:model grammar and how to register your own.
 - [Chunkers](https://bernard357.github.io/duckdb-vectors/chunkers-reference): The chunkers, the MIME dispatch, the chunker contract and the PDF and OCR behaviour.
 - [Tags](https://bernard357.github.io/duckdb-vectors/tags-reference): What a tag is, how the prefix is built, how metadata is merged and which keys are reserved.
 - [Agents](https://bernard357.github.io/duckdb-vectors/agents-reference): The files an agent, an agentic IDE or a registry can read to find and adopt duckdb-vectors.
+- [Upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference): What to change in your code, commands, SQL, agents and files when you install a newer release, starting with source, renamed locator.
 
-## Explore the research
+## Understand the choices
 
-- [What was measured](https://bernard357.github.io/duckdb-vectors/evidence-workbook): What was measured about duckdb-vectors, on which documents, with which result, and how far each result can be trusted.
-- [Tagged retrieval results](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-results-workbook): The published results and our own measurements of tagged retrieval.
-- [Tagged retrieval background](https://bernard357.github.io/duckdb-vectors/tagged-retrieval-background-workbook): The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation.
-- [Reproduce the tagged benchmark](https://bernard357.github.io/duckdb-vectors/reproduce-tagged-retrieval-procedure): Rerun the tagged retrieval benchmark and compare your numbers with the published ones.
-- [Free tags experiment](https://bernard357.github.io/duckdb-vectors/metainformation-evaluation-procedure): Run the free tags experiment: tags written by a model compared with projected metadata.
-- [Free tags results](https://bernard357.github.io/duckdb-vectors/metainformation-results-workbook): The measured results of the free tags experiment.
-- [Chunking results](https://bernard357.github.io/duckdb-vectors/chunking-results-workbook): Semantic chunking strategies for books transcoded to Markdown, and how they are measured.
-- [Footnotes results](https://bernard357.github.io/duckdb-vectors/footnotes-results-workbook): The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags, and of four projected annotations on the same book.
-- [Context prompt results](https://bernard357.github.io/duckdb-vectors/context-prompt-results-workbook): Shorter prompts for section contexts, measured against Anthropic's prompt on three corpora with two small embedders.
+- [How it compares](https://bernard357.github.io/duckdb-vectors/comparison-workbook): duckdb-vectors compared with QMD, LanceDB, Chroma, sqlite-vec, FAISS and DuckDB VSS, criterion by criterion, with sources and dates.
+- [Design decisions](https://bernard357.github.io/duckdb-vectors/design-decisions-workbook): Each design choice of duckdb-vectors: what, why, the evidence behind it, and when it is the wrong choice.
+- [Performance workbook](https://bernard357.github.io/duckdb-vectors/performance-workbook): Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures.
+- [What was measured](https://bernard357.github.io/duckdb-vectors/evidence-workbook): What was measured about duckdb-vectors: what improves the search, how fast it is, and how far each result can be trusted.
 
 ## Join the community
 

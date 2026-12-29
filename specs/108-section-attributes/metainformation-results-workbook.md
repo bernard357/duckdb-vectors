@@ -1,15 +1,10 @@
----
-description: "The measured results of the free tags experiment."
----
 # Free tags results
 
-::: info
-This page records measurements. It is not required reading: you can use the package without it.
-:::
+> This page records measurements. It is not required reading: you can use the package without it.
 
 These runs projected `section.headings` with `--free-tags`. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) replaced the key with the `breadcrumbs` that `annotate` writes, and the tag sets with scenario manifests.
 
-The results of the [free tags experiment](metainformation-evaluation-procedure), which tests tags that cost no model call.
+The results of the [free tags experiment](metainformation-evaluation-procedure.md), which tests tags that cost no model call.
 
 __A third embedder is left out.__ The runs also used paraphrase-multilingual-MiniLM-L12-v2. It reads 128 tokens, and fastembed cuts the rest of each chunk: 55% of the engineering chunks and 92% to 99% of the chunks of the other corpora were cut before any tag was added, so its results measured the start of each chunk only. They are left out of this page, and the result files keep them. potion-256 and bge-small-384 read 512 tokens, and cut 1% to 9% of the chunks. The Holm correction still covers the 96 registered tests, the 32 of the left-out embedder included, which can only make it stricter for the 64 shown here.
 
@@ -17,7 +12,7 @@ __A third embedder is left out.__ The runs also used paraphrase-multilingual-Min
 
 ### Run log
 
-All test runs are at commit `1674f3d`, with `--index-dir`, in the order potion-256, the left-out embedder, bge-small-384, on one MacBook Pro M1. The result files record `dirty: true`: the tree held one uncommitted edit of `documentation/reproduce-tagged-retrieval-procedure.md`, a page that this evaluation does not use. No other file differed from the commit. The split digests are those of the registration.
+All test runs are at commit `1674f3d`, with `--index-dir`, in the order potion-256, the left-out embedder, bge-small-384, on one MacBook Pro M1. The result files record `dirty: true`: the tree held one uncommitted edit of `specs/64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md`, a page that this evaluation does not use. No other file differed from the commit. The split digests are those of the registration.
 
 | Corpus | Chunks | Test queries | potion-256 | bge-small-384 |
 | --- | --- | --- | --- | --- |
@@ -97,6 +92,6 @@ What the figures show, for guidance and not for the decision:
 
 ## Next steps
 
-- [Free tags experiment](metainformation-evaluation-procedure): the protocol behind these numbers.
-- [Tagged retrieval results](tagged-retrieval-results-workbook): the main benchmark.
-- [Project tags in embeddings](project-tags-in-embeddings-procedure): use tags in your own index.
+- [Free tags experiment](metainformation-evaluation-procedure.md): the protocol behind these numbers.
+- [Tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md): the main benchmark.
+- [Project tags in embeddings](https://bernard357.github.io/duckdb-vectors/project-tags-in-embeddings-procedure): use tags in your own index.

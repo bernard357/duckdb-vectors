@@ -23,7 +23,7 @@
 **Independent Test**: checks 3 and 4 of the [quickstart](quickstart.md).
 
 - [X] T001 [US4] Test in `tests/test_scripts_docs_examples_check.py`, then write in `scripts/docs_examples_check.py`, the check of the options written after a command, per research 5: an option of the wrong place, an unknown option, a command on several lines, a subcommand, and an example skipped by its comment (FR-016)
-- [X] T002 [US4] Correct what the check finds: the order of `--manifest` in `skills/search-duckdb-vectors/SKILL.md`, and the comment that skips the two old examples of `documentation/metainformation-evaluation-procedure.md` (FR-015)
+- [X] T002 [US4] Correct what the check finds: the order of `--manifest` in `skills/search-duckdb-vectors/SKILL.md`, and the comment that skips the two old examples of `specs/108-section-attributes/metainformation-evaluation-procedure.md` (FR-015)
 
 **Checkpoint**: `make lint` passes, and fails when `mcp --manifest` is put back. This can be committed alone.
 

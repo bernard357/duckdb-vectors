@@ -111,7 +111,7 @@ context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   
 1 tests, Holm at 0.05; reference set 949d4693607e5286
 ```
 
-This is a real run, on the 162 test questions of Anthropic's code set, with contexts written by Claude Haiku 4.5. The missed questions fall from 0.191 to 0.129, a cut of 32%, close to the [33% that we published](tagged-retrieval-results-workbook#does-it-reproduce-anthropic-s-result). [Reproduce the tagged benchmark](reproduce-tagged-retrieval-procedure) has the commands. The campaign:
+This is a real run, on the 162 test questions of Anthropic's code set, with contexts written by Claude Haiku 4.5. The missed questions fall from 0.191 to 0.129, a cut of 32%, close to the [33% that we published](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md#does-it-reproduce-anthropics-result). [Reproduce the tagged benchmark](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md) has the commands. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
 - refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;
@@ -146,7 +146,7 @@ A published result quotes the gain with its interval, the adjusted p-value, the 
 
 ## When is a projection kept?
 
-Write the rule before you score test, and do not change it afterwards. The rule this repository used for a default projection, in the [free tags experiment](metainformation-evaluation-procedure#what-is-registered-before-the-test), is:
+Write the rule before you score test, and do not change it afterwards. The rule this repository used for a default projection, in the [free tags experiment](https://github.com/bernard357/duckdb-vectors/blob/main/specs/108-section-attributes/metainformation-evaluation-procedure.md#what-is-registered-before-the-test), is:
 
 - a counted gain on at least three corpora, with at least two embedders;
 - no counted loss on any test;
@@ -174,4 +174,4 @@ Two more, which a campaign now refuses: scenarios that silently read other pages
 
 - Run the commands with the [evaluation procedure](evaluate-retrieval-procedure).
 - Choose what to measure with [the ladder](improve-retrieval-workbook).
-- Read the measured results in the [results workbook](tagged-retrieval-results-workbook).
+- Read the measured results in the [results workbook](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md).

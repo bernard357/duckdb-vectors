@@ -1,15 +1,10 @@
----
-description: "The measured effect of attaching footnotes to the chunks that call them, with and without contextual tags, and of four projected annotations on the same book."
----
 # Footnotes results
 
-::: info
-This page records measurements. It is not required reading: you can use the package without it.
-:::
+> This page records measurements. It is not required reading: you can use the package without it.
 
 These runs measured the `footnotes: attach` trailer of the chunker. [Issue #108](https://github.com/bernard357/duckdb-vectors/issues/108) removed it: `annotate` now writes the notes of each section to the sidematter, and `suffix.fields` projects them after the chunk text.
 
-The results of issue #103, which tests the [footnotes option](chunkers-reference#footnotes) of the Markdown chunker: `keep` leaves each footnote where it is written, `attach` appends it to every chunk that calls it. Both are measured with and without the contextual tags of `annotate`, with the [evaluation procedure](evaluate-retrieval-procedure).
+The results of issue #103, which tests the [footnotes option](https://bernard357.github.io/duckdb-vectors/chunkers-reference#footnotes) of the Markdown chunker: `keep` leaves each footnote where it is written, `attach` appends it to every chunk that calls it. Both are measured with and without the contextual tags of `annotate`, with the [evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure).
 
 ## Which book is measured?
 
@@ -91,7 +86,7 @@ About $40 of Claude Haiku 4.5, at $1 per million input tokens and $5 per million
 
 ## Next steps
 
-- [Chunkers reference](chunkers-reference#footnotes): the `footnotes` option and the note cap.
-- [Evaluation procedure](evaluate-retrieval-procedure): the protocol behind these numbers, including the comparison of two chunkings.
-- [Chunking results](chunking-results-workbook): other chunking strategies, measured on the same book.
-- [Tagged retrieval results](tagged-retrieval-results-workbook): contextual tags on English corpora.
+- [Chunkers reference](https://bernard357.github.io/duckdb-vectors/chunkers-reference#footnotes): the `footnotes` option and the note cap.
+- [Evaluation procedure](https://bernard357.github.io/duckdb-vectors/evaluate-retrieval-procedure): the protocol behind these numbers, including the comparison of two chunkings.
+- [Chunking results](../11-chunking-pipeline/chunking-results-workbook.md): other chunking strategies, measured on the same book.
+- [Tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md): contextual tags on English corpora.

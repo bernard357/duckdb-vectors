@@ -1,13 +1,8 @@
----
-description: "Shorter prompts for section contexts, measured against Anthropic's prompt on three corpora with two small embedders."
----
 # Context prompt results
 
-::: info
-This page records measurements. It is not required reading: [Add contexts written by a model](generate-contextual-tags-procedure) tells how to write and tune them.
-:::
+> This page records measurements. It is not required reading: [Add contexts written by a model](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure) tells how to write and tune them.
 
-The contexts of `annotate` follow Anthropic's prompt, and the [tagged retrieval results](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval) measure their gain. This page measures whether a shorter context keeps that gain.
+The contexts of `annotate` follow Anthropic's prompt, and the [tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md#how-much-do-tags-improve-retrieval) measure their gain. This page measures whether a shorter context keeps that gain.
 
 ## What was registered?
 
@@ -21,7 +16,7 @@ __Registered on Dec 10, 2026, before any run.__ Anthropic's prompt, `contextual-
 
 The design, fixed before any context is written:
 
-- __Corpora and embedders.__ The code set and the engineering pages, with the three prompts; the French book of the [footnotes results](footnotes-results-workbook), with v1 and `short-page-language`. potion-256 and bge-small-384 on each.
+- __Corpora and embedders.__ The code set and the engineering pages, with the three prompts; the French book of the [footnotes results](../103-footnote-chunking/footnotes-results-workbook.md), with v1 and `short-page-language`. potion-256 and bge-small-384 on each.
 - __Model.__ Claude Haiku 4.5 on Bedrock, on demand, at temperature 0, for every prompt. The v1 contexts are those already cached for the earlier runs.
 - __Metric.__ Pass@20 on the test split, hybrid search, the context in the embedding and the keyword index (`context.yaml`), against the same index without it. The 95% paired bootstrap interval and the sign-flip p-value of the campaign.
 - __Family.__ The ten candidate tests: two prompts × two embedders on two corpora, and one prompt × two embedders on the book. Holm over these ten. The v1 tests are measured again as the reference and are not part of the family.
@@ -44,7 +39,7 @@ __On code, yes; on engineering prose, no.__ Pass@20 on the test split, hybrid se
 
 On the code set, both short prompts keep the gain of v1 with both embedders. On the engineering pages, `short` keeps a third of it with potion-256 and shows none with bge-small-384: both estimates lie below the interval of v1. A section of code carries its meaning in its names; a section of prose needs more of its page than 20 words can say.
 
-On the French book, every context loses, as in the [footnotes results](footnotes-results-workbook#do-projected-annotations-help-on-this-book). A context in French loses less than one in English: a third less with potion-256, and nothing counted with bge-small-384. On Pass@10, the metric of the earlier book runs, the French context loses -0.001 with potion-256 and -0.028 with bge-small-384, against -0.042 and -0.109 for v1. The engineering questions are those of the [tagged retrieval results](tagged-retrieval-results-workbook#how-were-the-questions-made), converted to quotes: 191 of 617 no longer match the pages, so these runs score fewer questions than the published ones, and v1 was measured again on them.
+On the French book, every context loses, as in the [footnotes results](../103-footnote-chunking/footnotes-results-workbook.md#do-projected-annotations-help-on-this-book). A context in French loses less than one in English: a third less with potion-256, and nothing counted with bge-small-384. On Pass@10, the metric of the earlier book runs, the French context loses -0.001 with potion-256 and -0.028 with bge-small-384, against -0.042 and -0.109 for v1. The engineering questions are those of the [tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md#how-were-the-questions-made), converted to quotes: 191 of 617 no longer match the pages, so these runs score fewer questions than the published ones, and v1 was measured again on them.
 
 ## What does a shorter context cost?
 
@@ -69,6 +64,6 @@ __v1 stays the default.__ Under the registered rule, a candidate matches v1 on t
 
 ## Next steps
 
-- [Add contexts written by a model](generate-contextual-tags-procedure): how to write the contexts and tune their prompt.
-- [Tagged retrieval results](tagged-retrieval-results-workbook): the gain of Anthropic's prompt on the same corpora.
-- [How gains are measured](evaluation-workbook): how a campaign scores a scenario.
+- [Add contexts written by a model](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): how to write the contexts and tune their prompt.
+- [Tagged retrieval results](../64-tagged-retrieval/tagged-retrieval-results-workbook.md): the gain of Anthropic's prompt on the same corpora.
+- [How gains are measured](https://bernard357.github.io/duckdb-vectors/evaluation-workbook): how a campaign scores a scenario.

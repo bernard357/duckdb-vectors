@@ -40,6 +40,6 @@ Decisions as built in #103, with the options that were weighed.
 
 ## Which default
 
-- **Decision**: `attach`, after the measure in `documentation/footnotes-results-workbook.md`.
+- **Decision**: `attach`, after the measure in `specs/103-footnote-chunking/footnotes-results-workbook.md`.
 - **Rationale**: Pass@10 improved a little in every stratum but the contextual one; no stratum lost significantly, and sections made only of notes stop being indexed.
 - **Alternatives considered**: keep `keep` as the default until a significant gain, rejected since the measure showed no loss.

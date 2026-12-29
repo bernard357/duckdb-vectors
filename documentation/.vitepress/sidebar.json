@@ -1,6 +1,6 @@
 [
   {
-    "text": "Get started with duckdb-vectors",
+    "text": "Get started",
     "collapsed": false,
     "items": [
       {
@@ -12,52 +12,30 @@
         "link": "/windows-offline-tutorial"
       },
       {
-        "text": "Core concepts",
-        "link": "/concepts-workbook"
-      },
-      {
-        "text": "Your first agent",
-        "link": "/containerized-agent-guide"
-      }
-    ]
-  },
-  {
-    "text": "Decide if it fits",
-    "collapsed": false,
-    "items": [
-      {
         "text": "Is it for me?",
         "link": "/fit-workbook"
       },
       {
-        "text": "How it compares",
-        "link": "/comparison-workbook"
-      },
-      {
-        "text": "Design decisions",
-        "link": "/design-decisions-workbook"
-      },
-      {
-        "text": "Performance workbook",
-        "link": "/performance-workbook"
-      },
-      {
-        "text": "Run in production",
-        "link": "/production-workbook"
+        "text": "Core concepts",
+        "link": "/concepts-workbook"
       }
     ]
   },
   {
-    "text": "Connect your tool",
+    "text": "Package a folder for RAG",
     "collapsed": false,
     "items": [
       {
-        "text": "Connect to your agent or editor",
-        "link": "/connect-guide"
+        "text": "Package a folder for RAG",
+        "link": "/package-folder-for-rag-procedure"
       },
       {
-        "text": "Connect a coding agent",
-        "link": "/coding-agents-guide"
+        "text": "Your first agent",
+        "link": "/containerized-agent-guide"
+      },
+      {
+        "text": "Web page or desktop application",
+        "link": "/typescript-sdk-guide"
       },
       {
         "text": "Connect a framework",
@@ -68,31 +46,27 @@
         "link": "/docker-agent-guide"
       },
       {
-        "text": "Prepare an air-gapped machine",
-        "link": "/setup-air-gapped-procedure"
+        "text": "AWS Lambda",
+        "link": "/aws-lambda-guide"
       },
       {
-        "text": "Set up Windows machines",
-        "link": "/setup-windows-offline-procedure"
+        "text": "AWS Bedrock AgentCore",
+        "link": "/aws-bedrock-agentcore-guide"
       },
       {
-        "text": "Give a memory to an agent",
-        "link": "/setup-agent-memory-procedure"
+        "text": "Agent sandbox on Kubernetes",
+        "link": "/agent-sandbox-kubernetes-guide"
       },
       {
-        "text": "Let an agent pick its skills",
-        "link": "/setup-skills-search-procedure"
+        "text": "Run in production",
+        "link": "/production-workbook"
       }
     ]
   },
   {
-    "text": "Build your knowledge base",
+    "text": "Manage air-gapped knowledge and code",
     "collapsed": false,
     "items": [
-      {
-        "text": "Package a folder for RAG",
-        "link": "/package-folder-for-rag-procedure"
-      },
       {
         "text": "Manage knowledge with an agent",
         "link": "/manage-knowledge-with-agent-procedure"
@@ -100,6 +74,14 @@
       {
         "text": "Index a code base",
         "link": "/index-code-base-procedure"
+      },
+      {
+        "text": "Prepare an air-gapped machine",
+        "link": "/setup-air-gapped-procedure"
+      },
+      {
+        "text": "Set up Windows machines",
+        "link": "/setup-windows-offline-procedure"
       },
       {
         "text": "Build a knowledge base",
@@ -144,6 +126,28 @@
     ]
   },
   {
+    "text": "Give a memory to agents",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Give a memory to an agent",
+        "link": "/setup-agent-memory-procedure"
+      },
+      {
+        "text": "Connect to your agent or editor",
+        "link": "/connect-guide"
+      },
+      {
+        "text": "Connect a coding agent",
+        "link": "/coding-agents-guide"
+      },
+      {
+        "text": "Let an agent pick its skills",
+        "link": "/setup-skills-search-procedure"
+      }
+    ]
+  },
+  {
     "text": "Find the right passages",
     "collapsed": false,
     "items": [
@@ -174,31 +178,13 @@
     ]
   },
   {
-    "text": "Deploy your agent",
-    "collapsed": false,
-    "items": [
-      {
-        "text": "AWS Lambda",
-        "link": "/aws-lambda-guide"
-      },
-      {
-        "text": "AWS Bedrock AgentCore",
-        "link": "/aws-bedrock-agentcore-guide"
-      },
-      {
-        "text": "Agent sandbox on Kubernetes",
-        "link": "/agent-sandbox-kubernetes-guide"
-      },
-      {
-        "text": "Web page or desktop application",
-        "link": "/typescript-sdk-guide"
-      }
-    ]
-  },
-  {
     "text": "Look up the reference",
     "collapsed": true,
     "items": [
+      {
+        "text": "MCP",
+        "link": "/mcp-reference"
+      },
       {
         "text": "CLI",
         "link": "/cli-reference"
@@ -212,20 +198,12 @@
         "link": "/typescript-api-reference"
       },
       {
-        "text": "MCP",
-        "link": "/mcp-reference"
-      },
-      {
         "text": "Settings",
         "link": "/settings-reference"
       },
       {
         "text": "Filters",
         "link": "/filters-reference"
-      },
-      {
-        "text": "Upgrade notes",
-        "link": "/upgrade-reference"
       },
       {
         "text": "SQL",
@@ -250,54 +228,32 @@
       {
         "text": "Agents",
         "link": "/agents-reference"
+      },
+      {
+        "text": "Upgrade notes",
+        "link": "/upgrade-reference"
       }
     ]
   },
   {
-    "text": "Explore the research",
+    "text": "Understand the choices",
     "collapsed": true,
     "items": [
       {
-        "text": "What was measured",
-        "link": "/evidence-workbook"
+        "text": "How it compares",
+        "link": "/comparison-workbook"
       },
       {
-        "text": "Detailed results",
-        "collapsed": true,
-        "items": [
-          {
-            "text": "Tagged retrieval results",
-            "link": "/tagged-retrieval-results-workbook"
-          },
-          {
-            "text": "Tagged retrieval background",
-            "link": "/tagged-retrieval-background-workbook"
-          },
-          {
-            "text": "Reproduce the tagged benchmark",
-            "link": "/reproduce-tagged-retrieval-procedure"
-          },
-          {
-            "text": "Free tags experiment",
-            "link": "/metainformation-evaluation-procedure"
-          },
-          {
-            "text": "Free tags results",
-            "link": "/metainformation-results-workbook"
-          },
-          {
-            "text": "Chunking results",
-            "link": "/chunking-results-workbook"
-          },
-          {
-            "text": "Footnotes results",
-            "link": "/footnotes-results-workbook"
-          },
-          {
-            "text": "Context prompt results",
-            "link": "/context-prompt-results-workbook"
-          }
-        ]
+        "text": "Design decisions",
+        "link": "/design-decisions-workbook"
+      },
+      {
+        "text": "Performance workbook",
+        "link": "/performance-workbook"
+      },
+      {
+        "text": "What was measured",
+        "link": "/evidence-workbook"
       }
     ]
   },

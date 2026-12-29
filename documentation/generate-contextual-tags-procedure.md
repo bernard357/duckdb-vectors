@@ -104,7 +104,7 @@ The same section tunes the prompts of the question commands, for instance to wri
 
 `validation.json` logs the label of the prompt behind each step, so two reference sets built with different prompts are not compared by mistake.
 
-Two such prompts are measured in the [context prompt results](context-prompt-results-workbook#does-a-shorter-context-keep-the-gain): `short-page-language`, close to the one above, and `short`, the same without the language. Their files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts). On code they keep the gain of the default at a third of its length, and embed in a third of the extra time with potion-256. On engineering prose they lose two thirds of the gain or more. Keep the default for prose, and try a short prompt on code or on pages not in English, then measure it.
+Two such prompts are measured in the [context prompt results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/120-context-prompt/context-prompt-results-workbook.md#does-a-shorter-context-keep-the-gain): `short-page-language`, close to the one above, and `short`, the same without the language. Their files are in [`fixtures/prompts/`](https://github.com/bernard357/duckdb-vectors/tree/main/fixtures/prompts). On code they keep the gain of the default at a third of its length, and embed in a third of the extra time with potion-256. On engineering prose they lose two thirds of the gain or more. Keep the default for prose, and try a short prompt on code or on pages not in English, then measure it.
 
 Run `duckdb-vectors annotate --force` after a change. Answers are cached by prompt text, so a new prompt calls the model again and an unchanged one costs nothing. `context-report.json` in the work folder names the prompt (`contextual-header.v1`, or `generate-section-context@` and a digest of your text) and gives the `median_words` of the contexts: compare it before and after, then rebuild the index and evaluate both on your questions.
 
@@ -179,6 +179,6 @@ For each page, the three keys go into its sidematter file and leave the front ma
 
 - [Measure a change](evaluate-retrieval-procedure): decide whether the contexts stay.
 - [Improve retrieval step by step](improve-retrieval-workbook): the gains and the other methods.
-- [Context prompt results](context-prompt-results-workbook): the prompts that we compared.
-- [What tagging costs](tagged-retrieval-background-workbook#what-does-tagging-cost): time and file size per collection.
+- [Context prompt results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/120-context-prompt/context-prompt-results-workbook.md): the prompts that we compared.
+- [What tagging costs](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-background-workbook.md#what-does-tagging-cost): time and file size per collection.
 - [Settings](settings-reference): the `annotation`, `prompts` and `batch` sections.

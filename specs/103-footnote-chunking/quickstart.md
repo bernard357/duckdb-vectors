@@ -28,4 +28,4 @@ Expected: the first result is the chunk that calls `[^shared]`, ending with a `N
 
 ## The measure
 
-The 2x2 measure on *Homo sapiens var. hortus* stays outside the repository, since the book is licensed CC BY-NC-SA 4.0. Its procedure and results are in `documentation/footnotes-results-workbook.md` (SC-002).
+The 2x2 measure on *Homo sapiens var. hortus* stays outside the repository, since the book is licensed CC BY-NC-SA 4.0. Its procedure and results are in `specs/103-footnote-chunking/footnotes-results-workbook.md` (SC-002).

@@ -15,7 +15,7 @@ How `duckdb-vectors` is built, and why. Each choice comes with its evidence, and
 | Fusion | Reciprocal Rank Fusion, constant 60, equal weights | Needs no tuning, and compares ranks rather than scores | Hybrid beats vectors alone [on a book](#why-fuse-with-rrf-and-a-constant-of-60); other constants not measured | One of the two rankings is much worse than the other |
 | Reranker | None | A second model, more memory and more time | Not measured | The right passage is in the first 20, but not in the first 5 |
 | Results | `top_k` is 20 | An agent can read 20 passages, and a missed one is lost | On 511 questions, [9% of the evidence is missed](#why-20-results) at 20 | You pay for each token of the prompt |
-| Passage size | Sections of at most 300 words | Follows the headings, and fits the 512 tokens that the default model reads | No other strategy [won at an equal budget](chunking-results-workbook#what-do-the-strategies-score-on-test), on one book | Answers need whole chapters |
+| Passage size | Sections of at most 300 words | Follows the headings, and fits the 512 tokens that the default model reads | No other strategy [won at an equal budget](https://github.com/bernard357/duckdb-vectors/blob/main/specs/11-chunking-pipeline/chunking-results-workbook.md#what-do-the-strategies-score-on-test), on one book | Answers need whole chapters |
 | Overlap | 0 words | A document can be put together again from its passages | Exact [reassembly](chunkers-reference#reassembling-chunks); effect on relevance not measured | An answer often falls across a cut: set `chunking.overlap_words` |
 | Default model | `potion-multilingual-128M`, 256 dimensions | Small vectors, 0.3 ms per question, many languages, no account | [Model comparison](embedders-reference#which-model-and-dimension-should-i-choose), on a small set of questions | Long passages and subtle questions: take a larger model |
 
@@ -64,7 +64,7 @@ A vector distance and a BM25 score are not on the same scale. Reciprocal Rank Fu
 
 The constant sets how much the first ranks weigh against the next ones. The value 60 comes from the [paper that introduced the method](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf), and Chroma uses the same default. We have not measured other values.
 
-Fusion itself is measured. On 348 questions about a French book, hybrid search finds 61% of the expected passages in its first 5, and vector search alone 41% ([results](chunking-results-workbook#what-do-the-strategies-score-on-test)).
+Fusion itself is measured. On 348 questions about a French book, hybrid search finds 61% of the expected passages in its first 5, and vector search alone 41% ([results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/11-chunking-pipeline/chunking-results-workbook.md#what-do-the-strategies-score-on-test)).
 
 ## Why 20 results?
 

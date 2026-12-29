@@ -112,16 +112,20 @@ Documentation lives in `documentation/`, GitHub-Flavored Markdown with mermaid
 flat: every page is a `documentation/{topic}-{genre}.md` file, and there is no
 sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 - __One content type per page__: teach, guide, list steps, explain, or state facts.
-- __The genre is the suffix of the name, and decides the sidebar group.__
+- __The genre is the suffix of the name, and the use case decides the sidebar
+  group.__ The first groups are the three use cases, then retrieval quality,
+  references, choices and community.
 
-  | Genre | Content | Sidebar group |
-  | --- | --- | --- |
-  | `-tutorial` | Learn by doing, with one guaranteed outcome | Get started with duckdb-vectors |
-  | `-guide` | Teach by example for one platform or framework | Connect your tool, Deploy your agent |
-  | `-procedure` | Numbered steps toward one result | Connect your tool (editors), Build your knowledge base, Find the right passages |
-  | `-workbook` | Questions and answers, concepts, measurements | Get started with duckdb-vectors, Decide if it fits, Build your knowledge base, Find the right passages, Explore the research, Join the community |
-  | `-reference` | Facts to look up, written once | Look up the reference |
+  | Genre | Content |
+  | --- | --- |
+  | `-tutorial` | Learn by doing, with one guaranteed outcome |
+  | `-guide` | Teach by example for one platform or framework |
+  | `-procedure` | Numbered steps toward one result |
+  | `-workbook` | Questions and answers, concepts, choices |
+  | `-reference` | Facts to look up, written once |
 
+- __The record of a measure is not a page.__ It goes to the `specs/` folder of its
+  feature, and `evidence-workbook.md` sums it up in one line.
 - __Each genre has one heading sequence.__ A step reads `Step N: <verb> <object>`,
   with a colon. The closing section is `Next steps` on every reading page and
   `See also` on a reference. The H1 equals the sidebar label, without the genre

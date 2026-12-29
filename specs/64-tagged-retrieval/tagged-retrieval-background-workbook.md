@@ -1,13 +1,8 @@
----
-description: "The published work, the hypotheses fixed before the benchmark, and the cost of tagging and curation."
----
 # Tagged retrieval background
 
-::: info
-This page records measurements and published work. It is not required reading: the [tags reference](tags-reference) defines the concepts, and the [troubleshooting procedure](troubleshoot-retrieval-procedure) tells what to do.
-:::
+> This page records measurements and published work. It is not required reading: the [tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference) defines the concepts, and the [troubleshooting procedure](https://bernard357.github.io/duckdb-vectors/troubleshoot-retrieval-procedure) tells what to do.
 
-The published work that frames tagged retrieval, the hypotheses that we fixed before the benchmark, and what tagging and curation cost. The [results workbook](tagged-retrieval-results-workbook) holds the measurements.
+The published work that frames tagged retrieval, the hypotheses that we fixed before the benchmark, and what tagging and curation cost. The [results workbook](tagged-retrieval-results-workbook.md) holds the measurements.
 
 ## What does published work show?
 
@@ -37,7 +32,7 @@ __Other sources.__ [MultiHop-RAG](https://arxiv.org/abs/2401.15391) (Tang and Ya
 
 ## What do we expect, and what did our runs find?
 
-The hypotheses were fixed before the benchmark, each one falsifiable, and negative results are reported. The verdicts come from the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval), which gives every run with its intervals.
+The hypotheses were fixed before the benchmark, each one falsifiable, and negative results are reported. The verdicts come from the [performance workbook](tagged-retrieval-results-workbook.md#how-much-do-tags-improve-retrieval), which gives every run with its intervals.
 
 | Id | Hypothesis | Verdict |
 | --- | --- | --- |
@@ -84,18 +79,18 @@ The cost grows with sections times page length, because each section's prompt ca
 
 ## What does it cost?
 
-The cost grows with the number of sections times the length of their pages, because the prompt of each section carries its page. Caching the page across sections removes most of that on demand, and batch halves the rest. Measured on four corpora, from 737 to 27,922 chunks, Bedrock billed $128.24 once for all of the curation, and the code set of Anthropic cost $1.92 for 737 sections, about $0.0026 per section. The figures are in the [performance workbook](tagged-retrieval-background-workbook#what-does-curation-cost).
+The cost grows with the number of sections times the length of their pages, because the prompt of each section carries its page. Caching the page across sections removes most of that on demand, and batch halves the rest. Measured on four corpora, from 737 to 27,922 chunks, Bedrock billed $128.24 once for all of the curation, and the code set of Anthropic cost $1.92 for 737 sections, about $0.0026 per section. The figures are in the [performance workbook](tagged-retrieval-background-workbook.md#what-does-curation-cost).
 
 Embedding the contexts costs more than embedding short tags, because a context is about 50 words where a tag is a few. With bge-small, it made the embedding 31% slower. Run `--dry-run` first, and multiply the number of sections by the cost per section of the workbook, to know the order of magnitude before you start.
 
 ## What gain can you expect?
 
-A context written for each section helped on every corpus that we measured. The gains in Pass@20 on the context-dependent questions, with the default static model and bge-small, were +0.088 and +0.074 on engineering pages, up to +0.121 on contracts, and up to +0.124 on SEC filings. With the default static model on the two public corpora, the gain did not survive the correction for multiple tests. The full table, with its intervals, is in the [performance workbook](tagged-retrieval-results-workbook#how-much-do-tags-improve-retrieval). The commands that reproduce it on public corpora are in the [reproduction procedure](reproduce-tagged-retrieval-procedure). The contexts of Anthropic's code set and of LegalBench-RAG are published as packs, so that you can check the result with no model call.
+A context written for each section helped on every corpus that we measured. The gains in Pass@20 on the context-dependent questions, with the default static model and bge-small, were +0.088 and +0.074 on engineering pages, up to +0.121 on contracts, and up to +0.124 on SEC filings. With the default static model on the two public corpora, the gain did not survive the correction for multiple tests. The full table, with its intervals, is in the [performance workbook](tagged-retrieval-results-workbook.md#how-much-do-tags-improve-retrieval). The commands that reproduce it on public corpora are in the [reproduction procedure](reproduce-tagged-retrieval-procedure.md). The contexts of Anthropic's code set and of LegalBench-RAG are published as packs, so that you can check the result with no model call.
 
 Compared with the first layer, a context costs model calls and 17% to 21% more time to embed with the default static model. The result for you depends on your pages. Hence the need to measure with your own questions.
 
 ## Next steps
 
-- [Results workbook](tagged-retrieval-results-workbook): the measurements, with every figure and its interval.
-- [Tags reference](tags-reference): the concepts behind these results.
-- [Generate contextual tags](generate-contextual-tags-procedure): the procedure whose cost and gain are measured here.
+- [Results workbook](tagged-retrieval-results-workbook.md): the measurements, with every figure and its interval.
+- [Tags reference](https://bernard357.github.io/duckdb-vectors/tags-reference): the concepts behind these results.
+- [Generate contextual tags](https://bernard357.github.io/duckdb-vectors/generate-contextual-tags-procedure): the procedure whose cost and gain are measured here.

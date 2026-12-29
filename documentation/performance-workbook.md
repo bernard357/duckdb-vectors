@@ -163,8 +163,8 @@ $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three 
 - [Troubleshoot a search that returns the wrong passages](troubleshoot-retrieval-procedure): the entry point to the layers of tagged retrieval.
 - [Project tags in embeddings](project-tags-in-embeddings-procedure): the first layer, with no model call.
 - [Evaluate retrieval on your own queries](evaluate-retrieval-procedure): measure a gain.
-- [Chunking results](chunking-results-workbook): semantic chunking strategies measured on a transcoded book.
-- [Footnotes results](footnotes-results-workbook): footnotes attached to the chunks that call them, measured on a footnoted book.
+- [Chunking results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/11-chunking-pipeline/chunking-results-workbook.md): semantic chunking strategies measured on a transcoded book.
+- [Footnotes results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/103-footnote-chunking/footnotes-results-workbook.md): footnotes attached to the chunks that call them, measured on a footnoted book.
 - [Generate contextual tags](generate-contextual-tags-procedure): write section contexts offline.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): review tags, their distribution, and search results.
 - [Design decisions](design-decisions-workbook): the reasons behind these numbers, and what the file holds.

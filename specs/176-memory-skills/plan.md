@@ -70,7 +70,7 @@ tests/test_skills_memory.py                 # new
 tests/test_development_claude_code.py, tests/test_scripts_docs_examples_check.py
 tests/test_features_agent_journeys.py       # steps of the new journeys
 documentation/agents-reference.md, setup-agent-memory-procedure.md
-documentation/metainformation-evaluation-procedure.md   # two examples skipped
+specs/108-section-attributes/metainformation-evaluation-procedure.md   # two examples skipped
 ```
 
 **Structure Decision**: a skill is one file, without references or scripts, since it has 400 words at most. The skills are not in the Python package, as today: a person copies them from the repository.
