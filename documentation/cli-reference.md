@@ -230,7 +230,21 @@ The index is protected when documents are out of reach:
 
 ### search
 
-`duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. Off a terminal, the default is JSON. It has [no filter option](filters-reference#places-that-accept-a-filter).
+`duckdb-vectors search QUERY` runs the hybrid search and prints the ranked hits, each with its `fragment` alias next to the nested `chunk_id`. On a terminal it prints one block per hit by default: a snippet around the first match, in color unless `NO_COLOR` is set; `--full` prints the whole text. Off a terminal, the default is JSON.
+
+`--filter` keeps the passages that match a [filter](filters-reference), written as the JSON object of the MCP tools. On macOS and Linux, and in PowerShell 7.3 or later, put it between single quotes:
+
+```shell
+$ duckdb-vectors search "how do I restart it?" --filter '{"topics": "Runbooks"}'
+```
+
+Windows PowerShell 5.1 removes the double quotes inside, so write a backslash before each one:
+
+```powershell
+duckdb-vectors search "how do I restart it?" --filter '{\"topics\": \"Runbooks\"}'
+```
+
+A filter that is not valid exits with status 2 and the reason. Unlike the MCP tool, the command also returns the superseded and retired notes of the [memory](setup-agent-memory-procedure).
 
 <!-- options: search -->
 
@@ -240,6 +254,7 @@ The index is protected when documents are out of reach:
 | `--database` | text | setting | DuckDB file path. |
 | `--embeddings` | text | setting | Embeddings model, such as local:BAAI/bge-small-en-v1.5. |
 | `--top-k` | integer | setting | Number of results (default 20). |
+| `--filter` | text | none | Keep the passages that match this JSON object, such as {"topics": "Runbooks"}. Same filters as the MCP tools. |
 | `--output` | `snippet`, `json`, `yaml` | none | Output format: snippet, json or yaml (default: snippet on a terminal, json otherwise). |
 | `--full` | flag | off | Print the whole chunk text instead of a snippet. |
 

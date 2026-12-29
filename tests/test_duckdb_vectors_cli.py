@@ -243,6 +243,59 @@ def test_search_defaults_to_twenty_results_and_top_k_overrides(tmp_path):
     assert len(json.loads(limited.output)) == 3
 
 
+@pytest.fixture
+def labelled(tmp_path):
+    """The arguments that search an index of two pages with topics."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    for name, topic in (("restart", "Runbooks"), ("invoice", "Billing")):
+        page = f"---\ntopics: [{topic}]\n---\n# {name}\n\nshared words {name}\n"
+        (docs / f"{name}.md").write_text(page)
+    base = ["--database", str(tmp_path / "idx.duckdb"), "--embeddings", "hashing"]
+    indexed = runner.invoke(app, ["index", str(docs), *base])
+    assert indexed.exit_code == 0, indexed.output
+    return ["search", "shared words", *base]
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ('{"topics": "Runbooks"}', {"file://restart.md"}),
+        ('{"topics": {"in": ["Billing"]}}', {"file://invoice.md"}),
+        ('{"topics": {"eq": "Legal"}}', set()),
+        ('{"locator": {"eq": "restart.md"}}', {"file://restart.md"}),
+        ('{"title": {"prefix": "inv"}}', {"file://invoice.md"}),
+    ],
+)
+def test_search_keeps_the_passages_that_match_the_filter(labelled, given, expected):
+    everything = json.loads(runner.invoke(app, labelled).output)
+    assert len(everything) == 2
+    found = runner.invoke(app, [*labelled, "--filter", given])
+    assert found.exit_code == 0, found.output
+    hits = json.loads(found.output)
+    assert {hit["chunk"]["locator"] for hit in hits} == expected
+
+
+@pytest.mark.parametrize(
+    ("given", "reason"),
+    [
+        ('{"topics": ', "not valid JSON"),
+        ("{topics: Runbooks}", "not valid JSON"),
+        ('["topics"]', "JSON object"),
+        ("null", "JSON object"),
+        ("{}", "cannot be empty"),
+        ('{"topcis": "Runbooks"}', "unknown attribute 'topcis'"),
+        ('{"topics": {"like": "Run"}}', "unknown operator(s) like"),
+        ('{"cluster_group": {"eq": "facets/1"}}', "there is no group yet"),
+    ],
+)
+def test_search_refuses_a_filter_with_the_reason(labelled, given, reason):
+    refused = runner.invoke(app, [*labelled, "--filter", given])
+    assert refused.exit_code == 2, refused.output
+    assert "--filter" in refused.output
+    assert reason in refused.output
+
+
 def test_index_with_tag_fields_shows_the_projection_in_the_report(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()

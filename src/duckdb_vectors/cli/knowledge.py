@@ -5,6 +5,7 @@ import json
 import sys
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
@@ -38,6 +39,9 @@ from duckdb_vectors.cli._common import (
 )
 from duckdb_vectors.config import Settings
 from duckdb_vectors.formatting import color_enabled, render_results
+
+if TYPE_CHECKING:
+    from duckdb_vectors.store import VectorStore
 
 DOCUMENT_SUFFIXES = (".md", ".pdf")
 
@@ -384,6 +388,41 @@ def _is_tty() -> bool:
     return sys.stdout.isatty()
 
 
+def _filter_of(text: str) -> dict:
+    """The filter that ``--filter`` holds, as a JSON object."""
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise typer.BadParameter(
+            f"not valid JSON: {error}. Got {text!r}: check the quotes of your shell",
+            param_hint="'--filter'",
+        ) from error
+    if not isinstance(value, dict):
+        raise typer.BadParameter(
+            """expected a JSON object such as {"topics": "Runbooks"}""",
+            param_hint="'--filter'",
+        )
+    return value
+
+
+def _names_of(store: "VectorStore", wanted: dict) -> dict:
+    """What a filter of the MCP tools may name, after a check of ``wanted``."""
+    from duckdb_vectors.catalog import concept_iris, group_ids
+    from duckdb_vectors.filters import FilterError, compile_filters
+
+    names: dict = {
+        "fields": True,
+        "concepts": concept_iris(store._con),
+        "groups": group_ids(store._con),
+    }
+    try:
+        # An index without attributes has no valid name to give.
+        compile_filters(wanted, store.attribute_paths() or None, **names)
+    except FilterError as error:
+        raise typer.BadParameter(str(error), param_hint="'--filter'") from error
+    return names
+
+
 @app.command()
 def search(
     ctx: typer.Context,
@@ -392,6 +431,12 @@ def search(
     embeddings: str | None = EMBEDDINGS_OPTION,
     top_k: int | None = typer.Option(
         None, "--top-k", help="Number of results (default 20)."
+    ),
+    filter_: str | None = typer.Option(
+        None,
+        "--filter",
+        help="Keep the passages that match this JSON object, such as "
+        '{"topics": "Runbooks"}. Same filters as the MCP tools.',
     ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
@@ -411,9 +456,11 @@ def search(
     settings = settings_for(
         ctx, first(database, db), first(embeddings, backend), top_k=top_k
     )
+    wanted = None if filter_ is None else _filter_of(filter_)
     store = VectorStore(settings=settings)
     try:
-        results = store.query(query, top_k=settings.top_k)
+        names = {} if wanted is None else _names_of(store, wanted)
+        results = store.query(query, top_k=settings.top_k, filter=wanted, **names)
     finally:
         store.close()
     is_tty = _is_tty()

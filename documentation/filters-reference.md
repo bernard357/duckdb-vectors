@@ -15,17 +15,23 @@ A filter is not an access control: the caller chooses it. To keep readers apart,
 | Python: `query`, `query_vectors` | `filter=` | Yes | No result, and no error |
 | MCP tools that search, count, list or describe | `filters` | Yes | An error with the valid names |
 | LangChain: `DuckDBVectorsStore` | `filter=` | Yes | As in Python |
-| Command line: `search` | __No option__ | | |
+| Command line: `search` | `--filter` | Yes | An error with the valid names |
 | Command line: `sql` | `WHERE` | | SQL error, or no row |
 
-`duckdb-vectors search` has no filter option. To list the chunks of some documents from a shell, use [SQL](sql-reference):
+On the command line, [`search --filter`](cli-reference#search) takes the same JSON object as the MCP tools, and ranks the passages that match:
+
+```shell
+$ duckdb-vectors search "refund window" --filter '{"kind": "faq"}'
+```
+
+It differs from the MCP tool on one point: it also returns the superseded and retired notes of the [memory](setup-agent-memory-procedure). The filter `{"memory.status": "active"}` leaves them out, and keeps notes only.
+
+To list the chunks of some documents without ranking them, use [SQL](sql-reference):
 
 ```shell
 $ duckdb-vectors sql "SELECT locator, title FROM kb_chunks
     WHERE json_extract_string(metadata, '$.kind') = 'faq'"
 ```
-
-To rank with a filter, use Python or the MCP tools.
 
 ## Form of a filter
 
@@ -54,7 +60,7 @@ It is a mapping from an attribute to its conditions. All the conditions must hol
 | `prefix` | text | starts with it |
 | `contains` | text | contains it |
 | `type` | `string`, `number` or `boolean` | has values of this type |
-| `under` | id of a concept | is this concept, or a narrower one at any depth. MCP only, on `skos.subject` |
+| `under` | id of a concept | is this concept, or a narrower one at any depth. MCP and command line, on `skos.subject` |
 
 Add `"caseInsensitive": true` beside an operator to ignore the case of a text:
 
@@ -93,7 +99,7 @@ SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leav
 
 ### Built-in fields
 
-The MCP tools accept five built-in fields beside the attributes: `locator`, `title`, `position`, `indexed_at` and `cluster_group`.
+The MCP tools and `search --filter` accept five built-in fields beside the attributes: `locator`, `title`, `position`, `indexed_at` and `cluster_group`.
 
 - __`title` is the heading of the section.__ The title of the document is `document.title`, and a front matter attribute named `title` is `$.title`.
 - __`locator` accepts the path of a file alone__ when the whole value is compared, as in `{"locator": {"eq": "faq/billing.md"}}`.
