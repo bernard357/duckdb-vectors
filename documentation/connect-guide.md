@@ -18,7 +18,7 @@ There are four ways to use `duckdb-vectors`, and all of them work on the same Du
 | Filter on attributes | Yes | With `sql`, not in `search` | Yes | Yes |
 | Read, list and count documents | Yes | Yes, with `get` and `sql` | Yes | Read and list |
 | Group similar documents | Yes, as named drafts | Yes, as attributes | Yes, as named drafts | No |
-| Label documents | Labels that you approve, with `mcp.write` | Tags and contexts, with `annotate` | Metadata on passages, with `merge_metadata` | No |
+| Label documents | Labels that you approve, with `mcp.write` | Tags and contexts, with `annotate` | Labels that you approve, as with MCP | No |
 | Keep a memory of notes | Yes, with `memory.write` | Finds and checks them, does not write | Yes | No |
 | Check and measure | No | Yes, with `doctor` and `evaluate-retrieval` | No public function | No |
 | Needs Python on the machine | Yes, or the Windows installer | Yes, or the Windows installer | Yes | No |

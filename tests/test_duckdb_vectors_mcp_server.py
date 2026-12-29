@@ -1333,7 +1333,8 @@ def test_labels_write_no_document_and_start_no_indexing(tmp_path):
         return {
             path.name: path.read_bytes()
             for path in tmp_path.iterdir()
-            if not path.name.startswith("vectors.duckdb")
+            # The work folder holds the lock of the writers.
+            if path.is_file() and not path.name.startswith("vectors.duckdb")
         }
 
     before, job = files(), _describe(server)["indexing"]

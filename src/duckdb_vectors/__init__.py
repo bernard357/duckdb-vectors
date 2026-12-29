@@ -26,6 +26,7 @@ from duckdb_vectors.drafts import (
     cluster_documents,
     describe_clusters,
 )
+from duckdb_vectors.edits import LabelError
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import register_embedder, resolve_embedder
 from duckdb_vectors.etag import compute_etag
@@ -37,6 +38,12 @@ from duckdb_vectors.indexer import (
     index_folder,
 )
 from duckdb_vectors.indexing import SkippedFile
+from duckdb_vectors.labelling import (
+    LabelAssignment,
+    VocabularyUpdate,
+    assign_labels,
+    update_vocabulary,
+)
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.memory import Correction, Memory, MemoryRefusedError
 from duckdb_vectors.models import Chunk, SearchResult
@@ -48,9 +55,11 @@ from duckdb_vectors.store import (
     ReadOnlyDatabaseError,
     VectorStore,
 )
+from duckdb_vectors.vocabulary import Change
 
 __all__ = [
     "CatalogError",
+    "Change",
     "Chunk",
     "Chunker",
     "ClusterDeletion",
@@ -65,6 +74,8 @@ __all__ = [
     "EmptyFolderError",
     "FilterError",
     "IndexReport",
+    "LabelAssignment",
+    "LabelError",
     "MarkdownChunker",
     "Memory",
     "MemoryRefusedError",
@@ -79,6 +90,8 @@ __all__ = [
     "SkippedFile",
     "TextChunker",
     "VectorStore",
+    "VocabularyUpdate",
+    "assign_labels",
     "build_server",
     "cluster_documents",
     "compute_etag",
@@ -89,4 +102,5 @@ __all__ = [
     "register_embedder",
     "resolve_chunker",
     "resolve_embedder",
+    "update_vocabulary",
 ]

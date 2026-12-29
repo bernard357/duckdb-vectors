@@ -98,6 +98,8 @@ The server must also know the folder of the documents: start it with `--index`, 
 
 The approval in step 2 is a rule for the agent, not a lock: once writing is allowed, the server cannot check that you were asked. Keep the pages and their sidematter files in git, and review the changes as you review code.
 
+In Python, [`update_vocabulary` and `assign_labels`](python-api-reference#label-documents) do the same as the tools, and need no permission in the manifest. Your program is then the one that asks a person.
+
 An agent writes in two places only: the `assigned` key of the [sidematter](tags-reference#where-can-tags-live-besides-the-front-matter), and new entries of `.topics.yaml` and `.skos.ttl`. It cannot rename or delete an entry of the vocabulary. If you do it by hand, `assess-topics --check` and `assess-skos --check` list the documents that still have the old label.
 
 ## How are the groups of an agent made?

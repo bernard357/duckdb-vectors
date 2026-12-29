@@ -83,6 +83,27 @@ WHERE json_extract_string(metadata, '$.kind') = 'policy';
 
 Do not start here. Index first, ask your questions, and add tags only if the wrong passages come back. [Improve retrieval step by step](improve-retrieval-workbook) then says what to try, in the order of the measured gain and of the cost. The [tags reference](tags-reference) defines what a tag is, how a sidematter file is merged, and which keys are reserved.
 
+A Python program can also label whole groups of documents, for example behind a page where people review them. Show the groups to a person, and write only the labels that this person approves:
+
+```python
+from duckdb_vectors import (
+    VectorStore, assign_labels, cluster_documents, describe_clusters, index_folder, update_vocabulary
+)
+
+with VectorStore(manifest=".duckdb-vectors.yaml") as store:
+    draft = cluster_documents(store, groups=5)
+    for group in describe_clusters(store, draft.name).groups:
+        print(group.id, group.documents, group.terms)
+
+    # After the approval of a person:
+    update_vocabulary(store, [{"add": "topic", "label": "Runbooks"}])
+    assign_labels(store, "Runbooks", group="categories/1")
+    index_folder(store, store.settings.pages)
+    hits = store.query("restart the service", filter={"topics": {"eq": "Runbooks"}})
+```
+
+The labels go to files next to the documents, so review them in git as you review code. The [Python reference](python-api-reference#label-documents) has the arguments.
+
 ## Step 4: prefix chunks with tags before embedding
 
 Indexing builds the DuckDB file, and it updates it when you run it again. Only the chunks whose text or tags changed are embedded again.

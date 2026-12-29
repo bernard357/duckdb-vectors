@@ -1,6 +1,6 @@
 ---
 description: "Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns."
-budget: 3900
+budget: 4400
 ---
 # Python API
 
@@ -290,6 +290,78 @@ describe_clusters(
 | `groups` | `None` | Ids or numbers of the groups to describe. `None` means the ten largest. The MCP tool takes at most 20, and Python has no limit. |
 
 With a name, it returns a `ClusterDescription`, and without one a `ClusterDrafts`, with the fields of the [MCP answer](mcp-reference#the-shape-of-a-describe-clusters-result).
+
+## Label documents
+
+These two functions do what the [MCP tools](mcp-reference#write-approved-labels) of the same names do, with the same arguments, defaults and answers. They write files next to the documents, and filters see the labels after the next `index_folder`. The store needs a [manifest](settings-reference#the-manifest), which names the folder of the documents. `mcp.write` is not needed, since it protects a person from an agent: ask a person to approve the labels before you write them.
+
+```python
+from duckdb_vectors import VectorStore, assign_labels, index_folder, update_vocabulary
+
+with VectorStore(manifest=".duckdb-vectors.yaml") as store:
+    update_vocabulary(store, [{"add": "topic", "label": "Refunds"}])
+    print(assign_labels(store, "Refunds", group="categories/1", dry_run=True).documents)
+    assign_labels(store, "Refunds", group="categories/1")
+    index_folder(store, store.settings.pages)
+```
+
+### update_vocabulary
+
+Adds topics, concepts or aliases to the vocabulary. All the changes are applied, or none.
+
+<!-- signature: update_vocabulary -->
+
+```text
+update_vocabulary(
+    store: VectorStore,
+    changes: Sequence[Change | Mapping[str, Any]],
+    dry_run: bool = False,
+) -> VocabularyUpdate
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `store` | required | A `VectorStore` opened with a manifest. |
+| `changes` | required | From 1 to 50 dictionaries, or `Change` objects, with the fields of the [MCP tool](mcp-reference#the-shape-of-an-update-vocabulary-result). |
+| `dry_run` | `False` | Return the text to be added, and write nothing. |
+
+It returns a `VocabularyUpdate`, with `written`, `files`, `entries`, and `text` for a dry run.
+
+### assign_labels
+
+Gives a label of the vocabulary to documents, sections or a group, or takes it away.
+
+<!-- signature: assign_labels -->
+
+```text
+assign_labels(
+    store: VectorStore,
+    label: str,
+    group: str | None = None,
+    targets: Sequence[str] | None = None,
+    exclude: Sequence[str] | None = None,
+    share: float | None = None,
+    remove: bool = False,
+    dry_run: bool = False,
+) -> LabelAssignment
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `store` | required | A `VectorStore` opened with a manifest, on an indexed folder. |
+| `label` | required | A topic, or a concept id, of the vocabulary. |
+| `group` | `None` | A group of `cluster_documents`, such as `categories/1`. Give `group` or `targets`. |
+| `targets` | `None` | From 1 to 200 locators, or `locator#section_path`, or `locator#page` for a PDF. |
+| `exclude` | `None` | Members to leave out, written as `targets`. |
+| `share` | `None` | The part of a `facets` group that gets the label, the best sections first. `None` means 0.25. |
+| `remove` | `False` | Take away a label given by this function. |
+| `dry_run` | `False` | Return what would change, and write nothing. |
+
+It returns a `LabelAssignment`, with the fields of the [MCP answer](mcp-reference#the-shape-of-an-assign-labels-result). A field that does not apply is `None`, and `model_dump()` leaves it out. A file that cannot change is in `skipped`, and the others go on.
 
 ## Keep notes
 
@@ -698,7 +770,8 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 
 | Error | Parent | When |
 | --- | --- | --- |
-| `CatalogError` | `ValueError` | `cluster_documents` or `describe_clusters` cannot answer: nothing is indexed, or the draft, the group, the kind or the name is not valid. The message says what is valid. |
+| `CatalogError` | `ValueError` | `cluster_documents`, `describe_clusters` or `assign_labels` cannot answer: nothing is indexed, or the draft, the group, the kind or the name is not valid. The message says what is valid. |
+| `LabelError` | `ValueError` | `update_vocabulary` or `assign_labels` refuses a request: an unknown label or group, a change that breaks a rule, a store without a manifest, or another writer at work for too long. Nothing is written. |
 | `FilterError` | `ValueError` | A filter has an operator, a value or a group that is not valid. |
 | `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
 | `FileNotFoundError`, `NotADirectoryError`, or another `OSError` | | The folder given to `index_folder` is missing, is not a folder, or cannot be read. The index is unchanged. |
@@ -719,6 +792,7 @@ These methods are used by the indexer and the commands. They can change without 
 | Export | Documented in |
 | --- | --- |
 | `CatalogError` | this page, under [errors](#errors) |
+| `Change` | this page, taken by `update_vocabulary` |
 | `Chunk` | this page, under [results](#results) |
 | `Chunker` | [Chunkers reference](chunkers-reference) |
 | `ClusterDeletion` | this page, returned by `cluster_documents` |
@@ -732,6 +806,8 @@ These methods are used by the indexer and the commands. They can change without 
 | `EmptyFolderError` | this page, under [errors](#errors) |
 | `FilterError` | this page, under [errors](#errors) |
 | `IndexReport` | this page, returned by `index_folder` |
+| `LabelAssignment` | this page, returned by `assign_labels` |
+| `LabelError` | this page, under [errors](#errors) |
 | `MarkdownChunker` | [Chunkers reference](chunkers-reference) |
 | `Memory` | this page, under [notes](#keep-notes) |
 | `MemoryRefusedError` | this page, under [notes](#keep-notes) |
@@ -747,6 +823,8 @@ These methods are used by the indexer and the commands. They can change without 
 | `SkippedFile` | this page, one file the walk refused |
 | `TextChunker` | [Chunkers reference](chunkers-reference) |
 | `VectorStore` | this page |
+| `VocabularyUpdate` | this page, returned by `update_vocabulary` |
+| `assign_labels` | this page |
 | `build_server` | this page, and the [MCP reference](mcp-reference) |
 | `cluster_documents` | this page |
 | `compute_etag` | internal |
@@ -757,6 +835,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `register_embedder` | this page, and the [Embedders reference](embedders-reference) |
 | `resolve_chunker` | this page, and the [Chunkers reference](chunkers-reference) |
 | `resolve_embedder` | this page, and the [Embedders reference](embedders-reference) |
+| `update_vocabulary` | this page |
 
 ## See also
 

@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from duckdb_vectors import catalog, drafts
+from duckdb_vectors import catalog, drafts, labelling
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
@@ -61,14 +61,6 @@ from duckdb_vectors.indexer import (
     read_index_job,
     settled,
 )
-from duckdb_vectors.labels import (
-    Target,
-    assign,
-    parse_target,
-    read_members,
-    read_sections,
-    without,
-)
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.memory import names_status
 from duckdb_vectors.notes import MEMORY_KEY, is_note
@@ -76,16 +68,7 @@ from duckdb_vectors.provenance import EmbeddingMismatchError
 from duckdb_vectors.schema import NewerSchemaError
 from duckdb_vectors.statements import connect_locked
 from duckdb_vectors.store import ReadOnlyDatabaseError, VectorStore
-from duckdb_vectors.strength import SHARE, Selection, is_cut, select
-from duckdb_vectors.vocabulary import (
-    MAX_CHANGES,
-    Change,
-    Vocabulary,
-    extend_vocabulary,
-    read_vocabulary,
-    resolve_label,
-    words_of,
-)
+from duckdb_vectors.vocabulary import MAX_CHANGES, Change
 
 ToolFunction = TypeVar("ToolFunction", bound=Callable[..., Any])
 
@@ -1063,15 +1046,8 @@ def build_server(
                 raise ValueError("workers must be at least 1")
             return job.start(configured, recursive, workers).model_dump()
 
-    if writes and folder is not None and manifest is not None:
-        root, owner = Path(folder), manifest
-        writing = threading.Lock()
-
-        def vocabulary() -> Vocabulary:
-            """The vocabulary as its files are now."""
-            return read_vocabulary(
-                owner.vocabulary_folder, resolved.topics_scheme, resolved.skos_scheme
-            )
+    if writes and folder is not None:
+        place = labelling.Place.of(resolved, Path(folder), title)
 
         @tool(EXTEND)
         def update_vocabulary(
@@ -1089,8 +1065,7 @@ def build_server(
                 dry_run: return the text to be added, and write nothing.
             """
             try:
-                with writing:
-                    return extend_vocabulary(vocabulary(), changes, title, dry_run)
+                return labelling.extend(place, changes, dry_run).model_dump()
             except LabelError as error:
                 raise ToolError(str(error)) from error
 
@@ -1099,9 +1074,11 @@ def build_server(
             label: str,
             group: str | None = None,
             targets: Annotated[
-                list[str] | None, Field(min_length=1, max_length=200)
+                list[str] | None, Field(min_length=1, max_length=labelling.MAX_TARGETS)
             ] = None,
-            exclude: Annotated[list[str] | None, Field(max_length=200)] = None,
+            exclude: Annotated[
+                list[str] | None, Field(max_length=labelling.MAX_TARGETS)
+            ] = None,
             share: Annotated[float | None, Field(gt=0, le=1)] = None,
             remove: bool = False,
             dry_run: bool = False,
@@ -1121,51 +1098,21 @@ def build_server(
                 remove: take the label away; only one given by this tool.
                 dry_run: return what would change, and write nothing.
             """
-            if (group is None) == (targets is None):
-                raise ToolError("give either `group` or `targets`")
-            chosen: list[Target]
-            selection: Selection | None = None
             try:
-                with writing:
-                    held = vocabulary()
-                    kind, name = resolve_label(held, label)
-                    with open_catalog(resolved) as con:
-                        catalog.require_index(con)
-                        known = read_sections(con)
-                        if group is None:
-                            chosen = [parse_target(at, known) for at in targets or []]
-                        else:
-                            chosen = read_members(con, group)
-                        cut = group is not None and is_cut(con, group) and not remove
-                        if share is not None and not cut:
-                            raise LabelError(
-                                "`share` is for giving a label to a `facets` group"
-                            )
-                        if group is not None and cut:
-                            words = words_of(held, kind, name)
-                            vector = embed_queries(shared.for_query(), [words])[0]
-                            selection = select(con, group, vector, share or SHARE)
-                    left_out = [parse_target(item, known) for item in exclude or []]
-                    chosen = without(chosen, left_out)
-                    if selection is not None:
-                        kept = set(selection.kept)
-                        chosen = [target for target in chosen if target in kept]
-                    result = assign(root, known, chosen, kind, name, remove, dry_run)
+                return labelling.label_targets(
+                    place,
+                    lambda: open_catalog(resolved),
+                    lambda words: embed_queries(shared.for_query(), [words])[0],
+                    label,
+                    group,
+                    targets,
+                    exclude,
+                    share,
+                    remove,
+                    dry_run,
+                ).model_dump()
             except LabelError as error:
                 raise ToolError(str(error)) from error
-            answer = {
-                "label": name,
-                "kind": kind,
-                "written": bool(result["changed"]) and not dry_run,
-                **result,
-            }
-            if selection is not None:
-                answer["left_out"] = selection.left_out
-                if dry_run:
-                    answer["examples"] = selection.examples
-            if answer["written"]:
-                answer["next"] = "call index: filters do not see this change yet"
-            return answer
 
     if remembers and manifest is not None:
         # Imported here: that module builds on this one.
