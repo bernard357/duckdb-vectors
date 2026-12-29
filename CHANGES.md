@@ -34,6 +34,14 @@ say what to check.
 - on seven public conversations, notes with keywords, tags and a context
   returned 70% of the evidence that the questions need, against 56% for their
   text alone (#176)
+- pages to [package a folder for RAG](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure),
+  [manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure),
+  [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
+  and [prepare an air-gapped machine](https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure)
+  (#180)
+- a [TypeScript reference](https://bernard357.github.io/duckdb-vectors/typescript-api-reference),
+  and one table of what MCP, the command line, Python and TypeScript can do
+  (#180)
 
 ### Changed
 
@@ -44,6 +52,11 @@ say what to check.
 - the first opening for writing adds the column `note_tags` to the table
   `chunks`; without a memory it stays empty, and results do not change (#176)
 - the key `memory` is reserved in a front matter (#176)
+- the documentation is ordered by use: RAG over a folder, air-gapped knowledge
+  and code, agent memory; the detailed records of measurements moved to
+  `specs/` in the repository, and their old addresses lead to a
+  [summary](https://bernard357.github.io/duckdb-vectors/evidence-workbook)
+  (#180)
 
 ### Fixed
 
@@ -52,11 +65,14 @@ say what to check.
 - the connection pages and the search skill give the right command for a
   manifest, `duckdb-vectors --manifest FILE mcp`; copy the skill again if you
   installed it (#176)
+- the documentation says what indexing needs with no network: the DuckDB
+  extensions `fts` and `markdown`, and no OCR model, since these ship in the
+  package (#180)
 
 ### Metrics
 
-- test coverage: 94% (2724 tests)
-- python: 50207 lines (281 files)
+- test coverage: 94% (2731 tests)
+- python: 50234 lines (281 files)
 
 ## v261227
 
