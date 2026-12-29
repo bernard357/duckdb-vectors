@@ -10,6 +10,7 @@ import os
 # this variable is set before it loads. A value set by the user is kept.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
 
+from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.chunkers.composite import CompositeChunker
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
@@ -17,9 +18,18 @@ from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.config import Settings
+from duckdb_vectors.drafts import (
+    ClusterDeletion,
+    ClusterDescription,
+    ClusterDraft,
+    ClusterDrafts,
+    cluster_documents,
+    describe_clusters,
+)
 from duckdb_vectors.embedders.base import Embedder
 from duckdb_vectors.embedders.registry import register_embedder, resolve_embedder
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.filters import FilterError
 from duckdb_vectors.formatting import format_context
 from duckdb_vectors.indexer import (
     EmptyFolderError,
@@ -40,14 +50,20 @@ from duckdb_vectors.store import (
 )
 
 __all__ = [
+    "CatalogError",
     "Chunk",
     "Chunker",
+    "ClusterDeletion",
+    "ClusterDescription",
+    "ClusterDraft",
+    "ClusterDrafts",
     "CompositeChunker",
     "Correction",
     "DatabaseLockedError",
     "Embedder",
     "EmbeddingMismatchError",
     "EmptyFolderError",
+    "FilterError",
     "IndexReport",
     "MarkdownChunker",
     "Memory",
@@ -64,7 +80,9 @@ __all__ = [
     "TextChunker",
     "VectorStore",
     "build_server",
+    "cluster_documents",
     "compute_etag",
+    "describe_clusters",
     "format_context",
     "index_folder",
     "register_chunker",

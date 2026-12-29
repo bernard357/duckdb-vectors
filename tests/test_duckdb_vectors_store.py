@@ -16,6 +16,8 @@ import pytest
 from development.memory_testing import memory_base, new_note, stored, write_note
 from duckdb_vectors import store as store_module
 from duckdb_vectors.config import DEFAULT_BACKEND, Settings
+from duckdb_vectors.drafts import cluster_documents
+from duckdb_vectors.filters import FilterError
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.models import Chunk
@@ -1447,3 +1449,64 @@ def test_without_a_memory_no_page_is_a_replaced_note(db_path):
     with _store(db_path) as store:
         store.add_texts(["a"], ["text"], [metadata], locator="file://memory/a.md")
         assert len(store.query("text", current_notes=True)) == 1
+
+
+# A group of a saved draft in a filter (issue #181), as the MCP tools take it.
+
+
+@pytest.fixture
+def grouped_store(db_path):
+    words = {"engine": "turbine thrust nozzle", "wing": "airfoil flap spar"}
+    names = [f"{family}-{number}" for family in words for number in range(4)]
+    with _store(db_path) as store:
+        store.add_texts(
+            [f"{name}.md:0" for name in names],
+            [f"{words[name.split('-')[0]]} {name}" for name in names],
+            metadatas=[
+                {
+                    "locator": f"file://{name}.md",
+                    "cluster_group": "own",
+                    "title": "attribute",
+                }
+                for name in names
+            ],
+        )
+        yield store
+
+
+def _families(results) -> set[str]:
+    return {result.chunk.text.split()[0] for result in results}
+
+
+@pytest.mark.parametrize("hybrid", [True, False])
+def test_query_reads_the_groups_of_the_saved_drafts(grouped_store, hybrid):
+    cluster_documents(grouped_store, groups=2)
+    found = [
+        _families(grouped_store.query("turbine airfoil", filter=chosen, hybrid=hybrid))
+        for chosen in (
+            {"cluster_group": {"eq": "categories/1"}},
+            {"cluster_group": "categories/2"},
+        )
+    ]
+    assert sorted(found, key=sorted) == [{"airfoil"}, {"turbine"}]
+
+
+def test_query_vectors_filters_on_a_group(grouped_store):
+    cluster_documents(grouped_store, groups=2)
+    [embedding] = grouped_store.embedder.embed(["turbine"])
+    chosen = {"cluster_group": {"eq": "categories/1"}}
+    assert len(grouped_store.query_vectors(embedding, filter=chosen)) == 4
+
+
+def test_a_group_that_does_not_exist_is_refused(grouped_store):
+    chosen = {"cluster_group": {"eq": "categories/9"}}
+    with pytest.raises(FilterError, match="there is no group yet"):
+        grouped_store.query("turbine", filter=chosen)
+    cluster_documents(grouped_store, groups=2)
+    with pytest.raises(FilterError, match="unknown group 'categories/9'"):
+        grouped_store.query("turbine", filter=chosen)
+
+
+def test_an_attribute_named_as_a_group_is_written_with_its_path(grouped_store):
+    assert len(grouped_store.query("turbine", filter={"$.cluster_group": "own"})) == 8
+    assert len(grouped_store.query("turbine", filter={"title": "attribute"})) == 8

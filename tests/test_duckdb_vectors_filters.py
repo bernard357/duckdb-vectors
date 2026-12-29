@@ -339,6 +339,21 @@ def test_built_in_fields_are_opt_in():
         compile_filters({"locator": {"eq": "file://a.md"}}, known)
 
 
+def test_a_group_needs_no_option():
+    """A filter copied from an MCP tool selects the same group (issue #181)."""
+    asked = {"cluster_group": {"eq": "categories/1"}}
+    known = ["$.topics[*]"]
+    for unit in ("chunk", "document"):
+        alone = compile_filters(asked, known, unit=unit, groups=["categories/1"])
+        assert alone == compile_filters(
+            asked, known, unit=unit, fields=True, groups=["categories/1"]
+        )
+    with pytest.raises(FilterError, match="there is no group yet"):
+        compile_filters(asked, known)
+    attribute = compile_filters({"$.cluster_group": {"eq": "x"}}, ["$.cluster_group"])
+    assert "a.path = '$.cluster_group'" in attribute
+
+
 @pytest.mark.parametrize(
     ("filters", "message"),
     [

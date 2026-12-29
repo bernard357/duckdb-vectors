@@ -7,33 +7,46 @@ filter ``cluster_group`` and an id such as ``categories/3``.
 
 The text of the scope is hashed when the draft is made. A draft is outdated
 when the hash is no longer the same, which a label alone does not cause.
+
+:func:`cluster_documents` and :func:`describe_clusters` are the public surface.
+They mirror the MCP tools of the same names: the same arguments, defaults and
+reasons of errors, and ``model_dump()`` of an answer is what the tool returns. The
+other functions take a connection, and both surfaces share them.
 """
 
 import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, overload
 
 import duckdb
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, SerializerFunctionWrapHandler, model_serializer
 
-from duckdb_vectors.catalog import CatalogError, _has_table, _where, utc_text
+from duckdb_vectors.catalog import (
+    CatalogError,
+    _has_table,
+    _where,
+    require_index,
+    utc_text,
+)
 from duckdb_vectors.filters import FilterError, closest, section_key
 from duckdb_vectors.grouping import (
+    KINDS,
     MAX_CHUNKS,
     MAX_REVISION_DOCUMENTS,
-    Group,
     Grouping,
     GroupingError,
     Kind,
     Passage,
     group_passages,
 )
+from duckdb_vectors.store import VectorStore
 
 DEFAULT_SHOWN = 10
 MAX_SHOWN = 20
+NAME_TO_DELETE = "give the name of the draft to delete"
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _NAME_CHARACTERS = 50
 _PASSAGE_CHARACTERS = 120
@@ -72,6 +85,98 @@ class Draft(BaseModel):
     groups: int | None = None
     fingerprint: str
     grouping: Grouping
+
+
+State = Literal["current", "outdated"]
+
+
+class _Answer(BaseModel):
+    """An answer of both surfaces: a field that does not apply is left out."""
+
+    @model_serializer(mode="wrap")
+    def _only_what_applies(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        return {
+            name: value for name, value in handler(self).items() if value is not None
+        }
+
+
+class ClusterSummary(_Answer):
+    """One group of a :class:`ClusterDraft`. ``sections`` is for facets only."""
+
+    id: str
+    documents: int
+    sections: int | None = None
+    terms: list[str]
+
+
+class ClusterDraft(_Answer):
+    """The groups that were found, saved under ``name`` or not."""
+
+    saved: bool
+    replaced: bool | None = None
+    name: str
+    kind: Kind
+    members: int
+    ungrouped: int
+    groups: list[ClusterSummary]
+
+
+class ClusterDeletion(_Answer):
+    """The draft that was deleted, or would be without ``dry_run``."""
+
+    name: str
+    deleted: bool
+
+
+class ClusterPassage(_Answer):
+    """The start of a typical passage of a group."""
+
+    chunk_id: str
+    text: str
+
+
+class ClusterEvidence(ClusterSummary):
+    """What tells the subject of a group, to name it.
+
+    ``topics`` and ``concepts`` are those that the members have now, with the
+    share of the members that have them.
+    """
+
+    headings: list[str]
+    passages: list[ClusterPassage]
+    topics: dict[str, float]
+    concepts: dict[str, float]
+    members: list[str]
+
+
+class _Header(_Answer):
+    name: str
+    kind: Kind
+    created_at: str
+    state: State
+
+
+class ClusterDescription(_Header):
+    """The evidence about the groups of a draft; ``more`` were not asked."""
+
+    request: dict[str, Any]
+    ungrouped: int
+    groups: list[ClusterEvidence]
+    more: int
+
+
+class SavedDraft(_Header):
+    """One line of the list of drafts, with its number of groups."""
+
+    groups: int
+
+
+class ClusterDrafts(_Answer):
+    """The saved drafts, the latest first."""
+
+    drafts: list[SavedDraft]
 
 
 def _check_name(name: str) -> None:
@@ -113,6 +218,8 @@ def make(
         CatalogError: an invalid request, or a scope that is empty or too large.
         FilterError: an invalid filter.
     """
+    if kind not in KINDS:
+        raise CatalogError(f"unknown kind {kind!r}; valid kinds: {', '.join(KINDS)}")
     name = name or kind
     _check_name(name)
     if any(str(group).startswith(f"{name}/") for group in _own_groups(filters)):
@@ -163,29 +270,27 @@ def make(
     )
 
 
-def _counts(kind: str, group: Group) -> dict[str, int]:
-    counts = {"documents": group.documents}
-    return counts | {"sections": len(group.members)} if kind == "facets" else counts
-
-
-def summary(draft: Draft) -> dict[str, Any]:
+def summary(draft: Draft, saved: bool, replaced: bool | None = None) -> ClusterDraft:
     """What a request to group answers."""
     found = draft.grouping
     members = sum(len(group.members) for group in found.groups)
-    return {
-        "name": draft.name,
-        "kind": draft.kind,
-        "members": members + len(found.ungrouped),
-        "ungrouped": len(found.ungrouped),
-        "groups": [
-            {
-                "id": f"{draft.name}/{number}",
-                **_counts(draft.kind, group),
-                "terms": group.terms,
-            }
+    return ClusterDraft(
+        saved=saved,
+        replaced=replaced,
+        name=draft.name,
+        kind=draft.kind,
+        members=members + len(found.ungrouped),
+        ungrouped=len(found.ungrouped),
+        groups=[
+            ClusterSummary(
+                id=f"{draft.name}/{number}",
+                documents=group.documents,
+                sections=len(group.members) if draft.kind == "facets" else None,
+                terms=group.terms,
+            )
             for number, group in enumerate(found.groups, start=1)
         ],
-    }
+    )
 
 
 def save(con: duckdb.DuckDBPyConnection, draft: Draft) -> bool:
@@ -240,7 +345,7 @@ def _remove(con: duckdb.DuckDBPyConnection, name: str) -> bool:
     return bool(found)
 
 
-def delete(con: duckdb.DuckDBPyConnection, name: str) -> None:
+def delete_draft(con: duckdb.DuckDBPyConnection, name: str) -> None:
     """Delete the draft ``name`` on a writable connection.
 
     Raises:
@@ -292,7 +397,7 @@ def _stored(con: duckdb.DuckDBPyConnection, name: str) -> dict[str, Any]:
     return rows[name]
 
 
-def _state(con: duckdb.DuckDBPyConnection, row: Mapping[str, Any]) -> str:
+def _state(con: duckdb.DuckDBPyConnection, row: Mapping[str, Any]) -> State:
     """``current``, or ``outdated`` when the text of the scope changed."""
     try:
         where = _where(con, row["request"]["filters"], "document")
@@ -313,14 +418,14 @@ def _header(
     }
 
 
-def listing(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+def listing(con: duckdb.DuckDBPyConnection) -> ClusterDrafts:
     """The saved drafts, the latest first."""
-    return {
-        "drafts": [
-            {**_header(con, name, row), "groups": len(row["evidence"])}
+    return ClusterDrafts(
+        drafts=[
+            SavedDraft(**_header(con, name, row), groups=len(row["evidence"]))
             for name, row in _rows(con).items()
         ]
-    }
+    )
 
 
 def _numbers(name: str, groups: Iterable[str | int] | None, count: int) -> list[int]:
@@ -381,7 +486,7 @@ def describe(
     con: duckdb.DuckDBPyConnection,
     name: str,
     groups: Iterable[str | int] | None = None,
-) -> dict[str, Any]:
+) -> ClusterDescription:
     """The evidence about the groups of a draft, the ten largest by default.
 
     Raises:
@@ -417,30 +522,128 @@ def describe(
     described = []
     for number in numbers:
         held = evidence[number - 1]
-        entry: dict[str, Any] = {
-            "id": f"{name}/{number}",
-            "documents": documents[number],
-        }
-        if row["kind"] == "facets":
-            entry["sections"] = members[number]
         described.append(
-            entry
-            | {
-                "terms": held["terms"],
-                "headings": held["headings"],
-                "passages": [
-                    {"chunk_id": chunk_id, "text": _cut(texts[chunk_id])}
+            ClusterEvidence(
+                id=f"{name}/{number}",
+                documents=documents[number],
+                sections=members[number] if row["kind"] == "facets" else None,
+                terms=held["terms"],
+                headings=held["headings"],
+                passages=[
+                    ClusterPassage(chunk_id=chunk_id, text=_cut(texts[chunk_id]))
                     for chunk_id in held["passages"]
                     if chunk_id in texts
                 ],
-                **labels[number],
-                "members": central[number],
-            }
+                topics=labels[number]["topics"],
+                concepts=labels[number]["concepts"],
+                members=central[number],
+            )
         )
-    return {
+    return ClusterDescription(
         **_header(con, name, row),
-        "request": {k: v for k, v in row["request"].items() if v is not None},
-        "ungrouped": members.get(0, 0),
-        "groups": described,
-        "more": len(evidence) - len(numbers),
-    }
+        request={k: v for k, v in row["request"].items() if v is not None},
+        ungrouped=members.get(0, 0),
+        groups=described,
+        more=len(evidence) - len(numbers),
+    )
+
+
+@overload
+def cluster_documents(
+    store: VectorStore,
+    kind: Kind = "categories",
+    filters: Mapping[str, Any] | None = None,
+    groups: int | None = None,
+    name: str | None = None,
+    dry_run: bool = False,
+    delete: Literal[False] = False,
+) -> ClusterDraft: ...
+
+
+@overload
+def cluster_documents(
+    store: VectorStore,
+    kind: Kind = "categories",
+    filters: Mapping[str, Any] | None = None,
+    groups: int | None = None,
+    name: str | None = None,
+    dry_run: bool = False,
+    *,
+    delete: Literal[True],
+) -> ClusterDeletion: ...
+
+
+def cluster_documents(
+    store: VectorStore,
+    kind: Kind = "categories",
+    filters: Mapping[str, Any] | None = None,
+    groups: int | None = None,
+    name: str | None = None,
+    dry_run: bool = False,
+    delete: bool = False,
+) -> ClusterDraft | ClusterDeletion:
+    """Group similar documents into a named draft, as the MCP tool does.
+
+    The draft changes no document. Read it with :func:`describe_clusters`, and
+    select a group in any filter with ``{"cluster_group": {"eq": id}}``, where
+    number 0 is for the members in no group. ``filters`` has the syntax of the MCP
+    tools, built-in fields included. ``name`` is ``kind`` by default, and a draft
+    of the same name is replaced. With ``delete``, the draft ``name`` is deleted
+    instead.
+
+    Raises:
+        CatalogError: an invalid request, an empty index, an unknown draft, or
+            a scope that is empty or too large.
+        FilterError: an invalid filter.
+        ReadOnlyDatabaseError: the file cannot be written, without ``dry_run``.
+    """
+    if delete:
+        if name is None:
+            raise CatalogError(NAME_TO_DELETE)
+        if dry_run:
+            require_index(store._con)
+            _stored(store._con, name)
+        else:
+            with store.writing():
+                delete_draft(store._con, name)
+        return ClusterDeletion(name=name, deleted=not dry_run)
+    if not dry_run:
+        store.require_writable()
+    require_index(store._con)
+    draft = make(store._con, kind, filters, groups, name)
+    if dry_run:
+        return summary(draft, saved=False)
+    with store.writing():
+        replaced = save(store._con, draft)
+    return summary(draft, saved=True, replaced=replaced)
+
+
+@overload
+def describe_clusters(
+    store: VectorStore, name: None = None, groups: Iterable[str | int] | None = None
+) -> ClusterDrafts: ...
+
+
+@overload
+def describe_clusters(
+    store: VectorStore, name: str, groups: Iterable[str | int] | None = None
+) -> ClusterDescription: ...
+
+
+def describe_clusters(
+    store: VectorStore,
+    name: str | None = None,
+    groups: Iterable[str | int] | None = None,
+) -> ClusterDrafts | ClusterDescription:
+    """Learn what each group of a draft is about, as the MCP tool does.
+
+    Without ``name``: the saved drafts. With it, the evidence about ``groups``,
+    or about the ten largest groups.
+
+    Raises:
+        CatalogError: an empty index, or an unknown draft or group.
+    """
+    require_index(store._con)
+    if name is None:
+        return listing(store._con)
+    return describe(store._con, name, groups)

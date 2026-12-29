@@ -983,22 +983,22 @@ def build_server(
             )
         if delete:
             if name is None:
-                raise ToolError("give the name of the draft to delete")
+                raise ToolError(drafts.NAME_TO_DELETE)
             if not dry_run:
                 with _writable(resolved, shared) as store, store.writing():
-                    drafts.delete(store._con, name)
+                    drafts.delete_draft(store._con, name)
             else:
-                read(lambda con: drafts.describe(con, name, []))
-            return {"name": name, "deleted": not dry_run}
+                read(lambda con: drafts.describe(con, name, []).model_dump())
+            answer = drafts.ClusterDeletion(name=name, deleted=not dry_run)
+            return answer.model_dump()
         with open_catalog(resolved) as con:
             catalog.require_index(con)
             draft = drafts.make(con, kind, filters, groups, name)
-        answer = drafts.summary(draft)
         if dry_run:
-            return {"saved": False, **answer}
+            return drafts.summary(draft, saved=False).model_dump()
         with _writable(resolved, shared) as store, store.writing():
             replaced = drafts.save(store._con, draft)
-        return {"saved": True, "replaced": replaced, **answer}
+        return drafts.summary(draft, saved=True, replaced=replaced).model_dump()
 
     @tool(READ_ONLY)
     def describe_clusters(
@@ -1019,8 +1019,8 @@ def build_server(
             groups: ids to describe; the ten largest by default.
         """
         if name is None:
-            return read(drafts.listing)
-        return read(lambda con: drafts.describe(con, name, groups))
+            return read(lambda con: drafts.listing(con).model_dump())
+        return read(lambda con: drafts.describe(con, name, groups).model_dump())
 
     @server.prompt(
         title="Organise the knowledge base",

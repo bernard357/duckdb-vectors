@@ -1,15 +1,16 @@
 ---
 sidebar_label: Group similar documents
-description: "Find families of documents, recurring subjects and versions by embedding similarity: from an agent with named drafts of groups, or from the command line with metadata that DuckDB can query."
+description: "Find families of documents, recurring subjects and versions by embedding similarity: from an agent or from Python with named drafts of groups, or from the command line with metadata that DuckDB can query."
 ---
 # Group similar documents
 
-A large archive is a flat list until something says which documents belong together. There are two ways to group them:
+A large archive is a flat list until something says which documents belong together. There are three ways to group them:
 
 - __From an agent__, with the MCP tools `cluster_documents` and `describe_clusters`. The groups are a draft, to explore the archive and to find the labels that it lacks. The names that you approve can [become labels](#how-do-groups-become-labels).
+- __From Python__, with the functions [`cluster_documents` and `describe_clusters`](#how-do-you-group-from-python). They make and read the same drafts.
 - __From the command line__, with `dv cluster`. The groups are attributes of the documents, `$.cluster` and `$.cluster_label`, for your SQL reports and your filters.
 
-The two are independent. Neither changes your documents, and neither changes the search.
+The drafts and the attributes are independent. None of them changes your documents or the search.
 
 ## Which kind of group does an agent need?
 
@@ -51,6 +52,22 @@ A description gives facts, not a name: distinctive terms, frequent headings, typ
 Then use the group in a filter: `{"cluster_group": {"eq": "categories/1"}}`. It works in every tool that has `filters`, with the operators `eq`, `ne`, `in` and `nin`. The number 0, as in `categories/0`, is for the documents in no group.
 
 A draft stays until you delete it, or until you make it again under the same name. When the grouped text changes, the draft becomes `outdated`: you can still read it, and it may miss the latest documents.
+
+## How do you group from Python?
+
+The functions have the names, the arguments and the answers of the MCP tools. Python only adds the store as first argument, so you can repeat in Python what an agent did, and look into it:
+
+```python
+from duckdb_vectors import VectorStore, cluster_documents, describe_clusters
+
+with VectorStore(db_path="kb.duckdb") as store:
+    cluster_documents(store, kind="facets", filters={"locator": {"prefix": "file://design/"}})
+    for group in describe_clusters(store, "facets").groups:
+        print(group.id, group.sections, group.terms)
+    hits = store.query("access tokens", filter={"cluster_group": {"eq": "facets/1"}})
+```
+
+A draft made by an agent can be read in Python, and the other way round. The [Python reference](python-api-reference#group-similar-documents) has the arguments and the fields.
 
 ## How do groups become labels?
 

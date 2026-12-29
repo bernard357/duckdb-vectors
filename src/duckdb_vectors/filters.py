@@ -7,9 +7,9 @@ the number ``3``. Array attributes are sets: one row per element is stored in
 value. A missing attribute never matches ``ne`` or ``nin``; use
 ``exists: false`` for absence.
 
-Two extensions are opt-in, so that the SDK keeps its results. Built-in fields
-(``locator``, ``title``, ``position``, ``indexed_at``) are columns of the
-chunks, and ``cluster_group`` is a group of a saved draft. The unit
+The name ``cluster_group`` is always a group of a saved draft. Two extensions
+are opt-in, so that the SDK keeps its results. Built-in fields (``locator``,
+``title``, ``position``, ``indexed_at``) are columns of the chunks. The unit
 ``document`` matches whole documents: a document has the values of all its
 chunks, and a negative condition means that none has it.
 
@@ -70,6 +70,7 @@ _FIELD_OPERATORS = {
     "time": _EQUALITY | _ORDER_OPERATORS,
     "group": _EQUALITY,
 }
+GROUP = "cluster_group"
 SUBJECT_PATH = "skos.subject"
 _MAX_NAMES = 20
 
@@ -437,10 +438,15 @@ def compile_filters(
     With ``fields``, the names of :data:`FIELDS` are the built-in fields, and
     ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
     IRIs, for the operator ``under``. ``groups`` holds the group ids of the
-    drafts, for ``cluster_group``.
+    drafts, for ``cluster_group``, which needs no ``fields``: the attribute with
+    this name is ``$.cluster_group``.
     """
     if filters is None:
         return ""
+
+    def built_in(path: str) -> bool:
+        return path == GROUP or (fields and path in FIELDS)
+
     # The SDK's convenience filter accepts ``{"kind": "keep"}`` as shorthand
     # for ``{"kind": {"eq": "keep"}}``; keep that contract alongside the MCP
     # operator form.
@@ -463,7 +469,7 @@ def compile_filters(
     if available is not None and strict:
         normalized = {item.removeprefix("$.").removesuffix("[*]") for item in available}
         for path, constraint in model.root.items():
-            if fields and path in FIELDS:
+            if built_in(path):
                 continue
             if set(constraint.root) == {"under"}:
                 continue  # answered by the graph tables, even for an unused scheme
@@ -477,7 +483,7 @@ def compile_filters(
     def predicate(path: str, operator: str, value: Any, lowered: bool) -> str:
         if operator == "under":
             return _under_predicate(path, value, concepts)
-        if fields and path == "cluster_group":
+        if path == GROUP:
             return _group_predicate(operator, value, groups)
         if fields and path in FIELDS:
             return _field_predicate(path, operator, value, lowered)
@@ -501,7 +507,7 @@ def compile_filters(
             elif operator in {"ne", "nin"}:
                 same = "eq" if operator == "ne" else "in"
                 excluded = _documents(predicate(path, same, value, lowered))
-                if not (fields and path in FIELDS):  # a built-in field has a value
+                if not built_in(path):  # a built-in field has a value
                     present = _documents(predicate(path, "exists", True, lowered))
                     clauses.append(f"locator IN {present}")
                 clauses.append(f"locator NOT IN {excluded}")

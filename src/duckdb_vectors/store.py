@@ -32,7 +32,7 @@ from duckdb_vectors.config import Settings
 from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.etag import compute_etag
-from duckdb_vectors.filters import attribute_rows, compile_filters
+from duckdb_vectors.filters import GROUP, attribute_rows, compile_filters
 from duckdb_vectors.manifest import Manifest
 from duckdb_vectors.models import Chunk, DocumentText, SearchResult
 from duckdb_vectors.notes import is_note
@@ -1590,10 +1590,16 @@ class VectorStore:
         ``embedding`` / ``q`` / ``top_k`` names. A list attribute matches with
         or without ``[*]``; an attribute that no chunk carries is absent, not
         an error. ``fields`` and ``concepts`` are those of :meth:`query`.
+        ``groups`` are read from the saved drafts when they are not given.
         ``hidden`` is the condition of the chunks to leave out.
         """
         conditions = [f"NOT ({hidden})"] if hidden else []
         if filter is not None:
+            if groups is None and GROUP in filter:
+                # The catalog imports this module.
+                from duckdb_vectors.catalog import group_ids
+
+                groups = group_ids(self._con)
             predicate = compile_filters(
                 filter,
                 self.attribute_paths(),
@@ -1772,14 +1778,18 @@ class VectorStore:
         With ``fields``, the names ``locator``, ``title``, ``position`` and
         ``indexed_at`` of ``filter`` are the built-in fields of a chunk, and
         ``$.title`` is the attribute. ``concepts`` maps the concept ids to their
-        IRIs, for the operator ``under``, and ``groups`` holds the group ids of
-        the drafts, for ``cluster_group``.
+        IRIs, for the operator ``under``.
+
+        ``cluster_group`` in ``filter`` is a group of a saved draft, with or
+        without ``fields``; ``$.cluster_group`` is the attribute. ``groups``
+        holds the ids that it may name, read from the drafts by default.
 
         ``current_notes`` leaves out the notes of the memory that are superseded
         or retired. Documents are never concerned.
 
         Raises:
             EmbeddingMismatchError: another model built the stored vectors.
+            FilterError: an invalid filter, or an unknown group.
             ReadOnlyDatabaseError: the keyword index is out of date and the
                 file cannot be written to rebuild it.
         """
