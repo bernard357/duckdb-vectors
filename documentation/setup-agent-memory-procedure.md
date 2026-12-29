@@ -177,7 +177,7 @@ In OpenCode, in `~/.config/opencode/opencode.json`:
 }
 ```
 
-[Connect a coding agent](coding-agents-guide#step-2) has the file and the shape of the entry for the others. A note that one agent writes is found at once by the others: each one starts its own server, and they [take turns on the file](coding-agents-guide#share). We checked it with two MCP clients at the same time, on a memory with no document.
+[Connect a coding agent](coding-agents-guide#step-2) has the file and the shape of the entry for the others. A note that one agent writes is found at once by the others: each one starts its own server, and they [take turns on the file](coding-agents-guide#share). We checked it with Claude Code (Sonnet 5.6) and OpenCode (DeepSeek V4.1 Flash), on a memory with no document: each one answered, in a new session, from a note that the other had written. If an agent says that it saved something and the others do not find it, look at [its own memory](#what-if-my-agent-has-a-memory-of-its-own).
 
 Keep the facts of a project in the memory of the project, which your team can review with the code.
 
@@ -196,7 +196,9 @@ Some agents already keep files for themselves. In our tests, Claude Code used th
 
 > Keep what you learn in the knowledge base, with `remember`, and not in your own memory files.
 
-We did not measure the effect of this sentence. To turn off the memory of Claude Code itself, set the variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` before you start it.
+The model matters more than this sentence. When we said "Remember this for all my projects", in one run for each case, Claude Sonnet 5.6 used the shared notes even without it. Claude Haiku 4.5 did not, even with the sentence and the skill: it wrote in its own memory, and answered that it was saved. With a small model, name the tool: "Use the remember tool of the notes server to keep this".
+
+To turn off the memory of Claude Code itself, set the variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` before you start it. This alone does not send the notes to the shared memory: Haiku then said that it would remember, and wrote nothing. So check with a question in a new session.
 
 ## Is it safe to let an agent write?
 
