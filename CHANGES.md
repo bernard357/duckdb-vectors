@@ -13,7 +13,8 @@
 ## v261229
 
 Agents can keep a memory: notes that they write, search and correct, as
-Markdown files in a folder of your knowledge base, when you allow it. `pip`
+Markdown files in a folder of your knowledge base, when you allow it, and a
+Python program can group and label documents as they do. `pip`
 installs the current release on Python 3.13 and 3.14, where it went back to an
 old one; the [upgrade notes](https://bernard357.github.io/duckdb-vectors/upgrade-reference#python)
 say what to check.
@@ -34,6 +35,14 @@ say what to check.
 - on seven public conversations, notes with keywords, tags and a context
   returned 70% of the evidence that the questions need, against 56% for their
   text alone (#176)
+- `cluster_documents` and `describe_clusters`
+  [group similar documents from Python](https://bernard357.github.io/duckdb-vectors/python-api-reference#group-similar-documents),
+  with the names, arguments and answers of the MCP tools (#181)
+- `update_vocabulary` and `assign_labels`
+  [label documents from Python](https://bernard357.github.io/duckdb-vectors/python-api-reference#label-documents), as
+  the MCP tools do; the store must be opened with a manifest (#182)
+- `query` and `query_vectors` accept `cluster_group` in their filter, and an
+  unknown group is an error (#181)
 - pages to [package a folder for RAG](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure),
   [manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure),
   [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
@@ -52,6 +61,10 @@ say what to check.
 - the first opening for writing adds the column `note_tags` to the table
   `chunks`; without a memory it stays empty, and results do not change (#176)
 - the key `memory` is reserved in a front matter (#176)
+- in a Python filter, `cluster_group` is always a group of a draft; for an
+  attribute of your documents with this name, write `$.cluster_group` (#181)
+- the MCP tools that write labels take turns with the other writers, and refuse
+  a call when one of them keeps the lock for too long (#182)
 - the documentation is ordered by use: RAG over a folder, air-gapped knowledge
   and code, agent memory; the detailed records of measurements moved to
   `specs/` in the repository, and their old addresses lead to a
@@ -71,8 +84,8 @@ say what to check.
 
 ### Metrics
 
-- test coverage: 94% (2731 tests)
-- python: 50234 lines (281 files)
+- test coverage: 94% (2778 tests)
+- python: 50988 lines (283 files)
 
 ## v261227
 
