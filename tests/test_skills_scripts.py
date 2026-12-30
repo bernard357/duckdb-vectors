@@ -166,10 +166,11 @@ def test_no_script_holds_a_credential(path):
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-030")
-def test_the_annotate_skill_follows_the_loop_of_the_server():
+def test_the_skill_of_the_documents_follows_the_loop_of_the_server():
     """The skill and the prompt of the MCP server ask for approval, then write."""
-    skill = (ANNOTATE.parent / "SKILL.md").read_text(encoding="utf-8")
-    loop = skill.split("## Label groups of documents over MCP")[1].split("\n## ")[0]
+    path = ROOT / "skills" / "duckdb-vectors" / "SKILL.md"
+    skill = path.read_text(encoding="utf-8")
+    loop = skill.split("## Group and label documents")[1].split("\n## ")[0]
     assert "`organise_knowledge_base`" in loop
     assert "`mcp.write: true`" in loop
     steps = ["approval", "`update_vocabulary`", "`assign_labels`", "`index`"]

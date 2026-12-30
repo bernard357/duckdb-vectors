@@ -13,7 +13,7 @@ description: >
   "prepare documents for the knowledge base", "markitdown".
   Do NOT use for PDF files (duckdb-vectors indexes them directly), for
   spreadsheets, for scanned documents that need OCR, or for searching an
-  existing index (use search-duckdb-vectors).
+  existing index (use duckdb-vectors).
 ---
 # Transcode office documents to Markdown
 Turn `.docx`, `.odt`, `.pptx` and `.odp` files into Markdown with
@@ -82,4 +82,4 @@ Index the output folder and search it:
 $ uvx duckdb-vectors index <outdir>
 $ uvx duckdb-vectors search "<question>"
 ```
-See the `search-duckdb-vectors` skill for searching.
+See the `duckdb-vectors` skill for searching.

@@ -85,15 +85,14 @@ At the end of a working session, start the prompt `remember_session`. In Claude 
 
 ## Step 4: let it keep notes by itself
 
-So far, the agent keeps something when you ask for it. Two [skills](agents-reference#skills) go further: `remember-duckdb-vectors` makes it keep a decision that you tell in passing, and `curate-memory-duckdb-vectors` tidies the notes when you ask in plain words.
+So far, the agent keeps something when you ask for it. A [skill](agents-reference#skills) goes further: `memory-duckdb-vectors` makes it keep a decision that you tell in passing, and tidy the notes when you ask in plain words.
 
-Copy them to the skills folder of your agent. For Claude Code, in one project:
+Copy it to the skills folder of your agent. For Claude Code, in one project:
 
 ```shell
 $ git clone --depth 1 https://github.com/bernard357/duckdb-vectors.git /tmp/duckdb-vectors
 $ mkdir -p .claude/skills
-$ cp -R /tmp/duckdb-vectors/skills/remember-duckdb-vectors .claude/skills/
-$ cp -R /tmp/duckdb-vectors/skills/curate-memory-duckdb-vectors .claude/skills/
+$ cp -R /tmp/duckdb-vectors/skills/memory-duckdb-vectors .claude/skills/
 ```
 
 Open a new session, and ask for something else than a note:

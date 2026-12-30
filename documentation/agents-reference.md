@@ -16,18 +16,17 @@ Two discovery conventions are already served from the project itself, so most ve
 
 ## Skills
 
-Six agent skills are in the folder [`skills/`](https://github.com/bernard357/duckdb-vectors/tree/main/skills) of the repository:
+Five agent skills are in the folder [`skills/`](https://github.com/bernard357/duckdb-vectors/tree/main/skills) of the repository:
 
 | Skill | What it does | Needs |
 | --- | --- | --- |
-| `search-duckdb-vectors` | Searches a knowledge base to answer a question from your documents | `uvx`. No install |
+| `duckdb-vectors` | Searches, reads, counts, indexes, groups and labels your documents, with the [MCP tools](mcp-reference) or the command line | `uvx`. No install |
 | `transcode-to-markdown` | Turns Word, PowerPoint and OpenDocument files into Markdown | `uvx`, and LibreOffice for OpenDocument files |
 | `annotate-duckdb-vectors` | Proposes metadata, topics or concepts for your pages, and prepares the variants to compare | A person to review the proposals |
 | `evaluate-duckdb-vectors` | Measures whether a change improves the search | Test questions |
-| `remember-duckdb-vectors` | Keeps decisions, corrections and causes of failures as notes during the work, without being asked. The prompt `remember_session` does it at the end of a session, when you start it | The [memory tools](mcp-reference) with permission to write, in a release later than v261227 |
-| `curate-memory-duckdb-vectors` | Tidies the notes when you ask for it in plain words, and lists the files that changed. The prompt `tidy_memory` does the same repairs, when you start it | The same |
+| `memory-duckdb-vectors` | Keeps decisions, corrections and causes of failures as notes during the work, without being asked. Tidies the notes when you ask for it in plain words, and lists the files that changed. The prompts `remember_session` and `tidy_memory` do it when you start them | The [memory tools](mcp-reference) with permission to write, in a release later than v261227 |
 
-Copy the folder of a skill to where your agent reads its skills. [Let an agent pick its skills](setup-skills-search-procedure) shows how to search a large set of them. [Give a memory to an agent](setup-agent-memory-procedure#step-4-let-it-keep-notes-by-itself) shows how to install the two skills of the memory.
+Copy the folder of a skill to where your agent reads its skills. [Let an agent pick its skills](setup-skills-search-procedure) shows how to search a large set of them. [Give a memory to an agent](setup-agent-memory-procedure#step-4-let-it-keep-notes-by-itself) shows how to install the skill of the memory.
 
 ## See also
 

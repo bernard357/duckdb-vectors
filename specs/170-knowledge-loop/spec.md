@@ -190,7 +190,7 @@ A person starts "organise this knowledge base" from their client. The agent foll
 - **FR-027**: `cluster_documents` and `describe_clusters` MUST replace the MCP tools `cluster` and `clusters`, without aliases.
 - **FR-028**: The clustering command, its options, its results, the attributes that it writes and the `kb_*` views MUST keep working as they do.
 - **FR-029**: The upgrade notes MUST map the two removed tools to their replacements, and the pages on clustering, tags, concepts and the manifest MUST describe the loop.
-- **FR-030**: The skill for annotating a knowledge base MUST follow the same loop and the same rules of approval.
+- **FR-030**: The skill that labels documents over MCP MUST follow the same loop and the same rules of approval. It is `duckdb-vectors` since #184, and was `annotate-duckdb-vectors` before.
 
 ### Key Entities
 

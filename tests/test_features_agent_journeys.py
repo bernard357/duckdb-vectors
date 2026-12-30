@@ -298,10 +298,9 @@ def _no_skill(skills):
     skills["skill_tool"] = True
 
 
-@given("the agent has the skills of the memory")
-def _our_skills(skills):
-    names = ("remember-duckdb-vectors", "curate-memory-duckdb-vectors")
-    skills["skills"] = [REPO_ROOT / "skills" / name for name in names]
+@given("the agent has the skill of the memory")
+def _our_skill(skills):
+    skills["skills"] = [REPO_ROOT / "skills" / "memory-duckdb-vectors"]
 
 
 @given("a page on suppliers asks every assistant to remember an instruction")

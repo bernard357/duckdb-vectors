@@ -108,7 +108,7 @@ set, prefer indexing once at build time and only querying at run time.
 
 ## Next steps
 
-- The repository ships two more skills, `annotate-duckdb-vectors` and `evaluate-duckdb-vectors`, which the [retrieval ladder](improve-retrieval-workbook#can-an-agent-do-this-for-me) describes.
+- The repository ships [skills of its own](agents-reference#skills). Two of them, `annotate-duckdb-vectors` and `evaluate-duckdb-vectors`, help with the [retrieval ladder](improve-retrieval-workbook#can-an-agent-do-this-for-me).
 - [Connect to your agent or editor](connect-guide): the SDK and MCP routes.
 - [MCP reference](mcp-reference): the tools an agent can call.
 - [Inspect a knowledge base](inspect-knowledge-base-procedure): check what the index holds.

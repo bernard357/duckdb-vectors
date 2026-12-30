@@ -12,8 +12,8 @@ description: >
   scheme", "annotate a knowledge base", "add tags", "write section contexts",
   "SKOS concepts", "breadcrumbs", "notes", "topics", "prefix or suffix".
   Do NOT use to measure a gain (use evaluate-duckdb-vectors), to search an index
-  (use search-duckdb-vectors), or for PDF-only collections, which have no
-  headings to assess.
+  or to group and label documents over MCP (use duckdb-vectors), or for PDF-only
+  collections, which have no headings to assess.
 ---
 # Annotate a knowledge base with duckdb-vectors
 
@@ -69,17 +69,6 @@ it.
    `python scripts/write_scenarios.py --method breadcrumbs --method context`,
    one scenario per method, plus `--combine` for the union. Hand the printed
    `evaluate-campaign` command to `evaluate-duckdb-vectors`.
-
-## Label groups of documents over MCP
-
-When a duckdb-vectors MCP server is connected and the user wants to organise the
-documents rather than change the ranking, follow its prompt
-`organise_knowledge_base`: group, describe, propose names, wait for the user's
-approval, then `update_vocabulary`, `assign_labels` and `index`. Groups of kind
-`facets` are experimental: read their sections, and label only those that fit,
-as `targets`. The last three
-write; if the first two are missing, the owner has not set `mcp.write: true` in
-the manifest: tell the user, and stop at the proposals.
 
 ## Rules
 

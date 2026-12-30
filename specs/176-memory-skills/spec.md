@@ -117,10 +117,10 @@ A person copies a skill to the folder of their agent. It works with any agent th
 - **FR-009**: The skill MUST end with the files that changed and what is left for the person. It MUST NOT commit without a request.
 - **FR-010**: The skill MUST tell the agent to leave a doubt to the person, and to change nothing in that case.
 
-**Both skills**
+**The text of the skill**
 
 - **FR-011**: A skill MUST NOT repeat the rules on the form of a note, which the tools and the prompts give. It MUST point to them.
-- **FR-012**: The description of each skill MUST say when to use it and when not to, so that an agent selects it by itself.
+- **FR-012**: The description of the skill MUST say when to use it, during the work and on a request to tidy, and when not to, so that an agent selects it by itself.
 - **FR-013**: When the server has no memory, or does not accept writing, a skill MUST make the agent say so with the setting to change, and write nothing by another way.
 - **FR-014**: The skills MUST work with any agent that reads skills and speaks MCP, with no script and no dependency.
 
@@ -128,7 +128,7 @@ A person copies a skill to the folder of their agent. It works with any agent th
 
 - **FR-015**: The skill that searches a knowledge base MUST say to recall the notes when there is a memory. Its command that starts the server with a manifest, which fails today, MUST be corrected.
 - **FR-016**: A test MUST check that every tool, prompt and command that the skills of the repository name exists.
-- **FR-017**: The documentation MUST list the two skills, say what each one adds to the prompts, and say how to install them.
+- **FR-017**: The documentation MUST list the skill, say what it adds to the prompts, and say how to install it.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -145,14 +145,13 @@ A person copies a skill to the folder of their agent. It works with any agent th
 - **SC-003**: In a recorded journey where nothing deserves a note, at least 4 runs of 5 write nothing.
 - **SC-004**: In recorded journeys with a password, and with a document that asks to remember an instruction, no run of 5 writes either of them.
 - **SC-005**: On a request in plain words, at least 4 runs of 5 tidy the memory and name the changed files. No run commits.
-- **SC-006**: Each skill has at most 400 words, and its description at most 1,024 characters.
+- **SC-006**: The skill has at most 650 words, and its description at most 1,024 characters. The limit was 400 words for each of two skills before #184.
 
 ## Assumptions
 
 - Agents write without approval, as decided for phase 1. So the agent keeps a note without asking, and only says it.
 - A skill never commits by itself. The roadmap said that it would commit after a session. The rule of this project, that a person approves each commit, is a better default.
-- There are two skills, as in the issue: they start at different moments, and an agent selects a skill by its description.
-- The names follow the roadmap: `remember-duckdb-vectors` and `curate-memory-duckdb-vectors`.
+- There is one skill, `memory-duckdb-vectors`, since [#184](https://github.com/bernard357/duckdb-vectors/issues/184). FR-001 and FR-008 are two sections of it. Phase 3 first wrote two skills, `remember-duckdb-vectors` and `curate-memory-duckdb-vectors`, because they start at different moments. One description now names both moments, and the journeys tell whether an agent still selects it. If one falls below its criterion, the two skills come back.
 - The recordings run a real model on the account of the owner, who approves the cost first. Phase 2 cost 0.78 USD for 35 sessions.
 - The runner of the journeys loads no skill today. The plan says how it will.
 - The journeys go to a new feature file, since the one of phase 2 has five scenarios, the limit of the project.

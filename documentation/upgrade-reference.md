@@ -74,6 +74,10 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 - __`list_concepts` and `under` need a new `index`.__ Until then, they say so.
 - __Times are in UTC.__ `indexed_at` was in the local time of the machine. The time of a document is corrected when it is indexed again.
 
+## Agent skills
+
+The skill `search-duckdb-vectors` is now `duckdb-vectors`, and covers every tool on documents: search, read, count, index, group and label. An installed skill is a copy, and does not follow the new name. Delete the folder `search-duckdb-vectors` from the skills of your agent, then [copy `duckdb-vectors`](agents-reference#skills). With both, an agent may open the old one.
+
 ## Command line
 
 | Before | Now |

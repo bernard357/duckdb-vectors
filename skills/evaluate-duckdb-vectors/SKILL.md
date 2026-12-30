@@ -12,7 +12,7 @@ description: >
   a benchmark campaign", "reference questions", "confidence interval", "is this
   gain significant", "evaluate-campaign".
   Do NOT use to write the annotations (use annotate-duckdb-vectors), to search an
-  index (use search-duckdb-vectors), or to benchmark speed or memory.
+  index (use duckdb-vectors), or to benchmark speed or memory.
 ---
 # Evaluate retrieval with duckdb-vectors
 
