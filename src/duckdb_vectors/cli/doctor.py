@@ -406,7 +406,12 @@ def annotations_finding(
     if not folder.is_dir():
         return _fail("annotations", f"{folder}: pages folder not found", "fix pages")
     try:
-        stale = stale_pages(folder, exclude=not_annotated(ctx, settings))
+        stale = stale_pages(
+            folder,
+            exclude=not_annotated(ctx, settings),
+            rules=manifest.walk_rules(),
+            recursive=manifest.recursive,
+        )
     except Exception as error:  # noqa: BLE001 - an unreadable page is a finding
         return _fail("annotations", str(error), "check the pages folder")
     if stale:

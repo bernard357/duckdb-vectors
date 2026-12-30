@@ -45,6 +45,7 @@ from duckdb_vectors.annotation.documents import (
 )
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import page_entries, read_sidematter
+from duckdb_vectors.indexing import WalkRules
 
 TOPICS_NAME = ".topics.yaml"
 TOPICS_KEY = "topics"
@@ -349,6 +350,8 @@ def apply_topics(
     topics: TopicList,
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> int:
     """Write the topics of every document of ``folder``; returns the files changed."""
     matcher = Matcher(topics)
@@ -356,7 +359,7 @@ def apply_topics(
     chunker = markdown_chunker(chunking)
     changed = 0
     try:
-        for path in documents(folder, exclude):
+        for path in documents(folder, exclude, rules, recursive):
             key, found = _derived(path, chunker, matcher, chunking)
             existing = read_sidematter(path).get(key)
             if key == "pages":
@@ -375,13 +378,15 @@ def stale_topics(
     topics: TopicList,
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[str]:
     """Documents whose stored topics differ from those the vocabulary gives now."""
     matcher = Matcher(topics)
     chunker = markdown_chunker(chunking)
     stale = []
     try:
-        for path in documents(folder, exclude):
+        for path in documents(folder, exclude, rules, recursive):
             key, found = _derived(path, chunker, matcher, chunking)
             wanted = {str(name): value for name, value in found.items()}
             if _stored(read_sidematter(path), key) != wanted:

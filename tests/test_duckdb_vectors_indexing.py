@@ -188,3 +188,61 @@ def test_list_files_stays_in_the_root_when_not_recursive(tmp_path):
     (tmp_path / "a.md").write_text("a", encoding="utf-8")
     (tmp_path / "sub" / "b.md").write_text("b", encoding="utf-8")
     assert list_files(tmp_path, recursive=False) == [tmp_path / "a.md"]
+
+
+# Files and folders whose name starts with a dot (#187)
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-016")
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".hadolint.yaml",
+        ".vitepress/theme/index.ts",
+        "guide/.obsidian/app.md",
+        "guide/.draft.md",
+    ],
+)
+@pytest.mark.parametrize("ignore", [None, ("archive/",)])
+def test_a_dot_name_is_hidden_at_any_depth(tmp_path, name, ignore):
+    walk = _walk(tmp_path, **({} if ignore is None else {"ignore": ignore}))
+    assert walk.reason(tmp_path / name) == SkipReason.HIDDEN
+
+
+def test_only_the_path_below_the_indexed_folder_counts(tmp_path):
+    root = tmp_path / ".notes"
+    assert _walk(root).reason(root / "a.md") is None
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-007")
+def test_include_brings_back_a_dot_folder(tmp_path):
+    walk = _walk(tmp_path, include=[".github/"])
+    assert walk.reason(tmp_path / ".github" / "workflows" / "ci.yml") is None
+    assert walk.reason(tmp_path / ".github", is_dir=True) is None
+    assert walk.reason(tmp_path / ".vitepress" / "a.md") == SkipReason.HIDDEN
+
+
+@pytest.mark.parametrize("include", ["*.md", ".github/docs/", ".github/docs/a.md"])
+def test_include_must_name_the_dot_folder_itself(tmp_path, include):
+    walk = _walk(tmp_path, include=[include])
+    path = tmp_path / ".github" / "docs" / "a.md"
+    assert walk.reason(path) == SkipReason.HIDDEN
+
+
+def test_include_of_a_dot_folder_brings_back_no_secret_nor_gitignored_file(tmp_path):
+    (tmp_path / ".gitignore").write_text(".github/tmp.md\n", encoding="utf-8")
+    walk = _walk(tmp_path, include=[".github/", ".env"])
+    assert walk.reason(tmp_path / ".env") == SkipReason.SECRET
+    assert walk.reason(tmp_path / ".github" / ".env") == SkipReason.SECRET
+    assert walk.reason(tmp_path / ".github" / "tmp.md") == SkipReason.GITIGNORED
+
+
+def test_the_memory_folder_escapes_the_rule_on_dot_names_only(tmp_path):
+    note = tmp_path / ".agent" / ".notes" / "2026" / "a.md"
+    walk = _walk(tmp_path, memory=".agent/.notes")
+    assert walk.reason(note) is None
+    assert walk.reason(note.parent.parent.parent, is_dir=True) is None
+    assert walk.reason(tmp_path / ".agent" / "state.md") == SkipReason.HIDDEN
+    assert walk.reason(note.parent / ".trash" / "b.md") == SkipReason.HIDDEN
+    walk = _walk(tmp_path, memory=".agent/.notes", ignore=[".notes"])
+    assert walk.reason(note) == SkipReason.IGNORED

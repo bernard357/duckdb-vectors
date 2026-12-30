@@ -39,6 +39,7 @@ from duckdb_vectors.chunkers.sidematter import (
     read_sidematter,
     resolve_sections,
 )
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.skos import SKOS_KEY, SUBJECT, Matcher, Scheme, subjects_of
 
 logger = logging.getLogger(__name__)
@@ -166,6 +167,8 @@ def apply_subjects(
     scheme: Scheme,
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> int:
     """Write the subjects of every document of ``folder``; returns the
     sidematter files changed."""
@@ -174,7 +177,7 @@ def apply_subjects(
     chunker = markdown_chunker(chunking)
     changed = 0
     try:
-        for path in documents(folder, exclude):
+        for path in documents(folder, exclude, rules, recursive):
             key, subjects = _derived(path, chunker, scheme, matcher, chunking)
             existing = read_sidematter(path).get(key)
             if key == "pages":
@@ -193,6 +196,8 @@ def concept_shares(
     scheme: Scheme,
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> tuple[int, dict[str, int]]:
     """How many sections ``folder`` has, and how many of them each concept tags.
 
@@ -206,7 +211,7 @@ def concept_shares(
     sections = 0
     counts: dict[str, int] = {}
     try:
-        for path in documents(folder, exclude):
+        for path in documents(folder, exclude, rules, recursive):
             if is_pdf(path):
                 sections += len(pdf_page_texts(path, chunking))
             else:
@@ -226,13 +231,15 @@ def stale_subjects(
     scheme: Scheme,
     chunking: dict | None = None,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[str]:
     """Documents whose stored subjects differ from those the scheme gives now."""
     matcher = scheme.matcher()
     chunker = markdown_chunker(chunking)
     stale = []
     try:
-        for path in documents(folder, exclude):
+        for path in documents(folder, exclude, rules, recursive):
             key, subjects = _derived(path, chunker, scheme, matcher, chunking)
             wanted = {str(name): value for name, value in subjects.items()}
             if _stored(read_sidematter(path), key) != wanted:

@@ -44,6 +44,7 @@ from duckdb_vectors.indexing import (
 )
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.locks import file_lock
+from duckdb_vectors.manifest import load_manifest
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.notes import NoteLinks
 from duckdb_vectors.store import VectorStore
@@ -1600,8 +1601,8 @@ def test_the_last_look_sees_what_people_do(tmp_path, caplog):
         report = index_folder(
             store, pages, batch_size=1, progress=_during(pages, change)
         )
-        assert report.skipped == {"invalid_note": 1}
-        ids = [row[0] for row in _rows(store) if row[0] != ".gitignore:0"]
+        assert report.skipped == {"invalid_note": 1, "hidden": 1}
+        ids = [row[0] for row in _rows(store)]
         assert ids == ["backup.md:0", "memory/same.md:0", "policy.md:0"]
 
 
@@ -1617,3 +1618,35 @@ def test_a_run_that_cannot_have_the_lock_removes_no_note(tmp_path, caplog):
             assert index_folder(store, pages).pruned == 0
         assert "a last time" in caplog.text
         assert index_folder(store, pages).pruned == 1
+
+
+# Files and folders whose name starts with a dot (#187)
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-011", "FR-016")
+def test_the_passages_of_dot_files_leave_the_index(tmp_path):
+    docs = tmp_path / "docs"
+    (docs / ".obsidian").mkdir(parents=True)
+    (docs / "a.md").write_text(DOC_A)
+    (docs / ".obsidian" / "b.md").write_text(DOC_B)
+    store = _store(tmp_path)
+    # As a former release did: the dot folder is indexed.
+    before = index_folder(store, docs, rules=WalkRules(include=(".obsidian/",)))
+    assert before.files == 2
+    report = index_folder(store, docs, rules=WalkRules())
+    store.close()
+    assert (report.files, report.pruned) == (1, 1)
+    assert report.skipped == {"hidden": 1}
+    assert report.skipped_files == []
+
+
+def test_a_memory_folder_with_a_dot_name_is_indexed(tmp_path):
+    memory_base(tmp_path)
+    (tmp_path / ".duckdb-vectors.yaml").write_text(
+        "pages: pages\nembeddings: hashing\nmemory: {folder: .notes, write: true}\n"
+    )
+    manifest = load_manifest(tmp_path)
+    write_note(tmp_path / "pages" / ".notes", stored(new_note()))
+    with VectorStore(manifest=manifest) as store:
+        report = index_folder(store, tmp_path / "pages", rules=manifest.walk_rules())
+    assert (report.files, report.skipped) == (3, {})

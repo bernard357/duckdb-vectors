@@ -463,7 +463,7 @@ class _IndexingJob:
                     chunker=self._chunker,
                     recursive=recursive,
                     exclude=self._exclude,
-                    rules=manifest.indexing.rules() if manifest is not None else None,
+                    rules=manifest.walk_rules() if manifest is not None else None,
                     progress=self._progress,
                     workers=workers,
                 )

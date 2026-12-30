@@ -182,13 +182,14 @@ class IndexingConfig(_Strict):
 
     ``text_extensions`` adds to the MIME types the text chunker claims;
     ``ignore``, ``include`` and ``secrets`` are gitignore-style patterns,
-    applied after the repository's own ``.gitignore`` in that precedence;
+    applied after the repository's own ``.gitignore``; those of ``ignore`` come
+    after the shipped list, so ``!pattern`` drops one of its patterns;
     ``max_file_bytes`` caps the size of one file, which is never read beyond
     it; ``0`` disables the cap.
     """
 
     text_extensions: list[str] = list(DEFAULT_TEXT_EXTENSIONS)
-    ignore: list[str] = list(DEFAULT_IGNORES)
+    ignore: list[str] = []
     include: list[str] = []
     secrets: list[str] = list(DEFAULT_SECRETS)
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
@@ -215,7 +216,7 @@ class IndexingConfig(_Strict):
         """The walk rules of this section."""
         return WalkRules(
             text_extensions=frozenset(self.text_extensions),
-            ignore=tuple(self.ignore),
+            ignore=(*DEFAULT_IGNORES, *self.ignore),
             include=tuple(self.include),
             secrets=tuple(self.secrets),
             max_file_bytes=self.max_file_bytes,
@@ -462,6 +463,11 @@ class Manifest(_Strict):
     def explicit(self) -> frozenset[str]:
         """The dotted key paths that the file sets, such as ``prefix.fields``."""
         return self._explicit
+
+    def walk_rules(self) -> WalkRules:
+        """The rules of ``indexing``, which spare the memory folder from its dot."""
+        folder = self.memory.folder if self.memory else None
+        return self.indexing.rules().model_copy(update={"memory": folder})
 
     def origin(self, key: str) -> str:
         """Return ``"manifest"`` when the file sets ``key``, else ``"default"``."""

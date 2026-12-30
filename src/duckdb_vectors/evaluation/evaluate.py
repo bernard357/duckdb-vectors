@@ -53,6 +53,7 @@ from duckdb_vectors.evaluation.support import (
 )
 from duckdb_vectors.evaluation.validation import Item, ValidationSet, split_digest
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.store import VectorStore
 from duckdb_vectors.tagging import parse_tag_fields, project_placed, projected_text
@@ -120,12 +121,15 @@ def scored_questions(
     chunks: list[Chunk] | None,
     path: Path | None = None,
     channel: str = EFFECTIVE,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> Questions:
     """The questions a run scores from a question file.
 
     The set is checked against the pages under ``folder``, then its quotes are
     resolved into ``chunks``; the stale and the unreachable questions are left
-    out and listed. ``channel`` picks the grade that resolves a quote.
+    out and listed. ``channel`` picks the grade that resolves a quote. ``rules``
+    and ``recursive`` tell the pages where a quote is searched.
     """
     corpus = Path(folder).name
     origin = {
@@ -134,7 +138,7 @@ def scored_questions(
         "grades": channel,
     }
     placement = {q.id: (q.split, "skos") for q in reference.questions}
-    stale = stale_questions(reference, folder)
+    stale = stale_questions(reference, folder, rules, recursive)
     fresh = reference.model_copy(
         update={"questions": [q for q in reference.questions if q.id not in stale]}
     )
@@ -493,6 +497,8 @@ def evaluate_retrieval(
     chunker_spec: str = "composite",
     reference_set: Path | None = None,
     grades: str = EFFECTIVE,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> tuple[dict, Path]:
     """Score one scenario against the baseline on the judged questions.
 
@@ -505,7 +511,7 @@ def evaluate_retrieval(
     """
     scenario = scenario or Scenario()
     questions, chunks = load_questions(
-        folder, work, chunker_spec, reference_set, grades
+        folder, work, chunker_spec, reference_set, grades, rules, recursive
     )
     validation = questions.validation
     excluded = questions.excluded(split, strata)
@@ -560,6 +566,8 @@ def load_questions(
     chunker_spec: str = "composite",
     reference_set: Path | None = None,
     channel: str = EFFECTIVE,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> tuple[Questions, list[Chunk] | None]:
     """The questions of a run and the chunks their quotes were resolved on."""
     path = questions_file(folder, reference_set)
@@ -567,7 +575,9 @@ def load_questions(
         reference = load_reference_set(path)
         chunks = chunk_folder(folder, chunker_spec)
         return (
-            scored_questions(reference, folder, chunks, path, channel),
+            scored_questions(
+                reference, folder, chunks, path, channel, rules, recursive
+            ),
             chunks,
         )
     validation_file = Path(work) / "validation.json"

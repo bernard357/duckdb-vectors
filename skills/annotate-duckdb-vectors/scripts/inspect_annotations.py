@@ -75,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 2
     folder = Path(manifest.pages)
+    # The files of `index`: the section `indexing` of the manifest applies.
+    walk = {"rules": manifest.walk_rules(), "recursive": manifest.recursive}
     chunker = MarkdownChunker(**manifest.chunking.options())
     prefix = [parse_tag_field(spec) for spec in manifest.prefix.fields]
     suffix = [parse_tag_field(spec) for spec in manifest.suffix.fields]
@@ -82,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sections: dict[str, dict] = {}
     longest = (0, "")
-    for path in pages(folder):
+    for path in pages(folder, **walk):
         chunks = list(chunker.chunk_file(path))
         if not chunks:
             continue
@@ -129,12 +131,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"\nLongest text ≈ {longest[0]} of {window} tokens.")
     print("\n## Problems\n")
-    stale = sorted(set(stale_attributes(folder, manifest.chunking.options())))
+    stale = sorted(set(stale_attributes(folder, manifest.chunking.options(), **walk)))
     if contexts:
-        stale = sorted(set(stale) | set(stale_pages(folder)))
+        stale = sorted(set(stale) | set(stale_pages(folder, **walk)))
     for page in stale:
         print(f"- {page}: stale; run `duckdb-vectors annotate`")
-    clashes = [(p, c) for p in pages(folder) for c in collisions(p)]
+    clashes = [(p, c) for p in pages(folder, **walk) for c in collisions(p)]
     for path, clash in clashes:
         where = path.relative_to(folder).as_posix()
         print(f"- {where}: front matter and sidematter differ on {clash}")

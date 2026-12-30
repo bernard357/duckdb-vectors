@@ -9,6 +9,7 @@ from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.config import Settings
 from duckdb_vectors.edits import LabelError
 from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.labels import (
     Sections,
     Target,
@@ -313,3 +314,11 @@ def test_a_page_that_is_not_utf_8_can_be_labelled(folder):
     (folder / "guide.md").write_bytes(b"---\ntopics: [Security]\n---\n# Caf\xe9\n")
     assert put(folder, PAGE)["unchanged"] == 1
     assert put(folder, PAGE, label="Other")["changed"] == 1
+
+
+def test_the_labels_of_a_page_that_is_not_indexed_are_left_out(folder):
+    put(folder, PAGE)
+    listed = list(assigned_labels(folder, "topic"))
+    assert [page.name for page, _ in listed] == ["guide.md"]
+    rules = WalkRules(ignore=("guide.md",))
+    assert list(assigned_labels(folder, "topic", rules)) == []

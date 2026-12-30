@@ -25,6 +25,7 @@ from duckdb_vectors.cli._common import (
     state_of,
     topics_of,
     usage_errors,
+    walk_of,
     work_of,
 )
 from duckdb_vectors.config import resolve_setting
@@ -103,6 +104,7 @@ def annotate(
     if target not in TARGETS:
         raise typer.BadParameter("--write-to takes sidematter or frontmatter")
     skip = not_annotated(ctx)
+    walk = walk_of(ctx)
     scheme = scheme_of(ctx, skos_scheme)
     topics = topics_of(ctx)
     if no_context and (model or from_pack is not None):
@@ -119,10 +121,12 @@ def annotate(
     }
     if check:
         stale = set(
-            annotation.stale_derived(folder, options, skip, scheme, topics, target)
+            annotation.stale_derived(
+                folder, options, skip, scheme, topics, target, **walk
+            )
         )
         if contexts:
-            stale |= set(annotation.stale_pages(folder, target, skip))
+            stale |= set(annotation.stale_pages(folder, target, skip, **walk))
         for name in sorted(stale):
             typer.echo(name)
         kinds = "a current crc, " if contexts else ""
@@ -144,6 +148,7 @@ def annotate(
                 exclude=skip,
                 scheme=scheme,
                 topics=topics,
+                **walk,
             )
         exit_with(code)
         return
@@ -156,7 +161,15 @@ def annotate(
         )
         say(f"section contexts skipped: {reason}")
         derived = annotation.annotate_derived(
-            folder, work_folder, options, skip, scheme, topics, dry_run, target
+            folder,
+            work_folder,
+            options,
+            skip,
+            scheme,
+            topics,
+            dry_run,
+            target,
+            **walk,
         )
         emit(derived, output)
         return
@@ -182,6 +195,7 @@ def annotate(
                 scheme=scheme,
                 topics=topics,
                 prompt=prompt,
+                **walk,
             )
 
     if queue is None:
@@ -213,7 +227,7 @@ def _move(ctx: typer.Context, reverse: bool, dry_run: bool, output: OutputFormat
     from duckdb_vectors.annotation.move_tags import migrate
 
     folder = pages_of(ctx)
-    report = migrate(folder, reverse, dry_run, not_annotated(ctx))
+    report = migrate(folder, reverse, dry_run, not_annotated(ctx), **walk_of(ctx))
     verb = "would move" if dry_run else "moved"
     for name, keys in report["moved"].items():
         say(f"{verb} {', '.join(keys)}: {name}")

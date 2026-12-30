@@ -11,6 +11,7 @@ from development.kb_testing import TAGGED as FIXTURES
 from development.kb_testing import ScriptedEngine, fake_model
 from duckdb_vectors.annotation import annotate as kb_context
 from duckdb_vectors.annotation.documents import (
+    documents,
     file_crc,
     page_crc,
     read_front_matter,
@@ -19,10 +20,12 @@ from duckdb_vectors.annotation.documents import (
     write_sidematter,
 )
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
+from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
 from duckdb_vectors.cli import app
 from duckdb_vectors.evaluation.support import chunk_folder
 from duckdb_vectors.generation import AnswerCache, Model
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.locator import local_path
 from duckdb_vectors.tagging import parse_tag_fields, project_many
 
@@ -545,3 +548,56 @@ def test_the_report_names_the_prompt_that_wrote_the_contexts(kb, tmp_path):
     assert result.exit_code == 0, result.output
     report = json.loads((work / "context-report.json").read_text())
     assert report["prompt"].startswith("generate-section-context@")
+
+
+# The files of annotate are those of index (#187)
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+@pytest.mark.parametrize("folder", [".vitepress", "archive", "node_modules"])
+def test_annotate_leaves_a_page_that_is_not_indexed_alone(tmp_path, folder):
+    kb = tmp_path / "kb"
+    (kb / folder).mkdir(parents=True)
+    (kb / "a.md").write_text("# A\n\nThe policy of refunds.\n")
+    left_out = kb / folder / "b.md"
+    left_out.write_text("# B\n\nAn old policy.\n")
+    write_sidematter(left_out, {"crc": "stale", "owner": "bob"})
+    before = _snapshot(kb / folder)
+    manifest = kb / ".duckdb-vectors.yaml"
+    manifest.write_text(
+        f"pages: .\nwork: {tmp_path / 'work'}\nembeddings: hashing\n"
+        "annotation: {model: fake}\nindexing: {ignore: [archive/]}\n"
+    )
+    run = ["--manifest", str(kb)]
+    result = runner.invoke(app, [*run, "annotate"])
+    assert result.exit_code == 0, result.output
+    contexts = json.loads((tmp_path / "work" / "contexts.json").read_text())
+    assert list(contexts["contexts"]) == ["a.md"]
+    assert _snapshot(kb / folder) == before
+    checked = runner.invoke(app, [*run, "annotate", "--check"])
+    assert checked.exit_code == 0, checked.output
+    # Naming the folder brings it back, for the two commands alike.
+    named = {"archive": "ignore: ['!archive/']"}.get(folder, f"include: [{folder}/]")
+    manifest.write_text(manifest.read_text().replace("ignore: [archive/]", named))
+    checked = runner.invoke(app, [*run, "annotate", "--check"])
+    assert f"{folder}/b.md" in checked.output
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+@pytest.mark.parametrize("recursive", [True, False])
+def test_annotate_reads_the_pages_that_index_keeps(tmp_path, recursive):
+    names = ["a.md", "s/b.md", "s/.x/c.md", ".y/d.md", "dist/e.md", "f.txt", "h.md"]
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(f"# {name}\n\nBody.\n")
+    (tmp_path / "h.md").write_bytes(b"# H\0")
+    rules = WalkRules(include=(".y/",), ignore=("dist",))
+    indexed = resolve_chunker("composite")
+    indexed.configure(rules)
+    kept = [
+        path
+        for path in indexed.files(tmp_path, recursive)
+        if path.suffix in (".md", ".pdf")
+    ]
+    assert documents(tmp_path, rules=rules, recursive=recursive) == kept
+    assert len(kept) == (3 if recursive else 1)

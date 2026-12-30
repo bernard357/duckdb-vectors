@@ -283,7 +283,7 @@ def memory_place(manifest: Manifest) -> tuple[Path, Path]:
     above = [folder, *folder.parents]
     walk = RepositoryWalk(
         pages,
-        manifest.indexing.rules(),
+        manifest.walk_rules(),
         entries=[p / ".gitignore" for p in above[: above.index(pages) + 1]],
     )
     reason = walk.reason(folder / "2026" / "20260101-note.md")

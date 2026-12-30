@@ -39,7 +39,7 @@ indexing:
   max_file_bytes: 10485760
 ```
 
-`include` brings back a folder that the shipped list leaves out. Name the folder itself: a pattern for a part of it, such as `vendor/our-fork/`, is not enough. The [settings](settings-reference#files-indexed) give the order of the rules, and the list to change when your sources have other suffixes.
+`include` brings back a folder that the shipped list leaves out. Name the folder itself: a pattern for a part of it, such as `vendor/our-fork/`, is not enough. Folders whose name starts with a dot, such as `.github/`, are left out too: add `".github/"` to `include` to search your workflows. The [settings](settings-reference#files-indexed) give the order of the rules, and the list to change when your sources have other suffixes.
 
 ## Step 3: index the repository
 
@@ -48,7 +48,7 @@ $ duckdb-vectors index
 $ duckdb-vectors status
 ```
 
-Read `skipped` in the report: it counts the files left out for each reason, and `skipped_files` names them. Add `.duckdb-vectors/` and `*.duckdb` to `.gitignore`.
+Read `skipped` in the report: it counts the files left out for each reason, and `skipped_files` names them, except those left out for their dot, counted as `hidden`. Add `.duckdb-vectors/` and `*.duckdb` to `.gitignore`.
 
 As an example, the source of this project, 119 files, gives 3,029 passages.
 

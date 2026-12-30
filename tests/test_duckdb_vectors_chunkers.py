@@ -731,12 +731,10 @@ def test_repository_walk_keeps_sources_and_counts_skips():
     kept = chunker.files(REPOSITORY)
     names = sorted(path.relative_to(REPOSITORY).as_posix() for path in kept)
     assert names == [
-        ".gitignore",
         "Dockerfile",
         "README.md",
         "config/app.yaml",
         "matlab/analysis.m",
-        "src/.gitignore",
         "src/keep.py",
         "src/main.py",
         "src/util.rb",
@@ -744,12 +742,14 @@ def test_repository_walk_keeps_sources_and_counts_skips():
     assert chunker.skipped == {
         "binary": 1,
         "gitignored": 3,
+        "hidden": 2,
         "ignored": 1,
         "secret": 1,
         "too_large": 1,
     }
     named = {item.path: item for item in chunker.skipped_files}
-    assert len(named) == sum(chunker.skipped.values())
+    # A file left out for its dot, such as a .gitignore, is counted, not named.
+    assert len(named) == sum(chunker.skipped.values()) - 2
     huge = named["assets/huge.txt"]
     assert huge.reason == "too_large"
     assert huge.size == (REPOSITORY / "assets/huge.txt").stat().st_size

@@ -36,6 +36,7 @@ from duckdb_vectors.annotation.documents import (
 from duckdb_vectors.chunkers.footnotes import DEFINITION, extract_footnotes, labels_in
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter, resolve_sections
+from duckdb_vectors.indexing import WalkRules
 
 BREADCRUMBS = "breadcrumbs"
 NOTES = "notes"
@@ -170,13 +171,17 @@ def _attributes_of(path: Path, chunking: dict | None) -> dict[str, dict[str, str
 
 
 def apply_attributes(
-    folder: Path, chunking: dict | None = None, exclude: tuple[Path, ...] = ()
+    folder: Path,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> int:
     """Write the attributes of every Markdown page of ``folder``; returns the
     sidematter files changed.
     """
     changed = 0
-    for path in pages(folder, exclude):
+    for path in pages(folder, exclude, rules, recursive):
         attributes = _attributes_of(path, chunking)
         merged = merge_attributes(read_sidematter(path).get("sections"), attributes)
         changed += write_sidematter(path, {"sections": merged or None})
@@ -184,11 +189,15 @@ def apply_attributes(
 
 
 def stale_attributes(
-    folder: Path, chunking: dict | None = None, exclude: tuple[Path, ...] = ()
+    folder: Path,
+    chunking: dict | None = None,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[str]:
     """Pages whose stored attributes differ from those derived from the text."""
     stale = []
-    for path in pages(folder, exclude):
+    for path in pages(folder, exclude, rules, recursive):
         if _stored(read_sidematter(path)) != _attributes_of(path, chunking):
             stale.append(path.relative_to(folder).as_posix())
     return stale

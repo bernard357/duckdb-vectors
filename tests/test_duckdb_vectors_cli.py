@@ -852,3 +852,20 @@ def test_index_rejects_zero_workers(tmp_path):
         ["index", str(docs), "--db", str(tmp_path / "cli.duckdb"), "--workers", "0"],
     )
     assert result.exit_code == 2
+
+
+def test_status_and_doctor_leave_out_a_page_that_is_ignored(tmp_path):
+    """A page that is left out on purpose is not reported as missing (#187)."""
+    for name in ("archive/old.md", ".obsidian/b.md", "a.md"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(DOC)
+    (tmp_path / ".duckdb-vectors.yaml").write_text(
+        "embeddings: hashing\nannotation: {model: fake}\n"
+        "indexing: {ignore: [archive/]}\n"
+    )
+    run = ["--manifest", str(tmp_path)]
+    status = json.loads(runner.invoke(app, [*run, "status"]).stdout)["pages"]
+    assert status["documents"] == 1
+    assert status["not_indexed"] == status["stale_annotations"] == ["a.md"]
+    findings = runner.invoke(app, [*run, "doctor"]).stdout
+    assert "1 page with missing or stale annotations" in findings

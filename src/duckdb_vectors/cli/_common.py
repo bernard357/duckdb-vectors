@@ -320,6 +320,14 @@ def not_annotated(
     return (*paths, (pages / manifest.memory.folder).resolve())
 
 
+def walk_of(ctx: typer.Context) -> dict[str, Any]:
+    """``rules`` and ``recursive``: which files the manifest lets a command read."""
+    manifest = state_of(ctx).manifest()
+    if manifest is None:
+        return {}
+    return {"rules": manifest.walk_rules(), "recursive": manifest.recursive}
+
+
 def annotation_model(
     ctx: typer.Context, model: str | None = None
 ) -> tuple[str, dict[str, str]]:

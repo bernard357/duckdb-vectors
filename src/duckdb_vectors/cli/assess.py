@@ -34,6 +34,7 @@ from duckdb_vectors.cli._common import (
     say,
     state_of,
     usage_errors,
+    walk_of,
 )
 from duckdb_vectors.config import resolve_setting
 
@@ -113,7 +114,9 @@ def _check_scheme(
     findings = [str(finding) for finding in scheme.check()]
     findings += [
         f"{page}: is assigned {name!r}, which the scheme does not define"
-        for page, name in (assigned_labels(root, "concept") if root.is_dir() else ())
+        for page, name in (
+            assigned_labels(root, "concept", **walk_of(ctx)) if root.is_dir() else ()
+        )
         if scheme.expand(name) not in scheme.concepts
     ]
     for finding in findings:
@@ -152,7 +155,9 @@ def _frequent_concepts(
     if not root.is_dir():
         return 0, []
     chunking = chunking_of(ctx)
-    sections, counts = concept_shares(root, scheme, chunking.options(), excluded(ctx))
+    sections, counts = concept_shares(
+        root, scheme, chunking.options(), excluded(ctx), **walk_of(ctx)
+    )
     if not sections:
         return 0, []
     limit = scheme.policy.projection.max_share
@@ -306,7 +311,9 @@ def assess_skos(
     topics_path = _topics_path(ctx, root)
     with usage_errors():
         topics = load_topics(topics_path) if topics_path else None
-        proposal = assessment.assess_skos(root, exclude=excluded(ctx), topics=topics)
+        proposal = assessment.assess_skos(
+            root, exclude=excluded(ctx), topics=topics, **walk_of(ctx)
+        )
     if proposal.pages == 0:
         say(f"{root}: no pages found; nothing to assess")
         exit_with(1)
@@ -388,7 +395,9 @@ def assess_topics(
     if not root.is_dir():
         raise typer.BadParameter(f"{root}: not a folder")
     with usage_errors():
-        proposal = assessment.assess_topics(root, max_topics, excluded(ctx))
+        proposal = assessment.assess_topics(
+            root, max_topics, excluded(ctx), **walk_of(ctx)
+        )
     if proposal.pages == 0:
         say(f"{root}: no pages found; nothing to assess")
         exit_with(1)
@@ -459,7 +468,7 @@ def _check_topics(ctx: typer.Context, root: Path, output: OutputFormat) -> None:
         for text in (topic.label, *topic.aliases)
     }
     findings: list[str] = []
-    for page in documents(root, excluded(ctx)):
+    for page in documents(root, excluded(ctx), **walk_of(ctx)):
         for value in topics_of(read_front_matter(page.read_text(encoding="utf-8"))):
             if " ".join(value.lower().split()) not in known:
                 findings.append(
@@ -468,7 +477,7 @@ def _check_topics(ctx: typer.Context, root: Path, output: OutputFormat) -> None:
                 )
     findings += [
         f"{page}: is assigned {label!r}, which the vocabulary does not define"
-        for page, label in assigned_labels(root, "topic")
+        for page, label in assigned_labels(root, "topic", **walk_of(ctx))
         if " ".join(label.lower().split()) not in known
     ]
     for finding in findings:

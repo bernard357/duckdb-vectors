@@ -12,6 +12,7 @@ from duckdb_vectors.evaluation.quotes import (
     stale_questions,
 )
 from duckdb_vectors.evaluation.reference import ReferenceSet
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
 QUOTE = "The refund window is 30 days from the invoice date."
@@ -145,3 +146,16 @@ def test_a_question_with_no_golden_quote_is_unreachable():
     )
     items, unreachable = resolve(reference, [_chunk("refund-policy.md", 0, QUOTE)])
     assert items == [] and unreachable == ["q1"]
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+def test_a_quote_is_searched_in_the_pages_that_index_keeps(tmp_path):
+    reference = _reference({"quote": QUOTE, "grades": {"agent": 2}})
+    for folder in (".obsidian", "archive"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "a.md").write_text(f"# A\n\n{QUOTE}\n")
+        rules = WalkRules(ignore=("archive/",))
+        assert list(stale_questions(reference, tmp_path, rules)) == ["q1"]
+        rules = WalkRules(ignore=(), include=(f"{folder}/",))
+        assert stale_questions(reference, tmp_path, rules) == {}
+        assert list(stale_questions(reference, tmp_path, rules, False)) == ["q1"]

@@ -37,7 +37,7 @@ A maintainer changes `indexing.text_extensions`, `ignore`, `include`, `secrets` 
 **Acceptance Scenarios**:
 
 1. **Given** a manifest that adds `.json` to `indexing.text_extensions`, **When** the index runs, **Then** JSON files are indexed; without that key, they are not.
-2. **Given** a manifest whose `indexing.ignore` drops `vendor`, **When** the index runs, **Then** the vendored files are indexed, unless `.gitignore` also ignores them.
+2. **Given** a manifest whose `indexing.ignore` holds `!vendor`, **When** the index runs, **Then** the vendored files are indexed, unless `.gitignore` also ignores them.
 3. **Given** a path that both `indexing.include` and `.gitignore` match, **When** the index runs, **Then** the path stays skipped.
 4. **Given** a path that both `indexing.include` and `indexing.secrets` match, **When** the index runs, **Then** the path stays skipped and a warning names it.
 5. **Given** a file larger than `indexing.max_file_bytes`, **When** the index runs, **Then** it is skipped before being read, and counted as too large.
@@ -76,16 +76,18 @@ An agent lists the indexed files with their chunk counts and filters search hits
 - **FR-003**: The system MUST index as text the suffixes in `indexing.text_extensions` and the classic extensionless filenames, and MUST keep the existing `text/plain` and `text/csv` claims.
 - **FR-004**: The default `indexing.text_extensions` MUST include MATLAB `.m`; `.json` MUST NOT be in the default list.
 - **FR-005**: The system MUST always apply the `.gitignore` files of the tree first and silently, including nested ones relative to their folder.
-- **FR-006**: The system MUST apply `indexing.ignore`, defaulting to the documented built-in list, after `.gitignore`.
-- **FR-007**: The system MUST let `indexing.include` re-include a path skipped by `indexing.ignore`, and MUST NOT let it override `.gitignore` or `indexing.secrets`.
+- **FR-006**: The system MUST apply the documented built-in list, then the patterns of `indexing.ignore`, after `.gitignore`. A pattern of `indexing.ignore` adds to the built-in list, and `!pattern` drops one of its patterns (#187).
+- **FR-007**: The system MUST let `indexing.include` re-include a path skipped by `indexing.ignore` or by the rule on dot names, and MUST NOT let it override `.gitignore` or `indexing.secrets`.
 - **FR-008**: The system MUST never index a path matched by `indexing.secrets`, even when explicitly included, and MUST warn when an include asks for one.
 - **FR-009**: The system MUST skip a file larger than `indexing.max_file_bytes` (default 524288 bytes) before reading it.
 - **FR-010**: The system MUST skip a file whose first 8 KiB hold a NUL byte, as binary.
-- **FR-011**: The system MUST count skipped files per reason (`gitignored`, `ignored`, `secret`, `too_large`, `binary`) and expose them in the index report.
+- **FR-011**: The system MUST count skipped files per reason (`gitignored`, `ignored`, `hidden`, `secret`, `too_large`, `binary`) and expose them in the index report.
 - **FR-012**: The MCP server MUST honor the manifest's `recursive` value instead of a hard-coded false.
 - **FR-013**: The MCP surface MUST offer a `files` tool listing indexed paths with chunk counts, and `search` MUST support filtering on `document.path`.
 - **FR-014**: Every `indexing` key MUST be optional and MUST have a documented default; `max_file_bytes` MUST be at least 1.
 - **FR-015**: The default documentation-only workflow MUST keep working: a folder of Markdown and PDF pages indexes as before.
+- **FR-016**: The system MUST skip a file or a folder whose name starts with a dot, at any depth under the indexed folder, unless `indexing.include` names it or it is the memory folder of the manifest, and MUST count it as `hidden` without naming it (#187).
+- **FR-017**: `annotate` and the checks of annotations MUST read the Markdown and PDF files that the index keeps, by the same rules (#187).
 
 ### Key Entities
 

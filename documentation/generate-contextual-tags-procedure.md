@@ -53,7 +53,7 @@ $ duckdb-vectors annotate --dry-run
 $ duckdb-vectors annotate
 ```
 
-Without `--dry-run`, the contexts go into the `sections` key of the sidematter file of each page. With `--write-to frontmatter`, they go into the front matter of the page instead. Pages whose `crc` is current are skipped, and `--force` writes every page again. The command prints a usage report with the tokens and, for models with a known price, the cost.
+Without `--dry-run`, the contexts go into the `sections` key of the sidematter file of each page. With `--write-to frontmatter`, they go into the front matter of the page instead. `annotate` reads the pages that `index` keeps: a page left out by `.gitignore` or by the section [`indexing`](settings-reference#files-indexed) of the manifest costs no model call. Pages whose `crc` is current are skipped, and `--force` writes every page again. The command prints a usage report with the tokens and, for models with a known price, the cost.
 A page much longer than the model needs, such as a 300-page filing, can be bounded with `annotation.max_document_chars` or `--max-document-chars 12000`. The model then sees the opening of the page and the neighbourhood of the section, instead of the whole page.
 Read a sample before you go on. Pick ten sections, and check that each context names what its section loses when it is cut from its page.
 ## Step 3: index with the contexts

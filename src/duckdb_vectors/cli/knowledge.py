@@ -35,6 +35,7 @@ from duckdb_vectors.cli._common import (
     settings_for,
     state_of,
     usage_errors,
+    walk_of,
     work_of,
 )
 from duckdb_vectors.config import Settings
@@ -114,12 +115,14 @@ def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> 
     manifest = state_of(ctx).manifest()
     folder = pages_of(ctx)
     skip = excluded(ctx, settings)
-    found = [path.relative_to(folder).as_posix() for path in documents(folder, skip)]
+    walk = walk_of(ctx)
+    kept = documents(folder, skip, **walk)
+    found = [path.relative_to(folder).as_posix() for path in kept]
     block: dict = {"folder": str(folder), "documents": len(found)}
     if resolve_setting("annotation_model", None, manifest).value:
         target = manifest.annotation.write_to if manifest else "sidematter"
         block["stale_annotations"] = stale_pages(
-            folder, target, not_annotated(ctx, settings)
+            folder, target, not_annotated(ctx, settings), **walk
         )
     block["not_indexed"] = [
         name for name in found if name not in {local_path(value) for value in indexed}
@@ -305,7 +308,7 @@ def index(
     if recursive is None:
         recursive = manifest.recursive if manifest else True
     skip = excluded(ctx, settings)
-    rules = manifest.indexing.rules() if manifest is not None else None
+    rules = manifest.walk_rules() if manifest is not None else None
     scheme_of(ctx, settings.skos_scheme)
     with usage_errors():
         store = VectorStore(settings=settings)

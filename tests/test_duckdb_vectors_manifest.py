@@ -6,6 +6,7 @@ import jsonschema
 import pytest
 import yaml
 
+from duckdb_vectors.indexing import DEFAULT_IGNORES, RepositoryWalk
 from duckdb_vectors.manifest import (
     MANIFEST_NAME,
     Manifest,
@@ -427,7 +428,8 @@ def test_indexing_has_its_documented_defaults():
     assert indexing.max_file_bytes == 5 * 1024 * 1024
     assert ".m" in indexing.text_extensions
     assert ".json" not in indexing.text_extensions
-    assert "vendor" in indexing.ignore
+    assert indexing.ignore == []
+    assert "vendor" in indexing.rules().ignore
     assert ".env" in indexing.secrets
     assert indexing.include == []
 
@@ -510,3 +512,31 @@ def test_the_memory_folder_has_one_form():
     memory = Manifest.model_validate({"memory": {"folder": "./agents/notes/"}}).memory
     assert memory is not None
     assert memory.folder == "agents/notes"
+
+
+SHIPPED = ["node_modules/p/README.md", "uv.lock", ".skos.yaml", "vendor/a.go"]
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-006")
+@pytest.mark.parametrize(
+    "ignore, kept",
+    [
+        (["archive/"], []),
+        (["!vendor"], ["vendor/a.go"]),
+        ([*DEFAULT_IGNORES, "archive/"], []),
+    ],
+)
+def test_ignore_adds_to_the_shipped_list(tmp_path, ignore, kept):
+    (tmp_path / MANIFEST_NAME).write_text(
+        yaml.safe_dump({"indexing": {"ignore": ignore}})
+    )
+    walk = RepositoryWalk(tmp_path, load_manifest(tmp_path, env={}).walk_rules())
+    assert [n for n in SHIPPED if walk.reason(tmp_path / n) is None] == kept
+    archived = walk.reason(tmp_path / "archive" / "old.md")
+    assert (archived == "ignored") is ("archive/" in ignore)
+
+
+def test_the_walk_rules_name_the_memory_folder(tmp_path):
+    (tmp_path / MANIFEST_NAME).write_text("memory: {folder: .notes}\n")
+    assert load_manifest(tmp_path, env={}).walk_rules().memory == ".notes"
+    assert Manifest().walk_rules().memory is None

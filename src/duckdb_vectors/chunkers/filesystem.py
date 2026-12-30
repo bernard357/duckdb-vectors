@@ -269,20 +269,18 @@ class FilesystemChunker:
         and its bytes: the size cap and the NUL sniff exist for text files that
         a repository walk picks up by suffix.
         """
-        if self.rules.text(path):
-            return True
-        guessed = mimetypes.guess_type(str(path))[0] or ""
-        return guessed.startswith("text/")
+        return self.rules.textual(path)
 
     def files(self, folder: Path, recursive: bool = True) -> list[Path]:
         """The files of ``folder`` that this chunker handles, in walk order.
 
         A handled file is kept only when the walk rules keep it: the
         ``.gitignore`` files of the tree exclude first, silently, then the
-        secret, include and ignore patterns, then the size cap and the binary
-        sniff. The skips are counted per reason for :attr:`skipped` and named
-        for :attr:`skipped_files`. A folder that cannot be listed is reported as
-        unreadable, unless a pattern skips it anyway.
+        secret and include patterns, the names that start with a dot, the ignore
+        patterns, then the size cap and the binary sniff. The skips are counted
+        per reason for :attr:`skipped` and named for :attr:`skipped_files`,
+        except those of dot names: one cache would fill the list. A folder that
+        cannot be listed is reported as unreadable, unless a rule skips it anyway.
         """
         folder = Path(folder)
         missed: list[Path] = []
@@ -297,19 +295,13 @@ class FilesystemChunker:
         for path in missed:
             if path == folder or walk.reason(path, is_dir=True) is None:
                 self._record_unread(folder, path)
-        kept: list[Path] = []
-        for path in entries:
-            if not self.handles(path):
-                continue
-            reason = walk.reason(path)
-            if reason is None and self._textual(path):
-                reason = walk.content_reason(path)
-            if reason is None:
-                kept.append(path)
-            else:
-                skipped[reason] = skipped.get(reason, 0) + 1
+
+        def skip(path: Path, reason: SkipReason) -> None:
+            skipped[reason] = skipped.get(reason, 0) + 1
+            if reason is not SkipReason.HIDDEN:
                 self._record_skip(folder, path, reason)
-        return kept
+
+        return walk.select(entries, self.handles, self._textual, skip)
 
     def chunk_folder(
         self,

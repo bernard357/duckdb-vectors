@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from duckdb_vectors import locator as locators
 from duckdb_vectors.evaluation.validation import Item
+from duckdb_vectors.indexing import WalkRules, walk_files
 from duckdb_vectors.models import Chunk
 
 if TYPE_CHECKING:
@@ -56,21 +57,19 @@ def page_body(path: Path) -> str:
     return body
 
 
-def _pages(folder: Path) -> list[Path]:
-    root = Path(folder)
-    return sorted(
-        path
-        for path in root.rglob("*.md")
-        if path.is_file()
-        and not any(part.startswith(".") for part in path.relative_to(root).parts)
-    )
-
-
 class Pages:
-    """The page bodies of a knowledge base, normalized and cached."""
+    """The page bodies of a knowledge base, normalized and cached.
 
-    def __init__(self, folder: Path) -> None:
+    A quote with no page is searched in the Markdown pages that ``index`` keeps
+    under ``rules``, the shipped ones by default.
+    """
+
+    def __init__(
+        self, folder: Path, rules: WalkRules | None = None, recursive: bool = True
+    ) -> None:
         self.folder = Path(folder)
+        self._rules = rules
+        self._recursive = recursive
         self._bodies: dict[str, str | None] = {}
         self._everywhere: list[str] | None = None
 
@@ -82,9 +81,13 @@ class Pages:
 
     def anywhere(self, quote: str) -> bool:
         if self._everywhere is None:
-            self._everywhere = [
-                normalize(page_body(path)) for path in _pages(self.folder)
-            ]
+            found = walk_files(
+                self.folder,
+                lambda path: path.suffix == ".md",
+                self._rules,
+                self._recursive,
+            )
+            self._everywhere = [normalize(page_body(path)) for path in found]
         return any(quote in text for text in self._everywhere)
 
     def has(self, evidence) -> bool:
@@ -96,10 +99,15 @@ class Pages:
         return self.anywhere(wanted)
 
 
-def stale_questions(reference: "ReferenceSet", folder: Path) -> dict[str, list[str]]:
+def stale_questions(
+    reference: "ReferenceSet",
+    folder: Path,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> dict[str, list[str]]:
     """The questions with a golden quote missing from the pages under
     ``folder``, each with its missing ``page: quote`` lines."""
-    pages = Pages(folder)
+    pages = Pages(folder, rules, recursive)
     stale: dict[str, list[str]] = {}
     for question in reference.questions:
         missing = [

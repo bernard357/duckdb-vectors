@@ -79,6 +79,7 @@ from duckdb_vectors.chunkers.sidematter import page_entries, resolve_sections
 from duckdb_vectors.evaluation.support import write_json
 from duckdb_vectors.generation import AnswerCache, Model, Prompt
 from duckdb_vectors.generation.prompts import prompt_for
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.skos import Scheme
 
 # Key of the context prompt in the ``prompts`` section of the manifest.
@@ -305,6 +306,8 @@ def contextualize_folder(
     exclude: tuple[Path, ...] = (),
     chunking: dict | None = None,
     prompt: Prompt | None = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> dict[str, dict[str, str]]:
     """``{document: {section_path or page: context}}`` for the folder.
 
@@ -316,7 +319,7 @@ def contextualize_folder(
     Markdown chunker, as the manifest's ``chunking`` section gives them, so that
     contexts are written for the sections that the index has.
     """
-    files = documents(folder, exclude)
+    files = documents(folder, exclude, rules, recursive)
 
     def one(path: Path) -> dict[str, str] | None:
         if is_pdf(path):
@@ -397,11 +400,15 @@ def has_all_contexts(
 
 
 def stale_pages(
-    folder: Path, target: str = "sidematter", exclude: tuple[Path, ...] = ()
+    folder: Path,
+    target: str = "sidematter",
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[str]:
     """Documents whose ``crc`` in ``target`` is missing or differs from the text."""
     stale = []
-    for path in documents(folder, exclude):
+    for path in documents(folder, exclude, rules, recursive):
         stored = read_target(path, target_for(path, target)).get(CRC_KEY)
         stored = "" if stored is None else str(stored)
         if is_pdf(path):
@@ -459,7 +466,11 @@ def apply_contexts(
 
 
 def migrate_contexts(
-    folder: Path, target: str = "sidematter", exclude: tuple[Path, ...] = ()
+    folder: Path,
+    target: str = "sidematter",
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> int:
     """Move every legacy context of ``folder`` to ``context``, with no model call.
 
@@ -467,7 +478,7 @@ def migrate_contexts(
     the files changed.
     """
     changed = 0
-    for path in legacy_documents(folder, target, exclude):
+    for path in legacy_documents(folder, target, exclude, rules, recursive):
         if target_for(path, target) == "sidematter":
             key = "pages" if is_pdf(path) else "sections"
             entries = read_target(path, "sidematter")[key]
@@ -481,11 +492,15 @@ def migrate_contexts(
 
 
 def legacy_documents(
-    folder: Path, target: str = "sidematter", exclude: tuple[Path, ...] = ()
+    folder: Path,
+    target: str = "sidematter",
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[Path]:
     """The documents of ``folder`` that hold a context under a legacy key."""
     found = []
-    for path in documents(folder, exclude):
+    for path in documents(folder, exclude, rules, recursive):
         key = "pages" if is_pdf(path) else "sections"
         if has_legacy(read_target(path, target_for(path, target)).get(key)):
             found.append(path)
@@ -510,6 +525,8 @@ def apply_pack(
     exclude: tuple[Path, ...] = (),
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> int:
     """Write the contexts of a pack into the pages, with no model call.
 
@@ -551,7 +568,11 @@ def apply_pack(
         report["pages_changed"] = apply_contexts(
             folder, contexts, stamp=False, target=target
         )
-        report.update(apply_derived(folder, chunking, exclude, scheme, topics, target))
+        report.update(
+            apply_derived(
+                folder, chunking, exclude, scheme, topics, target, rules, recursive
+            )
+        )
     write_json(work / "context-report.json", report)
     print(report, file=sys.stderr)
     return 0
@@ -564,6 +585,8 @@ def apply_derived(
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
     target: str = "sidematter",
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> dict:
     """Write the annotations that need no model; returns the pages changed.
 
@@ -572,13 +595,21 @@ def apply_derived(
     topics when there is a topic list.
     """
     report = {
-        "contexts_migrated": migrate_contexts(folder, target, exclude),
-        "attributes_changed": apply_attributes(folder, chunking, exclude),
+        "contexts_migrated": migrate_contexts(
+            folder, target, exclude, rules, recursive
+        ),
+        "attributes_changed": apply_attributes(
+            folder, chunking, exclude, rules, recursive
+        ),
     }
     if scheme is not None:
-        report["subjects_changed"] = apply_subjects(folder, scheme, chunking, exclude)
+        report["subjects_changed"] = apply_subjects(
+            folder, scheme, chunking, exclude, rules, recursive
+        )
     if topics is not None:
-        report["topics_changed"] = apply_topics(folder, topics, chunking, exclude)
+        report["topics_changed"] = apply_topics(
+            folder, topics, chunking, exclude, rules, recursive
+        )
     return report
 
 
@@ -589,20 +620,24 @@ def stale_derived(
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
     target: str = "sidematter",
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> list[str]:
     """The pages whose model-free annotations are out of date.
 
     A page with a context under a legacy key in ``target`` is out of date.
     """
-    stale = set(stale_attributes(folder, chunking, exclude))
+    stale = set(stale_attributes(folder, chunking, exclude, rules, recursive))
     stale |= {
         path.relative_to(folder).as_posix()
-        for path in legacy_documents(folder, target, exclude)
+        for path in legacy_documents(folder, target, exclude, rules, recursive)
     }
     if scheme is not None:
-        stale |= set(stale_subjects(folder, scheme, chunking, exclude))
+        stale |= set(
+            stale_subjects(folder, scheme, chunking, exclude, rules, recursive)
+        )
     if topics is not None:
-        stale |= set(stale_topics(folder, topics, chunking, exclude))
+        stale |= set(stale_topics(folder, topics, chunking, exclude, rules, recursive))
     return sorted(stale)
 
 
@@ -615,6 +650,8 @@ def annotate_derived(
     topics: TopicList | None = None,
     dry_run: bool = False,
     target: str = "sidematter",
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> dict:
     """Refresh only the annotations that need no model; returns a report.
 
@@ -624,10 +661,14 @@ def annotate_derived(
     report: dict = {"model": None, "contexts": "skipped"}
     if dry_run:
         report["would_change"] = stale_derived(
-            folder, chunking, exclude, scheme, topics, target
+            folder, chunking, exclude, scheme, topics, target, rules, recursive
         )
     else:
-        report.update(apply_derived(folder, chunking, exclude, scheme, topics, target))
+        report.update(
+            apply_derived(
+                folder, chunking, exclude, scheme, topics, target, rules, recursive
+            )
+        )
         write_json(work / "context-report.json", report)
     return report
 
@@ -646,6 +687,8 @@ def annotate(
     scheme: Scheme | None = None,
     topics: TopicList | None = None,
     prompt: Prompt | None = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> dict:
     """Write the contexts of every document of ``folder``; returns a report.
 
@@ -667,6 +710,8 @@ def annotate(
         exclude,
         chunking,
         prompt,
+        rules,
+        recursive,
     )
     if model.batch is not None and model.batch.deferred:
         raise Deferred("annotate")
@@ -686,7 +731,9 @@ def annotate(
     if not dry_run:
         report["pages_changed"] = apply_contexts(folder, contexts, target=write_to)
         report.update(
-            apply_derived(folder, chunking, exclude, scheme, topics, write_to)
+            apply_derived(
+                folder, chunking, exclude, scheme, topics, write_to, rules, recursive
+            )
         )
     write_json(work / "context-report.json", report)
     return report

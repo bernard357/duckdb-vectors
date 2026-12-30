@@ -6,9 +6,12 @@ import pytest
 
 from duckdb_vectors.annotation import documents as curation
 from duckdb_vectors.annotation.documents import (
+    documents,
+    pages,
     read_front_matter,
     set_front_matter_key,
 )
+from duckdb_vectors.indexing import WalkRules
 
 
 def test_set_front_matter_key_rewrites_only_that_key():
@@ -124,3 +127,47 @@ def test_a_sidematter_file_that_cannot_be_read_is_never_replaced(tmp_path, text)
     with pytest.raises(ValueError, match="a.md.sidematter.yaml"):
         curation.write_sidematter(tmp_path / "a.md", {"crc": "0"})
     assert side.read_text() == text
+
+
+@pytest.fixture
+def site(tmp_path):
+    """A folder with one page that each rule of the walk leaves out."""
+    names = [
+        "a.md",
+        "sub/b.md",
+        "archive/old.md",
+        "drafted/c.md",
+        "credentials.md",
+        "node_modules/p/README.md",
+        ".vitepress/theme/d.md",
+    ]
+    for name in names:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# {name}\n\nBody.\n", encoding="utf-8")
+    (tmp_path / "big.md").write_text("x" * 2000, encoding="utf-8")
+    (tmp_path / "paper.pdf").write_bytes(b"%PDF" + b"\0" * 2000)
+    (tmp_path / ".gitignore").write_text("drafted/\n", encoding="utf-8")
+    return tmp_path
+
+
+def _names(folder, found):
+    return [path.relative_to(folder).as_posix() for path in found]
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+def test_the_pages_are_those_that_the_index_keeps(site):
+    rules = WalkRules(ignore=(*WalkRules().ignore, "archive/"), max_file_bytes=1000)
+    kept = ["a.md", "sub/b.md"]
+    assert _names(site, pages(site, rules=rules)) == kept
+    # The size cap is for text: a PDF is read whatever its size.
+    assert _names(site, documents(site, rules=rules)) == ["a.md", "paper.pdf", kept[1]]
+    assert _names(site, pages(site, rules=rules, recursive=False)) == ["a.md"]
+    assert _names(site, pages(site, (site / "sub",), rules)) == ["a.md"]
+
+
+def test_the_pages_follow_the_shipped_rules_by_default(site):
+    found = _names(site, pages(site))
+    assert found == ["a.md", "archive/old.md", "big.md", "sub/b.md"]
+    rules = WalkRules(include=(".vitepress/",))
+    assert ".vitepress/theme/d.md" in _names(site, pages(site, rules=rules))

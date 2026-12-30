@@ -225,7 +225,15 @@ def run_campaign(
     backend = baseline.embeddings.model
     chunker = baseline.chunking.spec()
     chunks = chunk_folder(folder, chunker)
-    questions = scored_questions(reference, folder, chunks, reference_path, channel)
+    questions = scored_questions(
+        reference,
+        folder,
+        chunks,
+        reference_path,
+        channel,
+        baseline.walk_rules(),
+        baseline.recursive,
+    )
     validation = questions.validation
     excluded = questions.excluded(split, None)
     items = select_items(validation, split, None)

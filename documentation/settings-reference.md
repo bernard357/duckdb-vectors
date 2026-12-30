@@ -42,8 +42,8 @@ This page lists every setting of `duckdb-vectors`. Each one has a default, so yo
 | `chunking.overlap_words` | Words shared by two consecutive windows of a long section. | `0` | 0 to 299 | none | none |
 | `chunking.attachments` | Which [mail attachments](chunkers-reference#mail-ingestion) to index. | `supported` | `supported`, `off`, or types such as `pdf+md` | none | none |
 | `indexing.text_extensions` | Files read as text. A list here replaces the shipped one. | the shipped list | list of suffixes | none | none |
-| `indexing.ignore` | Files to leave out, as in `.gitignore`. | the shipped list | list of patterns | none | none |
-| `indexing.include` | Files to keep although `ignore` names them. | none | list of patterns | none | none |
+| `indexing.ignore` | Files to leave out, as in `.gitignore`. They add to the shipped list. | none | list of patterns | none | none |
+| `indexing.include` | Files to keep although `ignore` names them, or their name starts with a dot. | none | list of patterns | none | none |
 | `indexing.secrets` | Files that are never read, whatever `include` says. | the shipped list | list of patterns | none | none |
 | `indexing.max_file_bytes` | Largest file to read, 5 MiB. `0` removes the limit. | `5242880` | integer | none | none |
 | `annotation.model` | The language model that writes contexts and test questions. | none | model | `DUCKDB_VECTORS_ANNOTATION_MODEL` | `--model` |
@@ -164,11 +164,22 @@ The rules apply in this order:
 
 1. The `.gitignore` files of the folder. Their files are left out with no message.
 2. `indexing.secrets`. Nothing can bring these files back.
-3. `indexing.include` brings back a file that `ignore` names.
-4. `indexing.ignore`.
-5. `indexing.max_file_bytes`, then a check for binary content.
+3. `indexing.include` brings back a file that the next two rules leave out.
+4. Files and folders whose name starts with a dot, at any depth under the indexed folder. The `folder` of the [memory](#memory-of-notes) is still read.
+5. The shipped list, such as `node_modules`, `dist`, `vendor` and `*.lock`, then `indexing.ignore`.
+6. `indexing.max_file_bytes`, then a check for binary content.
 
-`index` counts the files left out for each reason under `skipped`, and names the first 100 under `skipped_files`. The shipped list of text suffixes covers code and configuration files. It leaves out `.json`, since these are often state files, and `.xml`, which has its own [chunker](chunkers-reference).
+`annotate`, the checks of annotations and `status` follow the same rules, so a page that is not indexed is not annotated.
+
+`indexing.ignore` adds to the shipped list. To drop one of its patterns, write it with `!`. To index a folder whose name starts with a dot, name the folder itself in `include`:
+
+```yaml
+indexing:
+  ignore: ["archive/", "!vendor"]
+  include: [".github/"]
+```
+
+`index` counts the files left out for each reason under `skipped`, and names the first 100 under `skipped_files`. Files left out for their dot are counted as `hidden`, and not named. The shipped list of text suffixes covers code and configuration files. It leaves out `.json`, since these are often state files, and `.xml`, which has its own [chunker](chunkers-reference).
 
 The `chunking` keys apply wherever pages are cut: `index`, `annotate` and the question commands. After a change of `chunking.max_depth`, run `annotate` before `index`.
 

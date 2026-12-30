@@ -1023,3 +1023,16 @@ def test_a_confirmed_note_leaves_the_review(memory, root):
     assert (ref.id, ref.version, ref.title) == (note.id, note.version, note.title)
     memory.correct_many([Correction(id=ref.id, version=ref.version)])
     assert memory.review() == []
+
+
+def test_a_memory_folder_with_a_dot_name_takes_notes(root):
+    """The rule on dot names spares it, and an ``ignore`` still refuses it (#187)."""
+    text = "pages: pages\nembeddings: hashing\nmemory: {folder: .notes, write: true}\n"
+    (root / ".duckdb-vectors.yaml").write_text(text)
+    memory = opened(root)
+    [written] = memory.write([new_note()])
+    assert list((root / "pages" / ".notes").rglob("*.md"))
+    assert written
+    (root / ".duckdb-vectors.yaml").write_text(text + "indexing: {ignore: [.notes]}\n")
+    with refused("ignored", "would not be found"):
+        opened(root)

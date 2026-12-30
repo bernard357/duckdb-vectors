@@ -16,6 +16,7 @@ from duckdb_vectors.cli._common import (
     settings_for,
     state_of,
     usage_errors,
+    walk_of,
 )
 
 
@@ -48,7 +49,7 @@ def lint_questions(
         emit({"file": str(path), "error": str(error)}, output)
         exit_with(1)
         return
-    stale = stale_questions(reference, path.parent)
+    stale = stale_questions(reference, path.parent, **walk_of(ctx))
     stale_hashes = r.rehash_questions(path, check=True)
     problems: list[str] = []
     for question in reference.questions:

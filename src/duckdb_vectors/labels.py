@@ -36,6 +36,7 @@ from duckdb_vectors.edits import (
     set_block,
 )
 from duckdb_vectors.filters import closest
+from duckdb_vectors.indexing import RepositoryWalk, WalkRules, list_files
 from duckdb_vectors.skos import SKOS_KEY, SUBJECT
 
 _LISTED = 50
@@ -355,11 +356,23 @@ def _assign_one(
 
 
 def assigned_labels(
-    folder: Path, kind: Literal["topic", "concept"]
+    folder: Path,
+    kind: Literal["topic", "concept"],
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> Iterator[tuple[Path, str]]:
-    """Every label of one kind in the ``assigned`` keys, with its document."""
-    for side in sorted(folder.rglob(f"*{SIDEMATTER_SUFFIX}")):
+    """Every label of one kind in the ``assigned`` keys, with its document.
+
+    A document that ``index`` leaves out by name, under ``rules``, is not listed.
+    """
+    files = list_files(folder, recursive)
+    walk = RepositoryWalk(folder, rules or WalkRules(), entries=files)
+    for side in files:
+        if not side.name.endswith(SIDEMATTER_SUFFIX):
+            continue
         document = side.with_name(side.name.removesuffix(SIDEMATTER_SUFFIX))
+        if walk.reason(document) is not None:
+            continue
         assigned = read_sidematter(document).get(ASSIGNED_KEY)
         if not isinstance(assigned, dict):
             continue

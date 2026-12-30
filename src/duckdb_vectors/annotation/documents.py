@@ -16,6 +16,7 @@ import yaml
 from duckdb_vectors.chunkers.markdown import MarkdownChunker
 from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.sidematter import read_sidematter, sidematter_path
+from duckdb_vectors.indexing import WalkRules, walk_files
 
 # Key of the values that models derive: section contexts at
 # ``sections.<path>.retrieval``. They serve retrieval, in the embedding and the
@@ -26,6 +27,7 @@ LEGACY_NAMESPACE = "llm"
 # Top-level key holding the CRC of the page body at annotation time.
 CRC_KEY = "crc"
 TARGETS = ("sidematter", "frontmatter")
+_SUFFIXES = (".md", ".pdf")
 _FRONT_MATTER = re.compile(r"\A---\n(.*?\n)?---\n", re.S)
 
 
@@ -57,21 +59,33 @@ def _kept(paths: list[Path], exclude: tuple[Path, ...]) -> list[Path]:
     ]
 
 
-def pages(folder: Path, exclude: tuple[Path, ...] = ()) -> list[Path]:
-    """The Markdown pages of a folder, recursively, in a stable order.
+def pages(
+    folder: Path,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> list[Path]:
+    """The Markdown pages of a folder that ``index`` keeps, in a stable order.
 
-    Paths at or under one of ``exclude`` are left out.
+    Paths at or under one of ``exclude`` are left out. ``rules`` are those of
+    ``index_folder``, the shipped ones by default.
     """
-    return _kept(sorted(folder.rglob("*.md")), exclude)
+    found = walk_files(folder, lambda p: p.suffix == ".md", rules, recursive)
+    return _kept(found, exclude)
 
 
-def documents(folder: Path, exclude: tuple[Path, ...] = ()) -> list[Path]:
-    """The Markdown pages and PDF files of a folder, recursively, in stable order.
+def documents(
+    folder: Path,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> list[Path]:
+    """The Markdown pages and PDF files that ``index`` keeps, in a stable order.
 
-    Paths at or under one of ``exclude`` are left out.
+    ``exclude``, ``rules`` and ``recursive`` are those of :func:`pages`.
     """
-    found = [*folder.rglob("*.md"), *folder.rglob("*.pdf")]
-    return _kept(sorted(path for path in found if path.is_file()), exclude)
+    found = walk_files(folder, lambda p: p.suffix in _SUFFIXES, rules, recursive)
+    return _kept(found, exclude)
 
 
 def is_pdf(path: Path) -> bool:

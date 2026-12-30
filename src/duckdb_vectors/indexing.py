@@ -6,13 +6,14 @@ decides which files a walk keeps:
 
 - the text suffixes and filenames a text chunker claims;
 - the ``.gitignore`` files of the tree, which always exclude, silently;
+- the names that start with a dot, which hold settings, caches and state;
 - the manifest's ``ignore``, ``include`` and ``secrets`` patterns;
 - the size cap and the binary sniff.
 
-Precedence, strongest first: ``.gitignore``, secrets, ``include``, ``ignore``.
-An include re-includes a path that the ignore list skipped, but never one that
-``.gitignore`` or the secret list skipped. The module depends on neither the
-chunkers nor the manifest, so both can use it.
+Precedence, strongest first: ``.gitignore``, secrets, ``include``, dot names,
+``ignore``. An include re-includes a path that the ignore list or its dot skipped,
+but never one that ``.gitignore`` or the secret list skipped. The module
+depends on neither the chunkers nor the manifest, so both can use it.
 
 Patterns follow the common gitignore syntax: ``#`` comments, blank lines, ``!``
 negation, a trailing ``/`` for directories, anchoring when the pattern holds a
@@ -21,9 +22,10 @@ negation, a trailing ``/`` for directories, anchoring when the pattern holds a
 """
 
 import logging
+import mimetypes
 import os
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from enum import StrEnum
 from pathlib import Path
 
@@ -101,43 +103,25 @@ DEFAULT_TEXT_FILENAMES: tuple[str, ...] = (
 """Extensionless classics that index as text."""
 
 DEFAULT_IGNORES: tuple[str, ...] = (
-    ".git",
-    ".hg",
-    ".svn",
-    ".venv",
     "venv",
     "node_modules",
     "__pycache__",
-    ".mypy_cache",
-    ".pytest_cache",
-    ".ruff_cache",
-    ".hypothesis",
-    ".tox",
     "dist",
     "build",
     "target",
-    ".next",
-    ".cache",
     "vendor",
     "*.lock",
     "package-lock.json",
     "*.min.*",
     "*.map",
-    ".DS_Store",
-    ".duckdb-vectors",
-    ".duckdb-vectors.yaml",
     "*.duckdb",
     "*.duckdb.wal",
-    ".skos.yaml",
-    ".skos.ttl",
-    ".topics.yaml",
-    ".questions-and-answers.yaml",
 )
-"""Vendored, generated, cached and knowledge-base metadata paths skipped.
+"""Vendored, generated and cached paths skipped, and the database.
 
-The last group keeps the manifest, the work folder, the database and the
-vocabulary dot files out of the index even when the caller passes no
-``exclude`` list, as the dot files are documented to stay out of the page list.
+Names that start with a dot, such as ``.git`` or the manifest, have a rule of
+their own in :class:`RepositoryWalk`. The ``indexing.ignore`` of a manifest adds
+to this list; :attr:`WalkRules.ignore` is the whole list.
 """
 
 DEFAULT_SECRETS: tuple[str, ...] = (
@@ -176,6 +160,7 @@ class SkipReason(StrEnum):
 
     GITIGNORED = "gitignored"
     IGNORED = "ignored"
+    HIDDEN = "hidden"
     SECRET = "secret"
     TOO_LARGE = "too_large"
     BINARY = "binary"
@@ -391,6 +376,8 @@ class WalkRules(BaseModel):
     include: tuple[str, ...] = ()
     secrets: tuple[str, ...] = DEFAULT_SECRETS
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
+    memory: str | None = None
+    """The memory folder, relative to the root: its own name may have a dot."""
 
     @field_validator("max_file_bytes")
     @classmethod
@@ -405,6 +392,12 @@ class WalkRules(BaseModel):
             path.suffix.lower() in self.text_extensions
             or path.name in self.text_filenames
         )
+
+    def textual(self, path: Path) -> bool:
+        """Whether ``path`` is read as text, and so has a size cap and a sniff."""
+        if self.text(path):
+            return True
+        return (mimetypes.guess_type(str(path))[0] or "").startswith("text/")
 
 
 class RepositoryWalk:
@@ -466,9 +459,29 @@ class RepositoryWalk:
             state = decision
         return state
 
+    def _hidden(self, rel: str, is_dir: bool) -> list[tuple[str, bool]]:
+        """The prefixes of ``rel`` whose own name starts with a dot.
+
+        The memory folder and the folders above it are left out, on the way to
+        the memory only.
+        """
+        memory = self.rules.memory or ""
+        inside = memory and f"{rel}/".startswith(f"{memory}/")
+        above = is_dir and f"{memory}/".startswith(f"{rel}/")
+        spared = len(memory.split("/")) if inside else 0
+        if above:
+            return []
+        return [
+            prefix
+            for index, prefix in enumerate(_chain(rel, is_dir))
+            if index >= spared and prefix[0].rsplit("/", 1)[-1].startswith(".")
+        ]
+
     def _included(self, rel: str, is_dir: bool) -> bool:
         """Whether the include list re-includes ``rel`` and its excluded parents."""
         if not self._include.matches(rel, is_dir):
+            return False
+        if not all(self._include.matches(*item) for item in self._hidden(rel, is_dir)):
             return False
         for prefix, prefix_is_dir in _chain(rel, is_dir):
             ignored = self._ignore.matches(prefix, prefix_is_dir)
@@ -491,6 +504,8 @@ class RepositoryWalk:
             return SkipReason.SECRET
         if included:
             return None
+        if self._hidden(rel, is_dir):
+            return SkipReason.HIDDEN
         if self._ignore.matches(rel, is_dir):
             return SkipReason.IGNORED
         return None
@@ -513,3 +528,47 @@ class RepositoryWalk:
         except OSError:  # pragma: no cover - a race on a removed file
             return None
         return SkipReason.BINARY if b"\x00" in head else None
+
+    def select(
+        self,
+        paths: Iterable[Path],
+        claims: Callable[[Path], bool],
+        textual: Callable[[Path], bool] | None = None,
+        skip: Callable[[Path, SkipReason], None] | None = None,
+    ) -> list[Path]:
+        """The ``paths`` that ``claims`` accepts and that every rule keeps, in order.
+
+        ``textual`` tells the files that have a size cap and a binary sniff, by
+        default :meth:`WalkRules.textual`. ``skip`` is called for each claimed file
+        that a rule leaves out, with the reason.
+        """
+        textual = textual or self.rules.textual
+        kept: list[Path] = []
+        for path in paths:
+            if not claims(path):
+                continue
+            reason = self.reason(path)
+            if reason is None and textual(path):
+                reason = self.content_reason(path)
+            if reason is None:
+                kept.append(path)
+            elif skip is not None:
+                skip(path, reason)
+        return kept
+
+
+def walk_files(
+    root: Path,
+    claims: Callable[[Path], bool],
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> list[Path]:
+    """The files under ``root`` that ``claims`` accepts and that an index keeps.
+
+    The annotation and the evaluation list their pages with it, so they read the
+    files that ``index`` reads. ``rules`` are the shipped ones by default.
+    """
+    root = Path(root)
+    entries = list_files(root, recursive)
+    walk = RepositoryWalk(root, rules or WalkRules(), entries=entries)
+    return walk.select(entries, claims)

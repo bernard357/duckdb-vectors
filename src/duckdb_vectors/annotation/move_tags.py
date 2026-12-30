@@ -25,6 +25,7 @@ from duckdb_vectors.annotation.documents import (
     write_sidematter,
 )
 from duckdb_vectors.chunkers.sidematter import deep_merge, read_sidematter
+from duckdb_vectors.indexing import WalkRules
 
 KEYS = (NAMESPACE, "sections", CRC_KEY)
 
@@ -82,10 +83,12 @@ def migrate(
     reverse: bool = False,
     dry_run: bool = False,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> dict:
     """Move the keys of every page of ``folder``; returns a report."""
     report: dict = {"moved": {}, "collisions": {}, "unchanged": 0}
-    for path in pages(folder, exclude):
+    for path in pages(folder, exclude, rules, recursive):
         name = path.relative_to(folder).as_posix()
         keys, found = move_page(path, reverse, dry_run)
         if found:

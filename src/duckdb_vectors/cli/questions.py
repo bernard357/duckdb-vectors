@@ -29,6 +29,7 @@ from duckdb_vectors.cli._common import (
     settings_for,
     state_of,
     usage_errors,
+    walk_of,
     work_of,
 )
 
@@ -513,7 +514,7 @@ def review_questions(
     if drift:
         from duckdb_vectors.evaluation.quotes import Pages
 
-        bodies = Pages(pages_of(ctx))
+        bodies = Pages(pages_of(ctx), **walk_of(ctx))
         for question in reference.questions:
             kept = [
                 evidence

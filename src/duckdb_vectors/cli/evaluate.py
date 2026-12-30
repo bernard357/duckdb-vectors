@@ -19,6 +19,7 @@ from duckdb_vectors.cli._common import (
     say,
     settings_for,
     usage_errors,
+    walk_of,
     work_of,
 )
 
@@ -128,6 +129,7 @@ def evaluate_retrieval(
             chunker_spec=chunking_of(ctx).spec(),
             reference_set=reference_set,
             grades=grades,
+            **walk_of(ctx),
         )
     say(ev.summary(report))
     emit(

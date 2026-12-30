@@ -24,6 +24,7 @@ import yaml
 from pydantic import BaseModel
 
 from duckdb_vectors.annotation.documents import documents, read_front_matter
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.skos import slug
 
 if TYPE_CHECKING:
@@ -343,13 +344,18 @@ def _plural_fold(groups: dict[str, _Group]) -> tuple[dict[str, _Group], int]:
     return groups, folded
 
 
-def pages_of(folder: Path, exclude: tuple[Path, ...] = ()) -> dict[str, str]:
+def pages_of(
+    folder: Path,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> dict[str, str]:
     """The text of every Markdown page of a folder, by its relative path."""
     return {
         path.relative_to(folder).as_posix(): path.read_text(
             encoding="utf-8", errors="replace"
         )
-        for path in documents(folder, exclude)
+        for path in documents(folder, exclude, rules, recursive)
         if path.suffix.lower() in {".md", ".markdown"}
     }
 
@@ -380,10 +386,13 @@ def language_of(texts: Iterable[str]) -> str:
 
 
 def collect(
-    folder: Path, exclude: tuple[Path, ...] = ()
+    folder: Path,
+    exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> tuple[list[Candidate], int, int]:
     """Every candidate of a folder, its page count and the spellings folded."""
-    texts = pages_of(folder, exclude)
+    texts = pages_of(folder, exclude, rules, recursive)
     pages = len(texts)
     titles = [read_front_matter(text).get("title") for text in texts.values()]
     prefix = title_prefix([t for t in titles if isinstance(t, str)])
@@ -470,12 +479,14 @@ def coverage(
     folder: Path,
     candidates: list[Candidate],
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> tuple[list[str], list[str]]:
     """The pages of ``folder`` the candidates match, and those they do not."""
     pattern = _pattern(candidates)
     matched: list[str] = []
     unmatched: list[str] = []
-    for path in documents(folder, exclude):
+    for path in documents(folder, exclude, rules, recursive):
         if path.suffix.lower() not in {".md", ".markdown"}:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -491,11 +502,13 @@ def assess_topics(
     folder: Path,
     max_topics: int = MAX_TOPICS,
     exclude: tuple[Path, ...] = (),
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> Proposal:
     """The bounded topic proposal of a folder, with its coverage report."""
-    candidates, pages, folded = collect(folder, exclude)
+    candidates, pages, folded = collect(folder, exclude, rules, recursive)
     selected = candidates[:max_topics]
-    matched, unmatched = coverage(folder, selected, exclude)
+    matched, unmatched = coverage(folder, selected, exclude, rules, recursive)
     return Proposal(
         pages=pages,
         candidates=selected,
@@ -540,6 +553,8 @@ def assess_skos(
     depth: int = MAX_DEPTH,
     exclude: tuple[Path, ...] = (),
     topics: "TopicList | None" = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
 ) -> Proposal:
     """The bounded concept proposal of a folder, ``broader`` from the headings.
 
@@ -548,24 +563,30 @@ def assess_skos(
     with its id, none is cut to the bound, and only the hierarchy is left to add.
     """
     if topics is not None:
-        return _seeded(folder, topics, exclude)
-    candidates, pages, folded = collect(folder, exclude)
+        return _seeded(folder, topics, exclude, rules, recursive)
+    candidates, pages, folded = collect(folder, exclude, rules, recursive)
     selected = candidates[:max_concepts]
     _bound_depth(selected, depth)
-    matched, unmatched = coverage(folder, selected, exclude)
+    matched, unmatched = coverage(folder, selected, exclude, rules, recursive)
     return Proposal(
         pages=pages,
         candidates=selected,
         matched=matched,
         unmatched=unmatched,
         folded=folded,
-        language=language_of(pages_of(folder, exclude).values()),
+        language=language_of(pages_of(folder, exclude, rules, recursive).values()),
     )
 
 
-def _seeded(folder: Path, topics: "TopicList", exclude: tuple[Path, ...]) -> Proposal:
+def _seeded(
+    folder: Path,
+    topics: "TopicList",
+    exclude: tuple[Path, ...],
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+) -> Proposal:
     """The concepts of a curated topic list, with the pages they cover."""
-    texts = pages_of(folder, exclude)
+    texts = pages_of(folder, exclude, rules, recursive)
     candidates = [
         Candidate(
             label=topic.label,
@@ -575,7 +596,7 @@ def _seeded(folder: Path, topics: "TopicList", exclude: tuple[Path, ...]) -> Pro
         )
         for topic in topics.topics
     ]
-    matched, unmatched = coverage(folder, candidates, exclude)
+    matched, unmatched = coverage(folder, candidates, exclude, rules, recursive)
     return Proposal(
         pages=len(texts),
         candidates=candidates,
