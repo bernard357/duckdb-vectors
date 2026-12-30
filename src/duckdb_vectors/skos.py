@@ -11,9 +11,9 @@ source of concept labels:
   ``related``), which ``prefix.fields`` and ``suffix.fields`` project like any
   other tag, and writes the graph tables of the database.
 
-The Turtle file is parsed with ``rdflib``, an optional dependency of the
-``skos`` extra, into a :class:`Scheme`. Everything downstream works on that
-model, never on the RDF graph: ``broader`` and ``narrower`` are made inverse of
+The Turtle file is parsed with ``rdflib``, imported only when a scheme is read or
+written, into a :class:`Scheme`. Everything downstream works on that model, never
+on the RDF graph: ``broader`` and ``narrower`` are made inverse of
 each other, and ``related`` symmetric, so a scheme may assert either side.
 """
 
@@ -31,7 +31,6 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 SKOS_NS = "http://www.w3.org/2004/02/skos/core#"
 DCT_NS = "http://purl.org/dc/terms/"
-EXTRA = "skos"
 SKOS_KEY = "skos"
 SUBJECT = "subject"
 SCHEME_NAME = ".skos.ttl"
@@ -69,18 +68,6 @@ logger = logging.getLogger(__name__)
 
 class SkosError(ValueError):
     """The scheme or its policy cannot be used; the message says why."""
-
-
-def _rdflib() -> Any:
-    """The ``rdflib`` module, or an error that names the ``skos`` extra."""
-    try:
-        import rdflib
-    except ImportError as error:
-        raise SkosError(
-            "reading a SKOS scheme needs rdflib: install the extra with "
-            f"pip install 'duckdb-vectors[{EXTRA}]'"
-        ) from error
-    return rdflib
 
 
 class _Strict(BaseModel):
@@ -527,10 +514,11 @@ class Scheme(BaseModel):
 def load_scheme(path: str | Path) -> Scheme:
     """Parse the Turtle scheme at ``path``, with the policy next to it.
 
-    Raises :class:`SkosError` when ``rdflib`` is missing, when the file is
-    missing or does not parse, or when its policy is not valid.
+    Raises :class:`SkosError` when the file is missing or does not parse, or when
+    its policy is not valid.
     """
-    rdflib = _rdflib()
+    import rdflib
+
     path = Path(path)
     if not path.is_file():
         raise SkosError(f"{path}: SKOS scheme not found")
@@ -586,9 +574,9 @@ def load_scheme(path: str | Path) -> Scheme:
         concept.narrower = sorted(narrower - {iri})
         concept.related = sorted(related - {iri})
     schemes = {}
-    for node in graph.subjects(rdflib.RDF.type, skos.ConceptScheme):
-        title = graph.value(node, rdflib.URIRef(DCT_NS + "title"))
-        schemes[str(node)] = str(title) if title is not None else ""
+    for declared in graph.subjects(rdflib.RDF.type, skos.ConceptScheme):
+        title = graph.value(declared, rdflib.URIRef(DCT_NS + "title"))
+        schemes[str(declared)] = str(title) if title is not None else ""
     prefixes = {
         str(prefix): str(namespace)
         for prefix, namespace in graph.namespaces()
@@ -766,8 +754,9 @@ def to_turtle(
     ``concepts`` holds (IRI, label, definition, scheme). A page is named
     ``<namespace>page/<source>`` and linked to its concepts with ``dct:subject``.
     """
-    rdflib = _rdflib()
     from urllib.parse import quote
+
+    import rdflib
 
     skos = rdflib.Namespace(SKOS_NS)
     dct = rdflib.Namespace(DCT_NS)

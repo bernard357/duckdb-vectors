@@ -6,6 +6,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 VARIABLE = "ORT_DISABLE_TELEMETRY"
 
 
@@ -35,8 +37,9 @@ def test_a_value_set_by_the_user_is_kept():
     assert _value_after_import("duckdb_vectors", ORT_DISABLE_TELEMETRY="0") == "0"
 
 
-def test_import_does_not_load_onnx_runtime_first():
-    code = "import sys, duckdb_vectors; print('onnxruntime' in sys.modules)"
+@pytest.mark.parametrize("module", ["onnxruntime", "rdflib"])
+def test_import_does_not_load_a_slow_module(module):
+    code = f"import sys, duckdb_vectors; print('{module}' in sys.modules)"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )

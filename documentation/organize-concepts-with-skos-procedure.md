@@ -11,12 +11,6 @@ A scheme remains useful for three things: to draw the collection as a graph of c
 ## What do you need?
 
 - A knowledge base with a manifest; the [build procedure](build-knowledge-base-procedure) writes one.
-- The `skos` extra, which brings the Turtle parser:
-
-```shell
-$ pip install 'duckdb-vectors[skos]'
-```
-
 - The definitions of tag, prefix and sidematter are in the [tags reference](tags-reference). This page does not repeat them.
 
 ## Step 1: assess the pages

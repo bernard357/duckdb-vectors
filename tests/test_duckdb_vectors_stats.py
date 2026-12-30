@@ -79,7 +79,6 @@ def test_delete_removes_derived_attribute_rows(typed_settings):
 
 
 def test_rebuild_writes_vocabulary_from_a_scheme(tmp_path):
-    pytest.importorskip("rdflib")
     folder = Path(__file__).parent.parent / "fixtures" / "skos"
     scheme_path = next(folder.glob("*.ttl"))
     settings = Settings(
@@ -100,7 +99,6 @@ def test_rebuild_writes_vocabulary_from_a_scheme(tmp_path):
 
 @pytest.mark.requirement("170-mcp-data-surface", "FR-018")
 def test_a_scheme_with_a_cycle_is_indexed_with_its_findings(tmp_path):
-    pytest.importorskip("rdflib")
     lines = [
         "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .",
         "@prefix kb: <urn:local:cycle:> .",

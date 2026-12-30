@@ -1,5 +1,6 @@
 """assess-skos and assess-topics: write the dot files once, never overwrite."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -46,6 +47,21 @@ def test_assess_writes_the_dot_files_once(pages, command, names, expected):
     forced = run(command, str(pages), "--force")
     assert forced.exit_code == 0, forced.output
     assert not (pages / names[0]).read_text().endswith("# curated\n")
+
+
+def test_a_proposed_scheme_is_annotated_and_indexed(pages):
+    manifest = pages / ".duckdb-vectors.yaml"
+    manifest.write_text("version: 1\npages: .\nembeddings: local:hashing\n")
+    base = ("--manifest", str(manifest))
+    for command in (("assess-skos", str(pages)), ("index",), ("annotate",)):
+        result = run(*base, *command)
+        assert result.exit_code == 0, result.output
+    result = run(*base, "status")
+    assert result.exit_code == 0, result.output
+    # `status` exits with 0 even when the scheme cannot be read.
+    skos = json.loads(result.stdout)["skos"]
+    assert "error" not in skos
+    assert skos["concepts"] > 0
 
 
 @pytest.mark.parametrize("command", ["assess-topics", "assess-skos"])
@@ -184,7 +200,6 @@ def test_check_is_quiet_on_an_excluded_frequent_concept(tmp_path):
 
 def test_check_reports_an_assigned_label_that_left_the_vocabulary(pages):
     """A person renamed or removed an entry after an agent assigned it."""
-    pytest.importorskip("rdflib")
     side = pages / "assigned.md.sidematter.yaml"
     side.write_text(
         "assigned:\n  topics: [Gone]\n  sections:\n"

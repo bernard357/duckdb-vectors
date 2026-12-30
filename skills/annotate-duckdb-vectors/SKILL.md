@@ -31,8 +31,8 @@ it.
 ## Prerequisites
 
 - `duckdb-vectors` installed, or run with `uv run --with duckdb-vectors python`.
-  SKOS needs the extra: `duckdb-vectors[skos]`. A section context needs the
-  extra of the provider in `annotation.model`, such as `duckdb-vectors[bedrock]`.
+  A section context needs the extra of the provider in `annotation.model`, such
+  as `duckdb-vectors[bedrock]`.
 - A manifest, `.duckdb-vectors.yaml`, next to the pages: `duckdb-vectors init`.
 - Provider keys come from the environment, as `${VAR}` references in the
   manifest. Never write a key in a file, and never ask the user to paste one.

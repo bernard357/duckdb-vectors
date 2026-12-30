@@ -1,9 +1,9 @@
 """SKOS schemes: parsing, names, labels, expansion, matching and the check."""
 
-import builtins
 from pathlib import Path
 
 import pytest
+import rdflib
 
 from duckdb_vectors.models import Chunk
 from duckdb_vectors.skos import (
@@ -24,8 +24,6 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "fixtures" / "skos"
 INVALID = FIXTURE / "invalid"
 KB = "urn:local:fixture:"
-
-rdflib = pytest.importorskip("rdflib")
 
 
 @pytest.fixture(scope="module")
@@ -190,19 +188,6 @@ def test_templates_parse_and_pass_the_check(tmp_path):
     loaded = load_scheme(tmp_path / ".skos.ttl")
     assert list(loaded.concepts) == ["urn:local:my-kb:example"]
     assert loaded.check() == []
-
-
-def test_a_missing_extra_is_named(monkeypatch):
-    real_import = builtins.__import__
-
-    def refuse(name, *args, **kwargs):
-        if name == "rdflib":
-            raise ImportError(name)
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", refuse)
-    with pytest.raises(SkosError, match=r"duckdb-vectors\[skos\]"):
-        load_scheme(FIXTURE / ".skos.ttl")
 
 
 @pytest.mark.parametrize(

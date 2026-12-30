@@ -140,6 +140,7 @@ These corrections change the results of `query`, `query_vectors` and the MCP too
 - __`cluster_group` is a group in every Python filter.__ It names a group of a [draft](document-clustering-workbook#how-do-you-group-from-python), as in the MCP tools. If your documents have an attribute with this name, write `$.cluster_group` in the `filter` of `query` and `query_vectors`. This form also works in the former releases.
 - __A new reserved key, `memory`.__ Without a memory, a page of yours that has it in its front matter keeps it as an attribute, with no other effect.
 - __Code is cut on its functions and classes__, with no extra to install. The first `index` cuts the code files again, so the identifiers of their chunks change.
+- __SKOS concepts work with no extra to install.__ The extra `skos` is gone: remove its name from your requirements files, and write `duckdb-vectors` in place of `duckdb-vectors[skos]`. With the old name, `pip` and `uv` still install the package, with a warning.
 
 ## Manifest
 

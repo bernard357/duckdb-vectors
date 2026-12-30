@@ -139,6 +139,18 @@ jobs:
           grep -q '"chunk_id": "synthetic-scanned.pdf' hits.json
           mkdir md && cp fixtures/docker-agent/README.md md/
           "$EXE" index ./md --database md.duckdb
+          # rdflib reads the scheme that assess-skos writes (#188).
+          mkdir concepts && cp fixtures/assessment/*.md concepts/
+          "$EXE" init concepts
+          "$EXE" --manifest concepts assess-skos concepts
+          "$EXE" --manifest concepts index
+          "$EXE" --manifest concepts status | tee status.json
+          uv run python -c "import json; s = json.load(open('status.json', encoding='utf-8'))['skos']; assert 'error' not in s, s"
+          # The MSI ships their licenses (#157).
+          for name in rdflib pyparsing; do
+            find "$(dirname "$EXE")" -ipath "*/$name-*.dist-info/*" -iname "LICENSE*" \
+              | grep . || { echo "no license file for $name"; exit 1; }
+          done
           find "$BUNDLED" -type f | sort | diff extensions-before.txt -
       - name: Pack the Claude Desktop extension (#115)
         # The same frozen folder as the MSI: nothing is frozen twice.

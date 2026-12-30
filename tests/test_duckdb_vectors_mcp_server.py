@@ -1369,7 +1369,6 @@ def test_labels_need_a_group_or_targets(tmp_path, arguments):
 
 def test_labels_reach_the_filters_without_a_restart(tmp_path):
     """The server starts without any vocabulary, and its own job reads the new one."""
-    pytest.importorskip("rdflib")
     (tmp_path / "a.md").write_text("# A\n\nOne.\n\n## B\n\nTwo.\n")
     (tmp_path / "plain.txt").write_text("Some text without a heading.\n")
     server = _writing_server(tmp_path)
@@ -1691,7 +1690,6 @@ topics:
 @pytest.fixture
 def loop(tmp_path):
     """A server that may write, over families of documents with a vocabulary."""
-    pytest.importorskip("rdflib")
     for family, (size, words) in LOOP_FAMILIES.items():
         for number in range(size):
             (tmp_path / f"{family}-{number}.md").write_text(

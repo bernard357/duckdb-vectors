@@ -290,7 +290,6 @@ def test_python_takes_the_arguments_of_the_mcp_tool(tmp_path, function):
 
 def test_python_and_mcp_give_the_same_answers_and_files(tmp_path):
     """The same calls, in the same order, on two copies of a knowledge base."""
-    pytest.importorskip("rdflib")
     path = make_base(tmp_path / "pages", "mcp:\n  write: true\n")
     with VectorStore(manifest=path) as held:
         cluster_documents(held, kind="facets", groups=2, name="parts")

@@ -79,9 +79,7 @@ SKOS_EXPECTED = Path(__file__).parent.parent / "fixtures" / "skos-expected"
 @pytest.fixture
 def skos_kb(tmp_path) -> Path:
     """A copy of the SKOS fixture knowledge base: scheme, policy, manifest,
-    scenarios and five pages, without the invalid schemes. Skipped when the
-    ``skos`` extra is not installed."""
-    pytest.importorskip("rdflib")
+    scenarios and five pages, without the invalid schemes."""
     folder = tmp_path / "skos"
     shutil.copytree(SKOS, folder, ignore=shutil.ignore_patterns("invalid"))
     return folder

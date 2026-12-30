@@ -77,6 +77,7 @@ dependencies = [
     "tree-sitter-cpp>=0.23",
     "tree-sitter-fortran>=0.6",
     "tree-sitter-ada>=0.9",
+    "rdflib>=7",
 ]
 
 [project.optional-dependencies]
@@ -85,7 +86,6 @@ anthropic = ["anthropic>=0.40"]
 openai = ["openai>=1.40"]
 langchain = ["langchain-core>=0.3"]
 benchmarks = ["tiktoken>=0.7"]
-skos = ["rdflib>=7"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5",
@@ -100,7 +100,6 @@ dev = [
     "faker>=40.69.0",
     "pytest-bdd>=9.0.1",
     "pytest-agent-bdd>=261224",
-    "rdflib>=7",
     "hypothesis>=6.173.3",
 ]
 

@@ -382,7 +382,7 @@ tells the steps.
 | `concept` | `label`, and optional `id`, `broader` (its parent), `aliases`, `description` |
 | `aliases` | `of`, a topic or a concept, and `aliases` |
 
-It returns `written`, the `files` concerned and the ids of the `entries`. With `dry_run`, `text` has the lines to be added to each file. When one change breaks a rule of the vocabulary, nothing is written and the error says why. The first concept creates the scheme, and needs the `skos` extra.
+It returns `written`, the `files` concerned and the ids of the `entries`. With `dry_run`, `text` has the lines to be added to each file. When one change breaks a rule of the vocabulary, nothing is written and the error says why. The first concept creates the scheme.
 
 ## The shape of an `assign_labels` result
 

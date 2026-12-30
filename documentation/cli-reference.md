@@ -67,7 +67,7 @@ The tables come from the code, so they match the release that this page describe
 
 ### assess-skos
 
-Proposes a [concept scheme](organize-concepts-with-skos-procedure) for your pages: at most 20 concepts, on three levels, with no model. It writes `.skos.ttl` and its policy `.skos.yaml` at the root of the pages, and adds `skos.scheme` to the manifest. If one of the files exists, it prints the proposal, writes nothing and exits with 1. It needs the `skos` extra. A [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) that you have reviewed is used as a start.
+Proposes a [concept scheme](organize-concepts-with-skos-procedure) for your pages: at most 20 concepts, on three levels, with no model. It writes `.skos.ttl` and its policy `.skos.yaml` at the root of the pages, and adds `skos.scheme` to the manifest. If one of the files exists, it prints the proposal, writes nothing and exits with 1. A [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) that you have reviewed is used as a start.
 
 <!-- options: assess-skos -->
 

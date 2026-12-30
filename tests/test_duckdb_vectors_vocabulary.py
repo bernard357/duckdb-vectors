@@ -56,7 +56,6 @@ def folder(tmp_path):
 
 @pytest.fixture
 def skos(folder):
-    pytest.importorskip("rdflib")
     for name in (".skos.ttl", ".skos.yaml"):
         shutil.copyfile(SKOS / name, folder / name)
     return folder
@@ -258,7 +257,6 @@ def test_a_concept_below_the_deepest_level_is_refused(skos):
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-017")
 def test_a_first_concept_creates_the_scheme_and_its_policy(tmp_path):
-    pytest.importorskip("rdflib")
     answer = extend(tmp_path, concept("Engine"), concept("Blade", broader="engine"))
     assert sorted(answer["files"]) == [".skos.ttl", ".skos.yaml"]
     scheme = load_scheme(tmp_path / ".skos.ttl")
@@ -268,7 +266,6 @@ def test_a_first_concept_creates_the_scheme_and_its_policy(tmp_path):
 
 
 def test_a_scheme_with_other_prefixes(tmp_path):
-    pytest.importorskip("rdflib")
     path = tmp_path / ".skos.ttl"
     text = (
         "PREFIX s: <http://www.w3.org/2004/02/skos/core#>\n"
@@ -282,19 +279,6 @@ def test_a_scheme_with_other_prefixes(tmp_path):
     assert path.read_text().startswith(text)
     scheme = load_scheme(path)
     assert scheme.concepts["urn:x:three"].broader == ["urn:x:one"]
-
-
-def test_without_the_support_for_concepts_topics_still_work(skos, monkeypatch):
-    from duckdb_vectors import skos as module
-    from duckdb_vectors.skos import SkosError
-
-    def missing():
-        raise SkosError("install duckdb-vectors[skos]")
-
-    monkeypatch.setattr(module, "_rdflib", missing)
-    assert extend(skos, topic("Cabin"))["written"] is True
-    with pytest.raises(LabelError, match=r"duckdb-vectors\[skos\]"):
-        extend(skos, concept("Cabin"))
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-023")

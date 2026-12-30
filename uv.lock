@@ -562,6 +562,7 @@ dependencies = [
     { name = "python-pptx" },
     { name = "pyyaml" },
     { name = "rapidocr" },
+    { name = "rdflib" },
     { name = "tree-sitter" },
     { name = "tree-sitter-ada" },
     { name = "tree-sitter-c" },
@@ -594,7 +595,6 @@ dev = [
     { name = "pytest-agent-bdd" },
     { name = "pytest-bdd" },
     { name = "pytest-cov" },
-    { name = "rdflib" },
     { name = "ruff" },
     { name = "vulture" },
 ]
@@ -603,9 +603,6 @@ langchain = [
 ]
 openai = [
     { name = "openai" },
-]
-skos = [
-    { name = "rdflib" },
 ]
 
 [package.metadata]
@@ -642,8 +639,7 @@ requires-dist = [
     { name = "python-pptx", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "rapidocr", specifier = ">=3.10,<4" },
-    { name = "rdflib", marker = "extra == 'dev'", specifier = ">=7" },
-    { name = "rdflib", marker = "extra == 'skos'", specifier = ">=7" },
+    { name = "rdflib", specifier = ">=7" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "tiktoken", marker = "extra == 'benchmarks'", specifier = ">=0.7" },
     { name = "tree-sitter", specifier = ">=0.25" },
@@ -655,7 +651,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.12" },
     { name = "vulture", marker = "extra == 'dev'", specifier = ">=2.11" },
 ]
-provides-extras = ["anthropic", "bedrock", "benchmarks", "dev", "langchain", "openai", "skos"]
+provides-extras = ["anthropic", "bedrock", "benchmarks", "dev", "langchain", "openai"]
 
 [[package]]
 name = "et-xmlfile"
