@@ -76,7 +76,12 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 
 ## Agent skills
 
-The skill `search-duckdb-vectors` is now `duckdb-vectors`, and covers every tool on documents: search, read, count, index, group and label. An installed skill is a copy, and does not follow the new name. Delete the folder `search-duckdb-vectors` from the skills of your agent, then [copy `duckdb-vectors`](agents-reference#skills). With both, an agent may open the old one.
+An installed skill is a copy, and does not follow a new name. Delete the folders of the first column from the skills of your agent, then [copy the new ones](agents-reference#skills). With both, an agent may open the old one.
+
+| Before | Now |
+| --- | --- |
+| `search-duckdb-vectors` | `duckdb-vectors`, for every tool on documents: search, read, count, index, group and label |
+| `remember-duckdb-vectors` and `curate-memory-duckdb-vectors` | `memory-duckdb-vectors`, which keeps notes and tidies them |
 
 ## Command line
 

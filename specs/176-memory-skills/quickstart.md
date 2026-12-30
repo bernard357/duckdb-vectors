@@ -69,6 +69,19 @@ Claude Sonnet 5.6, 5 runs each, both skills given to the agent. 25 sessions cost
 
 So one description carries both moments. In the two runs that did not open the skill, the agent saw only its description, and kept the note all the same.
 
+### Which skill is opened, among the five, 2026-12-30
+
+Claude Sonnet 5.6, one session for each request, on a small knowledge base. 15 sessions for 0.62 USD. No request opened a wrong skill.
+
+| Request | With the MCP server | Without it |
+| --- | --- | --- |
+| Search, count, index, group, label | No skill: the tools were enough, 5 of 5 | `duckdb-vectors`, 5 of 5 |
+| Keep a decision | No skill, and the note was written | Not tried |
+| Tidy the notes | `memory-duckdb-vectors` | Not tried |
+| Propose topics, measure a gain, convert files | `annotate-duckdb-vectors`, `evaluate-duckdb-vectors`, `transcode-to-markdown` | Not tried |
+
+So the instructions of the server already guide an agent that is connected to it. `duckdb-vectors` is useful where the server is missing: it tells how to connect it, or how to use the command line.
+
 ### What these results do not show
 
 - One message for each journey, one model, and messages written by the author of the skills. In A1, the person says "we decided", as the description of the skill does. A decision told in a less direct way is not tested, nor a correction by the person, nor the cause of a failure.
