@@ -1,5 +1,6 @@
 ---
 name: annotate-duckdb-vectors
+license: MIT
 description: >
   Prepare the retrieval annotations of a duckdb-vectors knowledge base: assess a
   folder of pages, propose a bounded topic list or SKOS scheme for a person to

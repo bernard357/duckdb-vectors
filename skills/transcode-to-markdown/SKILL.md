@@ -1,5 +1,6 @@
 ---
 name: transcode-to-markdown
+license: MIT
 description: >
   Convert Word, PowerPoint and OpenDocument files (.docx, .odt, .pptx, .odp)
   into Markdown, so that a folder of reference documents can be indexed and

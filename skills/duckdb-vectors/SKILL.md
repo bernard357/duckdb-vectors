@@ -1,5 +1,6 @@
 ---
 name: duckdb-vectors
+license: MIT
 description: >
   Work with a local knowledge base of indexed documents through duckdb-vectors, by
   its MCP tools or its command line, run with uvx: explore, search by meaning and

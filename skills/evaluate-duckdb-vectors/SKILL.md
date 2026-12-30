@@ -1,5 +1,6 @@
 ---
 name: evaluate-duckdb-vectors
+license: MIT
 description: >
   Measure whether a retrieval change helps a duckdb-vectors knowledge base, on
   questions it was not tuned on: validate a reference set, run a campaign of

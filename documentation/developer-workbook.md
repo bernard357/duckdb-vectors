@@ -201,7 +201,7 @@ the rest. The same `Makefile` runs on Linux, macOS and Windows.
 | [uv](https://docs.astral.sh/uv/) | Installs Python 3.12, creates the venv from `uv.lock`, runs the tools, builds | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, `brew install uv`, or `winget install astral-sh.uv` |
 | Git Bash and GNU make (Windows only) | Run the `Makefile` with the same shell as Linux and macOS | [Git for Windows](https://gitforwindows.org/), then `choco install make` or `winget install ezwinports.make`; run `make` from Git Bash |
 | [Docker](https://docs.docker.com/get-docker/) | Builds and runs the example container agents | Docker Desktop, or your package manager |
-| [Node.js](https://nodejs.org/) + npm | 22.18 or later. Checks and tests `typescript/`, and provides markdownlint-cli | nodejs.org, nvm, or your package manager |
+| [Node.js](https://nodejs.org/) + npm | 22.18 or later. Checks and tests `typescript/`, validates the skills, and provides markdownlint-cli | nodejs.org, nvm, or your package manager |
 | [hadolint](https://github.com/hadolint/hadolint) | Lints the example Dockerfiles | Per your platform — see the [hadolint install guide](https://github.com/hadolint/hadolint#install) (binary release, `hadolint/hadolint` Docker image, or a native package) |
 
 Ruff and pytest are not prerequisites — `make setup` installs them into the
@@ -212,7 +212,7 @@ virtual environment via the `[dev]` extra.
 Run `make` with no target to list them all. The essentials:
 
 - `make setup` — check prerequisites, create the `.venv`, install tooling
-- `make lint` — Ruff, mypy, TypeScript, Markdown, and Dockerfile checks
+- `make lint` — Ruff, mypy, TypeScript, skills, Markdown, and Dockerfile checks
 - `make test` — the pytest suite, then the tests of `typescript/`
 - `make test-browsers BROWSERS=chrome` — the TypeScript SDK in a real browser
 - `make test-wip` — only the tests marked `wip`
@@ -251,14 +251,16 @@ $ make setup   # checks prerequisites, creates the venv, installs tooling
 ## What does the lint cover?
 
 ```shell
-$ make lint        # ruff check + ruff format --check + mypy, tsc, markdownlint, hadolint
+$ make lint        # ruff check + ruff format --check + mypy, tsc, skills, markdownlint, hadolint
 ```
 
 Python (Ruff lint and format, plus mypy type checking over `src/duckdb_vectors`
 via `[tool.mypy]`), Markdown (markdownlint via `.markdownlint.json`), and
 Dockerfiles (hadolint via `.hadolint.yaml`). mypy verifies the type annotations
 the package ships behind its `py.typed` marker. Use `make format` to apply
-Python formatting. All checks should pass before you open a pull request.
+Python formatting.
+
+`make lint-skills` validates `skills/` with `@govcraft/agent-skills`, downloaded at the first run. To try a skill before a release, in another project: `gh skill install <this folder> <skill> --from-local --agent claude-code`. Never run `gh skill publish` without `--dry-run`: its tag would publish the package.
 
 ## How do I run the tests?
 
@@ -318,9 +320,7 @@ $ make serve-coverage  # serve htmlcov/ over HTTP and open it in the browser
 
 `make coverage` runs the same suite under `pytest-cov` (in the `[dev]` extra),
 scoped to `src/duckdb_vectors` with line and branch measurement. It prints a
-`term-missing` summary, writes an HTML report to `htmlcov/`, and then exits —
-suggesting `make serve-coverage` rather than launching a server itself, so the
-target stays non-blocking for CI and automation that wrap it.
+`term-missing` summary, writes an HTML report to `htmlcov/`, and then exits.
 
 `make serve-coverage` serves `htmlcov/` over a local HTTP server and opens it in
 your browser — click into a file to see which lines and branches the tests

@@ -1,5 +1,6 @@
 ---
 name: memory-duckdb-vectors
+license: MIT
 description: >
   Keep what a session teaches as notes in the memory of a duckdb-vectors
   knowledge base, during the work and without being asked, and tidy these notes on

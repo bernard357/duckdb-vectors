@@ -1,7 +1,7 @@
 help:
 	@echo "Common commands:"
 	@echo "$$ make setup     - Check prerequisites, create the venv, install tooling"
-	@echo "$$ make lint      - Run Ruff, TypeScript, Markdown, and Dockerfile lint checks"
+	@echo "$$ make lint      - Run Ruff, TypeScript, skills, Markdown, and Dockerfile lint checks"
 	@echo "$$ make test      - Run the pytest suite and the TypeScript tests"
 	@echo "$$ make test-browsers - Search in real browsers with the default model"
 	@echo "$$ make test-desktop - Search in a packaged Electron application"
@@ -21,6 +21,7 @@ help:
 	@echo "$$ make ping-agentcore - End-to-end ping: deploy and invoke on Bedrock AgentCore"
 	@echo "$$ make ping-windows-ec2 - Check the Windows MSI on an offline EC2 instance"
 	@echo "$$ make lint-documentation - Check the documentation structure, budgets, surfaces and llms.txt"
+	@echo "$$ make lint-skills - Validate the agent skills of skills/"
 	@echo "$$ make converge   - Assess a feature's spec, code and docs, and write convergence.md"
 	@echo "$$ make assess-skos   - Propose the SKOS scheme of documentation/ (never overwrites)"
 	@echo "$$ make assess-topics - Propose the topics of documentation/ (never overwrites)"
@@ -128,7 +129,7 @@ setup-hadolint:
 		echo "package). Needed only for 'make lint-dockerfile'."; \
 	}
 
-lint: lint-python lint-typescript lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile check-server-json
+lint: lint-python lint-typescript lint-skills lint-markdown lint-documentation lint-skos lint-topics lint-dockerfile check-server-json
 
 lint-python:
 	@echo "Running Ruff linter..."
@@ -141,6 +142,12 @@ lint-python:
 lint-typescript:
 	@echo "Checking the types of typescript/..."
 	npm run --silent --prefix typescript lint
+
+# `validate` fails on a broken skill; `list --check` only shows it, and exits with 0.
+# The first run downloads the validator.
+lint-skills:
+	@echo "Validating the agent skills..."
+	find skills -name SKILL.md | npx --yes @govcraft/agent-skills@0.6.0 validate -
 
 print-markdown-files:
 	@echo ${MARKDOWN_FILES}
