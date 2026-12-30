@@ -255,7 +255,7 @@ serve-coverage:
 
 stat-code:
 	@echo "Counting lines..."
-	uvx pygount  --format=summary .agents .claude .specify documentation features fixtures history scripts specs src tests Makefile .bandit *.cfg *.ini *.json *.js *.md *.py *.toml *.txt VERSION
+	uvx pygount --folders-to-skip "[...],node_modules,dist" --format=summary .agents .claude .specify documentation features fixtures history scripts specs src tests typescript Makefile .bandit *.cfg *.ini *.json *.js *.md *.py *.toml *.txt VERSION
 
 prune:
 	@echo "Scanning for dead-code candidates with vulture (advisory)..."

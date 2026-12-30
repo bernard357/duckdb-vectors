@@ -4,11 +4,6 @@
 
 ### Added
 
-- `duckdb-vectors search --filter`
-  [keeps the passages that match a filter](https://bernard357.github.io/duckdb-vectors/cli-reference#search),
-  written as the JSON object of the MCP tools; an unknown attribute is an error
-  with the valid names (#183)
-
 ### Changed
 
 ### Fixed
@@ -32,14 +27,20 @@ say what to check.
 - MCP tools `recall`, `review_memory`, `remember` and `correct_notes`, and the
   prompts `remember_session` and `tidy_memory`, for a knowledge base with a
   memory (#176)
+- `remember` returns the close notes and marks the probable duplicates, so that
+  the agent corrects or supersedes a note; a correction made from an outdated
+  copy is refused (#176)
+- `review_memory` lists what to repair: duplicates, contradictions, close tags,
+  missing links, and notes whose source document changed (#176)
 - the class `Memory` writes, corrects and supersedes notes from Python (#176)
-- skills `remember-duckdb-vectors`, which keeps notes during the work, and
-  `curate-memory-duckdb-vectors`, which tidies them on request (#176)
+- the skill `memory-duckdb-vectors` keeps notes during the work, without being
+  asked, and tidies them on request (#176, #184)
 - `doctor` checks the notes, and warns when their folder is not under version
   control (#176)
 - on seven public conversations, notes with keywords, tags and a context
   returned 70% of the evidence that the questions need, against 56% for their
-  text alone (#176)
+  text alone; links between notes are stored, but `recall` does not follow them,
+  since they brought no gain in our test (#176)
 - `cluster_documents` and `describe_clusters`
   [group similar documents from Python](https://bernard357.github.io/duckdb-vectors/python-api-reference#group-similar-documents),
   with the names, arguments and answers of the MCP tools (#181)
@@ -48,6 +49,14 @@ say what to check.
   the MCP tools do; the store must be opened with a manifest (#182)
 - `query` and `query_vectors` accept `cluster_group` in their filter, and an
   unknown group is an error (#181)
+- `duckdb-vectors search --filter`
+  [keeps the passages that match a filter](https://bernard357.github.io/duckdb-vectors/cli-reference#search),
+  written as the JSON object of the MCP tools; an unknown attribute is an error
+  with the valid names, and exit status 2 (#183)
+- `CatalogError`, `FilterError` and `LabelError` are public, to catch the errors
+  of these functions (#181, #182)
+- the TypeScript SDK is checked in a packaged desktop application, on macOS and
+  Windows, with its network cut; its code does not change in this release (#175)
 - pages to [package a folder for RAG](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure),
   [manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure),
   [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
@@ -59,13 +68,25 @@ say what to check.
 
 ### Changed
 
+- the skill `search-duckdb-vectors` becomes `duckdb-vectors`, and covers every
+  MCP tool on documents: search, read, count, index, group and label; an
+  installed copy does not follow a new name, so
+  [delete the old folder](https://bernard357.github.io/duckdb-vectors/upgrade-reference#agent-skills)
+  and copy the new one (#184)
 - `rapidocr` replaces `rapidocr-onnxruntime` to read scanned pages; their text
-  can change, and is then embedded again at the next `index` (#178)
+  can change, and is then embedded again at the next `index`; it brings
+  `opencv-python-headless` in place of `opencv-python` (#178)
 - the package declares Python 3.12 to 3.14, since `onnxruntime` has no release
   for 3.15 (#178)
 - the first opening for writing adds the column `note_tags` to the table
   `chunks`; without a memory it stays empty, and results do not change (#176)
 - the key `memory` is reserved in a front matter (#176)
+- with a memory, the MCP tool `search` leaves out the notes that are superseded
+  or retired, unless a filter names `memory.status`; the command line and Python
+  still return them (#176)
+- with a memory, a Markdown file of its folder that is not a valid note is not
+  indexed, and is reported as `invalid_note`; `annotate` leaves the notes alone
+  (#176)
 - in a Python filter, `cluster_group` is always a group of a draft; for an
   attribute of your documents with this name, write `$.cluster_group` (#181)
 - the MCP tools that write labels take turns with the other writers, and refuse
@@ -86,11 +107,16 @@ say what to check.
 - the documentation says what indexing needs with no network: the DuckDB
   extensions `fts` and `markdown`, and no OCR model, since these ship in the
   package (#180)
+- the [TypeScript guide](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide)
+  can be followed from an empty folder, and says that `topK` changes the order
+  of the results (#175)
 
 ### Metrics
 
-- test coverage: 94% (2778 tests)
-- python: 50988 lines (283 files)
+- test coverage: 94% (2798 tests)
+- python: 51107 lines (283 files)
+- typescript: 4326 lines (52 files)
+- markdown: 13949 lines (342 files)
 
 ## v261227
 
