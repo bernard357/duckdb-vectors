@@ -270,6 +270,10 @@
         "link": "/validate-windows-msi-procedure"
       },
       {
+        "text": "Code signing policy",
+        "link": "/code-signing-policy"
+      },
+      {
         "text": "Communication kit",
         "link": "/communication-kit"
       },

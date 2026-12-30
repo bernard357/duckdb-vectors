@@ -98,6 +98,10 @@ const hits = await kb.search("my question", { topK: 3 });
 
 Contributions are welcome. Adding an embedding backend or a chunker is a great first pull request. See [CONTRIBUTING.md](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md) for the development setup, project principles, and pull-request guidelines.
 
+## Code signing policy
+
+The Windows package is not signed yet. The [code signing policy](https://bernard357.github.io/duckdb-vectors/code-signing-policy) says who will sign it, who approves a release, and what the program sends over the network.
+
 ## License
 
 MIT.

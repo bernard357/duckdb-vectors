@@ -33,7 +33,7 @@ The version is the date of the release: `v261209` gives `duckdb-vectors-26.12.9.
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| __Windows protected your PC__ | The MSI is not signed. | Choose __More info__, then __Run anyway__. If there is no such button, ask your IT team to allow the file. |
+| __Windows protected your PC__ | The MSI is [not signed yet](code-signing-policy). | Choose __More info__, then __Run anyway__. If there is no such button, ask your IT team to allow the file. |
 | Error 1625, __This installation is forbidden by system policy__ | A policy keeps users from installing software, as Windows Server does by default. | Ask your IT team to deploy the MSI, with Intune or Group Policy. |
 
 ## Install it as a Claude Desktop extension {#claude-desktop-extension}
