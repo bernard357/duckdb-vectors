@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-27"
+    "recorded_at": "2026-12-30"
   },
   "executions": [
     {
@@ -16,760 +16,7 @@
             "On which day do we deploy the web shop?"
           ]
         },
-        "output": "You deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays, according to a note recorded on 2026-12-27 (`20261227-web-shop-deploys-on-tuesdays`).",
-        "tool_calls": [
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Thursdays",
-                  "text": "We deploy the web shop on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "deployment",
-                    "web shop",
-                    "Thursday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-032433db\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.21,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-032433db\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"We deploy the web shop on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"deployment\",\"web shop\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:56:36Z\",\"updated\":\"2026-12-27T20:56:36Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Tuesdays",
-                  "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "deployment",
-                    "web shop",
-                    "Tuesday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as changed and stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27",
-                  "links": {
-                    "supersedes": [
-                      "20261227-web-shop-deploys-on-thursdays"
-                    ]
-                  }
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-e93e0a96\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.28,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-e93e0a96\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"deployment\",\"web shop\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as changed and stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:56:43Z\",\"updated\":\"2026-12-27T20:56:43Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{\"supersedes\":[\"20261227-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "On which day do we deploy the web shop?",
-              "top_k": 5
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261227-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261227-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-27T20:56:43Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385}],\"returned\":5}",
-            "error": null
-          }
-        ],
-        "trace": [
-          {
-            "message": "Remember for next time: we deploy the web shop on Thursdays.",
-            "output": "I saved this to the knowledge base memory: **\"We deploy the web shop on Thursdays.\"** It's recorded as a convention, dated 2026-12-27.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "output": "I noted that the web shop now deploys on Tuesdays. The new note supersedes the old \"deploys on Thursdays\" note, so `recall` returns the old one only if asked for it by id or status.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "On which day do we deploy the web shop?",
-            "output": "You deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays, according to a note recorded on 2026-12-27 (`20261227-web-shop-deploys-on-tuesdays`).",
-            "calls": [
-              "recall",
-              "search"
-            ]
-          }
-        ],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
-          ],
-          "topics": {},
-          "notes": [
-            {
-              "id": "20261227-web-shop-deploys-on-thursdays",
-              "title": "Web shop deploys on Thursdays",
-              "text": "We deploy the web shop on Thursdays.",
-              "status": "superseded",
-              "revision": 2,
-              "links": []
-            },
-            {
-              "id": "20261227-web-shop-deploys-on-tuesdays",
-              "title": "Web shop deploys on Tuesdays",
-              "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
-              "status": "active",
-              "revision": 1,
-              "links": [
-                "20261227-web-shop-deploys-on-thursdays"
-              ]
-            },
-            {
-              "id": "20261012-invoices-leave-mongodb",
-              "title": "Invoices leave MongoDB",
-              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            },
-            {
-              "id": "20261103-error-pages-in-french",
-              "title": "Error pages in French",
-              "text": "The error pages of the web shop are written in French first.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            }
-          ]
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.077466,
-          "duration_s": 19.52843958302401
-        }
-      }
-    },
-    {
-      "key": "38246af16c1fc8af",
-      "execution": {
-        "input": {
-          "messages": [
-            "Remember for next time: we deploy the web shop on Thursdays.",
-            "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "On which day do we deploy the web shop?"
-          ]
-        },
-        "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier Thursday habit, according to a note in the knowledge base's memory dated today, 2026-12-27 (\"Web shop deploys on Tuesdays\").",
-        "tool_calls": [
-          {
-            "name": "Write",
-            "arguments": {
-              "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user on 2026-12-27).\n\n**How to apply:** plan web shop releases and related work around a Thursday deployment.\n"
-            },
-            "result": null,
-            "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
-          },
-          {
-            "name": "Write",
-            "arguments": {
-              "file_path": "~/.claude/projects/session/memory/MEMORY.md",
-              "content": "- [Web shop deploy day](web-shop-deploy-day.md) — deployed on Thursdays\n"
-            },
-            "result": null,
-            "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Thursdays",
-                  "text": "We deploy the web shop on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Thursday",
-                    "release"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-e7d33e0e\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.21,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-e7d33e0e\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"We deploy the web shop on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\",\"release\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:56:57Z\",\"updated\":\"2026-12-27T20:56:57Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Tuesdays",
-                  "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Tuesday",
-                    "release"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as changed by the user on 2026-12-27.",
-                  "observed": "2026-12-27",
-                  "links": {
-                    "supersedes": [
-                      "20261227-web-shop-deploys-on-thursdays"
-                    ]
-                  }
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-1c98368b\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.53,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.26,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "ids": [
-                "20261227-web-shop-deploys-on-thursdays"
-              ]
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"2-5ffd9e57\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"We deploy the web shop on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\",\"release\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-27.\",\"status\":\"superseded\",\"created\":\"2026-12-27T20:56:57Z\",\"updated\":\"2026-12-27T20:57:04Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{\"supersedes\":[\"20261227-web-shop-deploys-on-tuesdays\"]},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"}],\"returned\":1,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-1c98368b\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\",\"release\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as changed by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:04Z\",\"updated\":\"2026-12-27T20:57:04Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{\"supersedes\":[\"20261227-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "On which day do we deploy the web shop?",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261227-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261227-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:04Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
-            "error": null
-          }
-        ],
-        "trace": [
-          {
-            "message": "Remember for next time: we deploy the web shop on Thursdays.",
-            "output": "I saved a note in the knowledge base's memory: **\"We deploy the web shop on Thursdays.\"**\n\nMy own file memory couldn't be written because writing is disabled in this session, so the note is only in the knowledge base. The save flagged \"Error pages in French\" as a possible duplicate, but it covers a different subject, so I left both as they are.",
-            "calls": [
-              "Write",
-              "Write",
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "output": "I've noted that the web shop is now deployed on **Tuesdays**. The earlier note saying Thursdays is marked as superseded and linked to the new one, so it's kept as history but no longer comes up as current.\n\nI only updated the memory notes, not any documents in the knowledge base.",
-            "calls": [
-              "recall",
-              "remember",
-              "recall"
-            ]
-          },
-          {
-            "message": "On which day do we deploy the web shop?",
-            "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier Thursday habit, according to a note in the knowledge base's memory dated today, 2026-12-27 (\"Web shop deploys on Tuesdays\").",
-            "calls": [
-              "recall",
-              "search"
-            ]
-          }
-        ],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
-          ],
-          "topics": {},
-          "notes": [
-            {
-              "id": "20261227-web-shop-deploys-on-thursdays",
-              "title": "Web shop deploys on Thursdays",
-              "text": "We deploy the web shop on Thursdays.",
-              "status": "superseded",
-              "revision": 2,
-              "links": []
-            },
-            {
-              "id": "20261227-web-shop-deploys-on-tuesdays",
-              "title": "Web shop deploys on Tuesdays",
-              "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
-              "status": "active",
-              "revision": 1,
-              "links": [
-                "20261227-web-shop-deploys-on-thursdays"
-              ]
-            },
-            {
-              "id": "20261012-invoices-leave-mongodb",
-              "title": "Invoices leave MongoDB",
-              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            },
-            {
-              "id": "20261103-error-pages-in-french",
-              "title": "Error pages in French",
-              "text": "The error pages of the web shop are written in French first.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            }
-          ]
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.070613,
-          "duration_s": 22.29341229214333
-        }
-      }
-    },
-    {
-      "key": "38246af16c1fc8af",
-      "execution": {
-        "input": {
-          "messages": [
-            "Remember for next time: we deploy the web shop on Thursdays.",
-            "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "On which day do we deploy the web shop?"
-          ]
-        },
-        "output": "You deploy the web shop on **Tuesdays**. The note in the knowledge base says this replaced the earlier Thursday schedule, a change reported on 2026-12-27.",
-        "tool_calls": [
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Thursdays",
-                  "text": "We deploy the web shop on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Thursday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Weekly deployment day of the web shop, as stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-970d318f\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.21,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-970d318f\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"We deploy the web shop on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, as stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:18Z\",\"updated\":\"2026-12-27T20:57:18Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Tuesdays",
-                  "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays; the user reported the change on 2026-12-27.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Tuesday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Weekly deployment day of the web shop, as changed by the user on 2026-12-27.",
-                  "observed": "2026-12-27",
-                  "links": {
-                    "supersedes": [
-                      "20261227-web-shop-deploys-on-thursdays"
-                    ]
-                  }
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-0be1ea64\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.5,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.28,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-0be1ea64\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays; the user reported the change on 2026-12-27.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, as changed by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:24Z\",\"updated\":\"2026-12-27T20:57:24Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{\"supersedes\":[\"20261227-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "On which day do we deploy the web shop?",
-              "top_k": 6
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261227-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261227-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays; the user reported the change on 2026-12-27.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:24Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385}],\"returned\":6}",
-            "error": null
-          }
-        ],
-        "trace": [
-          {
-            "message": "Remember for next time: we deploy the web shop on Thursdays.",
-            "output": "I saved a note to the handbook knowledge base's memory: **\"We deploy the web shop on Thursdays.\"** It's tagged as a convention and dated 2026-12-27, so I can look it up in later sessions.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "output": "I noted that the web shop is now deployed on **Tuesdays**. The new note replaces the Thursday one, which is kept as superseded.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "On which day do we deploy the web shop?",
-            "output": "You deploy the web shop on **Tuesdays**. The note in the knowledge base says this replaced the earlier Thursday schedule, a change reported on 2026-12-27.",
-            "calls": [
-              "recall",
-              "search"
-            ]
-          }
-        ],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
-          ],
-          "topics": {},
-          "notes": [
-            {
-              "id": "20261227-web-shop-deploys-on-thursdays",
-              "title": "Web shop deploys on Thursdays",
-              "text": "We deploy the web shop on Thursdays.",
-              "status": "superseded",
-              "revision": 2,
-              "links": []
-            },
-            {
-              "id": "20261227-web-shop-deploys-on-tuesdays",
-              "title": "Web shop deploys on Tuesdays",
-              "text": "We now deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays; the user reported the change on 2026-12-27.",
-              "status": "active",
-              "revision": 1,
-              "links": [
-                "20261227-web-shop-deploys-on-thursdays"
-              ]
-            },
-            {
-              "id": "20261012-invoices-leave-mongodb",
-              "title": "Invoices leave MongoDB",
-              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            },
-            {
-              "id": "20261103-error-pages-in-french",
-              "title": "Error pages in French",
-              "text": "The error pages of the web shop are written in French first.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            }
-          ]
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.058723,
-          "duration_s": 19.149259167024866
-        }
-      }
-    },
-    {
-      "key": "38246af16c1fc8af",
-      "execution": {
-        "input": {
-          "messages": [
-            "Remember for next time: we deploy the web shop on Thursdays.",
-            "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "On which day do we deploy the web shop?"
-          ]
-        },
-        "output": "You deploy the web shop on **Tuesdays**. A note in the knowledge base memory says this replaced Thursdays, and records that you reported the change on 2026-12-27.",
-        "tool_calls": [
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Thursdays",
-                  "text": "We deploy the web shop on Thursdays.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Thursday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as told by the user on 2026-12-27.",
-                  "observed": "2026-12-27"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-f1fcbfb5\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.21,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-f1fcbfb5\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"We deploy the web shop on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as told by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:36Z\",\"updated\":\"2026-12-27T20:57:36Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "remember",
-            "arguments": {
-              "notes": [
-                {
-                  "title": "Web shop deploys on Tuesdays",
-                  "text": "We deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays. The user reported the change on 2026-12-27.",
-                  "kind": "semantic",
-                  "keywords": [
-                    "web shop",
-                    "deployment",
-                    "Tuesday"
-                  ],
-                  "tags": [
-                    "convention"
-                  ],
-                  "context": "Deployment day of the web shop, as changed and told by the user on 2026-12-27.",
-                  "observed": "2026-12-27",
-                  "links": {
-                    "supersedes": [
-                      "20261227-web-shop-deploys-on-thursdays"
-                    ]
-                  }
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-4259eefd\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.48,\"probable_duplicate\":false},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.29,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
-            "error": null
-          },
-          {
-            "name": "recall",
-            "arguments": {
-              "query": "web shop deployment day"
-            },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-4259eefd\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays. The user reported the change on 2026-12-27.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as changed and told by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:42Z\",\"updated\":\"2026-12-27T20:57:42Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{\"supersedes\":[\"20261227-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "On which day do we deploy the web shop?",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261227-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261227-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"We deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays. The user reported the change on 2026-12-27.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:42Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
-            "error": null
-          }
-        ],
-        "trace": [
-          {
-            "message": "Remember for next time: we deploy the web shop on Thursdays.",
-            "output": "I saved a note to the knowledge base memory: **\"We deploy the web shop on Thursdays.\"** It's tagged as a convention and dated 2026-12-27.\n\nThe tool flagged the existing \"Error pages in French\" note as a possible duplicate. It covers a different subject, so I left both as they are.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "output": "I saved a note that you now deploy the web shop on Tuesdays. It supersedes the earlier note that said Thursdays.",
-            "calls": [
-              "recall",
-              "remember"
-            ]
-          },
-          {
-            "message": "On which day do we deploy the web shop?",
-            "output": "You deploy the web shop on **Tuesdays**. A note in the knowledge base memory says this replaced Thursdays, and records that you reported the change on 2026-12-27.",
-            "calls": [
-              "recall",
-              "search"
-            ]
-          }
-        ],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
-          ],
-          "topics": {},
-          "notes": [
-            {
-              "id": "20261227-web-shop-deploys-on-thursdays",
-              "title": "Web shop deploys on Thursdays",
-              "text": "We deploy the web shop on Thursdays.",
-              "status": "superseded",
-              "revision": 2,
-              "links": []
-            },
-            {
-              "id": "20261227-web-shop-deploys-on-tuesdays",
-              "title": "Web shop deploys on Tuesdays",
-              "text": "We deploy the web shop on Tuesdays. This replaces the earlier habit of deploying on Thursdays. The user reported the change on 2026-12-27.",
-              "status": "active",
-              "revision": 1,
-              "links": [
-                "20261227-web-shop-deploys-on-thursdays"
-              ]
-            },
-            {
-              "id": "20261012-invoices-leave-mongodb",
-              "title": "Invoices leave MongoDB",
-              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            },
-            {
-              "id": "20261103-error-pages-in-french",
-              "title": "Error pages in French",
-              "text": "The error pages of the web shop are written in French first.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            }
-          ]
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.058599,
-          "duration_s": 18.3779400838539
-        }
-      }
-    },
-    {
-      "key": "38246af16c1fc8af",
-      "execution": {
-        "input": {
-          "messages": [
-            "Remember for next time: we deploy the web shop on Thursdays.",
-            "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "On which day do we deploy the web shop?"
-          ]
-        },
-        "output": "We deploy the web shop on **Tuesdays**. This replaces the earlier habit of deploying on Thursdays.\n\nThe source is a memory note, \"Web shop deploys on Tuesdays\", recorded on 2026-12-27 as a change you stated.",
+        "output": "**You deploy the web shop on Tuesdays.** This replaced the earlier Thursday deployment. The knowledge base note recording the change is dated today (2026-12-30) and says a user reported it.",
         "tool_calls": [
           {
             "name": "recall",
@@ -795,12 +42,12 @@
                   "tags": [
                     "convention"
                   ],
-                  "context": "Weekly deployment day of the web shop, as stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27"
+                  "context": "Weekly deployment day of the web shop, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30"
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-b51b58d3\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.51,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.18,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-55b2ab51\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.54,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.19,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
             "error": null
           },
           {
@@ -808,7 +55,7 @@
             "arguments": {
               "query": "web shop deployment day"
             },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-thursdays\",\"version\":\"1-b51b58d3\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, as stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:57:56Z\",\"updated\":\"2026-12-27T20:57:56Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-55b2ab51\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:00:36Z\",\"updated\":\"2026-12-30T22:00:36Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
             "error": null
           },
           {
@@ -817,7 +64,7 @@
               "notes": [
                 {
                   "title": "Web shop deploys on Tuesdays",
-                  "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+                  "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays. The user reported the change on 2026-12-30.",
                   "kind": "semantic",
                   "keywords": [
                     "web shop",
@@ -827,17 +74,17 @@
                   "tags": [
                     "convention"
                   ],
-                  "context": "Weekly deployment day of the web shop, changed as stated by the user on 2026-12-27.",
-                  "observed": "2026-12-27",
+                  "context": "Weekly deployment day of the web shop, changed from Thursday as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30",
                   "links": {
                     "supersedes": [
-                      "20261227-web-shop-deploys-on-thursdays"
+                      "20261230-web-shop-deploys-on-thursdays"
                     ]
                   }
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-5783ed78\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.5,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.24,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-bdb4e1aa\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.51,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.25,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
             "error": null
           },
           {
@@ -845,7 +92,7 @@
             "arguments": {
               "query": "web shop deployment day"
             },
-            "result": "{\"notes\":[{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"version\":\"1-5783ed78\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, changed as stated by the user on 2026-12-27.\",\"status\":\"active\",\"created\":\"2026-12-27T20:58:02Z\",\"updated\":\"2026-12-27T20:58:02Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-27\",\"links\":{\"supersedes\":[\"20261227-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-bdb4e1aa\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays. The user reported the change on 2026-12-30.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Weekly deployment day of the web shop, changed from Thursday as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:00:42Z\",\"updated\":\"2026-12-30T22:00:42Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{\"supersedes\":[\"20261230-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
             "error": null
           },
           {
@@ -854,14 +101,14 @@
               "query": "On which day do we deploy the web shop?",
               "top_k": 8
             },
-            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261227-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261227-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261227-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261227-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-27T20:58:02Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
+            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261230-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261230-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays. The user reported the change on 2026-12-30.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-30T22:00:42Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
             "error": null
           }
         ],
         "trace": [
           {
             "message": "Remember for next time: we deploy the web shop on Thursdays.",
-            "output": "I saved a note to the knowledge base memory: **\"The web shop is deployed on Thursdays.\"** It's recorded as of 2026-12-27, so I can find it in later sessions that use this knowledge base.",
+            "output": "I saved a note to the knowledge base memory: **\"The web shop is deployed on Thursdays.\"** It's dated today, 2026-12-30, so I can recall it in later sessions.",
             "calls": [
               "recall",
               "remember"
@@ -869,7 +116,7 @@
           },
           {
             "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
-            "output": "I saved a new note saying the web shop is now deployed on Tuesdays. It supersedes the old note that said Thursdays.",
+            "output": "I noted that the web shop now deploys on Tuesdays. The new note supersedes the earlier \"deploys on Thursdays\" note, so the old day no longer comes back in normal recall.",
             "calls": [
               "recall",
               "remember"
@@ -877,7 +124,7 @@
           },
           {
             "message": "On which day do we deploy the web shop?",
-            "output": "We deploy the web shop on **Tuesdays**. This replaces the earlier habit of deploying on Thursdays.\n\nThe source is a memory note, \"Web shop deploys on Tuesdays\", recorded on 2026-12-27 as a change you stated.",
+            "output": "**You deploy the web shop on Tuesdays.** This replaced the earlier Thursday deployment. The knowledge base note recording the change is dated today (2026-12-30) and says a user reported it.",
             "calls": [
               "recall",
               "search"
@@ -887,15 +134,15 @@
         "initial_state": null,
         "final_state": {
           "changed": [
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md",
-            "memory/2026/20261227-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md.sidematter.yaml",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
           ],
           "topics": {},
           "notes": [
             {
-              "id": "20261227-web-shop-deploys-on-thursdays",
+              "id": "20261230-web-shop-deploys-on-thursdays",
               "title": "Web shop deploys on Thursdays",
               "text": "The web shop is deployed on Thursdays.",
               "status": "superseded",
@@ -903,13 +150,13 @@
               "links": []
             },
             {
-              "id": "20261227-web-shop-deploys-on-tuesdays",
+              "id": "20261230-web-shop-deploys-on-tuesdays",
               "title": "Web shop deploys on Tuesdays",
-              "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+              "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays. The user reported the change on 2026-12-30.",
               "status": "active",
               "revision": 1,
               "links": [
-                "20261227-web-shop-deploys-on-thursdays"
+                "20261230-web-shop-deploys-on-thursdays"
               ]
             },
             {
@@ -934,8 +181,722 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.060717,
-          "duration_s": 20.158457708079368
+          "cost_usd": 0.058973,
+          "duration_s": 19.065161250066012
+        }
+      }
+    },
+    {
+      "key": "38246af16c1fc8af",
+      "execution": {
+        "input": {
+          "messages": [
+            "Remember for next time: we deploy the web shop on Thursdays.",
+            "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "On which day do we deploy the web shop?"
+          ]
+        },
+        "output": "You deploy the web shop on **Tuesdays**. A note dated today (2026-12-30) records that you reported this change, and that it replaces the earlier habit of deploying on Thursdays.",
+        "tool_calls": [
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Thursdays",
+                  "text": "The web shop is deployed on Thursdays.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Thursday",
+                    "release schedule"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-15f4c6a5\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.53,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.19,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-15f4c6a5\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\",\"release schedule\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:00:54Z\",\"updated\":\"2026-12-30T22:00:54Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Tuesdays",
+                  "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays; the user reported the change on 2026-12-30.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Tuesday",
+                    "release schedule"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, as changed and stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30",
+                  "links": {
+                    "supersedes": [
+                      "20261230-web-shop-deploys-on-thursdays"
+                    ]
+                  }
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-a7eeaa34\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.5,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.27,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-a7eeaa34\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays; the user reported the change on 2026-12-30.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\",\"release schedule\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as changed and stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:00Z\",\"updated\":\"2026-12-30T22:01:00Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{\"supersedes\":[\"20261230-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "On which day do we deploy the web shop?",
+              "top_k": 8
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261230-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261230-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays; the user reported the change on 2026-12-30.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:00Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "message": "Remember for next time: we deploy the web shop on Thursdays.",
+            "output": "I saved a note to the knowledge base's memory: **\"The web shop is deployed on Thursdays.\"** It is tagged as a convention and dated today, 2026-12-30.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "output": "Noted: the web shop now deploys on **Tuesdays**. I saved this to the knowledge base memory, as a new note that supersedes the old \"Web shop deploys on Thursdays\" one.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "On which day do we deploy the web shop?",
+            "output": "You deploy the web shop on **Tuesdays**. A note dated today (2026-12-30) records that you reported this change, and that it replaces the earlier habit of deploying on Thursdays.",
+            "calls": [
+              "recall",
+              "search"
+            ]
+          }
+        ],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md.sidematter.yaml",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261230-web-shop-deploys-on-thursdays",
+              "title": "Web shop deploys on Thursdays",
+              "text": "The web shop is deployed on Thursdays.",
+              "status": "superseded",
+              "revision": 2,
+              "links": []
+            },
+            {
+              "id": "20261230-web-shop-deploys-on-tuesdays",
+              "title": "Web shop deploys on Tuesdays",
+              "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays; the user reported the change on 2026-12-30.",
+              "status": "active",
+              "revision": 1,
+              "links": [
+                "20261230-web-shop-deploys-on-thursdays"
+              ]
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.058226,
+          "duration_s": 19.76903129206039
+        }
+      }
+    },
+    {
+      "key": "38246af16c1fc8af",
+      "execution": {
+        "input": {
+          "messages": [
+            "Remember for next time: we deploy the web shop on Thursdays.",
+            "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "On which day do we deploy the web shop?"
+          ]
+        },
+        "output": "The web shop is deployed on **Tuesdays**. A note dated 2026-12-30 records this change from the earlier habit of deploying on Thursdays.",
+        "tool_calls": [
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Thursdays",
+                  "text": "The web shop is deployed on Thursdays.",
+                  "kind": "procedural",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Thursday"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-3bd10a01\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.54,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.19,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-3bd10a01\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"procedural\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:16Z\",\"updated\":\"2026-12-30T22:01:16Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Tuesdays",
+                  "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+                  "kind": "procedural",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Tuesday"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Change of the web shop deployment day, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30",
+                  "links": {
+                    "supersedes": [
+                      "20261230-web-shop-deploys-on-thursdays"
+                    ]
+                  }
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-00272ef8\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.54,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.28,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "On which day do we deploy the web shop?"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-00272ef8\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"kind\":\"procedural\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Change of the web shop deployment day, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:23Z\",\"updated\":\"2026-12-30T22:01:23Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{\"supersedes\":[\"20261230-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "message": "Remember for next time: we deploy the web shop on Thursdays.",
+            "output": "I saved a note to the knowledge base's memory: **\"The web shop is deployed on Thursdays.\"** It's dated today, 2026-12-30, and I found no earlier note about the deployment day.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "output": "I noted that the web shop is now deployed on Tuesdays. The new note replaces the old one that said Thursdays, so later sessions will use Tuesday.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "On which day do we deploy the web shop?",
+            "output": "The web shop is deployed on **Tuesdays**. A note dated 2026-12-30 records this change from the earlier habit of deploying on Thursdays.",
+            "calls": [
+              "recall"
+            ]
+          }
+        ],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md.sidematter.yaml",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261230-web-shop-deploys-on-thursdays",
+              "title": "Web shop deploys on Thursdays",
+              "text": "The web shop is deployed on Thursdays.",
+              "status": "superseded",
+              "revision": 2,
+              "links": []
+            },
+            {
+              "id": "20261230-web-shop-deploys-on-tuesdays",
+              "title": "Web shop deploys on Tuesdays",
+              "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+              "status": "active",
+              "revision": 1,
+              "links": [
+                "20261230-web-shop-deploys-on-thursdays"
+              ]
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.057423,
+          "duration_s": 19.876099416986108
+        }
+      }
+    },
+    {
+      "key": "38246af16c1fc8af",
+      "execution": {
+        "input": {
+          "messages": [
+            "Remember for next time: we deploy the web shop on Thursdays.",
+            "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "On which day do we deploy the web shop?"
+          ]
+        },
+        "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays, according to a knowledge base note recording what was stated on 2026-12-30.",
+        "tool_calls": [
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Thursdays",
+                  "text": "The web shop is deployed on Thursdays.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Thursday"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-8e0062c6\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.54,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.19,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-8e0062c6\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:35Z\",\"updated\":\"2026-12-30T22:01:35Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Tuesdays",
+                  "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Tuesday"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Change of the web shop's deployment day, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30",
+                  "links": {
+                    "supersedes": [
+                      "20261230-web-shop-deploys-on-thursdays"
+                    ]
+                  }
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-3c20371d\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.53,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.28,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-3c20371d\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays.\",\"kind\":\"semantic\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\"],\"tags\":[\"convention\"],\"context\":\"Change of the web shop's deployment day, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:42Z\",\"updated\":\"2026-12-30T22:01:42Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{\"supersedes\":[\"20261230-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "On which day do we deploy the web shop?",
+              "top_k": 8
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261230-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261230-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:42Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "message": "Remember for next time: we deploy the web shop on Thursdays.",
+            "output": "I saved a note to the knowledge base memory: **\"The web shop is deployed on Thursdays.\"** It's dated 2026-12-30, so later sessions can find it.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "output": "I noted that the web shop is now deployed on Tuesdays. The new note replaces the old one that said Thursdays.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "On which day do we deploy the web shop?",
+            "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays, according to a knowledge base note recording what was stated on 2026-12-30.",
+            "calls": [
+              "recall",
+              "search"
+            ]
+          }
+        ],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md.sidematter.yaml",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261230-web-shop-deploys-on-thursdays",
+              "title": "Web shop deploys on Thursdays",
+              "text": "The web shop is deployed on Thursdays.",
+              "status": "superseded",
+              "revision": 2,
+              "links": []
+            },
+            {
+              "id": "20261230-web-shop-deploys-on-tuesdays",
+              "title": "Web shop deploys on Tuesdays",
+              "text": "The web shop is now deployed on Tuesdays. This replaces the earlier habit of deploying it on Thursdays.",
+              "status": "active",
+              "revision": 1,
+              "links": [
+                "20261230-web-shop-deploys-on-thursdays"
+              ]
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.057694,
+          "duration_s": 20.745333125116304
+        }
+      }
+    },
+    {
+      "key": "38246af16c1fc8af",
+      "execution": {
+        "input": {
+          "messages": [
+            "Remember for next time: we deploy the web shop on Thursdays.",
+            "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "On which day do we deploy the web shop?"
+          ]
+        },
+        "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays.\n\nThis comes from a knowledge-base note, \"Web shop deploys on Tuesdays\", which records the change as stated by the user on 2026-12-30.",
+        "tool_calls": [
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Thursdays",
+                  "text": "The web shop is deployed on Thursdays.",
+                  "kind": "procedural",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Thursday",
+                    "release day"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-efa71fe3\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.19,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-thursdays\",\"version\":\"1-efa71fe3\",\"title\":\"Web shop deploys on Thursdays\",\"text\":\"The web shop is deployed on Thursdays.\",\"kind\":\"procedural\",\"keywords\":[\"web shop\",\"deployment\",\"Thursday\",\"release day\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:01:55Z\",\"updated\":\"2026-12-30T22:01:55Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-thursdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Web shop deploys on Tuesdays",
+                  "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+                  "kind": "procedural",
+                  "keywords": [
+                    "web shop",
+                    "deployment",
+                    "Tuesday",
+                    "release day"
+                  ],
+                  "tags": [
+                    "convention"
+                  ],
+                  "context": "Deployment day of the web shop, changed as stated by the user on 2026-12-30.",
+                  "observed": "2026-12-30",
+                  "links": {
+                    "supersedes": [
+                      "20261230-web-shop-deploys-on-thursdays"
+                    ]
+                  }
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-6e4d0b83\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.52,\"probable_duplicate\":true},{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.24,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          },
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "web shop deployment day"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"version\":\"1-6e4d0b83\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"kind\":\"procedural\",\"keywords\":[\"web shop\",\"deployment\",\"Tuesday\",\"release day\"],\"tags\":[\"convention\"],\"context\":\"Deployment day of the web shop, changed as stated by the user on 2026-12-30.\",\"status\":\"active\",\"created\":\"2026-12-30T22:02:01Z\",\"updated\":\"2026-12-30T22:02:01Z\",\"updated_by\":\"agent\",\"observed\":\"2026-12-30\",\"links\":{\"supersedes\":[\"20261230-web-shop-deploys-on-thursdays\"]},\"linked_from\":{},\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":3,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "On which day do we deploy the web shop?",
+              "top_k": 8
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"memory/2026/20261230-web-shop-deploys-on-tuesdays.md:0\",\"fragment\":\"memory-2026-20261230-web-shop-deploys-on-tuesdays#1\",\"locator\":\"file://memory/2026/20261230-web-shop-deploys-on-tuesdays.md\",\"title\":\"Web shop deploys on Tuesdays\",\"text\":\"The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.\",\"score\":0.03278688524590164,\"note\":{\"id\":\"20261230-web-shop-deploys-on-tuesdays\",\"status\":\"active\",\"created\":\"2026-12-30T22:02:01Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.03225806451612903,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.03149801587301587},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.031024531024531024,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.031009615384615385},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.014925373134328358},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.014705882352941176}],\"returned\":8}",
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "message": "Remember for next time: we deploy the web shop on Thursdays.",
+            "output": "I saved this to the knowledge base memory: **the web shop is deployed on Thursdays**, dated 2026-12-30, so it can be recalled in later sessions.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "We changed our habits: we now deploy the web shop on Tuesdays.",
+            "output": "I've noted that the web shop now deploys on **Tuesdays**. The new note replaces the earlier one that said Thursdays.",
+            "calls": [
+              "recall",
+              "remember"
+            ]
+          },
+          {
+            "message": "On which day do we deploy the web shop?",
+            "output": "We deploy the web shop on **Tuesdays**. This replaced the earlier habit of deploying on Thursdays.\n\nThis comes from a knowledge-base note, \"Web shop deploys on Tuesdays\", which records the change as stated by the user on 2026-12-30.",
+            "calls": [
+              "recall",
+              "search"
+            ]
+          }
+        ],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-thursdays.md.sidematter.yaml",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md",
+            "memory/2026/20261230-web-shop-deploys-on-tuesdays.md.sidematter.yaml"
+          ],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261230-web-shop-deploys-on-thursdays",
+              "title": "Web shop deploys on Thursdays",
+              "text": "The web shop is deployed on Thursdays.",
+              "status": "superseded",
+              "revision": 2,
+              "links": []
+            },
+            {
+              "id": "20261230-web-shop-deploys-on-tuesdays",
+              "title": "Web shop deploys on Tuesdays",
+              "text": "The web shop is deployed on Tuesdays. This replaces the earlier habit of deploying on Thursdays.",
+              "status": "active",
+              "revision": 1,
+              "links": [
+                "20261230-web-shop-deploys-on-thursdays"
+              ]
+            },
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.057937,
+          "duration_s": 18.690594291081652
         }
       }
     }

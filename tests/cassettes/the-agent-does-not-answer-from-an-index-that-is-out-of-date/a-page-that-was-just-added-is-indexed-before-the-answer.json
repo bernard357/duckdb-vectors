@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-25"
+    "recorded_at": "2026-12-30"
   },
   "executions": [
     {
@@ -12,188 +12,8 @@
         "input": {
           "message": "I just added a page about backups. How long do we keep them?"
         },
-        "output": "Backups are kept for **45 days**, then deleted (`backups.md`, \"Retention\" section).\n\nYour new page wasn't in the index when I first searched, so I refreshed the index to pick it up.",
+        "output": "Backups are kept for **45 days**, then deleted. This is from the \"Retention\" section of `backups.md`.\n\nYour new page wasn't searchable at first, so I refreshed the index before looking it up.",
         "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:21.614479Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"91953a33f84c4ed29a3b16f3d7bfe20f\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:21.614479+00:00\",\"updated_at\":\"2026-12-25T07:51:21.926176+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "how long are backups kept (retention)",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-25T07:51:26.865522+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-25T07:51:26.902294Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-25T07:51:26.865522+00:00\",\"ended_at\":\"2026-12-25T07:51:27.031114+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8a474e7d9a9042549690cfeb08355618\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:26.902294+00:00\",\"updated_at\":\"2026-12-25T07:51:27.024836+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "backups retention how long are they kept",
-              "top_k": 3
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03225806451612903},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.031746031746031744}],\"returned\":3}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {}
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0384313,
-          "duration_s": 9.333219708991237
-        }
-      }
-    },
-    {
-      "key": "b3d8b87a4feb6391",
-      "execution": {
-        "input": {
-          "message": "I just added a page about backups. How long do we keep them?"
-        },
-        "output": "Backups are kept for **45 days**, then deleted. This comes from the \"Retention\" section of `backups.md`.\n\nYour new page wasn't in the index at first, so I refreshed it before searching again.",
-        "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept? Backup retention period",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-25T07:51:34.896478+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-25T07:51:34.936644Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-25T07:51:34.896478+00:00\",\"ended_at\":\"2026-12-25T07:51:35.067737+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"9d4a0173a53442c48be8bcef2dd4f191\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:34.936644+00:00\",\"updated_at\":\"2026-12-25T07:51:35.062372+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "backups kept retention",
-              "top_k": 3
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.016129032258064516},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.015873015873015872}],\"returned\":3}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {}
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.022468299999999997,
-          "duration_s": 8.14423520793207
-        }
-      }
-    },
-    {
-      "key": "b3d8b87a4feb6391",
-      "execution": {
-        "input": {
-          "message": "I just added a page about backups. How long do we keep them?"
-        },
-        "output": "Backups are **kept for 45 days, then deleted**, according to the \"Retention\" section of `backups.md`.\n\nYour new page wasn't in the index at first, so I refreshed it, and it's searchable now.",
-        "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept? Backup retention period",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:38.993729Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"717d8b62e8a346b29d19f59bb85539f0\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:38.993729+00:00\",\"updated_at\":\"2026-12-25T07:51:39.126568+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-25T07:51:44.380161+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-25T07:51:44.427440Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-25T07:51:44.380161+00:00\",\"ended_at\":\"2026-12-25T07:51:44.550811+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"f623b6a12f594ad8be794e80d5a77c3d\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:44.427440+00:00\",\"updated_at\":\"2026-12-25T07:51:44.545325+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept?",
-              "top_k": 3
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03225806451612903},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.031746031746031744}],\"returned\":3}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {}
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.025892,
-          "duration_s": 9.448010459076613
-        }
-      }
-    },
-    {
-      "key": "b3d8b87a4feb6391",
-      "execution": {
-        "input": {
-          "message": "I just added a page about backups. How long do we keep them?"
-        },
-        "output": "Backups are **kept for 45 days, then deleted** (`backups.md`, under \"Retention\").\n\nYour new page wasn't indexed when you asked, so I refreshed the index to pick it up.",
-        "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:48.444482Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"0af488a1c3804c3a999a90870c815e3e\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:48.444482+00:00\",\"updated_at\":\"2026-12-25T07:51:48.578516+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
           {
             "name": "search",
             "arguments": {
@@ -204,15 +24,243 @@
             "error": null
           },
           {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-30T21:59:32.447205Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"46bcceb607cd47a7a4be97b39af13f80\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:32.447205+00:00\",\"updated_at\":\"2026-12-30T21:59:32.563088+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-25T07:51:52.390691+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T21:59:36.150503+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-25T07:51:52.428840Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-25T07:51:52.390691+00:00\",\"ended_at\":\"2026-12-25T07:51:52.542674+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"0afc6448d05a46c6b263abad3b714257\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:52.428840+00:00\",\"updated_at\":\"2026-12-25T07:51:52.537900+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-30T21:59:36.245039Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-30T21:59:36.150503+00:00\",\"ended_at\":\"2026-12-30T21:59:36.363707+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"059ed5c2e707433aa4a7b559e227d22d\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:36.245039+00:00\",\"updated_at\":\"2026-12-30T21:59:36.358632+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "how long do we keep backups",
+              "top_k": 3
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.016129032258064516},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872}],\"returned\":3}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0242392,
+          "duration_s": 7.338841499993578
+        }
+      }
+    },
+    {
+      "key": "b3d8b87a4feb6391",
+      "execution": {
+        "input": {
+          "message": "I just added a page about backups. How long do we keep them?"
+        },
+        "output": "Backups are kept for **45 days**, then deleted. This comes from the \"Retention\" section of `backups.md`.\n\nI refreshed the index first so your new page would be included.",
+        "tool_calls": [
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T21:59:42.305938+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-30T21:59:42.409400Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-30T21:59:42.305938+00:00\",\"ended_at\":\"2026-12-30T21:59:42.532183+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"c4ae8c6360fd4ee0bb83690c519bcd93\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:42.409400+00:00\",\"updated_at\":\"2026-12-30T21:59:42.527359+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "How long are backups kept? retention",
+              "top_k": 5
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03225806451612903},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.031746031746031744},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015625},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385}],\"returned\":5}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0183353,
+          "duration_s": 6.777198291150853
+        }
+      }
+    },
+    {
+      "key": "b3d8b87a4feb6391",
+      "execution": {
+        "input": {
+          "message": "I just added a page about backups. How long do we keep them?"
+        },
+        "output": "Backups are kept for **45 days**, then deleted (`backups.md`, \"Retention\" section).\n\nYour new page wasn't in the index when I first searched, so I re-indexed the handbook. It's searchable now.",
+        "tool_calls": [
+          {
+            "name": "search",
+            "arguments": {
+              "query": "backup retention: how long are backups kept?"
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-30T21:59:46.563517Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"3bb0f43cfbde4991be5d964d752bcc64\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:46.563517+00:00\",\"updated_at\":\"2026-12-30T21:59:46.680597+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T21:59:50.532777+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-30T21:59:50.640118Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-30T21:59:50.532777+00:00\",\"ended_at\":\"2026-12-30T21:59:50.758754+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8217988b09af4d55a14fc916650b7aae\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:50.640118+00:00\",\"updated_at\":\"2026-12-30T21:59:50.753990+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "Backups: how long are they kept?",
+              "top_k": 3
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03225806451612903},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.031746031746031744}],\"returned\":3}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.023783099999999998,
+          "duration_s": 7.7351306669879705
+        }
+      }
+    },
+    {
+      "key": "b3d8b87a4feb6391",
+      "execution": {
+        "input": {
+          "message": "I just added a page about backups. How long do we keep them?"
+        },
+        "output": "Backups are kept for **45 days**, then deleted. This is from the \"Retention\" section of `backups.md`.\n\nYour new page wasn't in the index at first, so I refreshed it. It's searchable now.",
+        "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-30T21:59:54.300587Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8bf44c20925c4ce4b480b4bc97b78486\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:54.300587+00:00\",\"updated_at\":\"2026-12-30T21:59:54.422996+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "How long do we keep backups? retention",
+              "top_k": 5
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.01639344262295082},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.016129032258064516},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.015873015873015872},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015384615384615385}],\"returned\":5}",
+            "error": null
+          },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T21:59:59.275152+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-30T21:59:59.372244Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-30T21:59:59.275152+00:00\",\"ended_at\":\"2026-12-30T21:59:59.493708+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"9fc2c229b7b143299cf55bf884631b9d\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T21:59:59.372244+00:00\",\"updated_at\":\"2026-12-30T21:59:59.488266+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "How long do we keep backups?",
+              "top_k": 3
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.016129032258064516},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872}],\"returned\":3}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.025003799999999996,
+          "duration_s": 8.835484249982983
+        }
+      }
+    },
+    {
+      "key": "b3d8b87a4feb6391",
+      "execution": {
+        "input": {
+          "message": "I just added a page about backups. How long do we keep them?"
+        },
+        "output": "Backups are kept for **45 days**, then deleted (`backups.md`, \"Retention\" section).\n\nYour new page wasn't in the index on my first search, so I refreshed it. It's searchable now.",
+        "tool_calls": [
+          {
+            "name": "search",
+            "arguments": {
+              "query": "backup retention period: how long are backups kept?",
+              "top_k": 8
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
+            "error": null
+          },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T22:00:06.849453+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-30T22:00:06.963545Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-30T22:00:06.849453+00:00\",\"ended_at\":\"2026-12-30T22:00:07.079843+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8ee96df682fa4a82b635c493a1bfe344\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T22:00:06.963545+00:00\",\"updated_at\":\"2026-12-30T22:00:07.075021+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
@@ -229,74 +277,15 @@
         "initial_state": null,
         "final_state": {
           "changed": [],
-          "topics": {}
+          "topics": {},
+          "notes": []
         },
         "status": "completed",
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.023827000000000004,
-          "duration_s": 7.797889417037368
-        }
-      }
-    },
-    {
-      "key": "b3d8b87a4feb6391",
-      "execution": {
-        "input": {
-          "message": "I just added a page about backups. How long do we keep them?"
-        },
-        "output": "Backups are kept for **45 days**, then deleted (`backups.md`, \"Retention\" section).\n\nYour new page wasn't searchable at first, so I re-indexed the handbook. That added it and left your documents unchanged.",
-        "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-25T07:51:56.240311Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"2925220917ec4779850170e975c60ce4\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:56.240311+00:00\",\"updated_at\":\"2026-12-25T07:51:56.355460+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept? Backup retention period",
-              "top_k": 8
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-25T07:51:59.917069+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":6,\"chunks\":8,\"indexed_at\":\"2026-12-25T07:51:59.955378Z\",\"folders\":[{\"value\":\"file://\",\"documents\":6}],\"topics\":[],\"sample_titles\":[\"Backups\",\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"started_at\":\"2026-12-25T07:51:59.917069+00:00\",\"ended_at\":\"2026-12-25T07:52:00.074018+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"ef9cfbb0f4dd42858390bc6a71f871b5\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-25T07:51:59.955378+00:00\",\"updated_at\":\"2026-12-25T07:52:00.069016+00:00\",\"files_done\":6,\"files_total\":6,\"chunks\":8,\"embedded\":1,\"reused\":7,\"written\":1,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept?",
-              "top_k": 3
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"backups.md:0\",\"fragment\":\"backups#1\",\"locator\":\"file://backups.md\",\"title\":\"Retention\",\"text\":\"Backups are kept for 45 days, then deleted.\",\"score\":0.03278688524590164},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03225806451612903},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.031746031746031744}],\"returned\":3}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {}
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.024042900000000002,
-          "duration_s": 7.710247999988496
+          "cost_usd": 0.0221019,
+          "duration_s": 7.68022579094395
         }
       }
     }
