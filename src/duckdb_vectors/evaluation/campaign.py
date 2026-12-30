@@ -41,7 +41,15 @@ from duckdb_vectors.evaluation.reference import ReferenceSet
 from duckdb_vectors.evaluation.support import chunk_folder, write_json
 from duckdb_vectors.manifest import Manifest, load_manifest
 
-SHARED_KEYS = ("pages", "work", "embeddings", "chunking", "annotation")
+SHARED_KEYS = (
+    "pages",
+    "work",
+    "embeddings",
+    "chunking",
+    "indexing",
+    "recursive",
+    "annotation",
+)
 ALPHA = 0.05
 MANIFEST_SUFFIXES = (".yaml", ".yml")
 VOCABULARIES = (".skos.ttl", ".skos.yaml", ".topics.yaml")
@@ -201,6 +209,13 @@ def _strata(versus: dict) -> dict:
     }
 
 
+def _own_files(manifest: Manifest) -> list[Path]:
+    """What ``index`` never reads: the manifest, its work folder, its database."""
+    paths = [Path(manifest.work), Path(manifest.database)]
+    paths.append(Path(f"{manifest.database}.wal"))
+    return [*paths, manifest.path] if manifest.path else paths
+
+
 def run_campaign(
     reference: ReferenceSet,
     baseline: Manifest,
@@ -224,15 +239,17 @@ def run_campaign(
     folder = Path(baseline.pages)
     backend = baseline.embeddings.model
     chunker = baseline.chunking.spec()
-    chunks = chunk_folder(folder, chunker)
+    rules, recursive = baseline.walk_rules(), baseline.recursive
+    exclude = _own_files(baseline)
+    chunks = chunk_folder(folder, chunker, rules, recursive, exclude)
     questions = scored_questions(
         reference,
         folder,
         chunks,
         reference_path,
         channel,
-        baseline.walk_rules(),
-        baseline.recursive,
+        rules,
+        recursive,
     )
     validation = questions.validation
     excluded = questions.excluded(split, None)
@@ -258,6 +275,9 @@ def run_campaign(
         index_dir=index_dir,
         chunker_spec=chunker,
         chunks=chunks,
+        rules=rules,
+        recursive=recursive,
+        exclude=exclude,
     )
     git = git_state(folder)
     digest = reference.digest()

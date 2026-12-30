@@ -9,6 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
+from duckdb_vectors.store import VectorStore
 
 runner = CliRunner()
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
@@ -207,3 +208,39 @@ def test_a_campaign_without_questions_is_a_usage_error(kb, scenarios):
     )
     assert result.exit_code == 2
     assert "no questions" in result.output
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+def test_a_campaign_leaves_out_an_ignored_page(kb, scenarios, tmp_path):
+    (kb / "archive").mkdir()
+    shutil.copy(kb / "refund-policy.md", kb / "archive" / "old.md")
+    manifest = kb / ".duckdb-vectors.yaml"
+    manifest.write_text(
+        manifest.read_text() + "indexing: {ignore: [archive/]}\nwork: out\n"
+    )
+    (kb / "out").mkdir()
+    (kb / "out" / "notes.md").write_text("# Notes\n\nA page of the work folder.\n")
+    index = tmp_path / "indexes"
+    args = ("--split", "all", "--results", str(tmp_path / "r"))
+    done = run(kb, "--scenarios", str(scenarios), *args, "--index-dir", str(index))
+    assert done.exit_code == 0, done.output
+    for path in index.glob("*.duckdb"):
+        with VectorStore(db_path=str(path), backend="hashing") as store:
+            rows = store._con.execute("SELECT DISTINCT locator FROM chunks")
+            found = {row[0] for row in rows.fetchall()}
+        assert "file://refund-policy.md" in found
+        assert not found & {"file://archive/old.md", "file://out/notes.md"}
+
+
+@pytest.mark.parametrize(
+    "key, text",
+    [
+        ("indexing.ignore", "indexing: {ignore: [a/]}"),
+        ("recursive", "recursive: false"),
+    ],
+)
+def test_a_scenario_shares_the_file_rules_of_the_baseline(kb, scenarios, key, text):
+    (scenarios / "other.yaml").write_text(f"bm25: true\n{text}\n")
+    done = run(kb, "--scenarios", str(scenarios))
+    assert done.exit_code == 2
+    assert key in done.output

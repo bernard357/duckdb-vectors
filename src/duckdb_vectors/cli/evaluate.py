@@ -15,11 +15,11 @@ from duckdb_vectors.cli._common import (
     OutputFormat,
     chunking_of,
     emit,
+    files_of,
     pages_of,
     say,
     settings_for,
     usage_errors,
-    walk_of,
     work_of,
 )
 
@@ -129,7 +129,7 @@ def evaluate_retrieval(
             chunker_spec=chunking_of(ctx).spec(),
             reference_set=reference_set,
             grades=grades,
-            **walk_of(ctx),
+            **files_of(ctx, settings),
         )
     say(ev.summary(report))
     emit(

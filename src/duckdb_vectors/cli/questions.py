@@ -23,6 +23,7 @@ from duckdb_vectors.cli._common import (
     chunking_of,
     emit,
     exit_with,
+    files_of,
     manifest_prompt,
     pages_of,
     say,
@@ -116,7 +117,7 @@ def generate_questions(
     start = len(validation.items)
     with usage_errors():
         chunking = chunking_of(ctx)
-        chunks = chunk_folder(pages, chunking.spec())
+        chunks = chunk_folder(pages, chunking.spec(), **files_of(ctx))
         generator = Model(spec, attributes=attributes)
         cache = AnswerCache(folder / "cache" / "validation", generator.usage)
         reports = {}
@@ -254,7 +255,7 @@ def pool_passages(
         [settings.backend] if state_of(ctx).manifest() else list(v.DEFAULT_BACKENDS)
     )
     with usage_errors():
-        chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
+        chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec(), **files_of(ctx))
         report = v.pool(
             validation,
             chunks,
@@ -289,7 +290,7 @@ def judge_passages(
 
     spec, attributes = annotation_model(ctx, model)
     folder, validation = _load(ctx, work, "pooled")
-    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
+    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec(), **files_of(ctx))
     queue = batch_queue_for(ctx, spec, no_batch, folder)
     prompt = manifest_prompt(state_of(ctx).manifest(), "judge-passage-relevance")
 
@@ -342,7 +343,7 @@ def audit_judge(
     folder, validation = _load(ctx, work, "judged")
     path = sheet or folder / "audit.yaml"
     key_file = path.with_name(path.stem + "-judge.yaml")
-    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec())
+    chunks = chunk_folder(pages_of(ctx), chunking_of(ctx).spec(), **files_of(ctx))
     rows = v.audit_rows(validation, chunks, size, seed=seed)
     write_sheet(path, v.audit_sheet(rows), v.AUDIT_HEADER, v.AUDIT_HINTS)
     write_sheet(
@@ -411,6 +412,7 @@ def _open_search(ctx: typer.Context, pages: Path):
         Scenario(),
         resolve_embedder(settings.backend),
         chunking_of(ctx).spec(),
+        **files_of(ctx, settings),
     )
     return directory, store
 

@@ -83,7 +83,7 @@ suffix:
 bm25: true
 ```
 
-Copy them into the folder of the knowledge base, and add the keys that your main manifest sets, such as `pages`, `work` and `embeddings`, so that every scenario reads the same pages and questions. A key left out takes its default, not the value of the main manifest. To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces, write `context.yaml` the same way, with `prefix.fields: ["context: $.context"]`. Then run each scenario, and compare two result files:
+Copy them into the folder of the knowledge base, and add the keys that your main manifest sets, such as `pages`, `work`, `embeddings` and `indexing`, so that every scenario reads the same pages and questions. The evaluation reads the files that `index` keeps: a page that the section [`indexing`](settings-reference#files-indexed) leaves out never competes in the scores. A key left out takes its default, not the value of the main manifest. To measure a context written by a model, which the [generation procedure](generate-contextual-tags-procedure) produces, write `context.yaml` the same way, with `prefix.fields: ["context: $.context"]`. Then run each scenario, and compare two result files:
 
 ```shell
 $ duckdb-vectors --manifest title.yaml evaluate-retrieval --split dev

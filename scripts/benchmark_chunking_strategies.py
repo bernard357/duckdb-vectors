@@ -828,7 +828,13 @@ def parent_scoring() -> Iterator[None]:
     def run_evaluation(folder, items, *args, **kwargs):
         from duckdb_vectors.evaluation.support import chunk_folder
 
-        chunks = chunk_folder(folder, kwargs.get("chunker_spec", "composite"))
+        chunks = chunk_folder(
+            folder,
+            kwargs.get("chunker_spec", "composite"),
+            kwargs.get("rules"),
+            kwargs.get("recursive", True),
+            kwargs.get("exclude", ()),
+        )
         keys = parent_keys(chunks)
         texts = {
             keys[c.chunk_id]: c.metadata.get(CHUNKING_KEY, {}).get("parent_text", "")
@@ -936,7 +942,12 @@ def reuse_grades(source: Path, target: Path) -> dict:
         if spec is None:
             raise ValueError(f"{path}: no 'strategy' key in its chunking section")
         with use_strategy(spec):
-            chunks = chunk_folder(Path(manifest.pages), manifest.chunking.spec())
+            chunks = chunk_folder(
+                Path(manifest.pages),
+                manifest.chunking.spec(),
+                manifest.walk_rules(),
+                manifest.recursive,
+            )
         texts.append({chunk.chunk_id: chunk.text for chunk in chunks})
         works.append(Path(manifest.work))
     differ = sorted(

@@ -589,7 +589,7 @@ With `annotation.model`, it also writes a [context](generate-contextual-tags-pro
 | --- | --- | --- | --- |
 | `--reference-set`, `--file` | path | none | The questions every scenario is scored on (default: .questions-and-answers.yaml at the root of the pages). |
 | `--scenarios` | path | required | Folder of scenario manifests (*.yaml). |
-| `--baseline` | path | none | Manifest of the baseline (default: the manifest in use). It sets pages, work, embeddings, chunking and annotation for every scenario. |
+| `--baseline` | path | none | Manifest of the baseline (default: the manifest in use). It sets pages, work, embeddings, chunking, indexing, recursive and annotation for every scenario. |
 | `--index-dir` | path | none | Keep one index per model and condition here. |
 | `--split` | text | `test` | dev, test or all. |
 | `--k` | integer | `10` | The k of the primary test. |

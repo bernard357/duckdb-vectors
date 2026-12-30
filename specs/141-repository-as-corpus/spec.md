@@ -87,7 +87,7 @@ An agent lists the indexed files with their chunk counts and filters search hits
 - **FR-014**: Every `indexing` key MUST be optional and MUST have a documented default; `max_file_bytes` MUST be at least 1.
 - **FR-015**: The default documentation-only workflow MUST keep working: a folder of Markdown and PDF pages indexes as before.
 - **FR-016**: The system MUST skip a file or a folder whose name starts with a dot, at any depth under the indexed folder, unless `indexing.include` names it or it is the memory folder of the manifest, and MUST count it as `hidden` without naming it (#187).
-- **FR-017**: `annotate` and the checks of annotations MUST read the Markdown and PDF files that the index keeps, by the same rules (#187).
+- **FR-017**: `annotate` and the checks of annotations MUST read the Markdown and PDF files that the index keeps, by the same rules. The evaluation commands MUST read every file that the index keeps, and no other (#187).
 
 ### Key Entities
 

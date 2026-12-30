@@ -10,6 +10,9 @@ from duckdb_vectors.evaluation import evaluate as kb_evaluate
 from duckdb_vectors.evaluation import validation as kb_validation
 from duckdb_vectors.evaluation.support import chunk_folder
 from duckdb_vectors.generation import AnswerCache
+from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.indexing import WalkRules
+from duckdb_vectors.store import VectorStore
 
 FREE_TAGS = Path(__file__).parent.parent / "fixtures" / "free-tags"
 
@@ -340,3 +343,68 @@ def test_without_the_file_the_work_folder_is_used_then_refused(tagged, tmp_path)
     )
     report, _ = kb_evaluate.evaluate_retrieval(tagged, work, HASHING, top_k=(5,))
     assert report["questions_from"]["path"].endswith("validation.json")
+
+
+# The files of the evaluation are those of index (#187)
+
+
+@pytest.fixture
+def site(tmp_path):
+    folder = tmp_path / "site"
+    for name in ("a.md", "sub/b.md", "archive/old.md", ".github/w.md", "out/r.md"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(f"# {name}\n\nThe policy of {name}.\n")
+    return folder
+
+
+def _locators(db_path) -> set[str]:
+    with VectorStore(db_path=str(db_path), backend="hashing") as store:
+        rows = store._con.execute("SELECT DISTINCT locator FROM chunks").fetchall()
+    return {row[0].removeprefix("file://") for row in rows}
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+@pytest.mark.parametrize(
+    "recursive, kept",
+    [(True, {"a.md", "sub/b.md", ".github/w.md"}), (False, {"a.md"})],
+)
+def test_the_evaluation_reads_the_files_that_index_keeps(
+    site, tmp_path, recursive, kept
+):
+    options = {
+        "rules": WalkRules(ignore=("archive/",), include=(".github/",)),
+        "recursive": recursive,
+        "exclude": (site / "out",),
+    }
+    with VectorStore(db_path=str(tmp_path / "i.duckdb"), backend="hashing") as store:
+        index_folder(store, site, **options)
+    assert _locators(tmp_path / "i.duckdb") == kept
+    chunks = chunk_folder(site, **options)
+    assert {chunk.locator.removeprefix("file://") for chunk in chunks} == kept
+    kb_evaluate.open_index(
+        site,
+        tmp_path / "e.duckdb",
+        HASHING,
+        kb_evaluate.Scenario(),
+        _CountingEmbedder(),
+        **options,
+    ).close()
+    assert _locators(tmp_path / "e.duckdb") == kept
+
+
+def test_a_kept_index_loses_a_page_that_is_now_ignored(site, tmp_path):
+    index = tmp_path / "index"
+    items = _items(chunk_folder(site), 1)
+    for ignore, there in (((), True), (("archive/",), False)):
+        report = kb_evaluate.run_evaluation(
+            site,
+            items,
+            HASHING,
+            FREE,
+            ks=(5,),
+            index_dir=index,
+            rules=WalkRules(ignore=ignore),
+        )
+        assert report["chunks"] == (4 if there else 3)
+        for path in index.glob("*.duckdb"):
+            assert ("archive/old.md" in _locators(path)) is there

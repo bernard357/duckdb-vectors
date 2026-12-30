@@ -30,6 +30,7 @@ per chunking, judged on the same questions (``import-questions --from``), with
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -347,11 +348,15 @@ def open_index(
     scenario: Scenario,
     embedder,
     chunker_spec: str = "composite",
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
 ):
     """Index ``folder`` as ``duckdb-vectors index`` does, and return the store.
 
     This is the indexer itself, so a ``db_path`` kept between runs reuses every
-    vector whose etag it already holds.
+    vector whose etag it already holds. ``rules``, ``recursive`` and ``exclude``
+    are those of ``index_folder``.
     """
     settings = Settings(
         db_path=str(db_path),
@@ -362,7 +367,14 @@ def open_index(
         skos_scheme=scenario.skos_scheme,
     )
     store = VectorStore(settings=settings, embedder=embedder)
-    index_folder(store, folder, chunker=resolve_chunker(chunker_spec), recursive=True)
+    index_folder(
+        store,
+        folder,
+        chunker=resolve_chunker(chunker_spec),
+        recursive=recursive,
+        exclude=exclude,
+        rules=rules,
+    )
     return store
 
 
@@ -377,6 +389,9 @@ def run_evaluation(
     index_dir: Path | None = None,
     chunker_spec: str = "composite",
     chunks: list[Chunk] | None = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
 ) -> dict:
     """Index and search the baseline and the scenario; returns the report
     without metadata.
@@ -385,7 +400,8 @@ def run_evaluation(
     ``index_dir``, the index is kept there, one file per model and projection,
     named after the scenario, and a later run, on another split or another
     scenario, embeds only the chunks whose etag is not in it. Without it,
-    indexes are temporary.
+    indexes are temporary. ``rules``, ``recursive`` and ``exclude`` tell the files
+    to read, as for ``index_folder``.
     """
     return run_conditions(
         folder,
@@ -398,6 +414,9 @@ def run_evaluation(
         index_dir,
         chunker_spec,
         chunks,
+        rules,
+        recursive,
+        exclude,
     )
 
 
@@ -412,6 +431,9 @@ def run_conditions(
     index_dir: Path | None = None,
     chunker_spec: str = "composite",
     chunks: list[Chunk] | None = None,
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
 ) -> dict:
     """Index and search every condition once; the first must be the baseline.
 
@@ -422,7 +444,7 @@ def run_conditions(
     if next(iter(conditions), None) != BASELINE:
         raise ValueError("the first condition must be the baseline")
     if chunks is None:
-        chunks = chunk_folder(folder, chunker_spec)
+        chunks = chunk_folder(folder, chunker_spec, rules, recursive, exclude)
     plain = embedder or resolve_embedder(backend)
     embedder = embedder or CachedEmbedder(plain)
     if time_embedding:
@@ -439,7 +461,15 @@ def run_conditions(
             else:
                 path = Path(directory) / f"{index}.duckdb"
             store = open_index(
-                folder, path, backend, projection, embedder, chunker_spec
+                folder,
+                path,
+                backend,
+                projection,
+                embedder,
+                chunker_spec,
+                rules,
+                recursive,
+                exclude,
             )
             results[condition] = {
                 "index_seconds": time.perf_counter() - started,
@@ -499,6 +529,7 @@ def evaluate_retrieval(
     grades: str = EFFECTIVE,
     rules: WalkRules | None = None,
     recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
 ) -> tuple[dict, Path]:
     """Score one scenario against the baseline on the judged questions.
 
@@ -511,7 +542,7 @@ def evaluate_retrieval(
     """
     scenario = scenario or Scenario()
     questions, chunks = load_questions(
-        folder, work, chunker_spec, reference_set, grades, rules, recursive
+        folder, work, chunker_spec, reference_set, grades, rules, recursive, exclude
     )
     validation = questions.validation
     excluded = questions.excluded(split, strata)
@@ -532,6 +563,9 @@ def evaluate_retrieval(
         index_dir=index_dir,
         chunker_spec=chunker_spec,
         chunks=chunks,
+        rules=rules,
+        recursive=recursive,
+        exclude=exclude,
     )
     git = git_state(folder)
     report = {
@@ -568,12 +602,13 @@ def load_questions(
     channel: str = EFFECTIVE,
     rules: WalkRules | None = None,
     recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
 ) -> tuple[Questions, list[Chunk] | None]:
     """The questions of a run and the chunks their quotes were resolved on."""
     path = questions_file(folder, reference_set)
     if path is not None:
         reference = load_reference_set(path)
-        chunks = chunk_folder(folder, chunker_spec)
+        chunks = chunk_folder(folder, chunker_spec, rules, recursive, exclude)
         return (
             scored_questions(
                 reference, folder, chunks, path, channel, rules, recursive

@@ -2,12 +2,15 @@
 
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from duckdb_vectors.chunkers.registry import resolve_chunker
+from duckdb_vectors.indexer import is_excluded
+from duckdb_vectors.indexing import WalkRules
 from duckdb_vectors.models import Chunk
 
 
@@ -64,14 +67,30 @@ def read_sheet(path: Path) -> list[dict]:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or []
 
 
-def chunk_folder(folder: Path, spec: str = "composite") -> list[Chunk]:
+def chunk_folder(
+    folder: Path,
+    spec: str = "composite",
+    rules: WalkRules | None = None,
+    recursive: bool = True,
+    exclude: Iterable[str | Path] = (),
+) -> list[Chunk]:
     """The folder's chunks, exactly as ``duckdb-vectors index`` cuts them.
 
     ``spec`` is the chunker spec of the manifest's ``chunking`` section.
+    ``rules``, ``recursive`` and ``exclude`` are those of ``index_folder``: they
+    tell the files to read.
     """
     chunker = resolve_chunker(spec)
+    configure = getattr(chunker, "configure", None)
+    if rules is not None and configure is not None:
+        configure(rules)
+    skipped = [Path(item).resolve() for item in exclude]
     try:
-        return list(chunker.chunk_folder(folder, recursive=True))
+        return [
+            chunk
+            for chunk in chunker.chunk_folder(folder, recursive=recursive)
+            if not is_excluded(Path(folder), chunk.locator, skipped)
+        ]
     finally:
         chunker.end_indexing()
 

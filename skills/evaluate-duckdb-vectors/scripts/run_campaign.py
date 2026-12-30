@@ -1,9 +1,9 @@
 """Check that a campaign can run, then run ``duckdb-vectors evaluate-campaign``.
 
 Before anything is indexed, it checks that the reference set loads, that every
-scenario manifest agrees with the baseline on pages, work, embeddings, chunking
-and annotation, and that every page named by the evidence is in the pages of
-the baseline. Then it runs the command and prints where the results are.
+scenario manifest agrees with the baseline on pages, work, embeddings, chunking,
+indexing, recursive and annotation, and that every page named by the evidence is
+in the pages of the baseline. Then it runs the command and prints where the results are.
 
     python run_campaign.py --reference-set FILE --scenarios DIR
         [--baseline MANIFEST] [--split dev|test|all] [--k 10]

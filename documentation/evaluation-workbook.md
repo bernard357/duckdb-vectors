@@ -114,7 +114,7 @@ context                  hybrid        0.129  +0.062 [+0.018, +0.108]  0.0083   
 This is a real run, on the 162 test questions of Anthropic's code set, with contexts written by Claude Haiku 4.5. The missed questions fall from 0.191 to 0.129, a cut of 32%, close to the [33% that we published](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/tagged-retrieval-results-workbook.md#does-it-reproduce-anthropics-result). [Reproduce the tagged benchmark](https://github.com/bernard357/duckdb-vectors/blob/main/specs/64-tagged-retrieval/reproduce-tagged-retrieval-procedure.md) has the commands. The campaign:
 
 - builds the baseline index once, and every scenario on the same chunks and embedder cache;
-- refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking` or `annotation` to another value than the baseline, and names the key and both values;
+- refuses, before anything is indexed, a scenario that sets `pages`, `work`, `embeddings`, `chunking`, `indexing`, `recursive` or `annotation` to another value than the baseline, and names the key and both values;
 - scores each scenario in hybrid search when it sets `bm25`, in vector search otherwise;
 - applies one Holm correction across all its scenarios;
 - prints every scenario, negative and insignificant ones included;

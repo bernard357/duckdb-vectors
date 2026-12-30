@@ -262,3 +262,36 @@ def test_graph_needs_an_index_built_with_a_scheme(base):
     run(base, "index")
     result = run(base, "graph", ok=False)
     assert result.exit_code == 2 and "skos.scheme" in result.output
+
+
+@pytest.mark.requirement("141-repository-as-corpus", "FR-017")
+def test_the_questions_never_use_an_ignored_page(base):
+    """A copy in archive/ competes with its page, unless its folder is ignored."""
+    (base / "archive").mkdir()
+    shutil.copy(base / "refund-policy.md", base / "archive" / "old.md")
+    (base / ".github").mkdir()
+    (base / ".github" / "release.md").write_text(
+        "# Release\n\nThe workflow publishes a release each time that a person "
+        "pushes a tag, after the tests pass on the three systems.\n"
+    )
+    (base / ".duckdb-vectors.yaml").write_text(
+        MANIFEST + "indexing: {ignore: [archive/], include: [.github/]}\n"
+    )
+    work = base / ".duckdb-vectors"
+    run(base, "generate-questions", "--local", "60", "--min-words", "5")
+    for command in ("split-questions", "pool-passages", "judge-passages"):
+        run(base, command)
+    run(base, "audit-judge", "--size", "50")
+    assert ".github/release.md" in (work / "validation.json").read_text()
+    for name in ("validation.json", "audit.yaml", "audit-judge.yaml"):
+        assert "archive/" not in (work / name).read_text(), name
+    questions = base / "questions.yaml"
+    questions.write_text(
+        "question: How long is the refund window?\nanswer: Thirty days.\n"
+        "---\nquestion: When does the workflow publish a release?\n"
+        "answer: When a person pushes a tag.\n"
+    )
+    run(base, "review-questions", "--file", str(questions))
+    reviewed = questions.read_text()
+    assert "refund-policy.md" in reviewed and ".github/release.md" in reviewed
+    assert "archive/" not in reviewed

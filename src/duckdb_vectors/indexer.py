@@ -207,7 +207,7 @@ def settle_index_job(store: VectorStore) -> IndexJob | None:
     return job
 
 
-def _is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
+def is_excluded(folder: Path, source: str, skipped: list[Path]) -> bool:
     """Whether the file of ``source`` is at or under one of the ``skipped`` paths."""
     if not skipped:
         return False
@@ -424,7 +424,7 @@ def index_folder(
             else:
                 stream = chunker.chunk_folder(folder, recursive=recursive)
             for chunk in stream:
-                if _is_excluded(folder, chunk.locator, skipped):
+                if is_excluded(folder, chunk.locator, skipped):
                     continue
                 if (
                     pending
@@ -657,7 +657,7 @@ class _MemoryWatch:
             for path in paths
             if walk.reason(path) is None
             and walk.content_reason(path) is None
-            and not _is_excluded(
+            and not is_excluded(
                 self._folder, path.relative_to(self._folder).as_posix(), self._skipped
             )
         ]
@@ -736,7 +736,7 @@ def _kept_chunks(
     return {
         chunk_id
         for locator, chunk_ids in rows
-        if not _is_excluded(folder, locator, skipped)
+        if not is_excluded(folder, locator, skipped)
         for whole in (_is_unread(locator, unread),)
         for chunk_id in chunk_ids
         if chunk_id not in current and (whole or chunk_id.startswith(unread_ids))

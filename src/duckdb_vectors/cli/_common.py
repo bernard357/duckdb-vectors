@@ -328,6 +328,11 @@ def walk_of(ctx: typer.Context) -> dict[str, Any]:
     return {"rules": manifest.walk_rules(), "recursive": manifest.recursive}
 
 
+def files_of(ctx: typer.Context, settings: Settings | None = None) -> dict[str, Any]:
+    """``rules``, ``recursive`` and ``exclude``: the files that ``index`` reads."""
+    return {**walk_of(ctx), "exclude": excluded(ctx, settings)}
+
+
 def annotation_model(
     ctx: typer.Context, model: str | None = None
 ) -> tuple[str, dict[str, str]]:

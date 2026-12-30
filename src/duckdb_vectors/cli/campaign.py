@@ -108,7 +108,8 @@ def evaluate_campaign(
         None,
         "--baseline",
         help="Manifest of the baseline (default: the manifest in use). It sets "
-        "pages, work, embeddings, chunking and annotation for every scenario.",
+        "pages, work, embeddings, chunking, indexing, recursive and annotation for "
+        "every scenario.",
     ),
     index_dir: Path | None = typer.Option(
         None, "--index-dir", help="Keep one index per model and condition here."
@@ -133,8 +134,9 @@ def evaluate_campaign(
 
     The baseline is indexed once. Each scenario is scored on the same questions
     and chunks, and one Holm correction is applied across the scenarios. A
-    scenario that sets pages, work, embeddings, chunking or annotation to
-    another value than the baseline is refused before anything runs. The run
+    scenario that sets pages, work, embeddings, chunking, indexing, recursive or
+    annotation to another value than the baseline is refused before anything
+    runs. The run
     writes one result file per scenario and campaign.json, with the question
     digest, the manifest digests and the git state.
     """
