@@ -11,13 +11,9 @@ An agent forgets what it learned when a session ends. Here you give it a folder 
 
 The notes stay on your machine, and keeping them needs no network once the machine is [prepared](setup-air-gapped-procedure). The agent writes the notes. `duckdb-vectors` checks them, stores them as Markdown files and finds them again, with the embedding model that it already uses. No other model is called.
 
-::: warning Not in v261227
-The tools of this page come with the first release after v261227. With v261227 or older, the agent does not see them.
-:::
-
 ## What do you need?
 
-- A release of `duckdb-vectors` later than v261227, on your machine. Check it with `duckdb-vectors --version`.
+- `duckdb-vectors` v261230 or later, on your machine: `pip install --upgrade duckdb-vectors`. An older release does not have these tools. Check it with `duckdb-vectors --version`.
 - A folder of documents under git. Without git, you cannot see or undo what the agent wrote.
 - An agent that speaks MCP. The examples use Claude Code.
 
@@ -113,11 +109,13 @@ docs/memory/2026/20261227-web-shop-deploys-on-thursdays.md.sidematter.yaml
 The first one has the text, which never changes. The second one has what can be corrected: keywords, tags, context, links and status. Read them as you read code, then commit what you accept:
 
 ```shell
-$ git status --short docs/memory
+$ git add -N docs/memory
 $ git diff docs/memory
 $ git add docs/memory
 $ git commit -m "Notes of the week"
 ```
+
+`git add -N` tells git about the new files, without accepting them. Without it, `git diff` shows the corrected notes only, and none of the new ones.
 
 Look first at what a note claims and where it comes from. In a check of 60 notes, the context of 3 was not supported by the text.
 
