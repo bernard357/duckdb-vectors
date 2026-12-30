@@ -289,7 +289,7 @@ def test_search_keeps_the_passages_that_match_the_filter(labelled, given, expect
         ("{}", "cannot be empty"),
         ('{"topcis": "Runbooks"}', "unknown attribute 'topcis'"),
         ('{"topics": {"like": "Run"}}', "unknown operator(s) like"),
-        ('{"cluster_group": {"eq": "facets/1"}}', "there is no group yet"),
+        ('{"cluster_group": {"eq": "corpus/1"}}', "there is no group yet"),
     ],
 )
 def test_search_refuses_a_filter_with_the_reason(labelled, given, reason):
@@ -544,7 +544,7 @@ def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
         block["prefix_fields"] == old["prefix_fields"]
         and block["documents"] == old["documents"]
     )
-    assert status["next"] == "duckdb-vectors search QUERY"
+    assert status["next"] == "duckdb-vectors explore"
 
 
 def test_status_without_a_database_says_to_index_and_creates_nothing(tmp_path):

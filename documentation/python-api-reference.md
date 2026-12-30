@@ -90,7 +90,7 @@ query(
 | `text_sql` | `None` | Your own ranking SQL for the keyword search. It replaces `filter`. |
 | `fields` | `False` | `True` reads `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
 | `concepts` | `None` | The IRI of each SKOS concept id, for the operator `under` in `filter`. |
-| `groups` | `None` | The group ids that `cluster_group` may name in `filter`. `None` reads them from the saved [drafts](#group-similar-documents). |
+| `groups` | `None` | The group ids that `cluster_group` may name in `filter`. `None` reads them from the saved [drafts](#group-similar-passages). |
 | `current_notes` | `False` | Leave out superseded and retired [notes](#keep-notes). |
 
 ```python
@@ -217,34 +217,32 @@ It returns an `IndexReport`:
 | `written`, `pruned` | Rows written, and rows removed. |
 | `skipped` | Number of files left out, for each reason. |
 | `skipped_files` | The first ones, as `SkippedFile` objects with `path`, `size` and `reason`. The path `.` is the folder itself. |
-| `pinned_clusters` | Groups set by hand in the front matter, which `cluster` keeps. |
 
 A file or a sub-folder that cannot be read keeps its passages in the index until a later run reads it, or finds it deleted. The report names it with the reason `unreadable`. A mail archive with a damaged message is named too, and the passages of that message stay.
 
-## Group similar documents
+## Group similar passages
 
-These two functions do what the [MCP tools](mcp-reference#group-documents-from-the-agent) of the same names do, with the same arguments, defaults and answers. A call seen in the log of an agent can be repeated in Python as it is. The [workbook on groups](document-clustering-workbook) explains the kinds of groups.
+These two functions do what the [MCP tools](mcp-reference#group-passages-from-the-agent) of the same names do, with the same arguments, defaults and answers. A call seen in the log of an agent can be repeated in Python as it is. [Explore a corpus](document-clustering-workbook) explains the groups.
 
 ```python
-from duckdb_vectors import VectorStore, cluster_documents, describe_clusters
+from duckdb_vectors import VectorStore, cluster_chunks, describe_clusters
 
 with VectorStore(db_path="kb.duckdb") as store:
-    draft = cluster_documents(store, groups=5)
+    draft = cluster_chunks(store)
     for group in describe_clusters(store, draft.name).groups:
-        print(group.id, group.documents, group.terms)
-    hits = store.query("refund", filter={"cluster_group": {"eq": "categories/1"}})
+        print(group.id, group.chunks, group.terms)
+    hits = store.query("refund", filter={"cluster_group": {"eq": "corpus/1"}})
 ```
 
-### cluster_documents
+### cluster_chunks
 
-Groups similar documents into a named draft. No document changes.
+Groups similar chunks into a named draft. No document changes, and no language model is called.
 
-<!-- signature: cluster_documents -->
+<!-- signature: cluster_chunks -->
 
 ```text
-cluster_documents(
+cluster_chunks(
     store: VectorStore,
-    kind: Literal['categories', 'facets', 'revisions'] = 'categories',
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
@@ -258,14 +256,13 @@ cluster_documents(
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `store` | required | The `VectorStore` that holds the documents. |
-| `kind` | `'categories'` | `categories` for families of documents, `facets` for subjects found in sections, `revisions` for versions of the same document. |
 | `filters` | `None` | Group a part only. It is a [filter](filters-reference#filters-of-the-mcp-tools) of the MCP tools: the built-in fields work, and an unknown attribute is an error. |
-| `groups` | `None` | Maximum number of groups, from 2 to 100. Not for `revisions`. |
-| `name` | `None` | Name of the draft, replaced if it exists. `None` means the name of the `kind`. |
+| `groups` | `None` | Maximum number of groups, from 2 to 100. `None` [follows the number of chunks](document-clustering-workbook#how-many-clusters-are-there). |
+| `name` | `None` | Name of the draft, replaced if it exists. `None` means `corpus`. |
 | `dry_run` | `False` | Return the groups, and save nothing. |
 | `delete` | `False` | Delete the draft `name` instead. |
 
-It returns a `ClusterDraft`, with the fields of the [MCP answer](mcp-reference#the-shape-of-a-cluster-documents-result), or a `ClusterDeletion`, with `name` and `deleted`, when `delete=True`. `replaced` is `None` with `dry_run`, and `sections` is `None` when the groups are not `facets`. `model_dump()` leaves them out.
+It returns a `ClusterDraft`, with the fields of the [MCP answer](mcp-reference#the-shape-of-a-cluster-chunks-result), or a `ClusterDeletion`, with `name` and `deleted`, when `delete=True`. `replaced` is `None` with `dry_run`, and `model_dump()` leaves it out.
 
 ### describe_clusters
 
@@ -300,8 +297,8 @@ from duckdb_vectors import VectorStore, assign_labels, index_folder, update_voca
 
 with VectorStore(manifest=".duckdb-vectors.yaml") as store:
     update_vocabulary(store, [{"add": "topic", "label": "Refunds"}])
-    print(assign_labels(store, "Refunds", group="categories/1", dry_run=True).documents)
-    assign_labels(store, "Refunds", group="categories/1")
+    print(assign_labels(store, "Refunds", group="corpus/1", dry_run=True).documents)
+    assign_labels(store, "Refunds", group="corpus/1")
     index_folder(store, store.settings.pages)
 ```
 
@@ -354,10 +351,10 @@ assign_labels(
 | --- | --- | --- |
 | `store` | required | A `VectorStore` opened with a manifest, on an indexed folder. |
 | `label` | required | A topic, or a concept id, of the vocabulary. |
-| `group` | `None` | A group of `cluster_documents`, such as `categories/1`. Give `group` or `targets`. |
+| `group` | `None` | A group of `cluster_chunks`, such as `corpus/1`. Give `group` or `targets`. |
 | `targets` | `None` | From 1 to 200 locators, or `locator#section_path`, or `locator#page` for a PDF. |
 | `exclude` | `None` | Members to leave out, written as `targets`. |
-| `share` | `None` | The part of a `facets` group that gets the label, the best sections first. `None` means 0.25. |
+| `share` | `None` | The part of the `group` that gets the label, the best sections first. `None` means 0.25. |
 | `remove` | `False` | Take away a label given by this function. |
 | `dry_run` | `False` | Return what would change, and write nothing. |
 
@@ -770,7 +767,7 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 
 | Error | Parent | When |
 | --- | --- | --- |
-| `CatalogError` | `ValueError` | `cluster_documents`, `describe_clusters` or `assign_labels` cannot answer: nothing is indexed, or the draft, the group, the kind or the name is not valid. The message says what is valid. |
+| `CatalogError` | `ValueError` | `cluster_chunks`, `describe_clusters` or `assign_labels` cannot answer: nothing is indexed, or the draft, the group or the name is not valid. The message says what is valid. |
 | `LabelError` | `ValueError` | `update_vocabulary` or `assign_labels` refuses a request: an unknown label or group, a change that breaks a rule, a store without a manifest, or another writer at work for too long. Nothing is written. |
 | `FilterError` | `ValueError` | A filter has an operator, a value or a group that is not valid. |
 | `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
@@ -795,9 +792,9 @@ These methods are used by the indexer and the commands. They can change without 
 | `Change` | this page, taken by `update_vocabulary` |
 | `Chunk` | this page, under [results](#results) |
 | `Chunker` | [Chunkers reference](chunkers-reference) |
-| `ClusterDeletion` | this page, returned by `cluster_documents` |
+| `ClusterDeletion` | this page, returned by `cluster_chunks` |
 | `ClusterDescription` | this page, returned by `describe_clusters` |
-| `ClusterDraft` | this page, returned by `cluster_documents` |
+| `ClusterDraft` | this page, returned by `cluster_chunks` |
 | `ClusterDrafts` | this page, returned by `describe_clusters` |
 | `CompositeChunker` | [Chunkers reference](chunkers-reference) |
 | `DatabaseLockedError` | this page, under [errors](#errors) |
@@ -826,7 +823,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `VocabularyUpdate` | this page, returned by `update_vocabulary` |
 | `assign_labels` | this page |
 | `build_server` | this page, and the [MCP reference](mcp-reference) |
-| `cluster_documents` | this page |
+| `cluster_chunks` | this page |
 | `compute_etag` | internal |
 | `describe_clusters` | this page |
 | `format_context` | this page |

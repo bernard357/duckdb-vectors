@@ -105,7 +105,7 @@ The MCP tools and `search --filter` accept five built-in fields beside the attri
 - __`locator` accepts the path of a file alone__ when the whole value is compared, as in `{"locator": {"eq": "faq/billing.md"}}`.
 - __`indexed_at` is a time in UTC__, such as `{"indexed_at": {"gte": "2026-12-01"}}`. It is the last write in the index, not the last edit of the file.
 - __`cluster_group` also works in Python__, in the `filter` of `query` and `query_vectors`, with no other argument. The other four need `fields=True` in `query`.
-- __`cluster_group` is a group of a [draft](document-clustering-workbook#how-does-an-agent-use-a-draft)__, such as `{"cluster_group": {"eq": "facets/3"}}`, with `eq`, `ne`, `in` or `nin`. For a group of sections, `search` and `list_chunks` give the sections, and the other tools give the documents that contain them. An attribute of yours with this name is `$.cluster_group`.
+- __`cluster_group` is a group of a [draft](document-clustering-workbook#how-does-an-agent-use-a-draft)__, such as `{"cluster_group": {"eq": "corpus/3"}}`, with `eq`, `ne`, `in` or `nin`. `search` and `list_chunks` give the passages of the group, and the other tools give the documents that contain them. An attribute of yours with this name is `$.cluster_group`.
 
 ### A document or a passage
 

@@ -35,7 +35,7 @@ from duckdb_vectors.labels import (
 )
 from duckdb_vectors.locks import LockBusyError, file_lock
 from duckdb_vectors.store import VectorStore
-from duckdb_vectors.strength import SHARE, Selection, is_cut, select
+from duckdb_vectors.strength import SHARE, Selection, select
 from duckdb_vectors.vocabulary import (
     MAX_CHANGES,
     Change,
@@ -77,7 +77,7 @@ class LabelAssignment(_Answer):
     """The documents whose labels changed, or would change with a dry run.
 
     ``documents`` and ``skipped`` hold the first 50; ``changed`` and
-    ``skipped_total`` count them all. ``left_out`` is for a group of sections.
+    ``skipped_total`` count them all. ``left_out`` is for a group.
     """
 
     label: str
@@ -188,7 +188,7 @@ def label_targets(
     """Give ``label`` to targets, or take it away, in the sidematter files.
 
     ``opening`` gives a connection to read the index, and ``embed`` the vector of
-    a query, which only a group of sections needs.
+    a query, which only a group needs.
 
     Raises:
         LabelError: with the reason of the refusal.
@@ -206,9 +206,9 @@ def label_targets(
             chosen = [parse_target(at, known) for at in targets or []]
         else:
             chosen = read_members(con, group)
-        cut = group is not None and is_cut(con, group) and not remove
+        cut = group is not None and not remove
         if share is not None and not cut:
-            raise LabelError("`share` is for giving a label to a `facets` group")
+            raise LabelError("`share` is for giving a label to a group")
         if group is not None and cut:
             vector = embed(words_of(vocabulary, kind, name))
             selection = select(con, group, vector, share or SHARE)
@@ -296,9 +296,9 @@ def assign_labels(
     It is written next to the documents, which do not change. Filters see it
     after the next :func:`~duckdb_vectors.index_folder`. ``label`` is a topic, or a
     concept id, of the vocabulary. ``group`` is a group of a draft of
-    :func:`~duckdb_vectors.cluster_documents`; or give ``targets``, locators or
+    :func:`~duckdb_vectors.cluster_chunks`; or give ``targets``, locators or
     ``locator#section_path``. ``exclude`` leaves members out. ``share`` is the part
-    of a ``facets`` group to label, the sections that fit best, 0.25 by default.
+    of a group to label, the sections that fit best, 0.25 by default.
     ``remove`` takes away a label given by this function.
 
     Raises:

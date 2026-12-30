@@ -12,7 +12,7 @@ from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.labels import LabelError, Target
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.store import VectorStore
-from duckdb_vectors.strength import Selection, is_cut, select
+from duckdb_vectors.strength import Selection, select
 
 
 @pytest.fixture
@@ -29,18 +29,20 @@ def store(tmp_path):
         )
         con = opened._con
         con.execute(drafts._SCHEMA)
-        for name, kind in (("parts", "facets"), ("pages", "categories")):
+        con.execute(
+            "INSERT INTO cluster_drafts VALUES ('parts', now()::TIMESTAMP, '{}', "
+            "'', '[]')"
+        )
+        for number in range(8):
             con.execute(
-                "INSERT INTO cluster_drafts VALUES (?, ?, now()::TIMESTAMP, '{}', "
-                "'', '[]')",
-                [name, kind],
+                "INSERT INTO cluster_members VALUES ('parts', 1, ?, ?, ?, ?)",
+                [
+                    f"d{number}.md:0",
+                    f"file://d{number}.md",
+                    f"d{number}/part",
+                    number + 1,
+                ],
             )
-            for number in range(8):
-                section = f"d{number}/part" if kind == "facets" else None
-                con.execute(
-                    "INSERT INTO cluster_members VALUES (?, 1, ?, ?, ?)",
-                    [name, f"file://d{number}.md", section, number + 1],
-                )
         yield opened
 
 
@@ -103,10 +105,14 @@ def test_few_sections_are_shown_once(store):
     assert len(found.examples) == len(found.kept) == 2
 
 
-@pytest.mark.requirement("170-knowledge-loop", "FR-031")
-def test_only_a_group_of_sections_is_cut(store):
-    assert is_cut(store._con, "parts/1")
-    assert not is_cut(store._con, "pages/1")
+@pytest.mark.requirement("189-explore-corpus", "FR-012")
+def test_a_section_with_two_chunks_in_the_group_counts_once(store):
+    store._con.execute(
+        "INSERT INTO cluster_members VALUES "
+        "('parts', 1, 'd0.md:1', 'file://d0.md', 'd0/part', 9)"
+    )
+    whole = select(store._con, "parts/1", aim(store), 1)
+    assert names(whole.kept) == list("01234567")
 
 
 def test_an_unknown_group_is_refused(store):
@@ -152,8 +158,7 @@ def call(tmp_path):
         "update_vocabulary",
         changes=[{"add": "concept", "label": "Fuel", "description": "tank and pump"}],
     )
-    ask("cluster_documents", kind="facets", groups=2, name="parts")
-    ask("cluster_documents", kind="categories", groups=2, name="pages")
+    ask("cluster_chunks", groups=2, name="parts")
     return ask
 
 
@@ -165,7 +170,7 @@ def labelled(folder):
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-031")
 def test_a_group_of_sections_is_labelled_in_part(call, tmp_path):
-    size = call("describe_clusters", name="parts")["groups"][0]["sections"]
+    size = call("describe_clusters", name="parts")["groups"][0]["chunks"]
     answer = call("assign_labels", label="kb:fuel", group="parts/1")
     kept = -(-size // 4)
     assert answer["left_out"] == size - kept
@@ -201,22 +206,13 @@ def test_an_excluded_section_is_not_replaced(call, tmp_path):
     assert labelled(tmp_path) == len(dry["examples"]) - 1
 
 
-@pytest.mark.requirement("170-knowledge-loop", "FR-031")
-def test_a_group_of_documents_is_labelled_whole(call):
-    size = call("describe_clusters", name="pages")["groups"][0]["documents"]
-    answer = call("assign_labels", label="kb:fuel", group="pages/1")
-    assert answer["changed"] == size
-    assert "left_out" not in answer
-
-
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"group": "pages/1"},
         {"targets": ["p0.md"]},
         {"group": "parts/1", "remove": True},
     ],
 )
-def test_a_share_needs_a_group_of_sections(call, arguments):
+def test_a_share_needs_a_group_to_label(call, arguments):
     with pytest.raises(ToolError, match="`share` is for giving a label"):
         call("assign_labels", label="kb:fuel", share=0.5, **arguments)

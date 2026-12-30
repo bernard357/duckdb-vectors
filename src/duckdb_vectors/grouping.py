@@ -1,14 +1,11 @@
-"""Group documents, or their sections, by the similarity of their vectors.
+"""Group the chunks of a corpus by the similarity of their vectors.
 
-Three kinds of grouping answer three questions. ``categories`` finds families
-of documents, ``facets`` finds the subjects that recur in sections of many
-documents, and ``revisions`` finds the versions of one document.
+A chunk is the unit that has an embedding, and a document can then be in several
+groups. The method is k-means on unit vectors. All the chunks of a corpus look
+alike, so their mean is subtracted first.
 
-``categories`` and ``facets`` use k-means on unit vectors. All the documents of
-a knowledge base look alike, so the mean of all of them is subtracted first;
-for ``facets`` it is the mean of the document of each section, which leaves what
-the section says beyond the subject of its document. ``revisions`` links the
-documents that are almost the same, step by step.
+The number of groups follows the logarithm of the number of chunks: 10 groups
+for 100 chunks, then 10 more each time the corpus is ten times larger.
 
 There is no random choice: the same vectors give the same groups.
 """
@@ -17,27 +14,15 @@ import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from duckdb_vectors.clustering import _components
-
-Kind = Literal["categories", "facets", "revisions"]
-KINDS: tuple[Kind, ...] = ("categories", "facets", "revisions")
-# What one grouping accepts: chunks to read, and documents to compare in pairs.
+# What one grouping accepts.
 MAX_CHUNKS = 100_000
-MAX_REVISION_DOCUMENTS = 5_000
 MIN_GROUPS = 2
-MAX_DEFAULT_GROUPS = 30
 MAX_GROUPS = 100
-# A label is worth a word of the vocabulary from three documents.
-MIN_DOCUMENTS = {"categories": 3, "facets": 3, "revisions": 2}
-# Versions of a document are close, and share most of their words: the vectors
-# alone also bring together two pages on the same subject.
-REVISION_DISTANCE = 0.1
-REVISION_WORDS = 0.6
 # More starts find better groups, and cost as much time each.
 _STARTS = 8
 _MANY = 2_000
@@ -45,8 +30,11 @@ _STARTS_FOR_MANY = 2
 _ROUNDS = 60
 _TERMS = 8
 _MUCH_MORE = 3
+# With fewer documents, a word in most of them can still name a subject.
+_FEW_DOCUMENTS = 3
 _HEADINGS = 4
 _PASSAGES = 2
+_DOCUMENTS = 3
 _WORD = re.compile(r"[^\W\d_][\w-]{2,}")
 _ANCHOR = re.compile(r"\s*\{#[^}]*\}\s*$")
 
@@ -68,28 +56,22 @@ class Passage(BaseModel):
 
 
 class Group(BaseModel):
-    """One group: its members, the most central first, and its evidence."""
+    """One group: its chunks, the most central first, and its evidence."""
 
-    members: list[tuple[str, str]]
+    members: list[Passage]
     terms: list[str] = []
     headings: list[str] = []
     passages: list[str] = []
+    main_documents: list[str] = []
 
     @property
     def documents(self) -> int:
-        return len({locator for locator, _ in self.members})
+        return len({member.locator for member in self.members})
 
 
-class Grouping(BaseModel):
-    """The groups, the largest first, and the members that are in none."""
-
-    groups: list[Group]
-    ungrouped: list[tuple[str, str]]
-
-
-def default_groups(members: int) -> int:
-    """A number of groups that a person can review."""
-    return max(MIN_GROUPS, min(MAX_DEFAULT_GROUPS, round(math.sqrt(members / 2))))
+def default_groups(chunks: int) -> int:
+    """A number of groups that a person can read, for a corpus of any size."""
+    return max(MIN_GROUPS, round(10 * math.log10(max(chunks, 1)) - 10))
 
 
 def _unit(vectors: np.ndarray) -> np.ndarray:
@@ -100,11 +82,6 @@ def _sums(vectors: np.ndarray, owner: np.ndarray, count: int) -> np.ndarray:
     """The sum of the vectors of each owner."""
     columns = [np.bincount(owner, column, minlength=count) for column in vectors.T]
     return np.stack(columns, axis=1)
-
-
-def _means(vectors: np.ndarray, owner: np.ndarray, count: int) -> np.ndarray:
-    """The mean of the vectors of each owner."""
-    return _sums(vectors, owner, count) / np.bincount(owner, minlength=count)[:, None]
 
 
 def k_means(vectors: np.ndarray, count: int, starts: list[int]) -> np.ndarray:
@@ -145,21 +122,6 @@ def _k_means(vectors: np.ndarray, count: int, first: int) -> tuple[float, np.nda
     return float((vectors @ centres.T).max(axis=1).mean()), found
 
 
-def _versions(
-    vectors: np.ndarray, names: list[str], words: list[set[str]]
-) -> list[list[int]]:
-    """The documents linked by steps from one version to a close one."""
-    distances = 1.0 - vectors @ vectors.T
-    left, right = np.nonzero(np.triu(distances <= REVISION_DISTANCE, k=1))
-    edges = [
-        (names[a], names[b], 0.0)
-        for a, b in zip(left.tolist(), right.tolist(), strict=True)
-        if len(words[a] & words[b]) >= REVISION_WORDS * len(words[a] | words[b])
-    ]
-    index = {name: number for number, name in enumerate(names)}
-    return [[index[name] for name in group] for group in _components(names, edges)]
-
-
 def _terms_of(
     uses: list[Counter[str]], documents: list[str]
 ) -> Callable[[list[int]], list[str]]:
@@ -167,15 +129,20 @@ def _terms_of(
 
     A word that most documents contain names nothing, in any language, unless it
     is much more frequent in the group: the subject of a section in each document.
-    In a small group many words tie: those that its members use most come first.
+    With one or two documents, the chunks are counted instead. In a small group
+    many words tie: those that its members use most come first.
     """
     words = [set(found) for found in uses]
     by_document: dict[str, set[str]] = defaultdict(set)
     for found, document in zip(words, documents, strict=True):
         by_document[document] |= found
-    common = Counter(word for found in by_document.values() for word in found)
     spread = Counter(word for found in words for word in found)
     total = len(words)
+    if len(by_document) < _FEW_DOCUMENTS:
+        common, holders = spread, total
+    else:
+        common = Counter(word for found in by_document.values() for word in found)
+        holders = len(by_document)
 
     def rank(group: list[int]) -> list[str]:
         held = Counter(word for number in group for word in words[number])
@@ -186,7 +153,7 @@ def _terms_of(
             for word, count in held.items()
             if count > 1
             and (
-                common[word] * 2 <= len(by_document)
+                common[word] * 2 <= holders
                 or count * total >= _MUCH_MORE * len(group) * spread[word]
             )
         }
@@ -199,103 +166,59 @@ def _terms_of(
     return rank
 
 
-def _headings_of(group: list[int], titles: list[set[str]]) -> list[str]:
+def _headings_of(group: list[int], titles: list[str]) -> list[str]:
     """The headings that most members have, the most frequent first."""
-    held = Counter(title for number in group for title in titles[number])
+    held = Counter(titles[number] for number in group if titles[number])
     return sorted(held, key=lambda title: (-held[title], title))[:_HEADINGS]
 
 
 def group_passages(
-    passages: Sequence[Passage],
-    vectors: Any,
-    kind: Kind,
-    groups: int | None = None,
-) -> Grouping:
-    """Group the documents, or the sections, that ``passages`` belong to.
+    passages: Sequence[Passage], vectors: Any, groups: int | None = None
+) -> list[Group]:
+    """Group ``passages``, the largest group first; each one is in one group.
 
     ``vectors`` has the embedding of each passage, in the same order.
 
     Raises:
         GroupingError: a number of groups that does not apply.
     """
-    if groups is not None and kind == "revisions":
-        raise GroupingError("revisions finds its own number of groups: omit groups")
     if groups is not None and not MIN_GROUPS <= groups <= MAX_GROUPS:
         raise GroupingError(f"groups must be between {MIN_GROUPS} and {MAX_GROUPS}")
     if not passages:
-        return Grouping(groups=[], ungrouped=[])
+        return []
     raw = _unit(np.asarray(vectors, dtype=np.float32))
-    documents = sorted({passage.locator for passage in passages})
-    number = {locator: index for index, locator in enumerate(documents)}
-    document_of = np.array([number[passage.locator] for passage in passages])
-    centres = _means(raw, document_of, len(documents))
-
-    if kind == "facets":
-        members = sorted({(item.locator, item.section) for item in passages})
-        place = {member: index for index, member in enumerate(members)}
-        owner = np.array([place[(item.locator, item.section)] for item in passages])
-        base = centres[[number[locator] for locator, _ in members]]
-    else:
-        members = [(locator, "") for locator in documents]
-        owner = document_of
-        middle = centres.mean(axis=0) if kind == "categories" else 0.0 * centres[0]
-        base = np.broadcast_to(middle, centres.shape)
-    spread = _means(raw, owner, len(members)) - base
-    uses: list[Counter[str]] = [Counter() for _ in members]
-    titles: list[set[str]] = [set() for _ in members]
-    chunks: dict[int, list[int]] = defaultdict(list)
-    for index, passage in enumerate(passages):
-        uses[owner[index]].update(_WORD.findall(passage.text.lower()))
-        titles[owner[index]].add(_ANCHOR.sub("", passage.title))
-        chunks[int(owner[index])].append(index)
+    # Many small numbers are added: the sum needs the double precision.
+    spread = raw - raw.mean(axis=0, dtype=np.float64).astype(np.float32)
     lengths = np.linalg.norm(spread, axis=1)
-    # A member that is its own mean has no direction to compare.
-    kept = np.nonzero(lengths > 1e-6)[0]
-    if not len(kept):
-        return Grouping(groups=[], ungrouped=members)
-    units = _unit(spread[kept])
-    if kind == "revisions":
-        found = _versions(
-            units,
-            [members[index][0] for index in kept],
-            [set(uses[index]) for index in kept],
-        )
-    else:
-        starts = _STARTS if len(kept) <= _MANY else _STARTS_FOR_MANY
-        labels = k_means(
-            units,
-            groups or default_groups(len(kept)),
-            np.argsort(-np.round(lengths[kept], 6), kind="stable")[:starts].tolist(),
-        )
-        found = [np.nonzero(labels == label)[0].tolist() for label in np.unique(labels)]
-
-    terms_of = _terms_of(uses, [locator for locator, _ in members])
+    # A chunk that is the mean has no direction: it is as far from every centre.
+    units = np.where(lengths[:, None] > 1e-6, _unit(spread), 0.0).astype(np.float32)
+    starts = _STARTS if len(passages) <= _MANY else _STARTS_FOR_MANY
+    labels = k_means(
+        units,
+        groups or default_groups(len(passages)),
+        np.argsort(-np.round(lengths, 6), kind="stable")[:starts].tolist(),
+    )
+    uses = [Counter(_WORD.findall(item.text.lower())) for item in passages]
+    titles = [_ANCHOR.sub("", item.title) for item in passages]
+    terms_of = _terms_of(uses, [item.locator for item in passages])
 
     result: list[Group] = []
-    left_out = set(range(len(members)))
-    for group in found:
-        indices = [int(kept[position]) for position in group]
-        if len({members[index][0] for index in indices}) < MIN_DOCUMENTS[kind]:
-            continue
+    for label in np.unique(labels):
+        group = np.nonzero(labels == label)[0]
         centre = _unit(units[group].sum(axis=0)[None])[0]
-        closeness = np.round(units[group] @ centre, 6).tolist()
-        order = sorted(range(len(group)), key=lambda at: (-closeness[at], indices[at]))
-        ranked = [indices[at] for at in order]
-        central = [
-            max(
-                chunks[index],
-                key=lambda at: (round(float((raw[at] - base[index]) @ centre), 6), -at),
-            )
-            for index in ranked[:_PASSAGES]
-        ]
-        left_out -= set(indices)
+        closeness = np.round(units[group] @ centre, 6)
+        ranked = group[np.argsort(-closeness, kind="stable")].tolist()
+        held = Counter(passages[at].locator for at in ranked)
         result.append(
             Group(
-                members=[members[index] for index in ranked],
-                terms=terms_of(indices),
-                headings=_headings_of(indices, titles),
-                passages=[passages[at].chunk_id for at in central],
+                members=[passages[at] for at in ranked],
+                terms=terms_of(ranked),
+                headings=_headings_of(ranked, titles),
+                passages=[passages[at].chunk_id for at in ranked[:_PASSAGES]],
+                main_documents=sorted(held, key=lambda name: (-held[name], name))[
+                    :_DOCUMENTS
+                ],
             )
         )
-    result.sort(key=lambda group: (-len(group.members), min(group.members)))
-    return Grouping(groups=result, ungrouped=[members[at] for at in sorted(left_out)])
+    result.sort(key=lambda group: (-len(group.members), group.members[0].chunk_id))
+    return result

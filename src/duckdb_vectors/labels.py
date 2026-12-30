@@ -79,7 +79,7 @@ def read_sections(con: duckdb.DuckDBPyConnection) -> dict[str, Sections]:
 
 
 def read_members(con: duckdb.DuckDBPyConnection, group: str) -> list[Target]:
-    """The members of a group of a draft, the most central first.
+    """The sections of the chunks of a group, the most central first.
 
     Raises:
         LabelError: no draft has this group.
@@ -91,7 +91,7 @@ def read_members(con: duckdb.DuckDBPyConnection, group: str) -> list[Target]:
     draft, number = group.rsplit("/", 1)
     rows = con.execute(
         "SELECT locator, section FROM cluster_members WHERE draft = ? AND number = ? "
-        "ORDER BY rank, locator, section",
+        "GROUP BY locator, section ORDER BY min(rank), locator, section",
         [draft, int(number)],
     )
     return [Target(locator=locator, section=held) for locator, held in rows.fetchall()]

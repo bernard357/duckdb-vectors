@@ -126,9 +126,21 @@ def count_active_notes(con: duckdb.DuckDBPyConnection, prefix: str) -> int:
     return row[0] if row else 0
 
 
+def has_drafts(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether the file has the tables of the drafts, with groups of chunks.
+
+    An earlier release wrote groups of documents, without the chunks.
+    """
+    row = con.execute(
+        "SELECT count(*) FROM duckdb_columns() WHERE table_name = 'cluster_members' "
+        "AND column_name = 'chunk_id' AND database_name = current_database()"
+    ).fetchone()
+    return bool(row and row[0])
+
+
 def group_ids(con: duckdb.DuckDBPyConnection) -> set[str]:
     """The groups of the saved drafts, as ``cluster_group`` names them."""
-    if not _has_table(con, "cluster_members"):
+    if not has_drafts(con):
         return set()
     rows = con.execute("SELECT DISTINCT draft, number FROM cluster_members")
     return {f"{draft}/{number}" for draft, number in rows.fetchall()}
@@ -223,7 +235,7 @@ def overview(con: duckdb.DuckDBPyConnection | None) -> dict[str, Any]:
     for field in projection.get("fields", []):
         name = field["path"].removeprefix("$.").removesuffix("[*]")
         answer[f"{field['placement']}_fields"].append(name)
-    if _has_table(con, "cluster_drafts"):
+    if has_drafts(con):
         rows = con.execute("SELECT name FROM cluster_drafts ORDER BY name").fetchall()
         answer["cluster_drafts"] = [name for (name,) in rows]
     return answer
@@ -751,7 +763,7 @@ def describe_documents(
     Raises:
         CatalogError: a locator that is not in the index.
     """
-    # A path without scheme is a file, as in the results of ``clusters``.
+    # A path without scheme is a file, as an earlier release gave it.
     spelled = {locators.as_locator(name): name for name in locators_}
     asked = list(spelled)
     figures = {

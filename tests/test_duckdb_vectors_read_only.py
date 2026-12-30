@@ -145,7 +145,7 @@ def test_the_mcp_read_tools_work(baked):
         ("list_chunks", {"filters": {"kind": {"eq": "runbook"}}}),
         ("list_concepts", {}),
         ("describe_clusters", {}),
-        ("cluster_documents", {"dry_run": True}),
+        ("cluster_chunks", {"dry_run": True}),
         ("read_document", {"reference": "sub/b.md"}),
     ):
         call(server, name, arguments)
@@ -154,7 +154,7 @@ def test_the_mcp_read_tools_work(baked):
 def test_the_mcp_cluster_tool_says_why_it_cannot_write(baked):
     server = build_server(Settings(db_path=baked, backend="hashing"))
     with pytest.raises(ToolError, match="read-only"):
-        call(server, "cluster_documents")
+        call(server, "cluster_chunks")
 
 
 @pytest.mark.parametrize(

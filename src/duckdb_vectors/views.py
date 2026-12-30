@@ -12,7 +12,7 @@ older file, opened read-only, gets the same views as temporary views.
 import duckdb
 
 # Bump when a view changes, so that writers replace the stored definitions.
-VIEWS_VERSION = "4"
+VIEWS_VERSION = "5"
 VIEWS_KEY = "views"
 PROJECTION_KEY = "projection"
 
@@ -62,19 +62,6 @@ VIEWS: dict[str, str] = {
         FROM kb_annotations
         WHERE path IN ('$.skos.subject', '$.skos.subject[*]') AND value <> ''
     """,
-    "kb_clusters": """
-        SELECT a.value AS cluster,
-               any_value(l.value) AS label,
-               count(DISTINCT c.locator) AS documents,
-               count(DISTINCT a.chunk_id) AS chunks
-        FROM kb_annotations AS a
-        JOIN kb_chunks AS c USING (chunk_id)
-        LEFT JOIN kb_annotations AS l
-          ON l.chunk_id = a.chunk_id AND l.path = '$.cluster_label'
-        WHERE a.path = '$.cluster'
-        GROUP BY a.value
-        ORDER BY documents DESC, cluster
-    """,
     "kb_projection": f"""
         SELECT json_extract_string(f.value, '$.placement') AS placement,
                json_extract_string(f.value, '$.label') AS label,
@@ -86,9 +73,16 @@ VIEWS: dict[str, str] = {
 }
 
 
+# The views of an earlier release that no longer exist.
+_REMOVED = ("kb_clusters",)
+
+
 def install_views(con: duckdb.DuckDBPyConnection, temporary: bool = False) -> None:
     """Create or replace every ``kb_*`` view, in dependency order."""
     kind = "TEMPORARY VIEW" if temporary else "VIEW"
+    if not temporary:
+        for name in _REMOVED:
+            con.execute(f"DROP VIEW IF EXISTS {name}")
     for name, body in VIEWS.items():
         con.execute(f"CREATE OR REPLACE {kind} {name} AS {body}")
 
@@ -116,7 +110,7 @@ def ensure_temporary_views(con: duckdb.DuckDBPyConnection) -> None:
 
 def remove_views(con: duckdb.DuckDBPyConnection) -> None:
     """Drop every ``kb_*`` view, in reverse dependency order."""
-    for name in reversed(list(VIEWS)):
+    for name in (*_REMOVED, *reversed(list(VIEWS))):
         con.execute(f"DROP VIEW IF EXISTS {name}")
 
 

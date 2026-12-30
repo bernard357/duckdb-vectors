@@ -54,7 +54,7 @@ from duckdb_vectors.embedders.base import Embedder, embed_queries
 from duckdb_vectors.embedders.registry import resolve_embedder
 from duckdb_vectors.filters import FilterError, compile_filters
 from duckdb_vectors.formatting import format_context
-from duckdb_vectors.grouping import MAX_GROUPS, MIN_GROUPS, Kind
+from duckdb_vectors.grouping import MAX_GROUPS, MIN_GROUPS
 from duckdb_vectors.indexer import (
     IndexProgress,
     index_folder,
@@ -89,8 +89,8 @@ knowledge, or contains acronyms, product codes or identifiers.
   one attribute, and `list_concepts` for the hierarchy of subjects.
 - Everything about a subject: `list_documents`, `describe_documents` to choose
   among them, then `list_chunks` to read their text.
-- Organise the documents: `cluster_documents` finds groups, `describe_clusters`
-  tells what they are about.
+- Which subjects does it cover? `cluster_chunks` finds groups of passages,
+  `describe_clusters` tells what they are about.
 {keep}- Documents were added or changed: `index`, when the server has it.
 
 The same `filters` work in every tool that has them, and what one tool returns
@@ -134,19 +134,17 @@ Organise {scope} together with the person you work for.
 
 1. Call `describe_database`. If it has topics or concepts, read them with
    `list_values` and `list_concepts`: reuse them before you invent new ones.
-2. Call `cluster_documents`{filtered}. Use `kind: "categories"` for families of
-   documents, `"facets"` for subjects found in many of them, `"revisions"` for
-   versions of the same document.
-3. Call `describe_clusters`, and read a few members of each group with
-   `list_chunks` when its evidence is not clear. If the groups are too broad or
+2. Call `cluster_chunks`{filtered}. It groups passages, so a document can be in
+   several groups.
+3. Call `describe_clusters`, ten groups at a time. If the groups are too broad or
    too narrow, group again with another number of groups.
-   A `facets` group is only a hint, and mixes subjects: read all the sections of
-   each promising group, and pick those that fit one clear name. Add those that
-   you met in other groups.
+   A group is only a hint, and mixes subjects: read all the sections of each
+   promising group with `list_chunks`, and pick those that fit one clear name.
+   Add those that you met in other groups.
 4. Show the person one table: group, size, proposed name, an existing label or a
    new one, and what does not fit. Prefer a few clear names. Say which groups
-   you would merge, split or leave out. For `facets`, say how many sections you
-   picked, and which groups you did not read.
+   you would merge, split or leave out, how many sections you picked, and which
+   groups you did not read.
 """
 
 _KEEP = """\
@@ -156,8 +154,8 @@ _KEEP = """\
    `dry_run: true` first, and show the text to be added.
 7. For each approved group, call `assign_labels` with `dry_run: true`, tell how
    many documents change, then call it again without. Leave out with `exclude`
-   the members that the person rejected. For `facets`, give the sections that you
-   picked as `targets`, written `locator#section_path`. Give the `group` only when
+   the members that the person rejected. Give the sections that you picked as
+   `targets`, written `locator#section_path`. Give the `group` only when
    it is too large to read: the label then goes to its best sections. Show the
    person the `examples` of the dry run, down to the weakest, and lower `share`,
    or drop the group, if some do not fit.
@@ -935,27 +933,24 @@ def build_server(
         return read(lambda con: catalog.list_concepts(con, root, depth, limit))
 
     @tool(REGROUP)
-    def cluster_documents(
-        kind: Kind = "categories",
+    def cluster_chunks(
         filters: dict[str, Any] | None = None,
         groups: Annotated[int | None, Field(ge=MIN_GROUPS, le=MAX_GROUPS)] = None,
         name: str | None = None,
         dry_run: bool = False,
         delete: bool = False,
     ) -> dict[str, Any]:
-        """Group similar documents into a named draft, to organise them.
+        """Group similar chunks into a named draft, to learn what they cover.
 
-        The draft changes no document. Read it with ``describe_clusters``, and
-        select a group in any filter with ``{"cluster_group": {"eq": id}}``,
-        where number 0 is for the members in no group.
+        Each chunk is in one group, so a document can be in several. The draft
+        changes no document. Read it with ``describe_clusters``, and select a
+        group in any filter with ``{"cluster_group": {"eq": id}}``.
 
         Args:
-            kind: ``categories`` for families of documents, ``facets`` for
-                subjects found in sections across documents, ``revisions`` for
-                versions of the same document.
-            filters: as in ``count_documents``, to group a part only.
-            groups: maximum number of groups; not for ``revisions``.
-            name: name of the draft, replaced if it exists; ``kind`` by default.
+            filters: as in ``list_chunks``, to group a part only.
+            groups: maximum number of groups; by default, it follows the number
+                of chunks: 10 for 100, 20 for 1,000, 30 for 10,000.
+            name: name of the draft, replaced if it exists; ``corpus`` by default.
             dry_run: return the groups without saving them.
             delete: delete the draft ``name`` instead.
         """
@@ -976,7 +971,7 @@ def build_server(
             return answer.model_dump()
         with open_catalog(resolved) as con:
             catalog.require_index(con)
-            draft = drafts.make(con, kind, filters, groups, name)
+            draft = drafts.make(con, filters, groups, name)
         if dry_run:
             return drafts.summary(draft, saved=False).model_dump()
         with _writable(resolved, shared) as store, store.writing():
@@ -993,12 +988,13 @@ def build_server(
         """Learn what each group of a draft is about, to name it.
 
         Without ``name``: the saved drafts. With it, for each group:
-        distinctive terms, frequent headings, central passages and members, and
-        the topics and concepts that its members have, with their share. A
-        draft is ``outdated`` when the text it was made from has changed.
+        distinctive terms, frequent headings, central passages, the documents
+        with the most chunks in it, and the topics and concepts that its chunks
+        have, with their share. A draft is ``outdated`` when the text it was
+        made from has changed.
 
         Args:
-            name: a draft of ``cluster_documents``.
+            name: a draft of ``cluster_chunks``.
             groups: ids to describe; the ten largest by default.
         """
         if name is None:
@@ -1007,7 +1003,7 @@ def build_server(
 
     @server.prompt(
         title="Organise the knowledge base",
-        description="Find groups of documents, agree on their names, and keep them.",
+        description="Find groups of passages, agree on their names, and keep them.",
     )
     def organise_knowledge_base(
         subject: Annotated[
@@ -1093,8 +1089,8 @@ def build_server(
                 group: id of a group of a draft; or give ``targets``.
                 targets: locators, or ``locator#section_path``.
                 exclude: members to leave out, written as ``targets``.
-                share: part of a ``facets`` group to label, the sections that fit
-                    best; 0.25 by default, since many of the others do not fit.
+                share: part of the ``group`` to label, the sections that fit best;
+                    0.25 by default, since many of the others do not fit.
                 remove: take the label away; only one given by this tool.
                 dry_run: return what would change, and write nothing.
             """

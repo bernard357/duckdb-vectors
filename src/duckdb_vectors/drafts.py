@@ -1,17 +1,21 @@
-"""Named drafts of groups, saved in the database.
+"""Named drafts of groups of chunks, saved in the database.
 
 A draft holds the groups of :mod:`duckdb_vectors.grouping` for one part of the
 knowledge base, until somebody deletes it or makes it again. It changes no
-document and no chunk. Other tools select the members of a group with the
-filter ``cluster_group`` and an id such as ``categories/3``.
+document and no chunk. Other tools select the chunks of a group with the
+filter ``cluster_group`` and an id such as ``corpus/3``. No model is called: the
+groups come with evidence, and whoever reads it finds their names.
 
 The text of the scope is hashed when the draft is made. A draft is outdated
 when the hash is no longer the same, which a label alone does not cause.
 
-:func:`cluster_documents` and :func:`describe_clusters` are the public surface.
+:func:`cluster_chunks` and :func:`describe_clusters` are the public surface.
 They mirror the MCP tools of the same names: the same arguments, defaults and
 reasons of errors, and ``model_dump()`` of an answer is what the tool returns. The
-other functions take a connection, and both surfaces share them.
+other functions take a connection, and all the surfaces share them.
+
+The drafts of a release before #189 held documents or sections. Nobody reads
+them any more, and :func:`save` deletes them: they can be made again.
 """
 
 import json
@@ -26,32 +30,28 @@ from pydantic import BaseModel, SerializerFunctionWrapHandler, model_serializer
 
 from duckdb_vectors.catalog import (
     CatalogError,
-    _has_table,
     _where,
+    has_drafts,
     require_index,
     utc_text,
 )
 from duckdb_vectors.filters import FilterError, closest, section_key
 from duckdb_vectors.grouping import (
-    KINDS,
     MAX_CHUNKS,
-    MAX_REVISION_DOCUMENTS,
-    Grouping,
+    Group,
     GroupingError,
-    Kind,
     Passage,
     group_passages,
 )
 from duckdb_vectors.store import VectorStore
 
+DEFAULT_NAME = "corpus"
 DEFAULT_SHOWN = 10
 MAX_SHOWN = 20
 NAME_TO_DELETE = "give the name of the draft to delete"
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _NAME_CHARACTERS = 50
 _PASSAGE_CHARACTERS = 120
-# A section path is long, and the passages of a facet already locate it.
-_CENTRAL_MEMBERS = {"categories": 3, "facets": 1, "revisions": 3}
 _LABELS = 4
 _LABEL_PATHS = {
     "topics": ("$.topics", "$.topics[*]"),
@@ -60,7 +60,6 @@ _LABEL_PATHS = {
 _SCHEMA = """
     CREATE TABLE IF NOT EXISTS cluster_drafts (
         name VARCHAR PRIMARY KEY,
-        kind VARCHAR NOT NULL,
         created_at TIMESTAMP NOT NULL,
         request JSON NOT NULL,
         fingerprint VARCHAR NOT NULL,
@@ -69,8 +68,9 @@ _SCHEMA = """
     CREATE TABLE IF NOT EXISTS cluster_members (
         draft VARCHAR NOT NULL,
         number INTEGER NOT NULL,
+        chunk_id VARCHAR NOT NULL,
         locator VARCHAR NOT NULL,
-        section VARCHAR,
+        section VARCHAR NOT NULL,
         rank INTEGER NOT NULL
     );
 """
@@ -80,11 +80,10 @@ class Draft(BaseModel):
     """The groups found for one request, saved or not."""
 
     name: str
-    kind: Kind
     filters: dict[str, Any] | None = None
     groups: int | None = None
     fingerprint: str
-    grouping: Grouping
+    grouping: list[Group]
 
 
 State = Literal["current", "outdated"]
@@ -102,11 +101,11 @@ class _Answer(BaseModel):
 
 
 class ClusterSummary(_Answer):
-    """One group of a :class:`ClusterDraft`. ``sections`` is for facets only."""
+    """One group of a :class:`ClusterDraft`. A document can be in several."""
 
     id: str
+    chunks: int
     documents: int
-    sections: int | None = None
     terms: list[str]
 
 
@@ -116,9 +115,8 @@ class ClusterDraft(_Answer):
     saved: bool
     replaced: bool | None = None
     name: str
-    kind: Kind
-    members: int
-    ungrouped: int
+    chunks: int
+    documents: int
     groups: list[ClusterSummary]
 
 
@@ -139,20 +137,19 @@ class ClusterPassage(_Answer):
 class ClusterEvidence(ClusterSummary):
     """What tells the subject of a group, to name it.
 
-    ``topics`` and ``concepts`` are those that the members have now, with the
-    share of the members that have them.
+    ``topics`` and ``concepts`` are those that the chunks have now, with the share
+    of the chunks that have them. ``main_documents`` have the most chunks in it.
     """
 
     headings: list[str]
     passages: list[ClusterPassage]
     topics: dict[str, float]
     concepts: dict[str, float]
-    members: list[str]
+    main_documents: list[str]
 
 
 class _Header(_Answer):
     name: str
-    kind: Kind
     created_at: str
     state: State
 
@@ -161,7 +158,6 @@ class ClusterDescription(_Header):
     """The evidence about the groups of a draft; ``more`` were not asked."""
 
     request: dict[str, Any]
-    ungrouped: int
     groups: list[ClusterEvidence]
     more: int
 
@@ -206,40 +202,32 @@ def _own_groups(filters: Mapping[str, Any] | None) -> Iterator[str]:
 
 def make(
     con: duckdb.DuckDBPyConnection,
-    kind: Kind,
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
 ) -> Draft:
-    """Group the documents that match ``filters``, without saving anything.
+    """Group the chunks that match ``filters``, without saving anything.
 
     Raises:
         CatalogError: an invalid request, or a scope that is empty or too large.
         FilterError: an invalid filter.
     """
-    if kind not in KINDS:
-        raise CatalogError(f"unknown kind {kind!r}; valid kinds: {', '.join(KINDS)}")
-    name = name or kind
+    name = name or DEFAULT_NAME
     _check_name(name)
     if any(str(group).startswith(f"{name}/") for group in _own_groups(filters)):
         raise CatalogError(
             f"the filter uses a group of the draft {name!r}, which this request "
             "would replace: give another name"
         )
-    where = _where(con, filters, "document")
-    counted = con.execute(
-        f"SELECT count(*), count(DISTINCT locator) FROM chunks{where}"
-    ).fetchone()
-    chunks, documents = counted or (0, 0)
-    if not chunks:
-        raise CatalogError("no document matches the filters")
-    size, limit, unit = chunks, MAX_CHUNKS, "chunks"
-    if kind == "revisions" and documents > MAX_REVISION_DOCUMENTS:
-        size, limit, unit = documents, MAX_REVISION_DOCUMENTS, "documents"
-    if size > limit:
+    where = _where(con, filters, "chunk")
+    counted = con.execute(f"SELECT count(*) FROM chunks{where}").fetchone()
+    size = counted[0] if counted else 0
+    if not size:
+        raise CatalogError("no chunk matches the filters")
+    if size > MAX_CHUNKS:
         raise CatalogError(
-            f"{size} {unit} to group, above the limit of {limit}: "
-            "select fewer documents with filters"
+            f"{size} chunks to group, above the limit of {MAX_CHUNKS}: "
+            "select fewer chunks with filters"
         )
     fingerprint = _fingerprint(con, where)
     columns = con.execute(
@@ -255,13 +243,12 @@ def make(
     ]
     try:
         grouping = group_passages(
-            passages, np.stack(list(columns["embedding"])), kind, groups
+            passages, np.stack(list(columns["embedding"])), groups
         )
     except GroupingError as error:
         raise CatalogError(str(error)) from error
     return Draft(
         name=name,
-        kind=kind,
         filters=dict(filters) if filters is not None else None,
         groups=groups,
         fingerprint=fingerprint,
@@ -271,52 +258,48 @@ def make(
 
 def summary(draft: Draft, saved: bool, replaced: bool | None = None) -> ClusterDraft:
     """What a request to group answers."""
-    found = draft.grouping
-    members = sum(len(group.members) for group in found.groups)
+    members = [member for group in draft.grouping for member in group.members]
     return ClusterDraft(
         saved=saved,
         replaced=replaced,
         name=draft.name,
-        kind=draft.kind,
-        members=members + len(found.ungrouped),
-        ungrouped=len(found.ungrouped),
+        chunks=len(members),
+        documents=len({member.locator for member in members}),
         groups=[
             ClusterSummary(
                 id=f"{draft.name}/{number}",
+                chunks=len(group.members),
                 documents=group.documents,
-                sections=len(group.members) if draft.kind == "facets" else None,
                 terms=group.terms,
             )
-            for number, group in enumerate(found.groups, start=1)
+            for number, group in enumerate(draft.grouping, start=1)
         ],
     )
 
 
 def save(con: duckdb.DuckDBPyConnection, draft: Draft) -> bool:
     """Save ``draft`` on a writable connection; tells if it replaced another."""
-    con.execute(_SCHEMA)
-    whole = draft.kind != "facets"
-    numbered = [(0, draft.grouping.ungrouped)] + [
-        (number, group.members)
-        for number, group in enumerate(draft.grouping.groups, start=1)
-    ]
     rows = [
-        (draft.name, number, locator, None if whole else section, rank)
-        for number, members in numbered
-        for rank, (locator, section) in enumerate(members, start=1)
+        (draft.name, number, member.chunk_id, member.locator, member.section, rank)
+        for number, group in enumerate(draft.grouping, start=1)
+        for rank, member in enumerate(group.members, start=1)
     ]
     evidence = [
-        group.model_dump(include={"terms", "headings", "passages"})
-        for group in draft.grouping.groups
+        group.model_dump(include={"terms", "headings", "passages", "main_documents"})
+        for group in draft.grouping
     ]
     con.execute("BEGIN TRANSACTION")
     try:
+        if not has_drafts(con):
+            # Those of an earlier release have other columns.
+            con.execute("DROP TABLE IF EXISTS cluster_members")
+            con.execute("DROP TABLE IF EXISTS cluster_drafts")
+            con.execute(_SCHEMA)
         replaced = _remove(con, draft.name)
         con.execute(
-            "INSERT INTO cluster_drafts VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cluster_drafts VALUES (?, ?, ?, ?, ?)",
             [
                 draft.name,
-                draft.kind,
                 datetime.now(UTC).replace(tzinfo=None),
                 json.dumps({"filters": draft.filters, "groups": draft.groups}),
                 draft.fingerprint,
@@ -326,7 +309,7 @@ def save(con: duckdb.DuckDBPyConnection, draft: Draft) -> bool:
         con.execute(
             "INSERT INTO cluster_members SELECT unnest($1::VARCHAR[]), "
             "unnest($2::INTEGER[]), unnest($3::VARCHAR[]), unnest($4::VARCHAR[]), "
-            "unnest($5::INTEGER[])",
+            "unnest($5::VARCHAR[]), unnest($6::INTEGER[])",
             [list(column) for column in zip(*rows, strict=True)],
         )
         con.execute("COMMIT")
@@ -362,21 +345,20 @@ def delete_draft(con: duckdb.DuckDBPyConnection, name: str) -> None:
 
 def _rows(con: duckdb.DuckDBPyConnection) -> dict[str, dict[str, Any]]:
     """The saved drafts by name, the latest first."""
-    if not _has_table(con, "cluster_drafts"):
+    if not has_drafts(con):
         return {}
     rows = con.execute(
-        "SELECT name, kind, created_at, request, fingerprint, evidence "
+        "SELECT name, created_at, request, fingerprint, evidence "
         "FROM cluster_drafts ORDER BY created_at DESC, name"
     ).fetchall()
     return {
         name: {
-            "kind": kind,
             "created_at": utc_text(created_at),
             "request": json.loads(request),
             "fingerprint": fingerprint,
             "evidence": json.loads(evidence),
         }
-        for name, kind, created_at, request, fingerprint, evidence in rows
+        for name, created_at, request, fingerprint, evidence in rows
     }
 
 
@@ -391,7 +373,7 @@ def _stored(con: duckdb.DuckDBPyConnection, name: str) -> dict[str, Any]:
         raise CatalogError(
             f"unknown draft {name!r}; saved drafts: {closest(name, rows)}"
             if rows
-            else "there is no draft yet: call cluster_documents first"
+            else "there is no draft yet: call cluster_chunks first"
         )
     return rows[name]
 
@@ -399,7 +381,7 @@ def _stored(con: duckdb.DuckDBPyConnection, name: str) -> dict[str, Any]:
 def _state(con: duckdb.DuckDBPyConnection, row: Mapping[str, Any]) -> State:
     """``current``, or ``outdated`` when the text of the scope changed."""
     try:
-        where = _where(con, row["request"]["filters"], "document")
+        where = _where(con, row["request"]["filters"], "chunk")
     except FilterError:
         return "outdated"
     same = _fingerprint(con, where) == row["fingerprint"]
@@ -411,7 +393,6 @@ def _header(
 ) -> dict[str, Any]:
     return {
         "name": name,
-        "kind": row["kind"],
         "created_at": row["created_at"],
         "state": _state(con, row),
     }
@@ -448,17 +429,15 @@ def _numbers(name: str, groups: Iterable[str | int] | None, count: int) -> list[
 def _labels(
     con: duckdb.DuckDBPyConnection, name: str, numbers: list[int], sizes: dict[int, int]
 ) -> dict[int, dict[str, dict[str, float]]]:
-    """The topics and concepts that the members have now, with their share."""
+    """The topics and concepts that the chunks have now, with their share."""
     found: dict[int, dict[str, dict[str, float]]] = {
         number: {key: {} for key in _LABEL_PATHS} for number in numbers
     }
     for key, paths in _LABEL_PATHS.items():
         rows = con.execute(
-            f"""
-            SELECT m.number, a.value, count(DISTINCT m.rank) AS members
+            """
+            SELECT m.number, a.value, count(DISTINCT m.chunk_id) AS members
             FROM cluster_members AS m
-            JOIN chunks AS c ON c.locator = m.locator
-             AND (m.section IS NULL OR m.section = {section_key("c")})
             JOIN chunk_attributes AS a USING (chunk_id)
             WHERE m.draft = ? AND m.number IN (SELECT unnest(?))
               AND a.path IN (SELECT unnest(?)) AND a.value <> ''
@@ -502,14 +481,6 @@ def describe(
     members = {number: count for number, count, _ in counted}
     documents = {number: count for number, _, count in counted}
     labels = _labels(con, name, numbers, members)
-    central: dict[int, list[str]] = {number: [] for number in numbers}
-    for number, locator, section in con.execute(
-        "SELECT number, locator, section FROM cluster_members WHERE draft = ? "
-        "AND rank <= ? ORDER BY number, rank",
-        [name, _CENTRAL_MEMBERS[row["kind"]]],
-    ).fetchall():
-        if number in central:
-            central[number].append(f"{locator}#{section}" if section else locator)
     wanted = [chunk for number in numbers for chunk in evidence[number - 1]["passages"]]
     texts = {
         chunk_id: text
@@ -524,8 +495,8 @@ def describe(
         described.append(
             ClusterEvidence(
                 id=f"{name}/{number}",
+                chunks=members[number],
                 documents=documents[number],
-                sections=members[number] if row["kind"] == "facets" else None,
                 terms=held["terms"],
                 headings=held["headings"],
                 passages=[
@@ -535,22 +506,20 @@ def describe(
                 ],
                 topics=labels[number]["topics"],
                 concepts=labels[number]["concepts"],
-                members=central[number],
+                main_documents=held["main_documents"],
             )
         )
     return ClusterDescription(
         **_header(con, name, row),
         request={k: v for k, v in row["request"].items() if v is not None},
-        ungrouped=members.get(0, 0),
         groups=described,
         more=len(evidence) - len(numbers),
     )
 
 
 @overload
-def cluster_documents(
+def cluster_chunks(
     store: VectorStore,
-    kind: Kind = "categories",
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
@@ -560,9 +529,8 @@ def cluster_documents(
 
 
 @overload
-def cluster_documents(
+def cluster_chunks(
     store: VectorStore,
-    kind: Kind = "categories",
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
@@ -573,9 +541,8 @@ def cluster_documents(
 
 
 @overload
-def cluster_documents(
+def cluster_chunks(
     store: VectorStore,
-    kind: Kind = "categories",
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
@@ -584,22 +551,22 @@ def cluster_documents(
 ) -> ClusterDraft | ClusterDeletion: ...
 
 
-def cluster_documents(
+def cluster_chunks(
     store: VectorStore,
-    kind: Kind = "categories",
     filters: Mapping[str, Any] | None = None,
     groups: int | None = None,
     name: str | None = None,
     dry_run: bool = False,
     delete: bool = False,
 ) -> ClusterDraft | ClusterDeletion:
-    """Group similar documents into a named draft, as the MCP tool does.
+    """Group similar chunks into a named draft, as the MCP tool does.
 
     The draft changes no document. Read it with :func:`describe_clusters`, and
-    select a group in any filter with ``{"cluster_group": {"eq": id}}``, where
-    number 0 is for the members in no group. ``filters`` has the syntax of the MCP
-    tools, built-in fields included. ``name`` is ``kind`` by default, and a draft
-    of the same name is replaced. With ``delete``, the draft ``name`` is deleted
+    select a group in any filter with ``{"cluster_group": {"eq": id}}``. Each chunk
+    is in one group, so a document can be in several. ``filters`` has the syntax
+    of the MCP tools, built-in fields included. By default, the number of
+    ``groups`` follows the number of chunks, and ``name`` is ``corpus``; a draft of
+    the same name is replaced. With ``delete``, the draft ``name`` is deleted
     instead.
 
     Raises:
@@ -621,7 +588,7 @@ def cluster_documents(
     if not dry_run:
         store.require_writable()
     require_index(store._con)
-    draft = make(store._con, kind, filters, groups, name)
+    draft = make(store._con, filters, groups, name)
     if dry_run:
         return summary(draft, saved=False)
     with store.writing():

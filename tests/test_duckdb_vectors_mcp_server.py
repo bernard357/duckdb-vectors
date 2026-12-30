@@ -836,11 +836,11 @@ def test_list_chunks_keeps_the_filter_on_every_page(tmp_path, order):
 def test_the_cluster_tools_round_trip(tmp_path):
     settings = Settings(db_path=str(tmp_path / "clustered.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
-    saved = _json(server, "cluster_documents", {"groups": 2})
+    saved = _json(server, "cluster_chunks", {"groups": 2})
     assert saved["saved"] is True
     assert saved["replaced"] is False
     group = saved["groups"][0]
-    described = _json(server, "describe_clusters", {"name": "categories"})
+    described = _json(server, "describe_clusters", {"name": "corpus"})
     assert described["state"] == "current"
     assert described["groups"][0]["terms"] == group["terms"]
     selected = {"cluster_group": {"eq": group["id"]}}
@@ -853,15 +853,15 @@ def test_a_draft_is_deleted_only_by_name(tmp_path):
     settings = Settings(db_path=str(tmp_path / "deleted.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
     with pytest.raises(ToolError, match="give the name"):
-        _json(server, "cluster_documents", {"delete": True})
+        _json(server, "cluster_chunks", {"delete": True})
     with pytest.raises(ToolError, match="no draft yet"):
-        _json(server, "cluster_documents", {"delete": True, "name": "categories"})
-    _json(server, "cluster_documents")
-    request = {"delete": True, "name": "categories"}
-    kept = _json(server, "cluster_documents", {**request, "dry_run": True})
-    assert kept == {"name": "categories", "deleted": False}
+        _json(server, "cluster_chunks", {"delete": True, "name": "corpus"})
+    _json(server, "cluster_chunks")
+    request = {"delete": True, "name": "corpus"}
+    kept = _json(server, "cluster_chunks", {**request, "dry_run": True})
+    assert kept == {"name": "corpus", "deleted": False}
     assert len(_json(server, "describe_clusters")["drafts"]) == 1
-    assert _json(server, "cluster_documents", request)["deleted"] is True
+    assert _json(server, "cluster_chunks", request)["deleted"] is True
     assert _json(server, "describe_clusters")["drafts"] == []
 
 
@@ -890,13 +890,13 @@ def test_a_draft_survives_an_indexing(tmp_path):
     shutil.copytree(CLUSTER_PAGES, pages)
     settings = Settings(db_path=str(tmp_path / "kept.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(pages), foreground=True)
-    _json(server, "cluster_documents", {"groups": 2})
-    before = _json(server, "describe_clusters", {"name": "categories"})
+    _json(server, "cluster_chunks", {"groups": 2})
+    before = _json(server, "describe_clusters", {"name": "corpus"})
 
     def index():
         asyncio.run(server.call_tool("index", {}))
         assert _wait_for(server, lambda job: job["state"] != "running")
-        return _json(server, "describe_clusters", {"name": "categories"})
+        return _json(server, "describe_clusters", {"name": "corpus"})
 
     assert index() == before
     assert before["state"] == "current"
@@ -911,7 +911,7 @@ def test_no_grouping_while_the_index_is_built(tmp_path, monkeypatch):
     server = build_server(settings, index_folder=str(CLUSTER_PAGES), foreground=True)
     monkeypatch.setattr(_IndexingJob, "running", True)
     with pytest.raises(ToolError, match="an index job is running"):
-        _json(server, "cluster_documents")
+        _json(server, "cluster_chunks")
 
 
 # The HTTP transport (issue #140): the same tools over Streamable HTTP.
@@ -1207,7 +1207,7 @@ DATA_TOOLS = {
     "read_document",
     "index",
 }
-GROUP_TOOLS = {"cluster_documents", "describe_clusters"}
+GROUP_TOOLS = {"cluster_chunks", "describe_clusters"}
 SKOS_PAGES = Path(__file__).resolve().parent.parent / "fixtures" / "skos"
 
 
@@ -1237,7 +1237,7 @@ def test_the_surface_has_thirteen_tools_and_no_sql(surface, indexed_db):
 def test_only_index_and_cluster_write(surface):
     for name, tool in _definitions(surface).items():
         assert tool.annotations is not None, name
-        writes = name in {"index", "cluster_documents"}
+        writes = name in {"index", "cluster_chunks"}
         assert tool.annotations.read_only_hint is not writes, name
         assert tool.annotations.open_world_hint is False, name
         assert tool.output_schema is not None, name
@@ -1310,12 +1310,12 @@ def test_every_tool_declares_whether_it_writes_and_destroys(tmp_path):
         for name, tool in _definitions(_writing_server(tmp_path)).items()
     }
     writers = {name for name, hint in hints.items() if not hint.read_only_hint}
-    assert writers == WRITING_TOOLS | {"index", "cluster_documents"}
+    assert writers == WRITING_TOOLS | {"index", "cluster_chunks"}
     # A draft can be made again, so replacing one destroys nothing.
     destructive = {name: hints[name].destructive_hint for name in writers}
     assert destructive == {
         "assign_labels": True,
-        "cluster_documents": False,
+        "cluster_chunks": False,
         "index": False,
         "update_vocabulary": False,
     }
@@ -1397,10 +1397,10 @@ def test_labels_reach_the_filters_without_a_restart(tmp_path):
     index()
     under = {"skos.subject": {"under": "kb:parent"}}
     assert call("count_documents", filters=under)["documents"] == 2
-    call("cluster_documents", kind="facets", groups=2, name="parts")
+    call("cluster_chunks", groups=2, name="parts")
     with pytest.raises(ToolError, match="unknown group 'parts/99'"):
         call("assign_labels", label="kb:child", group="parts/99")
-    call("assign_labels", label="kb:child", group="parts/0", dry_run=True)
+    call("assign_labels", label="kb:child", group="parts/1", dry_run=True)
 
 
 @pytest.mark.requirement("170-mcp-data-surface", "FR-026")
@@ -1436,7 +1436,7 @@ def test_every_tool_returns_structured_content(surface):
         "list_concepts": {},
         "describe_documents": {"locators": ["file://storage.md"]},
         "read_document": {"reference": "file://storage.md"},
-        "cluster_documents": {"dry_run": True},
+        "cluster_chunks": {"dry_run": True},
         "describe_clusters": {},
         "index": {"cancel": True},
     }
@@ -1726,14 +1726,13 @@ def _files(folder) -> dict[str, bytes]:
 @pytest.mark.requirement("170-knowledge-loop", "FR-002", "FR-004", "FR-005", "FR-021")
 def test_a_preview_of_groups_is_what_the_same_request_saves(loop):
     request = {"groups": 3}
-    preview = _json(loop, "cluster_documents", {**request, "dry_run": True})
+    preview = _json(loop, "cluster_chunks", {**request, "dry_run": True})
     assert preview["saved"] is False
     assert _json(loop, "describe_clusters")["drafts"] == []
-    saved = _json(loop, "cluster_documents", request)
+    saved = _json(loop, "cluster_chunks", request)
     assert preview["groups"] == saved["groups"] != []
-    held = sum(group["documents"] for group in saved["groups"])
-    assert held + saved["ungrouped"] == saved["members"] == 15
-    again = _json(loop, "cluster_documents", request)
+    assert sum(group["chunks"] for group in saved["groups"]) == saved["chunks"] == 15
+    again = _json(loop, "cluster_chunks", request)
     assert again["replaced"] is True
     assert again["groups"] == saved["groups"]
     assert len(_json(loop, "describe_clusters")["drafts"]) == 1
@@ -1741,12 +1740,12 @@ def test_a_preview_of_groups_is_what_the_same_request_saves(loop):
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-002", "FR-005")
 def test_a_part_is_grouped_without_changing_the_other_drafts(loop):
-    _json(loop, "cluster_documents", {"groups": 3, "name": "kept"})
+    _json(loop, "cluster_chunks", {"groups": 3, "name": "kept"})
     kept = _json(loop, "describe_clusters", {"name": "kept"})
     part = {"topics": {"in": ["Engine", "Wing"]}}
-    assert _json(loop, "cluster_documents", {"filters": part})["members"] == 11
+    assert _json(loop, "cluster_chunks", {"filters": part})["chunks"] == 11
     assert _json(loop, "describe_clusters", {"name": "kept"}) == kept
-    two = _json(loop, "cluster_documents", {"groups": 2, "dry_run": True})
+    two = _json(loop, "cluster_chunks", {"groups": 2, "dry_run": True})
     assert len(two["groups"]) <= 2 < len(kept["groups"])
 
 
@@ -1754,13 +1753,13 @@ def test_a_part_is_grouped_without_changing_the_other_drafts(loop):
 def test_a_grouping_above_the_limit_is_refused_with_the_size(loop, monkeypatch):
     monkeypatch.setattr("duckdb_vectors.drafts.MAX_CHUNKS", 10)
     with pytest.raises(ToolError, match="15 chunks to group, above the limit of 10"):
-        _json(loop, "cluster_documents")
+        _json(loop, "cluster_chunks")
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-011")
 def test_every_tool_selects_the_members_of_a_group(loop):
-    _json(loop, "cluster_documents", {"groups": 3})
-    group = {"cluster_group": {"eq": "categories/1"}}
+    _json(loop, "cluster_chunks", {"groups": 3})
+    group = {"cluster_group": {"eq": "corpus/1"}}
     members = _selected(loop, **group)
     assert members == {f"engine-{number}.md" for number in range(6)}
     assert _json(loop, "count_documents", {"filters": group})["documents"] == 6
@@ -1772,10 +1771,21 @@ def test_every_tool_selects_the_members_of_a_group(loop):
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-012", "FR-013", "FR-014")
 def test_a_topic_goes_to_a_group_then_goes_away(loop):
-    _json(loop, "cluster_documents", {"groups": 3})
-    members = _selected(loop, cluster_group={"eq": "categories/1"})
-    request = {"label": "Flight", "group": "categories/1"}
-    _json(loop, "assign_labels", {**request, "exclude": ["engine-0.md"]})
+    _json(loop, "cluster_chunks", {"groups": 3})
+    members = _selected(loop, cluster_group={"eq": "corpus/1"})
+    request = {"label": "Flight", "group": "corpus/1"}
+    (out,) = [
+        f"{chunk['locator']}#{chunk['attributes']['section_path']}"
+        for chunk in _json(
+            loop,
+            "list_chunks",
+            {
+                "filters": {"locator": {"eq": "file://engine-0.md"}},
+                "attributes": ["section_path"],
+            },
+        )["chunks"]
+    ]
+    _json(loop, "assign_labels", {**request, "exclude": [out], "share": 1})
     _index(loop)
     assert _selected(loop, topics={"eq": "Flight"}) == members - {"engine-0.md"}
     assert _selected(loop, topics={"eq": "Engine"}) == members

@@ -16,8 +16,8 @@ work.
 $ duckdb-vectors mcp                       # serve over stdio (reads a baked index)
 ```
 
-The server exposes eleven read-only tools, plus `cluster_documents` to
-group the documents. With a configured folder, `index` refreshes the index, and
+The server exposes eleven read-only tools, plus `cluster_chunks` to
+group the passages. With a configured folder, `index` refreshes the index, and
 two more can write approved labels when the manifest allows it. Its settings come
 from the usual configuration (`--manifest`, `--database` / `--embeddings` or the
 `DUCKDB_VECTORS_*` environment variables):
@@ -47,8 +47,8 @@ __Organize__ the documents:
 | Tool | Answers |
 | --- | --- |
 | `index` | Re-index the configured folder in the background; present only when a folder is configured |
-| `cluster_documents` | Group similar documents, sections or versions into a named draft |
-| `describe_clusters` | What is each group of similar documents about? |
+| `cluster_chunks` | Which subjects does it cover? Groups similar passages into a named draft |
+| `describe_clusters` | What is each group of similar passages about? |
 | `update_vocabulary` | Add approved topics, concepts and aliases; present only with a folder and [`mcp.write`](#write-approved-labels) |
 | `assign_labels` | Give an approved label to documents or sections; same conditions |
 
@@ -65,7 +65,7 @@ At the `initialize` handshake, the server introduces the knowledge base with the
 `title` and `description` of the [manifest](settings-reference#the-manifest), so
 that an agent connected to several servers can choose. It then tells which tool
 answers which question. Each tool declares whether it only reads: `index` and
-`cluster_documents` write the index, `update_vocabulary` and `assign_labels` write
+`cluster_chunks` write the index, `update_vocabulary` and `assign_labels` write
 files next to your documents, and none changes a document. Every answer is a
 JSON object, given as text and as structured content.
 
@@ -307,54 +307,53 @@ those files only. `index` writes the database, so leave it out of the tools a
 client approves automatically and confirm each call.
 
 The drafts of groups survive an index. A draft whose text changed is `outdated`:
-make it again with `cluster_documents`.
+make it again with `cluster_chunks`.
 
 ## The shape of an `index` result
 
 `index` takes optional `cancel` and `workers` (files read at the same time, default 16). It returns the `indexing` object of `describe_database`, without `last_job`: the job it started, or the job that was already running. With `cancel=true`, it asks the running job to stop; `indexing.last_job.status` then gives the outcome.
 
-## Group documents from the agent
+## Group passages from the agent
 
-`cluster_documents` finds groups and saves them as a draft, which has a name.
-`describe_clusters` gives what is needed to name each group. A draft changes
-neither the documents nor the search. The
-[clustering workbook](document-clustering-workbook) explains the three kinds of
-groups and how to choose.
+`cluster_chunks` groups similar passages and saves the groups as a draft, which has
+a name. `describe_clusters` gives what is needed to name each group. A draft changes
+neither the documents nor the search, and no language model is called.
+[Explore a corpus](document-clustering-workbook) explains the groups.
 
-Unlike `index`, both tools are always registered. `cluster_documents` needs a
+Unlike `index`, both tools are always registered. `cluster_chunks` needs a
 writable database, except with `dry_run`, and refuses to run while an index job is
 running.
 
-## The shape of a `cluster_documents` result
+## The shape of a `cluster_chunks` result
 
 | Argument | Meaning |
 | --- | --- |
-| `kind` | `categories` (default), `facets` (experimental) or `revisions` |
-| `filters` | The documents to group, all by default |
-| `groups` | Maximum number of groups, from 2 to 100. By default, it depends on the size. Not for `revisions` |
-| `name` | Name of the draft, `kind` by default. A draft of the same name is replaced |
+| `filters` | The chunks to group, all by default |
+| `groups` | Maximum number of groups, from 2 to 100. By default, it [follows the number of chunks](document-clustering-workbook#how-many-clusters-are-there) |
+| `name` | Name of the draft, `corpus` by default. A draft of the same name is replaced |
 | `dry_run` | Return the groups without saving them |
 | `delete` | Delete the draft `name` instead |
 
-It returns `saved`, `replaced`, `name`, `kind`, `members`, `ungrouped` (the members in no group) and `groups`, the largest first. Each group has its `id`, such as `categories/1`, its numbers of `documents` and, for `facets`, of `sections`, and its distinctive `terms`.
+It returns `saved`, `replaced`, `name`, the numbers of `chunks` and `documents`, and `groups`, the largest first. Each group has its `id`, such as `corpus/1`, its numbers of `chunks` and `documents`, and its distinctive `terms`. A chunk is in one group, and a document can be in several.
 
-Up to 100,000 chunks can be grouped at once, and up to 5,000 documents for `revisions`. Beyond, select a part with `filters`.
+Up to 100,000 chunks can be grouped at once. Beyond, select a part with `filters`.
 
 ## The shape of a `describe_clusters` result
 
-Without `name`, it returns the `drafts`, the latest first, each with `name`, `kind`, `created_at`, `state` and its number of `groups`. The `state` is `current`, or `outdated` when the text of the grouped documents has changed since, or when documents came or left.
+Without `name`, it returns the `drafts`, the latest first, each with `name`, `created_at`, `state` and its number of `groups`. The `state` is `current`, or `outdated` when the grouped text has changed since, or when chunks came or left.
 
-With a `name`, it returns the same fields, the `request`, the number of `ungrouped` members, and up to 20 `groups`: those you ask by id, or the ten largest. `more` is the number of groups left out.
+With a `name`, it returns the same fields, the `request`, and up to 20 `groups`: those you ask by id, or the ten largest. `more` is the number of groups left out.
 
 | Field of a group | Meaning |
 | --- | --- |
-| `terms` | Words that its members share, and that are rare elsewhere |
+| `chunks`, `documents` | Its size |
+| `terms` | Words that its chunks share, and that are rare elsewhere |
 | `headings` | The most frequent headings |
 | `passages` | The start of the two most typical passages, with their `chunk_id` |
-| `topics`, `concepts` | The labels that its members have now, with the share of members |
-| `members` | The three most typical members. For `facets`, the most typical section |
+| `topics`, `concepts` | The labels that its chunks have now, with the share of chunks |
+| `main_documents` | The three documents with the most chunks in the group |
 
-To select all the members, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
+To select all the chunks, filter on [`cluster_group`](filters-reference#built-in-fields) in any tool.
 
 ## Write approved labels
 
@@ -389,16 +388,16 @@ It returns `written`, the `files` concerned and the ids of the `entries`. With `
 | Argument | Meaning |
 | --- | --- |
 | `label` | A topic, or a concept id, of the vocabulary. Another label is refused, with the closest ones |
-| `group` | A group of a draft, such as `categories/1` |
+| `group` | A group of a draft, such as `corpus/1` |
 | `targets` | Instead of `group`: up to 200 locators, or `locator#section_path`, or `locator#page` for a PDF |
 | `exclude` | Members to leave out, written as `targets` |
-| `share` | For a `facets` group only: the part of its sections that gets the label, the best first. 0.25 by default, 1 for all |
+| `share` | With `group`: the part of its sections that gets the label, the best first. 0.25 by default, 1 for all |
 | `remove` | Take away a label given by this tool |
 | `dry_run` | Return what would change, and write nothing |
 
 It returns the `label`, its `kind`, `written`, the numbers of documents `changed` and `unchanged`, and the first 50 `documents` that change. `skipped` has a `target` and a `reason` for each one that could not change, such as a sidematter file that does not parse: that file stays as it is, and the others go on.
 
-For a `facets` group, `left_out` is the number of sections that did not get the label. With `dry_run`, `examples` shows up to six sections that would get it, from the best to the weakest, each with its `target` and the start of its `text`. With `remove`, the whole group loses the label.
+With a `group`, `left_out` is the number of sections that did not get the label. With `dry_run`, `examples` shows up to six sections that would get it, from the best to the weakest, each with its `target` and the start of its `text`. With `remove`, the whole group loses the label.
 
 ## The shape of a `recall` result
 

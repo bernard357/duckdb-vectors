@@ -18,7 +18,7 @@ from duckdb_vectors import (
     VectorStore,
     assign_labels,
     build_server,
-    cluster_documents,
+    cluster_chunks,
     index_folder,
     labelling,
     update_vocabulary,
@@ -125,25 +125,25 @@ def test_documents_and_sections_are_labelled_then_found(labelled, folder):
 
 
 def test_a_group_is_labelled_without_the_excluded_then_cleared(labelled, folder):
-    cluster_documents(labelled, groups=2, name="pages")
+    cluster_chunks(labelled, groups=2, name="pages")
     with pytest.raises(CatalogError):
-        cluster_documents(labelled, name="none", delete=True)
+        cluster_chunks(labelled, name="none", delete=True)
     group = {"cluster_group": {"eq": "pages/1"}}
     members = {
         hit.chunk.locator for hit in labelled.query("fuel", top_k=50, filter=group)
     }
     out = min(members)
-    answer = assign_labels(labelled, "Safety", group="pages/1", exclude=[out])
+    answer = assign_labels(labelled, "Safety", group="pages/1", exclude=[out], share=1)
     assert set(answer.documents) == members - {out}
-    assert answer.left_out is None
+    assert answer.left_out == 0
     answer = assign_labels(labelled, "Safety", group="pages/1", remove=True)
     assert answer.changed == len(members) - 1
     assert marks(folder) == 0
 
 
 def test_a_group_of_sections_is_labelled_in_part(labelled, folder):
-    draft = cluster_documents(labelled, kind="facets", groups=2, name="parts")
-    size = draft.groups[0].sections
+    draft = cluster_chunks(labelled, groups=2, name="parts")
+    size = draft.groups[0].chunks
     dry = assign_labels(labelled, "Safety", group="parts/1", dry_run=True)
     assert dry.examples[0].target.startswith("file://p")
     answer = assign_labels(labelled, "Safety", group="parts/1")
@@ -292,8 +292,8 @@ def test_python_and_mcp_give_the_same_answers_and_files(tmp_path):
     """The same calls, in the same order, on two copies of a knowledge base."""
     path = make_base(tmp_path / "pages", "mcp:\n  write: true\n")
     with VectorStore(manifest=path) as held:
-        cluster_documents(held, kind="facets", groups=2, name="parts")
-        cluster_documents(held, groups=2, name="pages")
+        cluster_chunks(held, groups=2, name="parts")
+        cluster_chunks(held, groups=2, name="pages")
     other = tmp_path / "copy"
     shutil.copytree(path.parent, other)
     fuel = {"add": "concept", "label": "Fuel", "description": "tank and pump"}

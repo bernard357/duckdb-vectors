@@ -1,8 +1,8 @@
 """Choose the sections of a group that fit a label best.
 
-Grouping puts every section in some group, even one that fits none. A person who
-approves the name of a group of sections has seen its best members, not the
-others. So only the strongest sections get the label.
+Grouping puts every chunk in some group, even one that fits none. A person who
+approves the name of a group has seen its best chunks, not the others. So only
+the strongest sections get the label.
 
 Two signals agree more often on the right sections than each alone: closeness to
 the centre of the group, and closeness to the name and description of the label.
@@ -32,15 +32,6 @@ class Selection(BaseModel):
     kept: list[Target]
     left_out: int = 0
     examples: list[dict[str, Any]] = []
-
-
-def is_cut(con: duckdb.DuckDBPyConnection, group: str) -> bool:
-    """Whether ``group`` holds sections, of which only the strongest are kept."""
-    draft = group.rsplit("/", 1)[0]
-    row = con.execute(
-        "SELECT kind FROM cluster_drafts WHERE name = ?", [draft]
-    ).fetchone()
-    return row is not None and row[0] == "facets"
 
 
 def _closeness(
@@ -80,7 +71,7 @@ def select(
     share: float = SHARE,
     shown: int = _SHOWN,
 ) -> Selection:
-    """The part ``share`` of a group of sections that fits ``label`` best.
+    """The part ``share`` of the sections of a group that fits ``label`` best.
 
     ``label`` is the vector of the name and description of the label.
 
@@ -97,9 +88,7 @@ def select(
     keys = [(target.locator, target.section or "") for target in members]
     # A section that left the index has no vector: it comes last.
     named = _ranks([close.get(key, -2.0) for key in keys])
-    # The members in no group have no centre.
-    central = not group.endswith("/0")
-    scores = [name + (at if central else 0) for at, name in enumerate(named)]
+    scores = [name + at for at, name in enumerate(named)]
     order = sorted(range(len(members)), key=lambda at: (scores[at], at))
     kept = [members[at] for at in order[: max(1, math.ceil(share * len(members)))]]
     return Selection(

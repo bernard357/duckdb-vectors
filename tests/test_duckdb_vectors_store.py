@@ -16,7 +16,7 @@ import pytest
 from development.memory_testing import memory_base, new_note, stored, write_note
 from duckdb_vectors import store as store_module
 from duckdb_vectors.config import DEFAULT_BACKEND, Settings
-from duckdb_vectors.drafts import cluster_documents
+from duckdb_vectors.drafts import cluster_chunks
 from duckdb_vectors.filters import FilterError
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locator import local_path
@@ -1480,30 +1480,30 @@ def _families(results) -> set[str]:
 
 @pytest.mark.parametrize("hybrid", [True, False])
 def test_query_reads_the_groups_of_the_saved_drafts(grouped_store, hybrid):
-    cluster_documents(grouped_store, groups=2)
+    cluster_chunks(grouped_store, groups=2)
     found = [
         _families(grouped_store.query("turbine airfoil", filter=chosen, hybrid=hybrid))
         for chosen in (
-            {"cluster_group": {"eq": "categories/1"}},
-            {"cluster_group": "categories/2"},
+            {"cluster_group": {"eq": "corpus/1"}},
+            {"cluster_group": "corpus/2"},
         )
     ]
     assert sorted(found, key=sorted) == [{"airfoil"}, {"turbine"}]
 
 
 def test_query_vectors_filters_on_a_group(grouped_store):
-    cluster_documents(grouped_store, groups=2)
+    cluster_chunks(grouped_store, groups=2)
     [embedding] = grouped_store.embedder.embed(["turbine"])
-    chosen = {"cluster_group": {"eq": "categories/1"}}
+    chosen = {"cluster_group": {"eq": "corpus/1"}}
     assert len(grouped_store.query_vectors(embedding, filter=chosen)) == 4
 
 
 def test_a_group_that_does_not_exist_is_refused(grouped_store):
-    chosen = {"cluster_group": {"eq": "categories/9"}}
+    chosen = {"cluster_group": {"eq": "corpus/9"}}
     with pytest.raises(FilterError, match="there is no group yet"):
         grouped_store.query("turbine", filter=chosen)
-    cluster_documents(grouped_store, groups=2)
-    with pytest.raises(FilterError, match="unknown group 'categories/9'"):
+    cluster_chunks(grouped_store, groups=2)
+    with pytest.raises(FilterError, match="unknown group 'corpus/9'"):
         grouped_store.query("turbine", filter=chosen)
 
 

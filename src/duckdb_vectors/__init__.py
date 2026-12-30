@@ -23,7 +23,7 @@ from duckdb_vectors.drafts import (
     ClusterDescription,
     ClusterDraft,
     ClusterDrafts,
-    cluster_documents,
+    cluster_chunks,
     describe_clusters,
 )
 from duckdb_vectors.edits import LabelError
@@ -93,7 +93,7 @@ __all__ = [
     "VocabularyUpdate",
     "assign_labels",
     "build_server",
-    "cluster_documents",
+    "cluster_chunks",
     "compute_etag",
     "describe_clusters",
     "format_context",

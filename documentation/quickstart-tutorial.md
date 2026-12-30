@@ -120,7 +120,7 @@ You should see:
     "suffix_fields": [],
     "bm25": false
   },
-  "next": "duckdb-vectors search QUERY"
+  "next": "duckdb-vectors explore"
 }
 ```
 
@@ -243,6 +243,14 @@ $ git clone --depth 1 https://github.com/bernard357/duckdb-vectors.git
 $ duckdb-vectors index ./duckdb-vectors/documentation --database docs.duckdb
 $ duckdb-vectors search "how do I plug a knowledge base into my editor?" --database docs.duckdb --top-k 3
 ```
+
+Then ask what the pages are about, with one line for each subject:
+
+```shell
+$ duckdb-vectors explore --database docs.duckdb
+```
+
+[Explore a corpus](document-clustering-workbook) says how to read the result.
 
 ## Next steps
 

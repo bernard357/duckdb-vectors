@@ -46,7 +46,7 @@ which question:
 | Which values does an attribute have? | `list_values` |
 | How are the subjects organised? | `list_concepts` |
 | Documents were added or changed | `index`, then `describe_database` until it is idle |
-| Which documents are alike? | `cluster_documents` |
+| Which subjects does it cover? | `cluster_chunks` |
 | What is each group about? | `describe_clusters` |
 | Add an approved topic, concept or alias | `update_vocabulary` |
 | Give an approved label to documents | `assign_labels` |
@@ -71,14 +71,14 @@ Follow the prompt `organise_knowledge_base` of the server when the client offers
 Else, in this order:
 
 1. Read the labels that exist with `list_values` and `list_concepts`.
-2. Group with `cluster_documents`, then describe the groups.
+2. Group the passages with `cluster_chunks`, then describe the groups.
 3. Propose names in one table, and wait for the approval of the person. Write nothing
    before it.
 4. Call `update_vocabulary`, then `assign_labels`, each with `dry_run` first.
 5. Call `index`: filters see the labels only after it.
 
-Groups of kind `facets` are experimental: read their sections, and label only those
-that fit, as `targets`.
+A group is a hint, not a class: read its sections with `list_chunks`, and label only
+those that fit, as `targets`.
 
 If `update_vocabulary` and `assign_labels` are missing, the owner has not set
 `mcp.write: true`: tell the person, and stop at the proposals.

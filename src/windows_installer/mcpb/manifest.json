@@ -80,11 +80,11 @@
     },
     {
       "name": "describe_clusters",
-      "description": "Tell what each group of similar documents is about."
+      "description": "Tell what each group of similar passages is about."
     },
     {
-      "name": "cluster_documents",
-      "description": "Group similar documents, sections or versions into a named draft."
+      "name": "cluster_chunks",
+      "description": "Group similar passages into a named draft, to see what the documents cover."
     },
     {
       "name": "index",

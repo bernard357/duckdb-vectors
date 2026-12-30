@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Draft
+**Status**: Replaced by [189-explore-corpus](../189-explore-corpus/spec.md#replaced-requirements)
 
 **Input**: User description: "feat(mcp): expose index and cluster verbs and the cluster state to agents", GitHub issue #159, chained from #149.
 

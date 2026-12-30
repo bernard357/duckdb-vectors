@@ -1,6 +1,6 @@
 {
  "read": {
-  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Organise the documents: `cluster_documents` finds groups, `describe_clusters`\n  tells what they are about.\n- Save labels or subjects: this server cannot. Tell the person that the owner\n  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Save labels or subjects: this server cannot. Tell the person that the owner\n  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
   "prompts": [
    {
     "arguments": [
@@ -10,13 +10,13 @@
       "required": false
      }
     ],
-    "description": "Find groups of documents, agree on their names, and keep them.",
+    "description": "Find groups of passages, agree on their names, and keep them.",
     "name": "organise_knowledge_base",
     "title": "Organise the knowledge base"
    }
   ],
   "tools": {
-   "cluster_documents": {
+   "cluster_chunks": {
     "annotations": {
      "destructive_hint": false,
      "idempotent_hint": true,
@@ -24,7 +24,7 @@
      "read_only_hint": false,
      "title": null
     },
-    "description": "Group similar documents into a named draft, to organise them.\n\nThe draft changes no document. Read it with ``describe_clusters``, and\nselect a group in any filter with ``{\"cluster_group\": {\"eq\": id}}``,\nwhere number 0 is for the members in no group.\n\nArgs:\n    kind: ``categories`` for families of documents, ``facets`` for\n        subjects found in sections across documents, ``revisions`` for\n        versions of the same document.\n    filters: as in ``count_documents``, to group a part only.\n    groups: maximum number of groups; not for ``revisions``.\n    name: name of the draft, replaced if it exists; ``kind`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
+    "description": "Group similar chunks into a named draft, to learn what they cover.\n\nEach chunk is in one group, so a document can be in several. The draft\nchanges no document. Read it with ``describe_clusters``, and select a\ngroup in any filter with ``{\"cluster_group\": {\"eq\": id}}``.\n\nArgs:\n    filters: as in ``list_chunks``, to group a part only.\n    groups: maximum number of groups; by default, it follows the number\n        of chunks: 10 for 100, 20 for 1,000, 30 for 10,000.\n    name: name of the draft, replaced if it exists; ``corpus`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
     "input_schema": {
      "properties": {
       "delete": {
@@ -64,16 +64,6 @@
        "default": null,
        "title": "Groups"
       },
-      "kind": {
-       "default": "categories",
-       "enum": [
-        "categories",
-        "facets",
-        "revisions"
-       ],
-       "title": "Kind",
-       "type": "string"
-      },
       "name": {
        "anyOf": [
         {
@@ -87,7 +77,7 @@
        "title": "Name"
       }
      },
-     "title": "cluster_documentsArguments",
+     "title": "cluster_chunksArguments",
      "type": "object"
     }
    },
@@ -185,7 +175,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages and members, and\nthe topics and concepts that its members have, with their share. A\ndraft is ``outdated`` when the text it was made from has changed.\n\nArgs:\n    name: a draft of ``cluster_documents``.\n    groups: ids to describe; the ten largest by default.",
+    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages, the documents\nwith the most chunks in it, and the topics and concepts that its chunks\nhave, with their share. A draft is ``outdated`` when the text it was\nmade from has changed.\n\nArgs:\n    name: a draft of ``cluster_chunks``.\n    groups: ids to describe; the ten largest by default.",
     "input_schema": {
      "properties": {
       "groups": {
@@ -680,7 +670,7 @@
   }
  },
  "write": {
-  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Organise the documents: `cluster_documents` finds groups, `describe_clusters`\n  tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
   "prompts": [
    {
     "arguments": [
@@ -690,7 +680,7 @@
       "required": false
      }
     ],
-    "description": "Find groups of documents, agree on their names, and keep them.",
+    "description": "Find groups of passages, agree on their names, and keep them.",
     "name": "organise_knowledge_base",
     "title": "Organise the knowledge base"
    }
@@ -704,7 +694,7 @@
      "read_only_hint": false,
      "title": null
     },
-    "description": "Give a label that a person approved to documents or sections.\n\nIt is written next to the documents, which do not change. Filters\nsee it after the next ``index``.\n\nArgs:\n    label: a topic, or a concept id, of the vocabulary.\n    group: id of a group of a draft; or give ``targets``.\n    targets: locators, or ``locator#section_path``.\n    exclude: members to leave out, written as ``targets``.\n    share: part of a ``facets`` group to label, the sections that fit\n        best; 0.25 by default, since many of the others do not fit.\n    remove: take the label away; only one given by this tool.\n    dry_run: return what would change, and write nothing.",
+    "description": "Give a label that a person approved to documents or sections.\n\nIt is written next to the documents, which do not change. Filters\nsee it after the next ``index``.\n\nArgs:\n    label: a topic, or a concept id, of the vocabulary.\n    group: id of a group of a draft; or give ``targets``.\n    targets: locators, or ``locator#section_path``.\n    exclude: members to leave out, written as ``targets``.\n    share: part of the ``group`` to label, the sections that fit best;\n        0.25 by default, since many of the others do not fit.\n    remove: take the label away; only one given by this tool.\n    dry_run: return what would change, and write nothing.",
     "input_schema": {
      "properties": {
       "dry_run": {
@@ -788,7 +778,7 @@
      "type": "object"
     }
    },
-   "cluster_documents": {
+   "cluster_chunks": {
     "annotations": {
      "destructive_hint": false,
      "idempotent_hint": true,
@@ -796,7 +786,7 @@
      "read_only_hint": false,
      "title": null
     },
-    "description": "Group similar documents into a named draft, to organise them.\n\nThe draft changes no document. Read it with ``describe_clusters``, and\nselect a group in any filter with ``{\"cluster_group\": {\"eq\": id}}``,\nwhere number 0 is for the members in no group.\n\nArgs:\n    kind: ``categories`` for families of documents, ``facets`` for\n        subjects found in sections across documents, ``revisions`` for\n        versions of the same document.\n    filters: as in ``count_documents``, to group a part only.\n    groups: maximum number of groups; not for ``revisions``.\n    name: name of the draft, replaced if it exists; ``kind`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
+    "description": "Group similar chunks into a named draft, to learn what they cover.\n\nEach chunk is in one group, so a document can be in several. The draft\nchanges no document. Read it with ``describe_clusters``, and select a\ngroup in any filter with ``{\"cluster_group\": {\"eq\": id}}``.\n\nArgs:\n    filters: as in ``list_chunks``, to group a part only.\n    groups: maximum number of groups; by default, it follows the number\n        of chunks: 10 for 100, 20 for 1,000, 30 for 10,000.\n    name: name of the draft, replaced if it exists; ``corpus`` by default.\n    dry_run: return the groups without saving them.\n    delete: delete the draft ``name`` instead.",
     "input_schema": {
      "properties": {
       "delete": {
@@ -836,16 +826,6 @@
        "default": null,
        "title": "Groups"
       },
-      "kind": {
-       "default": "categories",
-       "enum": [
-        "categories",
-        "facets",
-        "revisions"
-       ],
-       "title": "Kind",
-       "type": "string"
-      },
       "name": {
        "anyOf": [
         {
@@ -859,7 +839,7 @@
        "title": "Name"
       }
      },
-     "title": "cluster_documentsArguments",
+     "title": "cluster_chunksArguments",
      "type": "object"
     }
    },
@@ -957,7 +937,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages and members, and\nthe topics and concepts that its members have, with their share. A\ndraft is ``outdated`` when the text it was made from has changed.\n\nArgs:\n    name: a draft of ``cluster_documents``.\n    groups: ids to describe; the ten largest by default.",
+    "description": "Learn what each group of a draft is about, to name it.\n\nWithout ``name``: the saved drafts. With it, for each group:\ndistinctive terms, frequent headings, central passages, the documents\nwith the most chunks in it, and the topics and concepts that its chunks\nhave, with their share. A draft is ``outdated`` when the text it was\nmade from has changed.\n\nArgs:\n    name: a draft of ``cluster_chunks``.\n    groups: ids to describe; the ten largest by default.",
     "input_schema": {
      "properties": {
       "groups": {

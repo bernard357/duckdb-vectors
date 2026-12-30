@@ -180,7 +180,7 @@ def _pages(folder: Path, write: bool) -> None:
 
 def _grouping(folder: Path) -> None:
     with VectorStore(settings=Settings(manifest=_manifest(folder))) as store:
-        draft = drafts.make(store._con, "categories", None, 3)
+        draft = drafts.make(store._con, None, 3, "categories")
         drafts.save(store._con, draft)
 
 

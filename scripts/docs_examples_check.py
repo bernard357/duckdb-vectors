@@ -58,7 +58,7 @@ TOOL_COUNT = re.compile(
 # Keys of the files that sit next to a manifest and share some of its keys.
 SIDEMATTER_KEYS = {"crc", "sections"}
 # The tools that write the index or files; every other tool only reads.
-WRITERS = {"assign_labels", "cluster_documents", "index", "update_vocabulary"}
+WRITERS = {"assign_labels", "cluster_chunks", "index", "update_vocabulary"}
 
 
 class Block(BaseModel):
@@ -137,7 +137,7 @@ def statements(block: Block) -> list[str]:
 
 
 def build_database(folder: Path) -> Path:
-    """Index the SKOS fixture corpus, tagged with its subjects, in ``folder``."""
+    """Index and explore the SKOS fixture corpus, tagged, in ``folder``."""
     from typer.testing import CliRunner
 
     from duckdb_vectors.cli import app
@@ -151,7 +151,7 @@ def build_database(folder: Path) -> Path:
     manifest.write_text("pages: pages\nembeddings: {model: hashing}\n")
     # The environment wins over a manifest, and `make` exports a database path.
     unset = {name: None for name in os.environ if name.startswith("DUCKDB_VECTORS_")}
-    for command in (["annotate", "--no-context"], ["index"]):
+    for command in (["annotate", "--no-context"], ["index"], ["explore"]):
         result = CliRunner(env=unset).invoke(
             app, ["--manifest", str(manifest), *command]
         )

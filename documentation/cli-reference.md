@@ -6,7 +6,7 @@ pageClass: option-tables
 # CLI
 The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 33 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
 
-The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form, with the same commands, exit codes and error messages. The name was surveyed on macOS, Debian and Fedora (no `dv` package) and Windows package indexes (no `dv` package), with no exact-name collision; `dv --version` prints the same version, and `dv --help` differs only in the usage line's program name. Keep `duckdb-vectors` in scripts, MCP configs and the Dockerfile.
+The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form. Keep `duckdb-vectors` in scripts, MCP configs and the Dockerfile.
 ## Overview
 The commands read the optional [manifest](settings-reference#the-manifest) `.duckdb-vectors.yaml` of the knowledge base, and honor the precedence flag > `DUCKDB_VECTORS_*` variable > manifest > default. Without a manifest, they behave as if every key had its default:
 
@@ -151,7 +151,7 @@ Proposes a flat [list of topics](project-tags-in-embeddings-procedure#what-about
 - the pages, with those whose annotation is missing or stale;
 - the SKOS scheme, its count of concepts and its findings, when `skos.scheme` is set;
 - the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
-- the clusters: their state (`current`, `invalidated` or `unknown`), the parameters of the latest run, the invalidation time, the groups with their pinned flag;
+- the drafts of [clusters](#explore), with their state: `current`, or `outdated` when the text has changed since;
 - the questions and their split, the batch jobs and the latest retrieval results;
 - the next command to run.
 `--documents` also lists the indexed sources.
@@ -296,21 +296,22 @@ A filter that is not valid exits with status 2 and the reason. Unlike the MCP to
 
 <!-- end -->
 
-### cluster
+### explore
 
-`duckdb-vectors cluster` groups documents by embedding similarity; the [clustering workbook](document-clustering-workbook) covers the options.
+`duckdb-vectors explore` shows what the corpus contains: one line per cluster of similar passages. `explore corpus/3` shows the evidence of one cluster. The database keeps them. No model is called. See [Explore a corpus](document-clustering-workbook).
 
-<!-- options: cluster -->
+<!-- options: explore -->
 
 | Option | Value | Default | Meaning |
 | --- | --- | --- | --- |
+| `CLUSTER` | text | none | A cluster to look into, such as corpus/3; all of them by default. |
 | `--database` | text | setting | DuckDB file path. |
 | `--embeddings` | text | setting | Embeddings model, such as local:BAAI/bge-small-en-v1.5. |
-| `--threshold` | number | `0.25` | Maximum cosine distance between two documents of one group. |
-| `--min-size` | integer | `3` | Groups smaller than this become noise. |
-| `--force` | flag | off | Recompute documents whose cluster was set by hand. |
-| `--dry-run` | flag | off | Group and report without writing. |
-| `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
+| `--groups` | integer | none | Maximum number of clusters, from 2 to 100; it follows the size of the corpus by default. |
+| `--filter` | text | none | Explore the passages that match this JSON object only. Same filters as the MCP tools. |
+| `--name` | text | none | Name of the saved clusters (default corpus). |
+| `--dry-run` | flag | off | Print the clusters and save nothing. |
+| `--output` | `text`, `json`, `yaml` | `text` | Output: text (default), json or yaml. |
 
 <!-- end -->
 

@@ -1,77 +1,131 @@
 ---
-sidebar_label: Group similar documents
-description: "Find families of documents, recurring subjects and versions by embedding similarity: from an agent or from Python with named drafts of groups, or from the command line with metadata that DuckDB can query."
+sidebar_label: Explore a corpus
+description: "See what a corpus contains with one command: clusters of similar passages, the same from the command line, an agent or Python, and how to use them in a search."
 ---
-# Group similar documents
+# Explore a corpus
 
-A large archive is a flat list until something says which documents belong together. There are three ways to group them:
+A large archive is a flat list until something says what it is about. One command groups its passages by similarity, and shows the subjects:
 
-- __From an agent__, with the MCP tools `cluster_documents` and `describe_clusters`. The groups are a draft, to explore the archive and to find the labels that it lacks. The names that you approve can [become labels](#how-do-groups-become-labels).
-- __From Python__, with the functions [`cluster_documents` and `describe_clusters`](#how-do-you-group-from-python). They make and read the same drafts.
-- __From the command line__, with `dv cluster`. The groups are attributes of the documents, `$.cluster` and `$.cluster_label`, for your SQL reports and your filters.
+```bash
+dv explore
+```
 
-The drafts and the attributes are independent. None of them changes your documents or the search.
+```text
+CLUSTER    CHUNKS  DOCUMENTS  TERMS
+corpus/1      288         47  agent, agents, mcp, agentcore, tools, protocol
+corpus/2      272         39  duckdb, sql, ducklake, parquet, postgresql, select
+corpus/3      162         44  identity, token, access, oidc, user, iam
+corpus/4      138         33  tests, test, pytest, moto, mock_aws, mock
 
-## Which kind of group does an agent need?
+4 clusters of 860 chunks from 131 documents. Look into one with: duckdb-vectors explore corpus/1
+```
 
-| Kind | What it finds | Example |
-| --- | --- | --- |
-| `categories` | Families of documents. Each document is in one group at most | The runbooks, the contracts, the meeting notes |
-| `facets` (experimental) | Subjects that recur in sections of many documents | The security sections of all the design documents |
-| `revisions` | Versions of the same document | Three copies of one procedure, the yearly editions of a report |
+There is nothing to choose, no language model is called, and your documents do not change.
 
-Start with `categories` to discover an archive. Continue with `facets` to find topics or concepts: a document has several subjects, and only its sections tell them apart. When all the documents have the same form, such as annual reports, go to `facets` at once: `categories` says little about them.
+## What is a cluster?
 
-`facets` is experimental: k-means puts every section in a group, even one that fits none. On a private corpus of 213 documents, 37% of the sections of a group fitted the name of the group. So a group is a hint, not a label: let the agent read the sections and pick those that fit. When a group is too large to read, `assign_labels` labels only the quarter that fits best, where about seven in ten did.
+A cluster is a group of [chunks](concepts-workbook) whose embeddings are close. Each chunk is in one cluster. A document has several subjects, so it can be in several clusters: the numbers of documents do not add up to the total.
 
-## How does an agent use a draft?
+A cluster is a map, not a classification. Every chunk goes somewhere, even one that fits nowhere, and the borders are not sharp. Read the terms and a few passages before you conclude.
 
-| Prompt | Agent tool sequence |
+Some clusters gather a form rather than a subject, such as glossaries, tables or introductions. You recognize them by their general words, and by their many documents.
+
+## How do the command line, an agent and Python share the clusters?
+
+They call the same function, `cluster_chunks`, so the same index gives the same clusters. The result is saved in the database, under the name `corpus`: an agent can continue from what you saw, and the other way round.
+
+| | Command line | MCP | Python |
+| --- | --- | --- | --- |
+| Explore the corpus | `dv explore` | `cluster_chunks()` | `cluster_chunks(store)` |
+| Look into one cluster | `dv explore corpus/3` | `describe_clusters("corpus", ["corpus/3"])` | `describe_clusters(store, "corpus", ["corpus/3"])` |
+| Try without saving | `dv explore --dry-run` | `cluster_chunks(dry_run=true)` | `cluster_chunks(store, dry_run=True)` |
+| Ask for a number of clusters | `--groups 12` | `groups=12` | `groups=12` |
+| Explore a part only | `--filter '{"topics": "Runbooks"}'` | `filters={"topics": {"eq": "Runbooks"}}` | `filters={"topics": {"eq": "Runbooks"}}` |
+| Keep several results | `--name part` | `name="part"` | `name="part"` |
+| Search in a cluster | `dv search "tokens" --filter '{"cluster_group": "corpus/3"}'` | `search`, with `filters={"cluster_group": {"eq": "corpus/3"}}` | `store.query("tokens", filter={"cluster_group": "corpus/3"})` |
+
+`dv` is the short name of `duckdb-vectors`. The references have every argument: [command line](cli-reference#explore), [MCP](mcp-reference#group-passages-from-the-agent) and [Python](python-api-reference#group-similar-passages).
+
+## Who names a cluster?
+
+duckdb-vectors gives the evidence, and whoever reads it finds the name. It never calls a language model for this, even when the manifest has one, so exploring has no cost.
+
+| Surface | Who finds the name |
 | --- | --- |
-| "Give me a map of this archive." | `cluster_documents()`, then `describe_clusters("categories")` |
-| "Which subjects come back in the design documents?" | `cluster_documents(kind="facets", filters={"locator": {"prefix": "file://design/"}})`, then `describe_clusters("facets")` |
-| "Do we have several versions of a page?" | `cluster_documents(kind="revisions")`, then `list_documents(filters={"cluster_group": {"eq": "revisions/1"}})` |
-| "Split the largest family." | `cluster_documents(filters={"cluster_group": {"eq": "categories/1"}}, name="part-1")` |
-| "Is the map still right?" | `describe_clusters()`, and the `state` of each draft |
+| Command line | You, from the terms, the headings and the passages |
+| MCP | The agent, from the answer of `describe_clusters` |
+| Python | Your program: give the same answer to your own model, or to a person |
 
-A description gives facts, not a name: distinctive terms, frequent headings, typical passages, and the topics that the members already have. The agent, or you, finds the name.
+The evidence of one cluster looks like this:
 
 ```json
 {
-  "id": "categories/1",
-  "documents": 19,
-  "terms": ["retrieve", "import", "containerized"],
-  "headings": ["Next steps", "What you will build"],
-  "passages": [{"chunk_id": "agent-guide.md:2", "text": "The agent calls one tool…"}],
-  "topics": {"Agents": 0.84},
+  "id": "corpus/3",
+  "chunks": 162,
+  "documents": 44,
+  "terms": ["identity", "token", "access"],
+  "headings": ["Authentication", "Next steps"],
+  "passages": [{"chunk_id": "sign-in.md:2", "text": "The user gets a token from…"}],
+  "topics": {"Security": 0.84},
   "concepts": {},
-  "members": ["file://agent-guide.md"]
+  "main_documents": ["file://sign-in.md", "file://roles.md"]
 }
 ```
 
-Then use the group in a filter: `{"cluster_group": {"eq": "categories/1"}}`. It works in every tool that has `filters`, with the operators `eq`, `ne`, `in` and `nin`. The number 0, as in `categories/0`, is for the documents in no group.
+## How many clusters are there?
 
-A draft stays until you delete it, or until you make it again under the same name. When the grouped text changes, the draft becomes `outdated`: you can still read it, and it may miss the latest documents.
+The number follows the logarithm of the number of chunks: `10 × log10(chunks) − 10`, and never less than 2.
+
+| Chunks | Clusters |
+| --- | --- |
+| 100 | 10 |
+| 1,000 | 20 |
+| 10,000 | 30 |
+| 100,000 | 40 |
+
+The list stays short enough to be read, on a small corpus and on a large one. Ask for another number, from 2 to 100, when the clusters are too broad or too narrow. You can also split one cluster:
+
+```bash
+dv explore --filter '{"cluster_group": "corpus/1"}' --name part-1
+```
+
+## How does an agent use a draft?
+
+A saved result is a draft. It stays until you delete it, or until you make it again under the same name.
+
+| Prompt | Agent tool sequence |
+| --- | --- |
+| "Give me a map of this archive." | `cluster_chunks()`, then `describe_clusters("corpus")` |
+| "Which subjects come back in the design documents?" | `cluster_chunks(filters={"locator": {"prefix": "file://design/"}}, name="design")`, then `describe_clusters("design")` |
+| "Which documents talk about access tokens?" | `list_documents(filters={"cluster_group": {"eq": "corpus/3"}})` |
+| "Split the largest cluster." | `cluster_chunks(filters={"cluster_group": {"eq": "corpus/1"}}, name="part-1")` |
+| "Is the map still right?" | `describe_clusters()`, and the `state` of each draft |
+
+The filter `cluster_group` works in every tool that has `filters`, with the operators `eq`, `ne`, `in` and `nin`. `search` and `list_chunks` give the chunks of the cluster, and `list_documents` the documents that contain them.
+
+When the grouped text changes, the draft becomes `outdated`. You can still read it, but a chunk that moved in its document can now be in the wrong cluster: explore again, it takes a few seconds.
 
 ## How do you group from Python?
 
-The functions have the names, the arguments and the answers of the MCP tools. Python only adds the store as first argument, so you can repeat in Python what an agent did, and look into it:
+The functions have the names, the arguments and the answers of the MCP tools. Python only adds the store as first argument:
 
 ```python
-from duckdb_vectors import VectorStore, cluster_documents, describe_clusters
+from duckdb_vectors import VectorStore, cluster_chunks, describe_clusters
 
 with VectorStore(db_path="kb.duckdb") as store:
-    cluster_documents(store, kind="facets", filters={"locator": {"prefix": "file://design/"}})
-    for group in describe_clusters(store, "facets").groups:
-        print(group.id, group.sections, group.terms)
-    hits = store.query("access tokens", filter={"cluster_group": {"eq": "facets/1"}})
+    cluster_chunks(store)
+    for group in describe_clusters(store, "corpus").groups:
+        print(group.id, group.chunks, group.terms)
+    hits = store.query("access tokens", filter={"cluster_group": "corpus/1"})
 ```
-
-A draft made by an agent can be read in Python, and the other way round. The [Python reference](python-api-reference#group-similar-documents) has the arguments and the fields.
 
 ## How do groups become labels?
 
-A draft helps once. A label stays: it goes to a file next to the document, and every later filter can use it. By default an agent cannot write these files. Allow it in the manifest, then start the server again:
+A cluster is temporary. A label stays: it goes to a [sidematter](tags-reference#where-can-tags-live-besides-the-front-matter) file next to the document, and every later filter can use it. Exploring never writes these files. Labels come afterwards, once a person has approved a name.
+
+From the command line, add the names that you approve to `.topics.yaml`, with the terms of the cluster as aliases. `dv annotate --no-context` then gives each topic to the sections that contain these words, with no call to a model.
+
+With an agent, allow the writing in the manifest, then start the server again:
 
 ```yaml
 # .duckdb-vectors.yaml
@@ -79,214 +133,53 @@ mcp:
   write: true
 ```
 
-The server must also know the folder of the documents: start it with `--index`, or with a manifest that names its `pages`. Your client can then offer the prompt `organise_knowledge_base`, with a subject if you want to organise a part only. It leads the agent through these steps:
+The server must also know the folder of the documents: start it with `--index`, or with a manifest that names its `pages`. Your client can then offer the prompt `organise_knowledge_base`. It leads the agent through these steps:
 
-1. Read the topics and the concepts that exist, group the documents, and describe the groups. For `facets`, read the sections and pick those that fit.
+1. Read the topics and the concepts that exist, group the passages, describe the groups, then read their sections and pick those that fit.
 2. Show you a table: each group, its size, and a proposed name. You approve, rename, merge or reject.
 3. Add the new names to the vocabulary with `update_vocabulary`.
-4. Give each label to its group with `assign_labels`, without the documents that you left out. For `facets`, only the sections that it picked get the label.
+4. Give each label to the sections that it picked, with `assign_labels`.
 5. Refresh the index, and count the documents of each label.
 
 | Prompt | Agent tool sequence |
 | --- | --- |
-| "Call the first group Runbooks, and keep it." | `update_vocabulary(changes=[{"add": "topic", "label": "Runbooks"}])`, `assign_labels(label="Runbooks", group="categories/1")`, `index()` |
-| "Not the page about holidays." | `assign_labels(label="Runbooks", group="categories/1", exclude=["file://holidays.md"])` |
 | "Label the sections that you picked." | `assign_labels(label="kb:security", targets=["file://api.md#api/tokens"])` |
-| "That group is too large to read." | `assign_labels(label="kb:security", group="facets/1", share=0.1, dry_run=true)` |
-| "What would change?" | The same calls, with `dry_run=true` |
-| "Take that label away." | `assign_labels(label="Runbooks", group="categories/1", remove=true)`, `index()` |
+| "That group is too large to read." | `assign_labels(label="kb:security", group="corpus/3", share=0.1, dry_run=true)` |
+| "Not the page about holidays." | `assign_labels(label="Runbooks", group="corpus/1", exclude=["file://holidays.md"])` |
+| "Take that label away." | `assign_labels(label="Runbooks", group="corpus/1", remove=true)`, `index()` |
+
+With a `group`, only the quarter of its sections that fits the label best gets it, because many of the others do not fit. Change it with `share`.
 
 The approval in step 2 is a rule for the agent, not a lock: once writing is allowed, the server cannot check that you were asked. Keep the pages and their sidematter files in git, and review the changes as you review code.
 
 In Python, [`update_vocabulary` and `assign_labels`](python-api-reference#label-documents) do the same as the tools, and need no permission in the manifest. Your program is then the one that asks a person.
 
-An agent writes in two places only: the `assigned` key of the [sidematter](tags-reference#where-can-tags-live-besides-the-front-matter), and new entries of `.topics.yaml` and `.skos.ttl`. It cannot rename or delete an entry of the vocabulary. If you do it by hand, `assess-topics --check` and `assess-skos --check` list the documents that still have the old label.
+## How are the clusters made?
 
-## How are the groups of an agent made?
+1. The mean of all the chunks is subtracted from each embedding, because all the chunks of an archive look alike.
+2. k-means puts similar chunks together, from several fixed starts, and keeps the best result. There is no random choice: the same index gives the same clusters.
+3. The terms are the words that many chunks of the cluster have, and few others.
 
-1. Each document, or each section for `facets`, gets the mean of its embeddings.
-2. For `categories`, the mean of the whole archive is subtracted, because all the documents of an archive look alike. For `facets`, it is the mean of the document, which leaves what the section adds.
-3. k-means puts similar members together, from several fixed starts, and keeps the best result. There is no random choice: the same index gives the same groups.
-4. A group with fewer than three documents is dissolved.
+The stored embeddings are used, and none is computed again. If you embed [tags](project-tags-in-embeddings-procedure) with the chunks, they also bring together the chunks that share them.
 
-By default, the number of groups is the square root of half the number of members, at most 30: 10 groups for 200 documents. Ask for another number with `groups`.
+## What are the limits?
 
-For `revisions`, two documents are linked when their embeddings are very close (a cosine distance of 0.1) and when they share 60% of their words. A chain of versions is one group.
-
-## What does `dv cluster` write?
-
-Two attributes on every chunk of a clustered document:
-
-| Attribute | Type | Value |
-| --- | --- | --- |
-| `$.cluster` | string | `c-<8 hex>`, a stable id named after the group's medoid, or `noise` |
-| `$.cluster_label` | string | The top TF-IDF terms of the group, absent for noise |
-
-```json
-{
-  "cluster": "c-7f3a2b1e",
-  "cluster_label": "retrieval, evaluation, campaign"
-}
-```
-
-A document belongs to one group, and every chunk of it carries the same values. A group smaller than `--min-size` becomes noise: its documents get `"cluster": "noise"` and no label. A document whose `cluster` was set outside the command, in front matter for instance, is skipped and listed in the report unless `--force` is given.
-
-## How do you run `dv cluster`?
-
-```bash
-dv cluster --database work/kb.duckdb
-dv cluster --threshold 0.2 --min-size 2 --dry-run --output yaml
-```
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--threshold FLOAT` | `0.25` | Maximum cosine distance between two documents of one group, from 0 (same direction) to 2 (opposite) |
-| `--min-size INT` | `3` | Groups smaller than this become noise |
-| `--force` | off | Recompute documents whose cluster was set by hand |
-| `--dry-run` | off | Group and report, write nothing, not even the run state |
-| `--output` | `json` | `json` or `yaml` |
-
-The report is one row per group, largest first, then the noise totals:
-
-```yaml
-threshold: 0.25
-min_size: 3
-documents: 412
-chunks: 5210
-clustered_documents: 388
-noise_documents: 24
-noise_chunks: 310
-skipped: []
-clusters:
-  - id: c-7f3a2b1e
-    label: retrieval, evaluation, campaign
-    medoid: guide/retrieval.md
-    documents: 54
-    chunks: 731
-  - id: c-1a2b3c4d
-    label: deployment, container, registry
-    medoid: deploy/image.md
-    documents: 31
-    chunks: 402
-```
-
-`clustered_documents` and `noise_documents` leave out the skipped documents, so they can sum to less than `documents`.
-
-## What happens to these groups when you index?
-
-An index rebuilds the chunk metadata from the pages, so the groups derived from the previous embeddings no longer describe the archive. The indexer invalidates them explicitly:
-
-- the derived `$.cluster` and `$.cluster_label` values are deleted from the metadata and from the attribute table, and the attribute statistics are rebuilt;
-- a `cluster` set by hand, in front matter, survives;
-- the state record becomes `invalidated` and keeps the parameters and assignments of the last run. `dv status` shows it.
-
-A run of `dv cluster` replaces the groups and the parameters: only the latest run is kept, and an id may change because it is named after the medoid. A database written before the state record existed reads as `state: "unknown"` instead of crashing. After an invalidation, a filter on an old id returns nothing until the next run.
-
-An agent can read these attributes as any other. `list_values(attribute="cluster")` gives the sizes, noise included, in documents and in chunks:
-
-```json
-{
-  "attribute": "cluster",
-  "values": [
-    {"value": "c-7f3a2b1e", "documents": 54, "chunks": 731},
-    {"value": "c-1a2b3c4d", "documents": 31, "chunks": 402},
-    {"value": "noise", "documents": 24, "chunks": 310}
-  ],
-  "returned": 3,
-  "total": 3,
-  "next_cursor": null
-}
-```
-
-`list_documents` lists the members, page by page, with the attributes you name:
-
-```json
-{
-  "documents": [
-    {
-      "locator": "file://guide/retrieval.md",
-      "title": "Retrieval",
-      "chunks": 14,
-      "indexed_at": "2026-12-18T09:58:12Z",
-      "attributes": {"cluster_label": "retrieval, evaluation, campaign"}
-    }
-  ],
-  "returned": 1,
-  "total": 54,
-  "next_cursor": "..."
-}
-```
+- __Up to 100,000 chunks at once.__ On a laptop with an Apple processor, 4,890 chunks take less than three seconds. 100,000 chunks take about 30 seconds and 2.2 GB of memory with 256 dimensions, and about two minutes and 5 GB with 1,024 dimensions. Beyond, select a part with a filter.
+- __Numbers are not stable names.__ When the corpus changes, `corpus/3` can be another subject after the next run. Use a label to keep a subject.
+- __Terms are words, not translations.__ In a corpus in two languages, the terms of a cluster can come from both.
 
 ## How does a person query it in DuckDB?
 
-`dv sql` runs SQL against the `kb_*` views ([SQL reference](sql-reference)):
+The clusters are in two tables: `cluster_drafts` has one row per draft, and `cluster_members` one row per chunk, with its `draft`, its `number`, and its `rank` from the most central one.
 
 ```bash
-dv sql "SELECT cluster, label, documents, chunks FROM kb_clusters ORDER BY documents DESC"
+dv sql "SELECT number, count(*) AS chunks, count(DISTINCT locator) AS documents FROM cluster_members WHERE draft = 'corpus' GROUP BY number ORDER BY number"
 ```
 
-```sql
--- The groups of the archive, with their sizes.
-SELECT * FROM kb_clusters ORDER BY documents DESC;
-
--- The documents of one group, one line each.
-SELECT DISTINCT c.locator
-FROM kb_annotations AS a
-JOIN kb_chunks AS c USING (chunk_id)
-WHERE a.path = '$.cluster' AND a.value = 'c-7f3a2b1e'
-ORDER BY c.locator;
-
--- The groups an agent's query could reach.
-SELECT a.value AS cluster, count(DISTINCT c.locator) AS documents
-FROM kb_annotations AS a
-JOIN kb_chunks AS c USING (chunk_id)
-WHERE a.path = '$.cluster'
-GROUP BY a.value
-ORDER BY documents DESC;
-```
-
-The raw clustering query, for a power user who wants the edges before the groups:
-
-```sql
-WITH dims AS (
-    SELECT locator, unnest(embedding) AS x,
-           generate_subscripts(embedding, 1) AS i
-    FROM chunks
-), means AS (
-    SELECT locator, i, avg(x) AS x FROM dims GROUP BY locator, i
-), centroids AS (
-    SELECT locator, array_agg(x ORDER BY i)::FLOAT[384] AS centroid
-    FROM means GROUP BY locator
-)
-SELECT a.locator AS left_doc, b.locator AS right_doc,
-       array_cosine_distance(a.centroid, b.centroid) AS distance
-FROM centroids AS a
-JOIN centroids AS b ON a.locator < b.locator
-WHERE array_cosine_distance(a.centroid, b.centroid) <= 0.25
-ORDER BY distance, left_doc, right_doc;
-```
-
-Replace `384` with the dimension of the index (`dv status` prints it).
-
-## How does `dv cluster` group documents?
-
-1. One centroid per document: the mean of its chunk embeddings.
-2. One edge between two documents whose centroid cosine distance is at most the threshold.
-3. The groups are the connected components of that graph: single-linkage agglomerative clustering, cut at the threshold.
-4. A component smaller than `--min-size` is noise.
-5. The group is named after its medoid, the member with the highest sum of `1 - distance` over its edges, and labelled with the terms that are frequent in it and rare elsewhere (TF-IDF).
-
-DuckDB computes the centroids and the distances from the stored `FLOAT[dim]` embeddings, in one self-join; Python only walks the sparse edge list. There is no new dependency, no seed and no `k`: the same index and the same threshold give the same groups. The join examines `n(n-1)/2` pairs, which DuckDB does at C speed, and keeps only the pairs under the threshold.
-
-## What are the limits of `dv cluster`?
-
-- __Chaining.__ Single linkage connects A to C through B. Near-duplicates and versions chain as wanted; two themes can merge through one ambiguous document.
-- __One threshold for the whole archive.__ A tight theme and a loose one cannot both be captured at one setting. Lower the threshold to split, raise it to merge.
-- __Ids move with the medoid.__ A group whose medoid changes gets a new id. A filter saved before the change no longer matches.
-- __No projection.__ The cluster attributes are for filtering and browsing; they are not put in the embedding or the keyword index, so they never change a search score.
+These tables exist once you have explored the corpus. Unlike the [`kb_*` views](sql-reference), they can change from one release to the next.
 
 ## Next steps
 
 - Compare with the other ways of describing a collection: [topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) and a [concept scheme](organize-concepts-with-skos-procedure).
-- Look up the filter syntax in the [tags reference](tags-reference) and the tools in the [MCP reference](mcp-reference).
-- Write the SQL of your own reports from the [SQL reference](sql-reference).
+- Let an agent [organize the documents with you](manage-knowledge-with-agent-procedure).
+- Look up the filter syntax in the [filters reference](filters-reference).

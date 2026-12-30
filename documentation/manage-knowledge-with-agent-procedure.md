@@ -57,9 +57,9 @@ The agent calls `index`, which works in the background, then `describe_database`
 
 > Give me a map of these documents, with a name for each group.
 
-The agent calls `cluster_documents`, which saves a draft of groups, then `describe_clusters`, which gives the words, the headings and the typical passages of each group. The names come from the agent. A draft changes neither the documents nor the search.
+The agent calls `cluster_chunks`, which groups similar passages and saves a draft of the groups, then `describe_clusters`, which gives the words, the headings and the typical passages of each group. The names come from the agent. A draft changes neither the documents nor the search.
 
-Ask for `facets` to find the subjects that come back in many documents, and for `revisions` to find the versions of a same document. [Group similar documents](document-clustering-workbook) compares the three kinds.
+A document with several subjects is in several groups. You can see the same groups with `dv explore`: [Explore a corpus](document-clustering-workbook) says how to read them.
 
 ## Step 5: approve the labels
 
@@ -87,7 +87,7 @@ It can also count and list, which a search cannot do: "how many runbooks have no
 
 ## Can I do the same from a shell or a program?
 
-In part. The command line groups documents with [`cluster`](cli-reference#cluster) and writes contexts and tags with [`annotate`](cli-reference#annotate), and Python filters with `query(filter=...)`. Labels approved one by one go through the MCP tools only. The [table of the surfaces](connect-guide#what-can-each-surface-do) says who does what.
+In part. The command line shows the same groups with [`explore`](cli-reference#explore) and writes contexts and tags with [`annotate`](cli-reference#annotate), and Python filters with `query(filter=...)`. Labels approved one by one go through the MCP tools only. The [table of the surfaces](connect-guide#what-can-each-surface-do) says who does what.
 
 ## Next steps
 

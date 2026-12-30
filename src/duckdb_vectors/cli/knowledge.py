@@ -1,4 +1,4 @@
-"""The commands of the database: status, index, search, tags, cluster, graph
+"""The commands of the database: status, index, search, tags, explore, graph
 and mcp."""
 
 import json
@@ -42,6 +42,7 @@ from duckdb_vectors.config import Settings
 from duckdb_vectors.formatting import color_enabled, render_results
 
 if TYPE_CHECKING:
+    from duckdb_vectors.drafts import ClusterDescription, ClusterDraft
     from duckdb_vectors.store import VectorStore
 
 DOCUMENT_SUFFIXES = (".md", ".pdf")
@@ -76,30 +77,9 @@ def _database_status(settings: Settings, with_documents: bool) -> dict:
         if with_documents:
             block["documents"] = locators
         block["_documents"] = locators
-        from duckdb_vectors.clustering import group_rows, state_of
-        from duckdb_vectors.locator import local_path
+        from duckdb_vectors.drafts import listing
 
-        record = state_of(store)
-        assigned = set(record.assignments.values())
-        block["clusters"] = {
-            "state": record.state,
-            "parameters": (
-                record.parameters.model_dump() if record.parameters else None
-            ),
-            "invalidated_at": record.invalidated_at,
-            "groups": [
-                {
-                    **group,
-                    "medoid": (
-                        local_path(record.medoids[group["id"]])
-                        if group["id"] in record.medoids
-                        else None
-                    ),
-                    "pinned": group["id"] not in assigned,
-                }
-                for group in group_rows(store._con)
-            ],
-        }
+        block["clusters"] = [draft.model_dump() for draft in listing(store._con).drafts]
     finally:
         store.close()
     return block
@@ -178,6 +158,8 @@ def next_command(
     if not database.get("exists") or (pages and pages.get("not_indexed")):
         return "duckdb-vectors index" if has_manifest else "duckdb-vectors index FOLDER"
     if questions is None:
+        if not database.get("clusters"):
+            return "duckdb-vectors explore"
         return "duckdb-vectors search QUERY"
     if not questions["split"]:
         return "duckdb-vectors split-questions"
@@ -599,66 +581,135 @@ def tags(
     emit(result.model_dump(), output)
 
 
+class ExploreFormat(StrEnum):
+    """How ``explore`` prints the clusters: lines to read, or structured data."""
+
+    text = "text"
+    json = "json"
+    yaml = "yaml"
+
+
+def _cluster_lines(draft: "ClusterDraft") -> list[str]:
+    """One line per cluster, then what to do next."""
+    rows = [("CLUSTER", "CHUNKS", "DOCUMENTS", "TERMS")] + [
+        (group.id, str(group.chunks), str(group.documents), ", ".join(group.terms))
+        for group in draft.groups
+    ]
+    wide = max(len(row[0]) for row in rows)
+    lines = [
+        f"{name:<{wide}}  {chunks:>6}  {documents:>9}  {terms}".rstrip()
+        for name, chunks, documents, terms in rows
+    ]
+    found = (
+        f"{len(draft.groups)} clusters of {draft.chunks} chunks "
+        f"from {draft.documents} documents."
+    )
+    following = (
+        f"Look into one with: duckdb-vectors explore {draft.name}/1"
+        if draft.saved
+        else "Nothing was saved."
+    )
+    return [*lines, "", f"{found} {following}"]
+
+
+def _evidence_lines(described: "ClusterDescription") -> list[str]:
+    """What tells the subject of one cluster."""
+    lines = []
+    if described.state == "outdated":
+        lines += ["The text has changed since: run explore again.", ""]
+    for group in described.groups:
+        lines += [
+            f"{group.id}: {group.chunks} chunks from {group.documents} documents",
+            f"Terms: {', '.join(group.terms)}",
+        ]
+        for title, labels in (("Topics", group.topics), ("Concepts", group.concepts)):
+            if labels:
+                shares = [f"{name} ({share:.0%})" for name, share in labels.items()]
+                lines.append(f"{title}: {', '.join(shares)}")
+        for title, items in (
+            ("Headings", group.headings),
+            ("Main documents", group.main_documents),
+            ("Passages", [f"{at.chunk_id}: {at.text}" for at in group.passages]),
+        ):
+            if items:
+                lines += ["", f"{title}:", *(f"  {item}" for item in items)]
+    return lines
+
+
 @app.command()
-def cluster(
+def explore(
     ctx: typer.Context,
+    cluster: str | None = typer.Argument(
+        None, help="A cluster to look into, such as corpus/3; all of them by default."
+    ),
     database: str | None = DATABASE_OPTION,
     embeddings: str | None = EMBEDDINGS_OPTION,
-    threshold: float = typer.Option(
-        0.25,
-        "--threshold",
-        min=0.0,
-        max=2.0,
-        help="Maximum cosine distance between two documents of one group.",
+    groups: int | None = typer.Option(
+        None,
+        "--groups",
+        help="Maximum number of clusters, from 2 to 100; it follows the size of "
+        "the corpus by default.",
     ),
-    min_size: int = typer.Option(
-        3,
-        "--min-size",
-        min=1,
-        help="Groups smaller than this become noise.",
+    filter_: str | None = typer.Option(
+        None,
+        "--filter",
+        help="Explore the passages that match this JSON object only. Same filters "
+        "as the MCP tools.",
     ),
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Recompute documents whose cluster was set by hand.",
+    name: str | None = typer.Option(
+        None, "--name", help="Name of the saved clusters (default corpus)."
     ),
     dry_run: bool = typer.Option(
-        False,
-        "--dry-run",
-        help="Group and report without writing.",
+        False, "--dry-run", help="Print the clusters and save nothing."
     ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
-    output: OutputFormat = OUTPUT_OPTION,
+    output: ExploreFormat = typer.Option(
+        ExploreFormat.text, "--output", help="Output: text (default), json or yaml."
+    ),
 ) -> None:
-    """Group documents by embedding similarity and annotate every chunk.
+    """Show what the corpus contains, as clusters of similar passages.
 
-    Single-linkage groups cut at --threshold cosine distance, over document
-    centroids that DuckDB computes from the stored embeddings. Writes
-    $.cluster and $.cluster_label, then refreshes the attribute statistics so
-    schema and stat discover them. A document whose cluster was set outside
-    this command is skipped unless --force. The defaults mirror
-    duckdb_vectors.clustering.
+    Each cluster has its distinctive terms, and a document can be in several.
+    They are saved in the database, where search --filter, an agent or a Python
+    program can use them. No document changes, and no language model is called.
     """
-
-    from duckdb_vectors.clustering import run
+    from duckdb_vectors.drafts import cluster_chunks, describe_clusters
     from duckdb_vectors.store import VectorStore
 
     settings = settings_for(ctx, first(database, db), first(embeddings, backend))
+    if not Path(settings.db_path).exists():
+        raise typer.BadParameter(
+            f"there is no database at {settings.db_path}: run duckdb-vectors index"
+        )
+    wanted = None if filter_ is None else _filter_of(filter_)
+    if cluster is not None:
+        if groups is not None or wanted is not None or name is not None or dry_run:
+            raise typer.BadParameter(
+                "--groups, --filter, --name and --dry-run make clusters: give them "
+                "without the name of a cluster",
+                param_hint="CLUSTER",
+            )
+        if "/" not in cluster:
+            raise typer.BadParameter(
+                f"expected a cluster such as corpus/3, not {cluster!r}",
+                param_hint="CLUSTER",
+            )
     store = VectorStore(settings=settings)
     try:
         with usage_errors():
-            report = run(
-                store,
-                threshold=threshold,
-                min_size=min_size,
-                force=force,
-                dry_run=dry_run,
-                scheme=scheme_of(ctx),
-            )
+            if cluster is None:
+                draft = cluster_chunks(store, wanted, groups, name, dry_run)
+                payload, lines = draft.model_dump(), _cluster_lines(draft)
+            else:
+                described = describe_clusters(store, cluster.split("/")[0], [cluster])
+                payload, lines = described.model_dump(), _evidence_lines(described)
     finally:
         store.close()
-    emit(report.model_dump(), output)
+    if output is ExploreFormat.text:
+        typer.echo("\n".join(lines))
+    else:
+        emit(payload, OutputFormat(output.value))
 
 
 class GraphFormat(StrEnum):

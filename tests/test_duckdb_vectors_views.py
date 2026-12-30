@@ -184,3 +184,17 @@ def test_every_view_is_documented():
     ).read_text(encoding="utf-8")
     for name in VIEWS:
         assert f"`{name}`" in page, name
+
+
+@pytest.mark.requirement("189-explore-corpus", "FR-010")
+def test_the_view_of_the_former_clusters_is_removed(tmp_path):
+    path = str(tmp_path / "old.duckdb")
+    with VectorStore(db_path=path, backend="hashing") as store:
+        store.add_texts(["a.md:0"], ["text"], metadatas=[{"locator": "file://a.md"}])
+    with duckdb.connect(path) as con:
+        con.execute("CREATE VIEW kb_clusters AS SELECT 1 AS cluster")
+        con.execute("UPDATE index_state SET value = '4' WHERE key = 'views'")
+    with VectorStore(db_path=path, backend="hashing") as store:
+        names = store._con.execute("SELECT view_name FROM duckdb_views()").fetchall()
+        assert ("kb_clusters",) not in names
+        assert has_views(store._con)

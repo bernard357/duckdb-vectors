@@ -36,7 +36,6 @@ from duckdb_vectors.chunkers.filesystem import FilesystemChunker, reserve
 from duckdb_vectors.chunkers.notes import NoteChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.chunkers.sidematter import sidematter_path
-from duckdb_vectors.clustering import invalidate
 from duckdb_vectors.etag import compute_etag
 from duckdb_vectors.indexing import (
     RepositoryWalk,
@@ -88,7 +87,41 @@ class IndexReport(BaseModel):
     pruned: int = 0
     skipped: dict[str, int] = {}
     skipped_files: list[SkippedFile] = []
-    pinned_clusters: list[str] = []
+
+
+# What the command ``cluster`` of the releases before #189 recorded.
+_DOCUMENT_CLUSTERS_KEY = "clusters"
+
+
+def _forget_document_clusters(store: VectorStore) -> None:
+    """Remove the attributes that the former command ``cluster`` wrote, once.
+
+    Its record tells the value that it gave to each document. Another value comes
+    from the document itself, and stays.
+    """
+    raw = store.read_state(_DOCUMENT_CLUSTERS_KEY)
+    if raw is None:
+        return
+    try:
+        given = json.loads(raw)["assignments"]
+    except (ValueError, KeyError, TypeError):
+        given = {}
+    if isinstance(given, dict) and given:
+        rows = store._con.execute(
+            "SELECT chunk_id, locator, json_extract_string(metadata, '$.cluster') "
+            "FROM chunks "
+            "WHERE json_extract_string(metadata, '$.cluster') IS NOT NULL"
+        ).fetchall()
+        store.merge_metadata(
+            {
+                chunk_id: {"cluster": None, "cluster_label": None}
+                for chunk_id, locator, value in rows
+                if value == given.get(locator)
+            }
+        )
+    store._con.execute(
+        "DELETE FROM index_state WHERE key = ?", [_DOCUMENT_CLUSTERS_KEY]
+    )
 
 
 INDEX_JOB_KEY = "index_job"
@@ -509,7 +542,7 @@ def index_folder(
             store._rebuild_fts()
         store.settle_embedding_model()
         store.refresh_graph(graph, namespace, names)
-        report.pinned_clusters = invalidate(store, scheme, refresh=False)
+        _forget_document_clusters(store)
         rebuild_stats(store, scheme, stamp)
         if status.files_done != report.files and progress is not None:
             status.files_done = report.files

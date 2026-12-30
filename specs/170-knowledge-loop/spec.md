@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Draft
+**Status**: Draft. FR-001, FR-003, FR-027 and FR-028 are [replaced](../189-explore-corpus/spec.md#replaced-requirements)
 
 **Input**: GitHub issue [#170](https://github.com/bernard357/duckdb-vectors/issues/170), second increment: from groups to labels, vocabulary and sidematter, so that an agent turns what clustering finds into lasting knowledge. The first increment, the [data surface](../170-mcp-data-surface/spec.md), is a prerequisite.
 

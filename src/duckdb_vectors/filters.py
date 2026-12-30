@@ -350,7 +350,7 @@ def section_key(alias: str) -> str:
 
 
 def _group_predicate(operator: str, value: Any, groups: Iterable[str] | None) -> str:
-    """The chunks of the members of one or several groups of a draft."""
+    """The chunks of one or several groups of a draft."""
     if operator not in _FIELD_OPERATORS["group"]:
         raise FilterError(
             f"operator {operator!r} does not apply to 'cluster_group'; "
@@ -358,7 +358,7 @@ def _group_predicate(operator: str, value: Any, groups: Iterable[str] | None) ->
         )
     known = set(groups or ())
     if not known:
-        raise FilterError("there is no group yet: call cluster_documents first")
+        raise FilterError("there is no group yet: call cluster_chunks first")
     pairs = []
     for item in _values(operator, value):
         if item not in known:
@@ -369,10 +369,8 @@ def _group_predicate(operator: str, value: Any, groups: Iterable[str] | None) ->
         pairs.append(f"({_literal(draft)}, {int(number)})")
     negation = "NOT " if operator in {"ne", "nin"} else ""
     return (
-        f"chunk_id {negation}IN (SELECT c.chunk_id FROM chunks AS c "
-        "JOIN cluster_members AS m ON m.locator = c.locator AND "
-        f"(m.section IS NULL OR m.section = {section_key('c')}) "
-        f"WHERE (m.draft, m.number) IN ({', '.join(pairs)}))"
+        f"chunk_id {negation}IN (SELECT chunk_id FROM cluster_members "
+        f"WHERE (draft, number) IN ({', '.join(pairs)}))"
     )
 
 

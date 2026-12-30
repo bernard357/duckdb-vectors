@@ -1650,3 +1650,33 @@ def test_a_memory_folder_with_a_dot_name_is_indexed(tmp_path):
     with VectorStore(manifest=manifest) as store:
         report = index_folder(store, tmp_path / "pages", rules=manifest.walk_rules())
     assert (report.files, report.skipped) == (3, {})
+
+
+@pytest.mark.requirement("189-explore-corpus", "FR-010")
+def test_an_index_removes_what_the_former_command_cluster_wrote(tmp_path):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "own.md").write_text("---\ncluster: manual\n---\n# Own\n\nIts text.\n")
+    (pages / "given.md").write_text("# Given\n\nAnother text.\n")
+    with _store(tmp_path) as store:
+        index_folder(store, pages)
+        store.merge_metadata(
+            {
+                chunk.chunk_id: {"cluster": "c-1", "cluster_label": "a, b"}
+                for chunk in store.list_vectors()
+                if chunk.locator == "file://given.md"
+            }
+        )
+        record = {"assignments": {"file://given.md": "c-1", "file://own.md": "c-2"}}
+        store.write_state("clusters", json.dumps(record))
+        index_folder(store, pages)
+        held = {
+            local_path(chunk.locator): chunk.metadata.get("cluster")
+            for chunk in store.list_vectors()
+        }
+        assert held == {"own.md": "manual", "given.md": None}
+        assert store.read_state("clusters") is None
+        paths = store._con.execute(
+            "SELECT DISTINCT path FROM chunk_attributes WHERE path LIKE '$.cluster%'"
+        ).fetchall()
+        assert paths == [("$.cluster",)]

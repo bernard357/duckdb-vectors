@@ -24,7 +24,7 @@ You can take these steps from the command line, as below, or let your agent take
 | Step | Command line | From your agent, through MCP |
 | --- | --- | --- |
 | Gather and transcode | Copy files in the folder, convert them | The skill `transcode-to-markdown` |
-| Tag | `annotate`, or by hand | `cluster_documents`, then `assign_labels` with the labels that you approve |
+| Tag | `annotate`, or by hand | `cluster_chunks`, then `assign_labels` with the labels that you approve |
 | Index | `index` | `index`, on the folder that you configured |
 | Check | `status`, `search`, `sql --check` | `describe_database`, `count_documents`, `search` |
 
@@ -83,21 +83,21 @@ WHERE json_extract_string(metadata, '$.kind') = 'policy';
 
 Do not start here. Index first, ask your questions, and add tags only if the wrong passages come back. [Improve retrieval step by step](improve-retrieval-workbook) then says what to try, in the order of the measured gain and of the cost. The [tags reference](tags-reference) defines what a tag is, how a sidematter file is merged, and which keys are reserved.
 
-A Python program can also label whole groups of documents, for example behind a page where people review them. Show the groups to a person, and write only the labels that this person approves:
+A Python program can also label groups of passages, for example behind a page where people review them. Show the groups to a person, and write only the labels that this person approves:
 
 ```python
 from duckdb_vectors import (
-    VectorStore, assign_labels, cluster_documents, describe_clusters, index_folder, update_vocabulary
+    VectorStore, assign_labels, cluster_chunks, describe_clusters, index_folder, update_vocabulary
 )
 
 with VectorStore(manifest=".duckdb-vectors.yaml") as store:
-    draft = cluster_documents(store, groups=5)
+    draft = cluster_chunks(store)
     for group in describe_clusters(store, draft.name).groups:
-        print(group.id, group.documents, group.terms)
+        print(group.id, group.chunks, group.terms)
 
     # After the approval of a person:
     update_vocabulary(store, [{"add": "topic", "label": "Runbooks"}])
-    assign_labels(store, "Runbooks", group="categories/1")
+    assign_labels(store, "Runbooks", group="corpus/1")
     index_folder(store, store.settings.pages)
     hits = store.query("restart the service", filter={"topics": {"eq": "Runbooks"}})
 ```

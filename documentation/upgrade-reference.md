@@ -47,6 +47,26 @@ To get the old value from the new one, remove the text before and including `://
 
 __Index again after the upgrade.__ Until then, a file that is not found from the current folder is named `memory://legacy/...`. The next `index` gives it its `file://` name. A text that a program added under `source` keeps `memory://legacy/...`: add it again with a `locator`, and delete the old one.
 
+## Clusters
+
+There is one way to [explore a corpus](document-clustering-workbook): clusters of passages, the same from the command line, an agent and Python. The former ways are gone, without an alias.
+
+| Before | Now |
+| --- | --- |
+| `dv cluster` | `dv explore`, which needs no threshold |
+| `cluster_documents` in Python and MCP | `cluster_chunks`, without `kind` |
+| `kind="categories"` or `kind="facets"` | Nothing to choose: a document can be in several clusters |
+| `kind="revisions"` | No replacement |
+| Ids such as `categories/1` | `corpus/1` |
+| Fields `kind`, `members`, `ungrouped` and `sections` of the answers | `chunks`, `documents` and `main_documents`. Each chunk is in a cluster, and the number 0 is gone |
+| Attributes `cluster` and `cluster_label` | The filter `{"cluster_group": {"eq": "corpus/1"}}`. An attribute of your own named `cluster` stays |
+| View `kb_clusters` | The [table `cluster_members`](document-clustering-workbook#how-does-a-person-query-it-in-duckdb) |
+| `pinned_clusters` in the report of `index_folder` | No replacement |
+
+- __Your drafts of groups are not kept.__ They are deleted when you first run `dv explore` or `cluster_chunks`. Labels already given stay.
+- __The next `index` removes the attributes__ that `dv cluster` wrote.
+- __`assign_labels` with a `group` labels sections__, and only the quarter that fits best. Set `share=1` for all.
+
 ## MCP tools
 
 The tools of the first column are gone, without an alias. Agents discover the new ones when they connect. Change your prompts, your skills, and the lists of allowed tools in the configuration of your clients. The [MCP reference](mcp-reference) describes the new tools.
@@ -62,7 +82,7 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 | `count(group_by)` | `list_values(attribute)` |
 | `documents(prefix)` | `list_documents`, with the filter `{"locator": {"prefix": ...}}` |
 | `vocabulary` | `list_concepts`. Its ids work in a filter, with `under` for a whole branch |
-| `cluster` | `cluster_documents`, which saves a named draft and no longer writes the attributes `cluster` and `cluster_label`. For them: `dv cluster` |
+| `cluster`, or `cluster_documents` | `cluster_chunks`, which groups passages and saves a named draft. See [Clusters](#clusters) |
 | `clusters` | `describe_clusters`. For the members: `list_documents`, with the filter `{"cluster_group": {"eq": ...}}` |
 
 - __`search` returns no `metadata` nor `source`.__ Name the `attributes` that you need, and read `locator`.

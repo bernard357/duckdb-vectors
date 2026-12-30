@@ -15,7 +15,7 @@ TOOLS = [
     check.Tool(name="search", defaults={"top_k": 20}),
     check.Tool(name="report"),
     check.Tool(name="find", defaults={"order": "stamp"}),
-    check.Tool(name="cluster_documents"),
+    check.Tool(name="cluster_chunks"),
     check.Tool(name="index", conditional=True),
 ]
 
@@ -119,14 +119,14 @@ def test_a_refused_manifest_fails(problems, body, reason) -> None:
 def test_a_complete_tool_list_passes(problems) -> None:
     text = (
         "- `search(query, top_k=20)`: a.\n- `report()`: b.\n"
-        "- `find(filters)`: c.\n- `cluster_documents()`: d.\n"
+        "- `find(filters)`: c.\n- `cluster_chunks()`: d.\n"
     )
     assert problems(text) == []
 
 
 def test_a_tool_list_is_compared_with_the_server(problems) -> None:
     found = problems("- `search(query, top_k=5)`: a.\n- `report()`: b.\n")
-    assert any("without find, cluster_documents" in problem for problem in found)
+    assert any("without find, cluster_chunks" in problem for problem in found)
     assert any("default of top_k is 20" in problem for problem in found)
     (problem,) = problems("- `search()`\n- `report()`\n- `sql(statement)`\n")
     assert "no such MCP tool: sql" in problem
@@ -138,7 +138,7 @@ def test_the_methods_of_something_else_are_not_tools(problems) -> None:
 
 def test_an_inline_list_of_tools_is_whole(problems) -> None:
     assert problems("It has the `search`, `report` and `find` tools.")
-    whole = "It has the `search`, `report`, `find` and `cluster_documents` tools."
+    whole = "It has the `search`, `report`, `find` and `cluster_chunks` tools."
     assert problems(whole) == []
     assert problems("Call the `search` and `report` tools.") == []
 
@@ -242,7 +242,7 @@ def test_the_upgrade_notes_map_each_removed_tool_to_a_tool() -> None:
 @pytest.mark.parametrize(
     ("page", "words"),
     [
-        ("document-clustering-workbook", ["`cluster_documents`", "become labels"]),
+        ("document-clustering-workbook", ["`cluster_chunks`", "become labels"]),
         ("tags-reference", ["`assigned`", "`assign_labels`"]),
         ("organize-concepts-with-skos-procedure", ["`assigned`", "your approval"]),
         ("settings-reference", ["`mcp.write`"]),

@@ -75,7 +75,7 @@ Connect your [coding agent](coding-agents-guide) with the manifest, then ask wha
 - "Where is this rule of the design notes applied in the code?"
 - "Which files look like versions of the same module?"
 
-The agent searches, then reads the lines around a passage with `read_document`. For the maps and the versions, it uses `cluster_documents`, as in [Manage knowledge with an agent](manage-knowledge-with-agent-procedure).
+The agent searches, then reads the lines around a passage with `read_document`. For a map of the code, it uses `cluster_chunks`, as in [Manage knowledge with an agent](manage-knowledge-with-agent-procedure).
 
 ## What does it not do?
 
