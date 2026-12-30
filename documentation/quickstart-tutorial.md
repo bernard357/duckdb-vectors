@@ -28,7 +28,7 @@ $ uv add duckdb-vectors
 With `uv`, put `uv run` in front of each command of this page.
 
 ::: warning Python 3.15 is not supported yet
-`onnxruntime`, which computes the embeddings, has no release for Python 3.15. There, `pip` and `uv` can install a very old release of `duckdb-vectors`, whose command stops with `No module named 'typer'`. Run `python3 --version` first. If it says 3.15, create a virtual environment with an older Python, for example `python3.14 -m venv .venv`, and install in it.
+`onnxruntime`, which computes the embeddings, has no release for Python 3.15. There, `pip` and `uv` stop with a long error that names `onnxruntime` or `rapidocr-onnxruntime`. Run `python3 --version` first. If it says 3.15, create a virtual environment with an older Python, for example `python3.14 -m venv .venv`, and install in it.
 :::
 
 The install brings the `duckdb-vectors` command and the Python package. The first index downloads a small embedding model once. After that, everything runs offline.
