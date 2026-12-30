@@ -52,6 +52,14 @@ $ DUCKDB_VECTORS_MODELS_FOLDER=bundle/models duckdb-vectors index bundle/sample 
 $ cp -R ~/.duckdb/extensions bundle/extensions
 ```
 
+If your agent uses the [skills](agents-reference#skills) of the project, take them too, with `gh` 2.90.0 or later:
+
+```shell
+$ gh skill install bernard357/duckdb-vectors --all --dir bundle/skills
+```
+
+Without it, download the source code of the [latest release](https://github.com/bernard357/duckdb-vectors/releases/latest), and copy its folder `skills` to `bundle/skills`.
+
 To cut other languages than Python, C, C++, Fortran and Ada by function, add their [grammars](chunkers-reference#code-ingestion) to `pip download`.
 
 ## Step 2: install on the closed machine
@@ -63,6 +71,13 @@ $ python3 -m venv .venv && source .venv/bin/activate
 $ pip install --no-index --find-links bundle/wheels duckdb-vectors
 $ mkdir -p ~/.duckdb/extensions
 $ cp -R bundle/extensions/. ~/.duckdb/extensions/
+```
+
+If you took the skills, copy them to the [folder of your agent](agents-reference#folder-of-each-agent), in your project. The closed machine needs no other tool for it. For Claude Code:
+
+```shell
+$ mkdir -p .claude/skills
+$ cp -R bundle/skills/. .claude/skills/
 ```
 
 DuckDB looks for its extensions in the home folder of the user who runs the command, under the exact version of DuckDB and the system. Do it for each user, and again when an upgrade brings another version of DuckDB.

@@ -73,6 +73,14 @@ const kb = await openKnowledgeBase({
 const hits = await kb.search("my question", { topK: 3 });
 ```
 
+__Skills__, so that your agent knows when to search, how to keep notes and how to prepare documents. With `gh` 2.90.0 or later:
+
+```shell
+$ gh skill install bernard357/duckdb-vectors duckdb-vectors --agent claude-code
+```
+
+[The five skills](https://bernard357.github.io/duckdb-vectors/agents-reference#skills), other agents, and how to install with `npx` or by hand.
+
 ## Read the documentation
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](https://bernard357.github.io/duckdb-vectors/quickstart-tutorial) or [on Windows, offline](https://bernard357.github.io/duckdb-vectors/windows-offline-tutorial).

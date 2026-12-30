@@ -76,12 +76,28 @@ The tools of the first column are gone, without an alias. Agents discover the ne
 
 ## Agent skills
 
-An installed skill is a copy, and does not follow a new name. Delete the folders of the first column from the skills of your agent, then [copy the new ones](agents-reference#skills). With both, an agent may open the old one.
+An installed skill is a copy, and does not follow a new name. `gh skill update` says nothing about it either. Delete the folders of the first column from the skills of your agent, then install the new ones. With both, an agent may open the old one.
 
 | Before | Now |
 | --- | --- |
 | `search-duckdb-vectors` | `duckdb-vectors`, for every tool on documents: search, read, count, index, group and label |
 | `remember-duckdb-vectors` and `curate-memory-duckdb-vectors` | `memory-duckdb-vectors`, which keeps notes and tidies them |
+
+For `search-duckdb-vectors` in Claude Code, with `gh` 2.90.0 or later:
+
+```shell
+$ rm -r .claude/skills/search-duckdb-vectors
+$ gh skill install bernard357/duckdb-vectors duckdb-vectors --agent claude-code
+```
+
+Or with Node 22.20 or later, if you installed it with `npx skills`:
+
+```shell
+$ npx skills remove search-duckdb-vectors
+$ npx skills add bernard357/duckdb-vectors/skills --skill duckdb-vectors --agent claude-code
+```
+
+[Another agent, or neither tool](agents-reference#installation).
 
 ## Command line
 

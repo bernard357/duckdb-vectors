@@ -290,6 +290,8 @@ def test_an_option_that_the_command_does_not_have(problems, command, message) ->
         '$ dv search "what does --nothing do"',
         "$ claude mcp add kb -- duckdb-vectors --manifest /kb mcp",
         "The duckdb-vectors package --nothing to see",
+        "$ gh skill install someone/repo duckdb-vectors --agent codex",
+        "$ npx skills add someone/repo --skill duckdb-vectors --agent codex",
     ],
 )
 def test_the_options_of_a_command_pass(problems, command) -> None:

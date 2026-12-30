@@ -36,6 +36,8 @@ SKIP = re.compile(r"<!--\s*example: skip, \S.*-->")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<language>\w*)")
 SQL_COMMAND = re.compile(r'(?:duckdb-vectors|dv) sql\b[^"\n]*"([^"]+)"')
 COMMAND = re.compile(r"(?<![\w./-])(?:duckdb-vectors|dv) (?=\S)")
+# After one of these, ``duckdb-vectors`` is the name of a skill, not the command.
+SKILL_INSTALLER = re.compile(r"\b(?:gh skill|npx skills) ")
 INLINE_CODE = re.compile(r"`([^`]+)`")
 SQL_NOISE = re.compile(r"--[^\n]*|'[^']*'")
 SOURCE_IN_CODE = re.compile(
@@ -328,6 +330,9 @@ def option_problems(
             texts.append((paragraph.line, code))
     for start, text in texts:
         for match in COMMAND.finditer(text):
+            before = text[: match.start()].rpartition("\n")[2]
+            if SKILL_INSTALLER.search(before):
+                continue
             rest = text[match.end() :].replace("\\\n", " ")
             line = rest.partition("\n")[0]
             problem = option_problem(line)

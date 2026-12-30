@@ -435,7 +435,9 @@ The agent calls `search` and names the file of each passage. While the first ind
 
 ## How do I make the agent search without being told? {#skill}
 
-Add a skill that says when to search. Save it as `search-knowledge/SKILL.md` in the skills folder of your agent: `~/.claude/skills/` for Claude Code, `~/.kiro/skills/` for Kiro, `~/.config/opencode/skills/` for OpenCode.
+Install the skill [`duckdb-vectors`](agents-reference#installation) first: it tells the agent when to use a knowledge base, and which tool answers which question.
+
+Then, if the agent still misses your subjects, add a skill of your own that names them. Save it as `search-knowledge/SKILL.md` in the skills folder of your agent: `~/.claude/skills/` for Claude Code, `~/.kiro/skills/` for Kiro, `~/.config/opencode/skills/` for OpenCode.
 
 ```markdown
 ---

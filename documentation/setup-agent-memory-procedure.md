@@ -83,13 +83,19 @@ At the end of a working session, start the prompt `remember_session`. In Claude 
 
 So far, the agent keeps something when you ask for it. A [skill](agents-reference#skills) goes further: `memory-duckdb-vectors` makes it keep a decision that you tell in passing, and tidy the notes when you ask in plain words.
 
-Copy it to the skills folder of your agent. For Claude Code, in one project:
+Install it in your project. For Claude Code, with `gh` 2.90.0 or later:
 
 ```shell
-$ git clone --depth 1 https://github.com/bernard357/duckdb-vectors.git /tmp/duckdb-vectors
-$ mkdir -p .claude/skills
-$ cp -R /tmp/duckdb-vectors/skills/memory-duckdb-vectors .claude/skills/
+$ gh skill install bernard357/duckdb-vectors memory-duckdb-vectors --agent claude-code
 ```
+
+Or with Node 22.20 or later:
+
+```shell
+$ npx skills add bernard357/duckdb-vectors/skills --skill memory-duckdb-vectors --agent claude-code
+```
+
+With neither, or for another agent, see [how to install a skill](agents-reference#installation).
 
 Open a new session, and ask for something else than a note:
 

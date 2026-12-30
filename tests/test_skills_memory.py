@@ -139,7 +139,10 @@ def test_the_documentation_lists_every_skill():
     for skill in (REPO_ROOT / "skills").glob("*/SKILL.md"):
         assert f"| `{skill.parent.name}` |" in listed
     guide = (pages / "setup-agent-memory-procedure.md").read_text(encoding="utf-8")
-    assert f"skills/{MEMORY} .claude/skills/" in guide
+    source = "bernard357/duckdb-vectors"
+    by_gh = f"gh skill install {source} {MEMORY} --agent"
+    by_npx = f"npx skills add {source}/skills --skill {MEMORY} --agent"
+    assert 0 < guide.find(by_gh) < guide.find(by_npx)
 
 
 @pytest.mark.requirement("176-memory-skills", "FR-001")
