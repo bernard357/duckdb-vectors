@@ -277,3 +277,23 @@ def test_the_use_of_a_skill_is_a_call(skilled):
     execution = parse(INPUT, _stream(_start(), call, _answer(1, "Launching"), END), {})
     [used] = execution.tool_calls
     assert (used.name, used.arguments) == ("Skill", {"skill": "kb:keep-notes"})
+
+
+def test_an_agent_can_read_files_without_a_server(tmp_path, monkeypatch):
+    asked = {}
+
+    def run(arguments, **options):
+        asked.update(arguments=arguments, cwd=options["cwd"])
+        start = {"type": "system", "subtype": "init", "model": "m", "mcp_servers": []}
+        return subprocess.CompletedProcess(arguments, 0, _stream(start, END), "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    world = World(command=["unused"], folder=tmp_path, files=tmp_path, state=dict)
+    done = ClaudeCode(lambda: world, "sonnet").run(dict(INPUT))
+    assert done.succeeded
+    assert asked["cwd"] == tmp_path
+    given = asked["arguments"]
+    for option in ("--tools", "--allowedTools"):
+        assert given[given.index(option) + 1] == "Grep,Glob,Read"
+    servers = given[given.index("--mcp-config") + 1]
+    assert json.loads(servers) == {"mcpServers": {}}

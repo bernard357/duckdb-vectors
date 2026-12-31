@@ -107,4 +107,4 @@ An agent uses an exact match for a name that it knows, and `search` for a questi
 ## Assumptions
 
 - The TypeScript SDK has no list of chunks, so it has no excerpts.
-- A comparison of agents with the former tools and with `grep` is paid: it waits for an approval.
+- The comparison of agents with the former tools and with `grep` is in [its results](agent-comparison-results-workbook.md).

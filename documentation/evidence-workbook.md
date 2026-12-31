@@ -19,6 +19,18 @@ The gain is on Pass@k, the share of questions whose right passage is in the firs
 
 [Improve retrieval step by step](improve-retrieval-workbook) turns this into an order of work.
 
+## Does an agent find every use of a name?
+
+Yes, with a [filter on the text](filters-reference#exact-strings-and-expressions). One agent answered ten questions on our code and pages, three times each:
+
+| The agent has | Answers that miss an item | Mean cost |
+| --- | --- | --- |
+| Our tools without this filter | 5 of 30 | 0.139 USD |
+| Our tools with it | 0 of 30 | 0.039 USD |
+| `grep` on the files | 0 of 30 | 0.017 USD |
+
+So an agent that can run `grep` on text files should do it. The filter serves an agent that has only the knowledge base, and documents that `grep` cannot read. It is a small test, with one model.
+
 ## How fast is it?
 
 On a MacBook Pro M1 of 2021, with the default model, a search takes 26 ms among 1,000 passages, and about 105 ms among 100,000. The first index of 247 files takes 3.6 seconds. The [performance workbook](performance-workbook) has the other sizes, and the commands to measure your machine.
@@ -47,6 +59,7 @@ In the repository, with the feature that each one served:
 | [Chunking results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/11-chunking-pipeline/chunking-results-workbook.md) | Ways to cut a book |
 | [Footnotes results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/103-footnote-chunking/footnotes-results-workbook.md) | Footnotes, contexts and topics on the same book |
 | [Context prompt results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/120-context-prompt/context-prompt-results-workbook.md) | Shorter prompts for the contexts |
+| [Exact names results](https://github.com/bernard357/duckdb-vectors/blob/main/specs/191-exact-matches/agent-comparison-results-workbook.md) | An agent with the former tools, the new ones, and `grep` |
 
 The records keep the option names of their time. The [upgrade notes](upgrade-reference) give the current ones.
 

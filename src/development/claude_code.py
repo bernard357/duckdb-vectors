@@ -31,6 +31,7 @@ from pytest_agent_bdd.models import COMPLETED, FAILED
 
 SERVER = "kb"
 SKILL_TOOL = "Skill"
+FILE_TOOLS = "Grep,Glob,Read"
 _PREFIX = f"mcp__{SERVER}__"
 
 
@@ -42,7 +43,7 @@ class World(BaseModel):
     """What one run works on, built for it alone."""
 
     command: list[str]
-    """The command that starts the MCP server."""
+    """The command that starts the MCP server. Not used with ``files``."""
     folder: Path
     """The knowledge base; its path never reaches a recording."""
     state: Callable[[], dict[str, Any]]
@@ -51,6 +52,8 @@ class World(BaseModel):
     """The text of a prompt of the server, as a client gets it from its name."""
     skills: list[Path] = []
     """The folders of the skills that the agent may open."""
+    files: Path | None = None
+    """Give the tools that read the files of this folder, and no MCP server."""
     skill_tool: bool = False
     """Give the tool ``Skill`` without a skill, to compare a run with one."""
 
@@ -84,7 +87,8 @@ class ClaudeCode:
                 assert world.prompt is not None
                 message = world.prompt(input["prompt"])
             stream, problem = self._session(message, world)
-            return parse(input, stream, world.state(), problem, world.skills)
+            served = world.files is None
+            return parse(input, stream, world.state(), problem, world.skills, served)
         sessions = []
         for message in input["messages"]:
             stream, problem = self._session(message, world)
@@ -103,6 +107,10 @@ class ClaudeCode:
             tempfile.TemporaryDirectory() as plugin,
         ):
             arguments = self._arguments(prompt, world.command)
+            if world.files is not None:
+                arguments[arguments.index("--tools") + 1] = FILE_TOOLS
+                arguments[arguments.index("--allowedTools") + 1] = FILE_TOOLS
+                arguments[arguments.index("--mcp-config") + 1] = '{"mcpServers": {}}'
             if world.skills or world.skill_tool:
                 arguments[arguments.index("--tools") + 1] = SKILL_TOOL
                 arguments[arguments.index("--allowedTools") + 1] += f",{SKILL_TOOL}"
@@ -112,7 +120,7 @@ class ClaudeCode:
             try:
                 done = subprocess.run(
                     arguments,
-                    cwd=empty,
+                    cwd=world.files or empty,
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
                     encoding="utf-8",
@@ -194,6 +202,7 @@ def parse(
     state: dict[str, Any],
     problem: str | None = None,
     skills: Sequence[Path] = (),
+    served: bool = True,
 ) -> AgentExecution:
     """The execution that a ``stream-json`` output of Claude Code describes."""
     calls: dict[str, ToolCall] = {}
@@ -207,7 +216,7 @@ def parse(
         if event["type"] == "system" and event.get("subtype") == "init":
             metadata["model"] = event.get("model")
             servers = {item["name"]: item["status"] for item in event["mcp_servers"]}
-            if servers.get(SERVER) != "connected":
+            if served and servers.get(SERVER) != "connected":
                 problem = problem or f"the MCP server is {servers.get(SERVER)}"
             problem = problem or missing_skill(event, skills)
         elif event["type"] in ("assistant", "user"):

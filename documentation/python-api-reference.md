@@ -88,13 +88,19 @@ query(
 | `hybrid` | `True` | `False` searches by meaning only. |
 | `vector_sql` | `None` | Your own [ranking SQL](ranking-sql-reference) for the search by meaning. It replaces `filter`. |
 | `text_sql` | `None` | Your own ranking SQL for the keyword search. It replaces `filter`. |
-| `fields` | `False` | `True` reads `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
+| `fields` | `False` | `True` reads `text`, `locator`, `title`, `position` and `indexed_at` in `filter` as the fields of the chunk. `$.title` is then the attribute. |
 | `concepts` | `None` | The IRI of each SKOS concept id, for the operator `under` in `filter`. |
 | `groups` | `None` | The group ids that `cluster_group` may name in `filter`. `None` reads them from the saved [drafts](#group-similar-passages). |
 | `current_notes` | `False` | Leave out superseded and retired [notes](#keep-notes). |
 
 ```python
 hits = store.query("refund window", top_k=5, filter={"kind": "faq"})
+```
+
+To keep only the passages with an [exact string or expression](filters-reference#exact-strings-and-expressions), filter on `text`:
+
+```python
+hits = store.query("errors", filter={"text": {"contains": "E404"}}, fields=True)
 ```
 
 ### query_vectors

@@ -9,7 +9,7 @@ path: MCP or CLI
 
 You have to understand a code base that is large, old, or on a machine with no network. Here you index the repository, search it by meaning and by exact name, and let an agent explore it with the documents that go with it.
 
-A search by meaning finds the function whose name you do not know. A filter on the text finds every use of a name that you know. On files that you are editing, `grep` remains better, since it reads them as they are now.
+A search by meaning finds the function whose name you do not know. A filter on the text finds every use of a name that you know. With a shell on the files, `grep` remains better for a known name: it reads them as they are now, and [costs an agent less](evidence-workbook#does-an-agent-find-every-use-of-a-name).
 
 ## What do you need?
 
