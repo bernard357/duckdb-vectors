@@ -1,6 +1,6 @@
 ---
 description: "The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index."
-budget: 4000
+budget: 4100
 ---
 # MCP
 
@@ -39,7 +39,7 @@ __Retrieve__ the passages and the texts:
 | Tool | Answers |
 | --- | --- |
 | `search` | Which passages answer this question best? |
-| `list_chunks` | What do they say? Every passage that matches, paged |
+| `list_chunks` | Where is this exact name, code or phrase? What do the passages say? Every one that matches, paged |
 | `read_document` | What is the exact text of this document? |
 
 __Organize__ the documents:
@@ -266,6 +266,8 @@ When you use a passage, cite it as [(<seqNo>)](citation#<chunk_id> '<source>'), 
 ## The shape of a `list_chunks` result
 
 `chunks`, each with `chunk_id`, `fragment`, `locator`, `position`, `title`, `text` and the `attributes` asked. `order` is `reading` (default: by document, then position), or `indexed_at`, the latest first.
+
+To find every use of an identifier, [filter on `text`](filters-reference#exact-strings-and-expressions): `total` is exact, and zero means that no passage has it. With `excerpts=true`, each chunk has `excerpts` instead of `text`: up to five parts, with 80 characters on each side of a match. `…` marks a cut, and `excerpts_truncated` tells that some are left out.
 
 ## The shape of a `read_document` result
 

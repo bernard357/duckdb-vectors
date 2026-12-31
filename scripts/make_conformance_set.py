@@ -142,6 +142,16 @@ TYPED_FILTERS: tuple[dict[str, Any], ...] = (
     {"$.topics": "sql"},
     {"locator": {"ne": "notes.md"}},
     {"title": {"nin": ["Notes"], "caseInsensitive": True}},
+    # Exact matches on the text of the chunks (#191).
+    {"text": {"contains": "the"}},
+    {"text": {"contains": "THE", "caseInsensitive": True}},
+    {"text": {"contains": "no such text"}},
+    {"text": {"matches": r"\b(install|page)\w*"}},
+    {"text": {"matches": r"^[A-Z]\W?", "caseInsensitive": True}},
+    {"text": {"matches": "(?m)^[a-z]", "contains": "a"}, "position": {"gte": 0}},
+    {"locator": {"matches": r"(notes|incidents)\.md$"}},
+    {"topics": {"matches": "^(sql|duck)"}},
+    {"kind": {"matches": "^RUN", "caseInsensitive": True}},
 )
 
 SKOS_FILTERS: tuple[dict[str, Any], ...] = (
@@ -178,6 +188,32 @@ REFUSED_FILTERS: tuple[dict[str, Any], ...] = (
     {"indexed_at": {"gte": 5}},
     {"indexed_at": {"gte": "2026-02-30"}},
     {"cluster_group": "draft/1"},
+    {"text": {"matches": "a(?=b)"}},
+    {"text": {"matches": r"(a)\1"}},
+    {"kind": {"matches": "(a"}},
+    {"text": {"matches": ""}},
+    {"text": {"matches": 3}},
+    {"text": {"contains": 3}},
+    {"position": {"matches": "1"}},
+)
+# Expressions that DuckDB refuses. Both packages say the same about each one (#191).
+REFUSED_EXPRESSIONS = (
+    "a(?=b)",
+    "a(?!b)",
+    "(?<=a)b",
+    "(?>a)",
+    "(?x)a",
+    r"(a)\1",
+    r"\Z",
+    "a++",
+    "a{1001}",
+    "*a",
+    "(a",
+    "a)",
+    "[a",
+    "[z-a]",
+    "a\\",
+    "",
 )
 # The refused filters are about the attributes of this corpus.
 FILTERED = "typed-metadata"
@@ -494,9 +530,22 @@ def build_refused(database: Path, filtered: Path, out: Path) -> None:
         except FilterError:
             continue
         raise AssertionError(f"Python accepts the filter {filter!r}")
+    expressions = []
+    for expression in REFUSED_EXPRESSIONS:
+        try:
+            compile_filters({"text": {"matches": expression}}, known, fields=True)
+        except FilterError as error:
+            expressions.append({"expression": expression, "message": str(error)})
+            continue
+        raise AssertionError(f"Python accepts the expression {expression!r}")
     _write(
         folder / "expected.json",
-        {"files": files, "filters_on": FILTERED, "filters": list(REFUSED_FILTERS)},
+        {
+            "files": files,
+            "filters_on": FILTERED,
+            "filters": list(REFUSED_FILTERS),
+            "expressions": expressions,
+        },
     )
 
 

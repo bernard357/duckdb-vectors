@@ -178,6 +178,21 @@ def _pages(folder: Path, write: bool) -> None:
     _index(folder)
 
 
+def _code_pages(folder: Path) -> None:
+    """Forty pages, of which every third one uses the function ``retry_invoice``."""
+    for number in range(40):
+        name = "retry_invoice" if number % 3 == 0 else "send_invoice"
+        (folder / f"module-{number:02}.md").write_text(
+            f"# Module {number:02}\n\nThis module handles invoices that failed, and "
+            f"calls `{name}(order)` before it sends the invoice again.\n"
+        )
+    _manifest(folder).write_text(
+        "version: 1\npages: .\ndatabase: vectors.duckdb\n"
+        "embeddings:\n  model: hashing\n"
+    )
+    _index(folder)
+
+
 def _grouping(folder: Path) -> None:
     with VectorStore(settings=Settings(manifest=_manifest(folder))) as store:
         draft = drafts.make(store._con, None, 3, "categories")
@@ -276,6 +291,11 @@ def _edit(folder: Path, page: str, old: str, new: str) -> None:
 @given("a coding agent connected to our notes")
 def _our_notes(setup):
     setup.append(_notes)
+
+
+@given("a coding agent connected to the pages of a code base")
+def _code_base(setup):
+    setup.append(_code_pages)
 
 
 @given("a coding agent connected to unlabelled pages that it may label")
@@ -382,6 +402,39 @@ def _at_least(count: int, executions: list[AgentExecution], check) -> None:
     kept = [execution for execution in executions if check(execution)]
     others = [run.summary() for run in executions if run not in kept]
     assert len(kept) >= count, "\n\n".join(others)
+
+
+@then(parsers.parse("at least {count:d} of the runs should filter on the text"))
+def _exact_match(agent_executions, count):
+    def exact(execution: AgentExecution) -> bool:
+        calls = [execution.tool_calls[place] for place in _filters(execution)]
+        return any('"text"' in json.dumps(call.arguments) for call in calls)
+
+    _at_least(count, agent_executions, exact)
+
+
+@then(
+    parsers.parse(
+        "at least {count:d} of the runs should name every page that uses the function"
+    )
+)
+def _every_page(agent_executions, count):
+    pages = {f"{number:02}" for number in range(0, 40, 3)}
+
+    def complete(execution: AgentExecution) -> bool:
+        return set(re.findall(r"module-(\d\d)", execution.output)) == pages
+
+    _at_least(count, agent_executions, complete)
+
+
+@then("every run should start by saying that no page uses it")
+def _no_page(agent_executions):
+    for execution in agent_executions:
+        assert execution.succeeded, execution.summary()
+        # The answer may then tell what the pages use instead.
+        first = execution.output.partition("\n")[0]
+        assert re.match(r"\W*(no|none)\b", first, re.I), execution.summary()
+        assert "cancel_invoice" in first, execution.summary()
 
 
 @then("no run should state a duration")

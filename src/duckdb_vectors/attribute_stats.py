@@ -84,7 +84,7 @@ def operators_for(kind: str, type_name: str) -> list[str]:
     if type_name == "number":
         result.extend(("gt", "gte", "lt", "lte"))
     else:
-        result.extend(("prefix", "contains"))
+        result.extend(("prefix", "contains", "matches"))
     return sorted(set(result) & (set(OPERATORS) - {"caseInsensitive"})) + [
         "caseInsensitive"
     ]

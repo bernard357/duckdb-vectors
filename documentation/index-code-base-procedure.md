@@ -9,7 +9,7 @@ path: MCP or CLI
 
 You have to understand a code base that is large, old, or on a machine with no network. Here you index the repository, search it by meaning and by exact name, and let an agent explore it with the documents that go with it.
 
-A search by meaning finds the function whose name you do not know. For the exact uses of a known name, `grep` and your editor remain better.
+A search by meaning finds the function whose name you do not know. A filter on the text finds every use of a name that you know. On files that you are editing, `grep` remains better, since it reads them as they are now.
 
 ## What do you need?
 
@@ -52,13 +52,21 @@ Read `skipped` in the report: it counts the files left out for each reason, and 
 
 As an example, the source of this project, 119 files, gives 3,029 passages.
 
-## Step 4: search by meaning, then by symbol
+## Step 4: search by meaning, then by name
 
 ```shell
 $ duckdb-vectors search "where do we wait for the database lock" --top-k 5
 ```
 
 Each result has the file, and the function in `metadata.symbol`, such as `Memory/_writing`. Read the passage and what surrounds it with `duckdb-vectors get`, and its fragment.
+
+To find the passages that use a name, filter on the text, with a string or a [regular expression](filters-reference#regular-expressions):
+
+```shell
+$ duckdb-vectors search "database lock" --filter '{"text": {"contains": "lock_timeout"}}'
+```
+
+The answer is ranked, and cut at `--top-k`. An agent gets all of them with `list_chunks`.
 
 To list symbols by name, use SQL:
 
@@ -74,12 +82,14 @@ Connect your [coding agent](coding-agents-guide) with the manifest, then ask wha
 - "Map this repository: group the files, and name each group."
 - "Where is this rule of the design notes applied in the code?"
 - "Which files look like versions of the same module?"
+- "List every use of `lock_timeout`, in the code and in the documents."
+- "Which environment variables does this code read?"
 
-The agent searches, then reads the lines around a passage with `read_document`. For a map of the code, it uses `cluster_chunks`, as in [Manage knowledge with an agent](manage-knowledge-with-agent-procedure).
+The agent searches when it does not know the name, and gets every exact match with `list_chunks` when it does. It reads the lines around a passage with `read_document`. For a map of the code, it uses `cluster_chunks`, as in [Manage knowledge with an agent](manage-knowledge-with-agent-procedure).
 
 ## What does it not do?
 
-- __It does not build a call graph.__ It finds passages that look like your question, not all the callers of a function.
+- __It does not build a call graph.__ It finds every passage with the name of a function, not which one is called when two have the same name.
 - __It does not follow your edits.__ Index again after a change, by hand or from the agent.
 - __A small embedding model knows some languages better than others.__ Try ten questions on your own code before you rely on it.
 

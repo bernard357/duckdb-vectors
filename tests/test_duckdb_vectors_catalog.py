@@ -832,6 +832,7 @@ def test_concepts_that_cannot_be_read_say_why(store):
 @pytest.mark.parametrize(
     ("name", "advice"),
     [
+        ("text", "`list_chunks` return it"),
         ("title", "`list_chunks` return"),
         ("locator", "`list_chunks` return"),
         ("position", "`list_chunks` returns it"),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Engine } from "../src/engine.ts";
+import { FIELDS } from "../src/filters.ts";
 import { fuse, KnowledgeBase } from "../src/knowledge-base.ts";
 import { conformanceSet } from "./conformance-set.ts";
 import { nodeDuckDB } from "../src/node-duckdb.ts";
@@ -199,8 +200,8 @@ test("the answers are those of the Python package [FR-025, FR-026]", async (t) =
       const kb = await KnowledgeBase.open(database, embedder);
       const { query } = expected.cases[0]!;
       const listed = await kb.attributes();
-      assert.ok(listed.length > 4);
-      for (const { name, types } of listed.slice(4)) {
+      assert.ok(listed.length > FIELDS.size);
+      for (const { name, types } of listed.slice(FIELDS.size)) {
         for (const filter of [{ [name]: { exists: true } }, { [name]: { type: types[0]! } }]) {
           assert.ok((await kb.search(query, { filter })).length > 0, name);
         }

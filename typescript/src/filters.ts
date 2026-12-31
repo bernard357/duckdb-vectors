@@ -28,6 +28,7 @@ type Kind = "text" | "number" | "time";
 
 /** The built-in fields: the column of `chunks`, and the kind of its values. */
 export const FIELDS: ReadonlyMap<string, { column: string; kind: Kind }> = new Map([
+  ["text", { column: "text", kind: "text" }],
   ["locator", { column: "locator", kind: "text" }],
   ["title", { column: "title", kind: "text" }],
   ["position", { column: "position", kind: "number" }],
@@ -44,9 +45,11 @@ const ORDER = new Map([
   ["lt", "<"],
   ["lte", "<="],
 ]);
+/** An expression comes last: the strings beside it leave it fewer texts to read. */
 const TEXT = new Map([
   ["prefix", "starts_with"],
   ["contains", "contains"],
+  ["matches", "regexp_matches"],
 ]);
 const INSENSITIVE = "caseInsensitive";
 const OPERATORS = [
@@ -99,6 +102,7 @@ export function compileFilter(filter: Filter, vocabulary: Vocabulary): Clause {
 
   const names = new Set([...vocabulary.paths].map(bare));
   const clauses: Clause[] = [];
+  const onChunks: Clause[] = [];
   for (const [path, constraint] of constraints) {
     if (path === GROUP) throw refuse(`the field '${GROUP}' is not in the SDK`);
     const field = FIELDS.get(path);
@@ -114,14 +118,24 @@ export function compileFilter(filter: Filter, vocabulary: Vocabulary): Clause {
     for (const [operator, value] of Object.entries(constraint)) {
       if (operator === INSENSITIVE) continue;
       if (operator === "under") clauses.push(under(path, value, vocabulary.concepts));
-      else if (field) clauses.push(onField(path, field, operator, value, insensitive));
+      else if (field) onChunks.push(onField(path, field, operator, value, insensitive));
       else {
         const paths = storedPaths(path, vocabulary.paths);
         clauses.push(onAttribute(paths, operator, value, insensitive));
       }
     }
   }
+  if (onChunks.length > 0) {
+    // One scan for all the conditions on the fields.
+    onChunks.sort((a, b) => Number(isExpression(a)) - Number(isExpression(b)));
+    const all = join(onChunks, " AND ");
+    clauses.push(sql`chunk_id IN (SELECT chunk_id FROM chunks WHERE ${all})`);
+  }
   return join(clauses, " AND ");
+}
+
+function isExpression(clause: Clause): boolean {
+  return clause.text.startsWith("regexp_matches(");
 }
 
 /** The name of an attribute, without the marks of its path. */
@@ -158,6 +172,11 @@ function onAttribute(
   if (operator === "all") {
     const each = values.map((one) => onAttribute(paths, "eq", one, insensitive));
     return join(each, " AND ");
+  }
+  if (TEXT.has(operator)) {
+    const types = raw(insensitive ? "'string'" : "'string', 'date'");
+    const condition = onText(operator, "a.value", value, insensitive);
+    return sql`chunk_id IN (${from} AND a.type IN (${types}) AND ${condition})`;
   }
   const negative = operator === "ne" || operator === "nin";
   // Each type has its own column, and a value never matches another type.
@@ -202,6 +221,7 @@ function onField(
         operators.join(", "),
     );
   }
+  if (TEXT.has(operator)) return onText(operator, column, value, insensitive);
   let values = valuesOf(operator, value).map((one) => fieldValue(name, kind, one));
   if (name === "locator" && EQUALITY.includes(operator)) {
     // A tool can give the path of a file without its scheme.
@@ -211,9 +231,104 @@ function onField(
     column = `lower(${column})`;
     values = values.map((one) => sql`lower(${one})`);
   }
-  let condition = compare(column, operator, values);
-  if (operator === "ne" || operator === "nin") condition = sql`NOT (${condition})`;
-  return sql`chunk_id IN (SELECT chunk_id FROM chunks WHERE ${condition})`;
+  const condition = compare(column, operator, values);
+  return operator === "ne" || operator === "nin" ? sql`NOT (${condition})` : condition;
+}
+
+/** A condition on a text: how it starts, what it contains or matches. */
+function onText(
+  operator: string,
+  column: string,
+  value: unknown,
+  insensitive: boolean,
+): Clause {
+  if (typeof value !== "string") {
+    throw refuse(`operator '${operator}' takes a text, not ${show(value)}`);
+  }
+  if (operator === "matches") {
+    if (value === "") {
+      throw refuse("operator 'matches' takes an expression that is not empty");
+    }
+    // Never in lowercase, which would change the classes of characters.
+    const option = raw(insensitive ? ", 'i'" : "");
+    return sql`regexp_matches(${raw(column)}, ${value}${option})`;
+  }
+  const name = raw(TEXT.get(operator)!);
+  return insensitive
+    ? sql`${name}(lower(${raw(column)}), lower(${value}))`
+    : sql`${name}(${raw(column)}, ${value})`;
+}
+
+/**
+ * What to do about an expression that DuckDB refuses, or nothing for another
+ * error. The texts are those of `duckdb_vectors.filters`.
+ */
+export function refusedExpression(error: unknown): KnowledgeBaseError | undefined {
+  const message = error instanceof Error ? error.message : String(error);
+  const reason = /Invalid Input Error: (.*)/s.exec(message)?.[1];
+  if (reason === undefined) return undefined;
+  const cut = reason.indexOf(": ");
+  const kind = cut < 0 ? reason : reason.slice(0, cut);
+  const part = cut < 0 ? "" : reason.slice(cut + 2);
+  const asText = "put a backslash before it to find it as text, or use 'contains'";
+  const wider = "match a wider pattern, or add a condition 'contains'";
+  const because = (text: string) =>
+    new KnowledgeBaseError("filter", text, { cause: error });
+  if (part === "(?=" || part === "(?!") {
+    return because(`lookahead '${part}' is not supported by 'matches': ${wider}`);
+  }
+  if (part === "(?<") {
+    return because(
+      `lookbehind '(?<' is not supported by 'matches': ${wider}. ` +
+        "A group with a name is written '(?P<name>...)'",
+    );
+  }
+  if (part === "(?>") {
+    return because(
+      "atomic group '(?>' is not supported by 'matches': write '(?:...)'",
+    );
+  }
+  switch (kind) {
+    case "invalid perl operator":
+      return because(
+        `'${part}' is not supported by 'matches': the options are '(?i)', ` +
+          "'(?m)' and '(?s)'",
+      );
+    case "invalid escape sequence":
+      return because(
+        /^\\\d+$/.test(part)
+          ? `backreference '${part}' is not supported by 'matches': write the ` +
+              "repeated text, or match a wider pattern"
+          : `'${part}' is not an escape of 'matches': to find it as text, use ` +
+              "'contains'",
+      );
+    case "bad repetition operator":
+      return because(
+        `'${part}' is not supported by 'matches': keep one repetition, as in 'a+'`,
+      );
+    case "invalid repetition size":
+      return because(
+        `'${part}' is too large for 'matches': 1,000 repetitions at most`,
+      );
+    case "no argument for repetition operator":
+      return because(`'${part}' has nothing to repeat in 'matches': ${asText}`);
+    case "missing )":
+    case "unexpected )":
+    case "missing ]": {
+      const sign = kind === "missing ]" ? "[" : "( or )";
+      return because(
+        `${kind} in the expression of 'matches': for the sign ${sign}, ${asText}`,
+      );
+    }
+  }
+  return because(
+    `'matches' cannot read the expression, ${reason}: to find a text, use 'contains'`,
+  );
+}
+
+/** Whether a filter has an expression, which only DuckDB can check. */
+export function hasExpression(filter: Filter | undefined): boolean {
+  return Object.values(filter ?? {}).some((one) => isObject(one) && "matches" in one);
 }
 
 function fieldValue(name: string, kind: Kind, value: unknown): Clause {
@@ -236,12 +351,7 @@ function compare(column: string, operator: string, values: Clause[]): Clause {
   const [first] = values as [Clause];
   const sign = ORDER.get(operator);
   if (sign) return sql`${raw(`${column} ${sign}`)} ${first}`;
-  const name = TEXT.get(operator);
-  if (!name) return sql`${raw(column)} IN (${join(values, ", ", false)})`;
-  if (typeof first.params[0] !== "string") {
-    throw refuse(`'${operator}' takes a text, not ${show(first.params[0])}`);
-  }
-  return sql`${raw(`${name}(${column}`)}, ${first})`;
+  return sql`${raw(column)} IN (${join(values, ", ", false)})`;
 }
 
 /** The passages about a concept or a narrower one, at any depth. */

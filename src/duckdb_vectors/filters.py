@@ -8,9 +8,9 @@ value. A missing attribute never matches ``ne`` or ``nin``; use
 ``exists: false`` for absence.
 
 The name ``cluster_group`` is always a group of a saved draft. Two extensions
-are opt-in, so that the SDK keeps its results. Built-in fields (``locator``,
-``title``, ``position``, ``indexed_at``) are columns of the chunks. The unit
-``document`` matches whole documents: a document has the values of all its
+are opt-in, so that the SDK keeps its results. Built-in fields (``text``,
+``locator``, ``title``, ``position``, ``indexed_at``) are columns of the chunks. The
+unit ``document`` matches whole documents: a document has the values of all its
 chunks, and a negative condition means that none has it.
 
 The compiler emits a SQL predicate over ``chunk_id``, or over ``locator`` for
@@ -24,10 +24,13 @@ import datetime
 import difflib
 import re
 from collections.abc import Iterable, Iterator, Mapping
+from functools import lru_cache
 from typing import Any, Literal
 
+import duckdb
 from pydantic import RootModel, ValidationError, field_validator
 
+from duckdb_vectors.extensions import connect
 from duckdb_vectors.locator import as_locator
 
 OPERATORS = frozenset(
@@ -44,6 +47,7 @@ OPERATORS = frozenset(
         "lte",
         "prefix",
         "contains",
+        "matches",
         "type",
         "under",
         "caseInsensitive",
@@ -51,11 +55,19 @@ OPERATORS = frozenset(
 )
 _LIST_OPERATORS = frozenset({"in", "nin", "all"})
 _ORDER_OPERATORS = frozenset({"gt", "gte", "lt", "lte"})
-_TEXT_OPERATORS = frozenset({"prefix", "contains"})
+# The function of each one. An expression comes last: it is the slowest, and the
+# strings beside it leave it fewer chunks to read.
+_TEXT_FUNCTIONS = {
+    "prefix": "starts_with",
+    "contains": "contains",
+    "matches": "regexp_matches",
+}
+_TEXT_OPERATORS = frozenset(_TEXT_FUNCTIONS)
 _SQL_OPERATORS = {"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 
 # The built-in fields: the column of ``chunks`` and the kind of its values.
 FIELDS = {
+    "text": ("text", "text"),
     "locator": ("locator", "text"),
     "title": ("title", "text"),
     "position": ("position", "number"),
@@ -174,16 +186,91 @@ def _type_guard(value: Any, case_insensitive: bool) -> str:
     return "a.type IN ('string', 'date')"
 
 
+def refused_expression(reason: str) -> str:
+    """What to do about an expression that DuckDB refuses, from its message.
+
+    The TypeScript SDK gives the same texts.
+    """
+    reason = reason.partition("Invalid Input Error: ")[2] or reason
+    kind, _, part = reason.partition(": ")
+    as_text = "put a backslash before it to find it as text, or use 'contains'"
+    wider = "match a wider pattern, or add a condition 'contains'"
+    if part in {"(?=", "(?!"}:
+        return f"lookahead '{part}' is not supported by 'matches': {wider}"
+    if part == "(?<":
+        return (
+            f"lookbehind '(?<' is not supported by 'matches': {wider}. "
+            "A group with a name is written '(?P<name>...)'"
+        )
+    if part == "(?>":
+        return "atomic group '(?>' is not supported by 'matches': write '(?:...)'"
+    if kind == "invalid perl operator":
+        return (
+            f"'{part}' is not supported by 'matches': the options are '(?i)', "
+            "'(?m)' and '(?s)'"
+        )
+    if kind == "invalid escape sequence":
+        if part[1:].isdigit():
+            return (
+                f"backreference '{part}' is not supported by 'matches': write the "
+                "repeated text, or match a wider pattern"
+            )
+        return (
+            f"'{part}' is not an escape of 'matches': to find it as text, use "
+            "'contains'"
+        )
+    if kind == "bad repetition operator":
+        return (
+            f"'{part}' is not supported by 'matches': keep one repetition, as in 'a+'"
+        )
+    if kind == "invalid repetition size":
+        return f"'{part}' is too large for 'matches': 1,000 repetitions at most"
+    if kind == "no argument for repetition operator":
+        return f"'{part}' has nothing to repeat in 'matches': {as_text}"
+    if kind in {"missing )", "unexpected )", "missing ]"}:
+        sign = "[" if kind == "missing ]" else "( or )"
+        return f"{kind} in the expression of 'matches': for the sign {sign}, {as_text}"
+    return (
+        f"'matches' cannot read the expression, {reason}: to find a text, use "
+        "'contains'"
+    )
+
+
+@lru_cache(maxsize=256)
+def _expression(value: str) -> str:
+    """An expression that DuckDB accepts, checked before the query that uses it."""
+    if not value:
+        raise FilterError("operator 'matches' takes an expression that is not empty")
+    with connect() as con:
+        try:
+            con.execute("SELECT regexp_matches('', ?)", [value])
+        except duckdb.InvalidInputException as error:
+            raise FilterError(refused_expression(str(error))) from error
+    return value
+
+
+def _text_condition(
+    operator: str, column: str, value: Any, case_insensitive: bool
+) -> str:
+    """A condition on a text: how it starts, what it contains or matches."""
+    if not isinstance(value, str):
+        raise FilterError(f"operator {operator!r} takes a text, not {value!r}")
+    if operator == "matches":
+        # Never in lowercase, which would turn ``W`` classes into ``w`` ones.
+        option = ", 'i'" if case_insensitive else ""
+        return f"regexp_matches({column}, {_literal(_expression(value))}{option})"
+    quoted = _literal(value)
+    if case_insensitive:
+        column, quoted = f"lower({column})", f"lower({quoted})"
+    return f"{_TEXT_FUNCTIONS[operator]}({column}, {quoted})"
+
+
 def _compare(operator: str, value: Any, column: str) -> str:
     # ``ne`` selects the equal values too: the caller excludes their chunks.
     if operator in {"eq", "ne"}:
         return f"{column} = {_literal(value)}"
     if operator in _ORDER_OPERATORS:
         return f"{column} {_SQL_OPERATORS[operator]} {_literal(value)}"
-    if operator == "prefix":
-        return f"starts_with({column}, {_literal(value)})"
-    if operator == "contains":
-        return f"contains({column}, {_literal(value)})"
     raise FilterError(f"operator {operator!r} cannot compare values")
 
 
@@ -251,6 +338,13 @@ def _predicate(
             for group in by_type.values()
         )
 
+    if operator in _TEXT_OPERATORS:
+        guard = _type_guard("", case_insensitive)
+        condition = _text_condition(operator, "a.value", value, case_insensitive)
+        return (
+            "chunk_id IN (SELECT chunk_id FROM chunk_attributes AS a "
+            f"WHERE {base} AND {guard} AND {condition})"
+        )
     column = _column(values[0])
     guard = _type_guard(values[0], case_insensitive)
     if case_insensitive and isinstance(values[0], str):
@@ -312,16 +406,18 @@ def _field_literal(name: str, kind: str, value: Any) -> str:
     return f"TIMESTAMP '{moment.isoformat(sep=' ')}'"
 
 
-def _field_predicate(
+def _field_condition(
     name: str, operator: str, value: Any, case_insensitive: bool
 ) -> str:
-    """One SQL predicate over ``chunk_id`` for one operator on a built-in field."""
+    """The SQL condition on ``chunks`` for one operator on a built-in field."""
     column, kind = FIELDS[name]
     if operator not in _FIELD_OPERATORS[kind]:
         raise FilterError(
             f"operator {operator!r} does not apply to {name!r}; "
             f"valid operators: {', '.join(sorted(_FIELD_OPERATORS[kind]))}"
         )
+    if operator in _TEXT_OPERATORS:
+        return _text_condition(operator, column, value, case_insensitive)
     values = _values(operator, value)
     if name == "locator" and operator in _EQUALITY:
         # ``clusters`` gives the path of a file without its scheme.
@@ -330,15 +426,16 @@ def _field_predicate(
     if case_insensitive and kind == "text":
         column = f"lower({column})"
         quoted = [f"lower({item})" for item in quoted]
-    if operator in _TEXT_OPERATORS:
-        function = "starts_with" if operator == "prefix" else "contains"
-        condition = f"{function}({column}, {quoted[0]})"
-    elif operator in _ORDER_OPERATORS:
-        condition = f"{column} {_SQL_OPERATORS[operator]} {quoted[0]}"
-    else:
-        negation = "NOT " if operator in {"ne", "nin"} else ""
-        condition = f"{column} {negation}IN ({', '.join(quoted)})"
-    return f"chunk_id IN (SELECT chunk_id FROM chunks WHERE {condition})"
+    if operator in _ORDER_OPERATORS:
+        return f"{column} {_SQL_OPERATORS[operator]} {quoted[0]}"
+    negation = "NOT " if operator in {"ne", "nin"} else ""
+    return f"{column} {negation}IN ({', '.join(quoted)})"
+
+
+def _on_chunks(conditions: Iterable[str]) -> str:
+    """One predicate over ``chunk_id``, so one scan, for conditions on the fields."""
+    ordered = sorted(conditions, key=lambda item: item.startswith("regexp_matches("))
+    return f"chunk_id IN (SELECT chunk_id FROM chunks WHERE {' AND '.join(ordered)})"
 
 
 def section_key(alias: str) -> str:
@@ -484,15 +581,22 @@ def compile_filters(
         if path == GROUP:
             return _group_predicate(operator, value, groups)
         if fields and path in FIELDS:
-            return _field_predicate(path, operator, value, lowered)
+            return _on_chunks([_field_condition(path, operator, value, lowered)])
         return _predicate(path, operator, value, lowered, available, merged=fields)
 
     clauses: list[str] = []
+    on_chunks: list[str] = []
     for path, constraint in model.root.items():
         lowered = bool(constraint.root.get("caseInsensitive", False))
+        field = fields and path in FIELDS and path != GROUP
         together: list[str] = []
+        same_chunk: list[str] = []
         for operator, value in constraint.root.items():
             if operator == "caseInsensitive":
+                continue
+            if field and (unit == "chunk" or operator not in {"ne", "nin"}):
+                condition = _field_condition(path, operator, value, lowered)
+                (on_chunks if unit == "chunk" else same_chunk).append(condition)
                 continue
             clause = predicate(path, operator, value, lowered)
             if unit == "chunk":
@@ -514,6 +618,10 @@ def compile_filters(
                 clauses.append(f"locator NOT IN {present}")
             else:
                 together.append(f"({clause})")
+        if same_chunk:
+            together.append(f"({_on_chunks(same_chunk)})")
         if together:
             clauses.append(f"locator IN {_documents(' AND '.join(together))}")
+    if on_chunks:
+        clauses.append(_on_chunks(on_chunks))
     return " AND ".join(f"({clause})" for clause in clauses)

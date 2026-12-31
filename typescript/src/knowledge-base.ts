@@ -7,8 +7,10 @@ import {
   compileFilter,
   conceptIris,
   FIELDS,
+  hasExpression,
   hidden,
   isName,
+  refusedExpression,
   type Vocabulary,
 } from "./filters.ts";
 import {
@@ -85,6 +87,7 @@ export class KnowledgeBase {
   ): Promise<string[]> {
     const { text: where, params } = await this.#where(filter);
     return this.#ids(
+      filter,
       `SELECT chunk_id FROM chunks WHERE ${where}
        ORDER BY array_cosine_distance(embedding, ${vector(embedding)}), chunk_id
        LIMIT ${Math.trunc(limit)}`,
@@ -96,6 +99,7 @@ export class KnowledgeBase {
   async textRanking(text: string, limit: number, filter?: Filter): Promise<string[]> {
     const { text: where, params } = await this.#where(filter);
     return this.#ids(
+      filter,
       `SELECT chunk_id FROM (
          SELECT chunk_id, fts_main_chunks.match_bm25(chunk_id, ?) AS score
          FROM chunks WHERE ${where}
@@ -114,9 +118,17 @@ export class KnowledgeBase {
     return compileFilter(filter, await this.#vocabulary);
   }
 
-  async #ids(sql: string, params: Scalar[]): Promise<string[]> {
-    const rows = await this.#database.query(sql, params);
-    return rows.map((row) => String(row["chunk_id"]));
+  async #ids(
+    filter: Filter | undefined,
+    sql: string,
+    params: Scalar[],
+  ): Promise<string[]> {
+    try {
+      const rows = await this.#database.query(sql, params);
+      return rows.map((row) => String(row["chunk_id"]));
+    } catch (error) {
+      throw (hasExpression(filter) && refusedExpression(error)) || error;
+    }
   }
 
   async search(

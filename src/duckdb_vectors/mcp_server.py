@@ -74,8 +74,8 @@ ToolFunction = TypeVar("ToolFunction", bound=Callable[..., Any])
 
 _SERVER_DESCRIPTION = (
     "A local knowledge base over a DuckDB index: describe it, count and list its "
-    "documents with typed filters, search it by meaning and by exact words, and "
-    "read its documents."
+    "documents with typed filters, search it by meaning, find every use of an exact "
+    "string or expression, and read its documents."
 )
 
 _SERVER_INSTRUCTIONS = """\
@@ -83,24 +83,25 @@ Use this knowledge base when a request needs facts beyond your general
 knowledge, or contains acronyms, product codes or identifiers.
 
 {memory}- Does it fit the question? Call `describe_database` first.
-- One answer to find: `search` with a question, then `read_document` to quote.
+- You know the exact name, code or phrase? Do not use `search`, which can miss
+  it. `list_chunks` with `{"text": {"contains": "E404"}}` gives every place.
+  Zero means that the text does not have it: try a shorter part to be sure.
+- One answer, or a name to discover: `search`, then `read_document` to quote.
 - How many, or which ones? `count_documents` and `list_documents`.
-- What can I filter on? `describe_attributes`, `list_values` for the values of
-  one attribute, and `list_concepts` for the hierarchy of subjects.
-- Everything about a subject: `list_documents`, `describe_documents` to choose
-  among them, then `list_chunks` to read their text.
-- Which subjects does it cover? `cluster_chunks` finds groups of passages,
-  `describe_clusters` tells what they are about.
+- What can I filter on? `describe_attributes`, `list_values`, and
+  `list_concepts` for the hierarchy of subjects.
+- Everything about a subject: `list_documents`, `describe_documents` to choose,
+  then `list_chunks` to read them.
+- Which subjects does it cover? `cluster_chunks`, then `describe_clusters`.
 {keep}- Documents were added or changed: `index`, when the server has it.
 
 The same `filters` work in every tool that has them, and what one tool returns
-(locator, chunk id, value, concept id) is accepted as is by the others. Search
-returns the best passages, not all of them: count and list to be complete. While
-`indexing` is `running`, answers may be incomplete.
+(locator, chunk id, value, concept id) is accepted by the others. Search returns
+the best passages, not all: count and list to be complete. While `indexing` is
+`running`, answers may be incomplete.
 
-The tools never change your documents, and none of them uses the network by
-default: `search` embeds the query with the configured model, which is local
-unless the settings say otherwise."""
+The tools never change your documents. None uses the network by default: `search`
+embeds the query with the configured model, local unless set otherwise."""
 
 
 _MEMORY_INSTRUCTIONS = """\
@@ -636,10 +637,10 @@ def build_server(
         attributes: Annotated[list[str] | None, Field(max_length=20)] = None,
         format: Literal["json", "context"] = "json",
     ) -> Annotated[CallToolResult, list[dict] | str]:
-        """Find the passages of the knowledge base most relevant to a query.
+        """Find the passages that best answer a question, by meaning and by words.
 
-        It combines search by meaning with search for exact words, such as
-        acronyms and product codes. For every match, use ``list_chunks``.
+        It returns the best ones, never all. For an exact identifier, code or
+        phrase, use ``list_chunks`` with a filter on ``text``.
 
         Args:
             query: a question, or keywords.
@@ -766,7 +767,7 @@ def build_server(
 
     @tool(READ_ONLY)
     def count_documents(filters: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Count the documents that match, and all the chunks they hold.
+        r"""Count the documents that match, and all the chunks they hold.
 
         A document matches as a whole: each condition may hold in another
         section, and a negative one means that no section has the value.
@@ -775,9 +776,16 @@ def build_server(
             filters: ``{attribute: {operator: value}}``, all must hold, such as
                 ``{"topics": {"all": ["sql", "etl"]}, "owner": {"exists":
                 false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,
-                contains, all, exists, and under for a concept. Every document
-                also has ``locator``, ``title`` (of a section), ``position`` and
-                ``indexed_at``.
+                contains, matches, all, exists, and under for a concept. Every
+                document also has ``text`` (of a chunk), ``locator``, ``title``
+                (of a section), ``position`` and ``indexed_at``.
+                Find an exact string with ``{"text": {"contains": "E404"}}``, and
+                add ``"caseInsensitive": true`` to ignore the case. ``matches``
+                takes an RE2 expression, found anywhere: ``{"text": {"matches":
+                "E4\\d+|E5\\d+"}}``. It has no lookahead, lookbehind or
+                backreference. Start with ``(?m)`` for ``^`` and ``$`` on lines,
+                ``(?s)`` for ``.`` across lines. ``\b`` and ``\w`` know only
+                letters without accents: use ``contains`` or ``\p{L}``.
         """
         return read(lambda con: catalog.count_documents(con, filters))
 
@@ -871,21 +879,26 @@ def build_server(
         order: catalog.ChunkOrder = "reading",
         limit: Annotated[int, Field(ge=1, le=100)] = 20,
         cursor: str | None = None,
+        excerpts: bool = False,
     ) -> dict[str, Any]:
-        """Read the text of every passage that matches, in reading order.
+        """Read every passage that matches, in reading order, with the ``total``.
 
-        Use it to read whole documents, with a filter on ``locator``, or all
-        about a subject. To quote the original, use ``read_document``.
+        Use it to find all the uses of an identifier, code or phrase, with a
+        filter on ``text``, to read whole documents, with a filter on
+        ``locator``, or all about a subject. To quote the original, use
+        ``read_document``.
 
         Args:
             filters: as in ``count_documents``; each chunk matches alone.
             attributes: attributes to return with each chunk.
             order: ``indexed_at`` gives the latest first.
             cursor: ``next_cursor`` of the previous page of the same request.
+            excerpts: return the words around each match of ``text``, not the
+                whole passages: shorter, to list uses.
         """
         return read(
             lambda con: catalog.list_chunks(
-                con, filters, attributes or (), order, limit, cursor
+                con, filters, attributes or (), order, limit, cursor, excerpts
             )
         )
 

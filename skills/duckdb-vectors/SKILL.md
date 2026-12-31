@@ -3,8 +3,8 @@ name: duckdb-vectors
 license: MIT
 description: >
   Work with a local knowledge base of indexed documents through duckdb-vectors, by
-  its MCP tools or its command line, run with uvx: explore, search by meaning and
-  by exact words, read, count and list, index, group and label documents.
+  its MCP tools or its command line, run with uvx: explore, search by meaning, find
+  exact strings and expressions, read, count and list, index, group and label documents.
   Use this whenever a request needs domain, project or product content beyond
   general knowledge, contains acronyms, codes or identifiers to match exactly, or
   asks how many or which documents match.
@@ -24,9 +24,13 @@ description: >
 folder in one local file, and answers questions about them. If its MCP tools are
 connected, use them. Else use the command line, which `uvx` runs without an install.
 
-A search always runs two ways and gives one ranked list: by meaning, for a question
-in other words than the documents, and by exact words, for acronyms, product codes
-and error messages.
+There are two ways to find something, and the first question is whether you know its
+exact name:
+
+- __You know it__, such as an identifier, a code or a phrase: filter on `text`. The
+  answer is complete, and zero means that the indexed text does not have it.
+- __You do not__: `search`, with a question. It ranks passages by meaning and by words,
+  gives the best ones, and can miss an exact name.
 
 ## With the MCP tools
 
@@ -37,6 +41,7 @@ which question:
 | --- | --- |
 | Does this knowledge base fit? Is the indexing finished? | `describe_database`, first |
 | Which passages answer this question best? | `search` |
+| Where is this exact name, code or phrase? | `list_chunks`, with a filter on `text` |
 | What is the exact text, to quote it? | `read_document` |
 | How many documents match? | `count_documents` |
 | Which ones? All of them | `list_documents` |
@@ -51,6 +56,12 @@ which question:
 | Add an approved topic, concept or alias | `update_vocabulary` |
 | Give an approved label to documents | `assign_labels` |
 
+- For an exact name, call `list_chunks` with `{"text": {"contains": "compile_filters"}}`,
+  and `excerpts: true` to see only the words around each match. `count_documents` tells
+  how many. If nothing matches, try another case or a shorter part before you conclude.
+- `{"text": {"matches": "E4\\d+|E5\\d+"}}` takes an RE2 expression. It has no
+  lookahead, lookbehind or backreference. Start with `(?m)` for `^` and `$` on lines,
+  and `(?s)` for `.` across lines. `\b` and `\w` know only letters without accents.
 - `search` returns the best passages, not all of them. To be complete, or for a
   number, count and list with `filters`.
 - Cite the locator of a document when you use its text.
@@ -110,7 +121,8 @@ $ uvx duckdb-vectors search "how does the retry policy work?" --database /abs/pa
 
 The JSON is a list of results, best first. Each one has a `score` and a `chunk`, with
 its `text`, `title` and `locator`. To index an unchanged folder again embeds nothing,
-so it is safe before a search.
+so it is safe before a search. To keep only the passages with an exact string, add
+`--filter '{"text": {"contains": "E404"}}'`.
 
 `status` gives the six stages above with their state, the files that changed since the
 last indexing, and the next command. It marks the commands that can cost money. `gaps`

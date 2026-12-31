@@ -58,6 +58,8 @@ export interface Constraint {
   lte?: string | number;
   prefix?: string;
   contains?: string;
+  /** A regular expression of DuckDB, found anywhere in the text. */
+  matches?: string;
   exists?: boolean;
   type?: string;
   /** A concept of the SKOS scheme and the narrower ones. */

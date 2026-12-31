@@ -56,7 +56,7 @@ test("a long list of names starts with the closest ones [FR-012, FR-017]", () =>
   const paths = new Set(["$.audience"]);
   for (let i = 0; i < 60; i++) paths.add(`$.a${i}`);
   assert.throws(() => compileFilter({ audiance: "x" }, { paths }), {
-    message: /valid attributes: audience, .*, and 45 more$/,
+    message: /valid attributes: audience, .*, and 46 more$/,
   });
 });
 

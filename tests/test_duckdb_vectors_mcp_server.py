@@ -66,7 +66,7 @@ def test_tool_descriptions_are_non_trivial(indexed_db):
     tools = {
         tool.name: tool.description or "" for tool in asyncio.run(server.list_tools())
     }
-    assert "knowledge base" in tools["search"].lower()
+    assert "passages" in tools["search"].lower()
     assert "keyword" in tools["search"].lower()
     assert "knowledge base" in tools["describe_database"].lower()
 
@@ -1990,3 +1990,86 @@ def test_the_recipe_follows_the_cycle_and_lets_a_person_delegate(tmp_path):
     assert "preview again when you change" in recipe
     assert "does not cover commands that call a paid model" in recipe
     assert "`remove: true`" in recipe
+
+
+# --- Exact matches on the text (issue #191) -----------------------------------
+
+
+@pytest.fixture
+def exact_server(tmp_path):
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "errors.md").write_text(
+        "# Errors\n\nThe code E404 is raised.\n\n## Retry\n\nE404 again, then E500.\n"
+    )
+    (pages / "guide.md").write_text(
+        "# Guide\n\nCall it after E404.\n\n## End\n\nBye.\n"
+    )
+    (pages / "other.md").write_text("# Other\n\nNothing about errors.\n")
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    return build_server(settings, index_folder=str(pages), foreground=True)
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-003")
+def test_the_six_tools_find_an_exact_string(exact_server):
+    filters = {"text": {"contains": "E404"}}
+
+    def ask(name, **arguments):
+        return _json(exact_server, name, {"filters": filters, **arguments})
+
+    assert ask("list_chunks", limit=1)["total"] == 3
+    # The two documents that match, with all the chunks that they hold.
+    assert ask("count_documents") == {"documents": 2, "chunks": 4}
+    names = [item["locator"] for item in ask("list_documents")["documents"]]
+    assert names == ["file://errors.md", "file://guide.md"]
+    values = ask("list_values", attribute="document.title")["values"]
+    assert sum(item["documents"] for item in values) == 2
+    assert ask("describe_attributes")["attributes"][0]["documents"] == 2
+    arguments = {"filters": filters, "query": "unrelated words"}
+    hits = _structured(exact_server, "search", arguments)["result"]
+    assert len(hits) == 3 and all("E404" in hit["text"] for hit in hits)
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-003")
+def test_an_absent_string_is_a_real_zero(exact_server):
+    filters = {"filters": {"text": {"contains": "E999"}}}
+    counted = _json(exact_server, "count_documents", filters)
+    assert counted == {"documents": 0, "chunks": 0}
+    assert _json(exact_server, "list_chunks", filters)["total"] == 0
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-005")
+def test_an_agent_reads_excerpts(exact_server):
+    filters = {"text": {"matches": r"E\d+"}}
+    answer = _json(exact_server, "list_chunks", {"filters": filters, "excerpts": True})
+    assert all("text" not in item for item in answer["chunks"])
+    assert any("E500" in part for c in answer["chunks"] for part in c["excerpts"])
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-004")
+@pytest.mark.parametrize("name", ["list_chunks", "count_documents", "search"])
+def test_a_refused_expression_reaches_the_agent(exact_server, name):
+    arguments = {"filters": {"text": {"matches": "E(?=4)"}}}
+    if name == "search":
+        arguments["query"] = "errors"
+    with pytest.raises(ToolError, match="lookahead.*wider pattern"):
+        asyncio.run(exact_server.call_tool(name, arguments))
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-007")
+def test_an_agent_is_sent_to_an_exact_match_for_an_identifier(surface):
+    texts = {name: tool.description for name, tool in _definitions(surface).items()}
+    assert "Do not use `search`" in surface.instructions
+    assert '{"text": {"contains":' in surface.instructions
+    assert "Zero means" in surface.instructions
+    assert "exact identifier" in texts["search"] and "``text``" in texts["search"]
+    assert "acronyms" not in texts["search"]
+    assert "all the uses of an identifier" in " ".join(texts["list_chunks"].split())
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-008")
+def test_the_limits_of_the_expressions_are_in_the_definition(surface):
+    text = _definitions(surface)["count_documents"].description
+    for limit in ("RE2", "lookahead", "backreference", "(?m)", "(?s)", "accents"):
+        assert limit in text, limit
+    assert r'"E4\\d+|E5\\d+"' in text  # as JSON needs it

@@ -47,6 +47,10 @@ To get the old value from the new one, remove the text before and including `://
 
 __Index again after the upgrade.__ Until then, a file that is not found from the current folder is named `memory://legacy/...`. The next `index` gives it its `file://` name. A text that a program added under `source` keeps `memory://legacy/...`: add it again with a `locator`, and delete the old one.
 
+## The filter `text`
+
+`text` is now the text of a passage in the filters of the MCP tools, of `search --filter` and of the TypeScript SDK. If your documents have an attribute named `text`, write `$.text` to filter on it. In Python, `query` changes only with `fields=True`.
+
 ## Clusters
 
 There is one way to [explore a corpus](document-clustering-workbook): clusters of passages, the same from the command line, an agent and Python. The former ways are gone, without an alias.

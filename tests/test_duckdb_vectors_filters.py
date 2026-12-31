@@ -399,4 +399,146 @@ def test_errors_give_the_closest_names_when_there_are_many():
         compile_filters({"topik": {"eq": "x"}}, known, fields=True)
     names = str(caught.value).partition("valid attributes: ")[2]
     assert names.startswith("topics, ")
-    assert names.count(",") == 20 and names.endswith("and 46 more")
+    assert names.count(",") == 20 and names.endswith("and 47 more")
+
+
+# --- Exact matches on the text (issue #191) -----------------------------------
+
+TEXTS = {
+    "code": "def compile_filters(x):\n    return my_compile_filters(x)",
+    "accents": "Un ÉTÉ à Zürich, l'été.",
+    "lines": "first line\nsecond line",
+    "option": r"run --no-index in C:\temp, 100% of 'it'",
+}
+
+
+@pytest.fixture(scope="module")
+def written():
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE chunks (chunk_id TEXT, locator TEXT, title TEXT, text TEXT)"
+    )
+    con.execute(
+        "CREATE TABLE chunk_attributes "
+        "(chunk_id TEXT, path TEXT, value TEXT, num DOUBLE, flag BOOLEAN, type TEXT)"
+    )
+    for name, text in TEXTS.items():
+        con.execute(
+            "INSERT INTO chunks VALUES (?, ?, 'Title', ?)",
+            [name, f"file://{name}.md", text],
+        )
+        for row in attribute_rows({"text": f"about {name}", "size": len(name)}):
+            con.execute(
+                "INSERT INTO chunk_attributes VALUES (?, ?, ?, ?, ?, ?)", [name, *row]
+            )
+    return con
+
+
+def found(con, filters) -> set[str]:
+    where = compile_filters(filters, ["$.text", "$.size"], fields=True)
+    rows = con.execute(f"SELECT chunk_id FROM chunks WHERE {where}").fetchall()
+    return {row[0] for row in rows}
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-001", "FR-002")
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        ({"text": {"contains": "compile_filters"}}, {"code"}),
+        ({"text": {"contains": "COMPILE", "caseInsensitive": True}}, {"code"}),
+        ({"text": {"contains": "it'"}}, {"option"}),
+        ({"text": {"contains": "C:\\temp, 100%"}}, {"option"}),
+        ({"text": {"contains": "nowhere"}}, set()),
+        ({"text": {"matches": r"\bcompile_filters\("}}, {"code"}),
+        ({"text": {"matches": "Zürich|--no-[a-z]+"}}, {"accents", "option"}),
+        ({"text": {"matches": "'it'"}}, {"option"}),
+        ({"text": {"matches": "zürich"}}, set()),
+        ({"text": {"matches": "zÜRICH", "caseInsensitive": True}}, {"accents"}),
+        # The option of the engine, not a lowercase copy: \W is not \w.
+        ({"text": {"matches": r"^\W", "caseInsensitive": True}}, set()),
+        ({"text": {"contains": "line", "matches": "^second"}}, set()),
+        ({"text": {"contains": "line", "matches": "(?m)^second"}}, {"lines"}),
+        ({"locator": {"matches": r"(code|lines)\.md$"}}, {"code", "lines"}),
+        ({"title": {"matches": "^T"}, "text": {"contains": "ÉTÉ"}}, {"accents"}),
+        ({"$.text": {"matches": "^about (code|lines)$"}}, {"code", "lines"}),
+        ({"$.text": {"matches": "^ABOUT C", "caseInsensitive": True}}, {"code"}),
+        ({"size": {"matches": "4"}}, set()),
+    ],
+)
+def test_strings_and_expressions_select_by_the_text(written, filters, expected):
+    assert found(written, filters) == expected
+
+
+def test_the_text_of_a_chunk_needs_the_built_in_fields():
+    assert "a.path = '$.text'" in compile_filters({"text": "x"}, ["$.text"])
+
+
+def test_conditions_on_one_field_share_one_scan():
+    """The string removes most chunks before the expression runs."""
+    where = compile_filters(
+        {"text": {"matches": "a.b", "contains": "ab"}, "locator": {"prefix": "file"}},
+        fields=True,
+    )
+    assert where.count("SELECT") == 1
+    assert where.index("contains(") < where.index("regexp_matches(")
+
+
+# What the documentation tells agents: a new DuckDB must not change it unnoticed.
+@pytest.mark.requirement("191-exact-matches", "FR-002")
+@pytest.mark.parametrize(
+    ("expression", "text", "expected"),
+    [
+        ("ab", "xaby", True),
+        ("^b", "a\nb", False),
+        ("(?m)^b", "a\nb", True),
+        ("a$", "a\nb", False),
+        ("a.b", "a\nb", False),
+        ("(?s)a.b", "a\nb", True),
+        (r"^\w$", "é", False),
+        (r"^\p{L}$", "é", True),
+        (r"\bété\b", "un été ici", False),
+        (r"\bindex\b", "--no-index", True),
+        (r"\bcompile_filters\b", "my_compile_filters", False),
+        ("(?i)abc", "ABC", True),
+        ("a+?b", "aab", True),
+        ("(?P<name>a)", "a", True),
+    ],
+)
+def test_the_engine_behaves_as_documented(expression, text, expected):
+    con = duckdb.connect()
+    con.execute("CREATE TABLE chunks AS SELECT 'a' AS chunk_id, ? AS text", [text])
+    where = compile_filters({"text": {"matches": expression}}, fields=True)
+    row = con.execute(f"SELECT count(*) FROM chunks WHERE {where}").fetchone()
+    assert row == (int(expected),)
+
+
+@pytest.mark.requirement("191-exact-matches", "FR-004")
+@pytest.mark.parametrize(
+    ("expression", "message"),
+    [
+        ("a(?=b)", r"lookahead '\(\?='.*not supported.*wider"),
+        ("a(?!b)", r"lookahead '\(\?!'.*not supported"),
+        ("(?<=a)b", r"lookbehind.*'\(\?<'.*not supported"),
+        ("(?<n>a)", r"'\(\?P<name>"),
+        (r"(a)\1", r"backreference '\\1'.*not supported"),
+        ("a++", r"'\+\+'.*not supported.*one"),
+        ("(?>a)", r"atomic group '\(\?>'.*not supported"),
+        ("a{1001}", "1,000"),
+        ("(a", r"missing \).*backslash.*'contains'"),
+        ("[a", r"\]"),
+        (r"\Z", r"'\\Z'"),
+        ("*a", r"'\*'"),
+        ("", "empty"),
+        (3, "takes a text"),
+    ],
+)
+def test_a_refused_expression_says_what_to_do(expression, message):
+    for name in ("text", "$.text"):
+        with pytest.raises(FilterError, match=message) as caught:
+            compile_filters({name: {"matches": expression}}, ["$.text"], fields=True)
+        assert "Invalid Input Error" not in str(caught.value)
+
+
+def test_matches_does_not_apply_to_a_number_field():
+    with pytest.raises(FilterError, match="'matches'.*'position'"):
+        compile_filters({"position": {"matches": "1"}}, fields=True)

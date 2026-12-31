@@ -27,6 +27,7 @@ from duckdb_vectors.attribute_stats import (
     VOCABULARY_TABLE,
     operators_for,
 )
+from duckdb_vectors.excerpts import excerpts_of_chunks
 from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
 from duckdb_vectors.fragments import chunk_ordinals, fragment_of, locator_slugs
 from duckdb_vectors.skos import Scheme
@@ -358,6 +359,7 @@ _IN_ANSWERS = (
 )
 # Where an agent finds each built-in field, since it is not an attribute.
 _FIELD_ADVICE = {
+    "text": "`search` and `list_chunks` return it",
     "locator": _IN_ANSWERS,
     "title": _IN_ANSWERS,
     "position": "`list_chunks` returns it",
@@ -831,8 +833,13 @@ def list_chunks(
     order: ChunkOrder = "reading",
     limit: int = 20,
     cursor: str | None = None,
+    excerpts: bool = False,
 ) -> dict[str, Any]:
-    """One page of the matching chunks, with their text."""
+    """One page of the matching chunks, with their text.
+
+    With ``excerpts``, short parts around each match of the condition on
+    ``text`` replace the text.
+    """
     names = list(attributes)
     if names:
         _attribute_paths(_paths(con), names)  # refuse a wrong name before reading
@@ -843,10 +850,13 @@ def list_chunks(
         _CHUNK_ORDERS[order],
         tool="list_chunks",
         order=order,
-        arguments={"filters": filters, "attributes": names},
+        arguments={"filters": filters, "attributes": names, "excerpts": excerpts},
         limit=limit,
         cursor=cursor,
     )
+    parts = {}
+    if excerpts:
+        parts = excerpts_of_chunks(con, filters, [row[0] for row in rows])
     slugs = locator_slugs(con)
     numbers = chunk_ordinals(con, {row[1] for row in rows})
     chunks: list[dict[str, Any]] = [
@@ -856,7 +866,7 @@ def list_chunks(
             "locator": locator,
             "position": position,
             "title": title,
-            "text": text,
+            **(parts[chunk_id] if excerpts else {"text": text}),
         }
         for chunk_id, locator, position, title, text, _ in rows
     ]

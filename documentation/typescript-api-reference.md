@@ -85,7 +85,7 @@ A `SearchHit` has these fields:
 
 A `Filter` maps an attribute to a value, or to a `Constraint` with one operator or more. All the conditions must hold. A `Scalar` is a string, a number or a boolean.
 
-The operators are those of the [filters reference](filters-reference): `eq`, `ne`, `in`, `nin`, `all`, `gt`, `gte`, `lt`, `lte`, `prefix`, `contains`, `exists`, `type`, `under` and `caseInsensitive`. As with the MCP tools, an unknown attribute is an error that names the valid ones. The field `cluster_group` is refused, because the SDK does not read the drafts of groups.
+The operators are those of the [filters reference](filters-reference): `eq`, `ne`, `in`, `nin`, `all`, `gt`, `gte`, `lt`, `lte`, `prefix`, `contains`, `matches`, `exists`, `type`, `under` and `caseInsensitive`. As with the MCP tools, an unknown attribute is an error that names the valid ones. The field `cluster_group` is refused, because the SDK does not read the drafts of groups.
 
 `attributes()` tells what a filter accepts. Each `Attribute` has a `name`, its `types` (`string`, `date`, `number`, `boolean`, or `time` for `indexed_at`), and `list`, true when a document can have several values. Put them in the description of the tool that you give to an agent.
 

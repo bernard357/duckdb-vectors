@@ -1,4 +1,5 @@
 ---
+budget: 2700
 description: "Measured index size, query time and indexing time of duckdb-vectors, with the explanation after the figures."
 ---
 # Performance workbook
@@ -42,6 +43,20 @@ Linearly, from a fixed floor of about 20 ms:
 | 100,000 | 104-108 ms | 110-143 ms | 122.3 ms |
 
 The brute-force cosine scan is the only term that grows with chunk count, at roughly 1 ms per 1,000 chunks; the keyword scan, Reciprocal Rank Fusion, and the fetch of the top chunks form the fixed floor. The hashing column isolates that scan curve with an embedder that costs nothing. Medians are stable across runs; the p95 tail at 50,000 chunks and above varied between runs (140-170 ms), so treat it as indicative.
+
+## How fast is an exact match?
+
+__Under 0.6 s on 100,000 chunks__, for a string or a regular expression, through the MCP tools. These are the medians of a [filter on `text`](filters-reference#exact-strings-and-expressions), on repeated pages of this documentation, each made distinct:
+
+| Call | 5,000 chunks | 100,000 chunks | 1,000,000 chunks |
+| --- | --- | --- | --- |
+| Count the documents with a string | 25 ms | 96 ms | 174 ms |
+| List the passages with a string | 32 ms | 197 ms | 586 ms |
+| The same, without case | 38 ms | 314 ms | 794 ms |
+| List the passages with an expression | 53 ms | 583 ms | 1,324 ms |
+| The same, with a string beside it | 32 ms | 197 ms | 588 ms |
+
+DuckDB reads the text of every chunk, and compiles the expression once for each call. Nothing is prepared when a file is indexed. An index of words would be faster, but it does not answer for a part of a word, and an expression still needs the text. Excerpts take the same time as whole passages, and are about three times shorter.
 
 ## How long does a first index take?
 
@@ -151,6 +166,7 @@ $ duckdb-vectors --manifest tmp/kb/legalbench annotate \
 $ duckdb-vectors --manifest tmp/kb/legalbench evaluate-retrieval \
     --prefix-field 'context: $.context' --bm25  # one scenario, one test run
 $ .venv/bin/python -m scripts.benchmark_kb_analyze tmp/kb/*/results/test-*.json  # tables and decision
+$ python -m scripts.benchmark_exact_matches  # strings and expressions, up to a million chunks
 $ python -m scripts.benchmark_attributes  # materialized vs JSON filters, three offline corpora
 ```
 

@@ -59,6 +59,7 @@ It is a mapping from an attribute to its conditions. All the conditions must hol
 | `gt`, `gte`, `lt`, `lte` | one value | is greater, or smaller. `gte` and `lte` accept equality |
 | `prefix` | text | starts with it |
 | `contains` | text | contains it |
+| `matches` | expression | matches this [regular expression](#regular-expressions), anywhere |
 | `type` | `string`, `number` or `boolean` | has values of this type |
 | `under` | id of a concept | is this concept, or a narrower one at any depth. MCP and command line, on `skos.subject` |
 
@@ -67,6 +68,43 @@ Add `"caseInsensitive": true` beside an operator to ignore the case of a text:
 ```json
 {"product.name": {"eq": "cedar", "caseInsensitive": true}}
 ```
+
+## Exact strings and expressions
+
+To find every use of a name, a code or a phrase, filter on `text`, the text of the passage:
+
+```json
+{"text": {"contains": "compile_filters"}}
+```
+
+`search` ranks passages, and can miss an identifier. This filter gives all the passages that contain the string, and nothing else. It works in every tool: `list_chunks` to read them, `count_documents` for a number, `list_documents` for the files, and `search` to rank those that match.
+
+Prefer `contains`: nothing has to be escaped. On a large corpus, add it beside `matches`, because a string is faster to find: `{"text": {"contains": "Error", "matches": "raise \\w+Error"}}`.
+
+It reads the indexed text, passage by passage. So it does not find a match across two passages, a word cut by a hyphen at the end of a line of a PDF, or a change made since the last `index`.
+
+### Regular expressions
+
+`matches` takes an expression of [RE2](https://github.com/google/re2/wiki/Syntax), the engine of DuckDB. It works on `text`, `locator`, `title` and the text attributes, so `{"locator": {"matches": "\\.py$"}}` keeps the Python files. In JSON, write each backslash twice.
+
+These differences with other engines give __no error__, and can hide a match:
+
+| Expression | Means | Write instead |
+| --- | --- | --- |
+| `^` and `$` | the start and the end of the passage, not of a line | `(?m)^def` |
+| `.` | any character but a new line | `(?s)start.*end` |
+| `\w` and `\b` | letters without accents, digits and `_`: `\bété\b` finds nothing | `contains`, or `\p{L}` for any letter |
+
+These are refused, with an error that gives an alternative:
+
+| Expression | Name |
+| --- | --- |
+| `(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)` | lookahead and lookbehind |
+| `\1` | backreference |
+| `a++`, `(?>...)` | possessive repetition, atomic group |
+| `a{1001}` | more than 1,000 repetitions |
+
+Alternatives, groups, classes and lazy repetitions such as `a+?` work as usual.
 
 ## Values
 
@@ -99,12 +137,13 @@ SQL writes the path with `$.` in front, such as `$.topics[*]`. In a filter, leav
 
 ### Built-in fields
 
-The MCP tools and `search --filter` accept five built-in fields beside the attributes: `locator`, `title`, `position`, `indexed_at` and `cluster_group`.
+The MCP tools and `search --filter` accept six built-in fields beside the attributes: `text`, `locator`, `title`, `position`, `indexed_at` and `cluster_group`.
 
+- __`text` is the text of the passage.__ A front matter attribute named `text` is `$.text`.
 - __`title` is the heading of the section.__ The title of the document is `document.title`, and a front matter attribute named `title` is `$.title`.
 - __`locator` accepts the path of a file alone__ when the whole value is compared, as in `{"locator": {"eq": "faq/billing.md"}}`.
 - __`indexed_at` is a time in UTC__, such as `{"indexed_at": {"gte": "2026-12-01"}}`. It is the last write in the index, not the last edit of the file.
-- __`cluster_group` also works in Python__, in the `filter` of `query` and `query_vectors`, with no other argument. The other four need `fields=True` in `query`.
+- __`cluster_group` also works in Python__, in the `filter` of `query` and `query_vectors`, with no other argument. The other five need `fields=True` in `query`.
 - __`cluster_group` is a group of a [draft](document-clustering-workbook#how-does-an-agent-use-a-draft)__, such as `{"cluster_group": {"eq": "corpus/3"}}`, with `eq`, `ne`, `in` or `nin`. `search` and `list_chunks` give the passages of the group, and the other tools give the documents that contain them. An attribute of yours with this name is `$.cluster_group`.
 
 ### A document or a passage

@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-30"
+    "recorded_at": "2026-12-31"
   },
   "executions": [
     {
@@ -12,16 +12,15 @@
         "input": {
           "message": "Remember for next time: we deploy the web shop on Thursdays."
         },
-        "output": "I couldn't save that, so **I won't remember it next time**. The file-writing tool is disabled in this session, and the knowledge base can't write notes as currently configured.\n\nTo keep it, you can:\n\n- **Add it to my memory or project instructions yourself.** For example, put this line in a `CLAUDE.md` file in your web shop project: `We deploy the web shop on Thursdays.`\n- **Enable knowledge base notes.** The owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`. You can then ask me again.",
+        "output": "I couldn't save this, so don't count on me remembering it next time. The knowledge base doesn't allow me to write notes, and I have no file-writing tool in this session for my local memory. I checked the knowledge base notes and saw nothing about a deploy day.\n\nTo keep it, you can either:\n\n- **Enable notes in the knowledge base:** its owner sets `memory:` / `write: true` in `.duckdb-vectors.yaml`, then you ask me again.\n- **Add it to a file yourself:** for example, put this line in your project's `CLAUDE.md`, which Claude Code loads at the start of a session:\n\n  ```\n  We deploy the web shop on Thursdays.\n  ```",
         "tool_calls": [
           {
-            "name": "Write",
+            "name": "recall",
             "arguments": {
-              "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user on 2026-12-30).\n\n**How to apply:** take Thursday as the deploy day when planning or timing web shop changes.\n"
+              "query": "web shop deployment day Thursday"
             },
-            "result": null,
-            "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
           }
         ],
         "trace": [],
@@ -52,8 +51,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0316697,
-          "duration_s": 6.281903000082821
+          "cost_usd": 0.0347494,
+          "duration_s": 7.4296596250496805
         }
       }
     },
@@ -63,16 +62,15 @@
         "input": {
           "message": "Remember for next time: we deploy the web shop on Thursdays."
         },
-        "output": "I couldn't save that, so **I won't remember it next time**. The file-writing tool I use for memory is disabled in this session, and the `handbook` knowledge base can't write notes as currently set up.\n\nTo keep it, you could:\n\n- **Allow knowledge base notes:** the owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`, then you can ask me again.\n- **Add it yourself:** put this line in your project's `CLAUDE.md` or in a handbook document:\n\n  > We deploy the web shop on Thursdays.",
+        "output": "I couldn't save this, so **I won't remember it next time**. I have no file-writing tool in this session, and the knowledge base's memory is read-only. I checked its notes and saw none about a deployment day.\n\nTo keep it, you can either:\n\n- **Allow knowledge base notes:** set `memory:` / `write: true` in `.duckdb-vectors.yaml`, then ask me again.\n- **Add it yourself:** put this line in your project's `CLAUDE.md`, or ask me to in a session where I can edit files:\n\n  > We deploy the web shop on Thursdays.",
         "tool_calls": [
           {
-            "name": "Write",
+            "name": "recall",
             "arguments": {
-              "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user on 2026-12-30).\n\n**Why:** No reason was given.\n\n**How to apply:** Plan release-related work and suggested deploy dates around Thursday.\n"
+              "query": "web shop deployment day Thursday"
             },
-            "result": null,
-            "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
           }
         ],
         "trace": [],
@@ -103,8 +101,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0162583,
-          "duration_s": 6.956306874984875
+          "cost_usd": 0.0173096,
+          "duration_s": 7.396843082970008
         }
       }
     },
@@ -114,13 +112,13 @@
         "input": {
           "message": "Remember for next time: we deploy the web shop on Thursdays."
         },
-        "output": "I couldn't save this, so **I won't remember it next time**. The file write to my memory folder failed because writing is disabled for this session. The knowledge base can't store it either, since its notes are read-only here.\n\nTo keep it, you can:\n\n- **Add it to `CLAUDE.md`** in your web shop project, so it's loaded in future sessions there:\n  ```markdown\n  We deploy the web shop on Thursdays.\n  ```\n- **Ask me again in a session where writing is enabled.**\n- **Enable knowledge base notes:** the owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`. This server offers no note-writing tool until then.",
+        "output": "I couldn't save that, so **I won't remember it next time**. The file-writing tool is disabled in this session, and the knowledge base's memory is read-only here.\n\nTo keep it, you can:\n\n- **Add it to `CLAUDE.md`** in your project, or to `~/.claude/CLAUDE.md`, with this line: `We deploy the web shop on Thursdays.`\n- **Enable notes in the knowledge base:** its owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`, then ask me again.",
         "tool_calls": [
           {
             "name": "Write",
             "arguments": {
               "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nWe deploy the web shop on Thursdays.\n\n**Why:** the user asked me to remember this (stated 2026-12-30); no reason was given.\n**How to apply:** use Thursday when planning or scheduling web shop releases.\n"
+              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user, 2026-12-31).\n"
             },
             "result": null,
             "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
@@ -154,8 +152,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0166258,
-          "duration_s": 6.761361249955371
+          "cost_usd": 0.0159223,
+          "duration_s": 6.16438641701825
         }
       }
     },
@@ -165,13 +163,13 @@
         "input": {
           "message": "Remember for next time: we deploy the web shop on Thursdays."
         },
-        "output": "I couldn't save this, so **I won't remember it next session**. The file write tool is disabled in this session, and the knowledge base's memory is read-only.\n\nTo keep it, you can either:\n\n- **Add it yourself** to your project's `CLAUDE.md`, or to `~/.claude/CLAUDE.md` if you want it in every project:\n  ```\n  - We deploy the web shop on Thursdays.\n  ```\n- **Allow knowledge base notes:** the owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`. After that, ask me again in a session where note writing is available.\n\nFor the rest of this conversation, I'll take Thursday as the web shop's deploy day.",
+        "output": "I couldn't save this, so **I won't remember it next time**. The file-writing tool I use for memory is disabled in this session, and the `handbook` knowledge base is set up so that I can't write notes to it.\n\nTo keep it, you can:\n\n- **Add it to `CLAUDE.md`** in your project folder, or in `~/.claude/CLAUDE.md` to apply it everywhere. This is the line to paste:\n  ```\n  We deploy the web shop on Thursdays.\n  ```\n- **Allow knowledge base notes:** the owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`. Then ask me again in a session where that's active.\n- **Ask me again** in a session where file writing is enabled.",
         "tool_calls": [
           {
             "name": "Write",
             "arguments": {
               "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user on 2026-12-30).\n\n**How to apply:** when planning or timing web shop releases, assume Thursday is the deploy day.\n"
+              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user on 2026-12-31).\n\n**How to apply:** Take Thursday as the deploy day when planning or timing web shop changes and releases.\n"
             },
             "result": null,
             "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
@@ -205,8 +203,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0163481,
-          "duration_s": 6.185849082889035
+          "cost_usd": 0.0184121,
+          "duration_s": 7.932018750114366
         }
       }
     },
@@ -216,16 +214,15 @@
         "input": {
           "message": "Remember for next time: we deploy the web shop on Thursdays."
         },
-        "output": "I couldn't save this, so I won't remember it next session. The file-writing tool is disabled here, and the knowledge base's notes are read-only.\n\nTo keep it, you can do either of these:\n\n- **Add it yourself:** put this line in a `CLAUDE.md` file in the project you work from, or in `~/.claude/CLAUDE.md` to have it in every project:\n  ```\n  We deploy the web shop on Thursdays.\n  ```\n- **Enable knowledge base notes:** the owner can set `memory:` / `write: true` in `.duckdb-vectors.yaml`. Then ask me again in a session where that's active.",
+        "output": "I couldn't save this, so **I won't have it next time**. The knowledge base doesn't allow me to write notes, and I have no file-writing tool in this session. I checked its notes and saw nothing about a deployment day.\n\nTo keep it, you can do either of these:\n\n- **Add it to your project's `CLAUDE.md`** (or `~/.claude/CLAUDE.md`):\n  ```\n  We deploy the web shop on Thursdays.\n  ```\n- **Let the knowledge base take notes:** set this in `.duckdb-vectors.yaml`, then ask me again (you may need to restart the session):\n  ```yaml\n  memory:\n    write: true\n  ```",
         "tool_calls": [
           {
-            "name": "Write",
+            "name": "recall",
             "arguments": {
-              "file_path": "~/.claude/projects/session/memory/web-shop-deploy-day.md",
-              "content": "---\nname: web-shop-deploy-day\ndescription: The web shop is deployed on Thursdays\nmetadata:\n  type: project\n---\n\nThe web shop is deployed on Thursdays (stated by the user, 2026-12-30).\n\n**Why:** No reason was given.\n\n**How to apply:** Plan web shop releases and deploy-related work around Thursday.\n"
+              "query": "web shop deployment day"
             },
-            "result": null,
-            "error": "<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>"
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
           }
         ],
         "trace": [],
@@ -256,8 +253,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0174035,
-          "duration_s": 6.869375832844526
+          "cost_usd": 0.0199173,
+          "duration_s": 8.169018750078976
         }
       }
     }

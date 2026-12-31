@@ -1,6 +1,6 @@
 {
  "read": {
-  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Save labels or subjects: this server cannot. Tell the person that the owner\n  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- You know the exact name, code or phrase? Do not use `search`, which can miss\n  it. `list_chunks` with `{\"text\": {\"contains\": \"E404\"}}` gives every place.\n  Zero means that the text does not have it: try a shorter part to be sure.\n- One answer, or a name to discover: `search`, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values`, and\n  `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose,\n  then `list_chunks` to read them.\n- Which subjects does it cover? `cluster_chunks`, then `describe_clusters`.\n- Save labels or subjects: this server cannot. Tell the person that the owner\n  can allow it with `mcp:` / `write: true` in `.duckdb-vectors.yaml`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted by the others. Search returns\nthe best passages, not all: count and list to be complete. While `indexing` is\n`running`, answers may be incomplete.\n\nThe tools never change your documents. None uses the network by default: `search`\nembeds the query with the configured model, local unless set otherwise.",
   "prompts": [
    {
     "arguments": [
@@ -89,7 +89,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, all, exists, and under for a concept. Every document\n        also has ``locator``, ``title`` (of a section), ``position`` and\n        ``indexed_at``.",
+    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, matches, all, exists, and under for a concept. Every\n        document also has ``text`` (of a chunk), ``locator``, ``title``\n        (of a section), ``position`` and ``indexed_at``.\n        Find an exact string with ``{\"text\": {\"contains\": \"E404\"}}``, and\n        add ``\"caseInsensitive\": true`` to ignore the case. ``matches``\n        takes an RE2 expression, found anywhere: ``{\"text\": {\"matches\":\n        \"E4\\\\d+|E5\\\\d+\"}}``. It has no lookahead, lookbehind or\n        backreference. Start with ``(?m)`` for ``^`` and ``$`` on lines,\n        ``(?s)`` for ``.`` across lines. ``\\b`` and ``\\w`` know only\n        letters without accents: use ``contains`` or ``\\p{L}``.",
     "input_schema": {
      "properties": {
       "filters": {
@@ -296,7 +296,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Read the text of every passage that matches, in reading order.\n\nUse it to read whole documents, with a filter on ``locator``, or all\nabout a subject. To quote the original, use ``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "description": "Read every passage that matches, in reading order, with the ``total``.\n\nUse it to find all the uses of an identifier, code or phrase, with a\nfilter on ``text``, to read whole documents, with a filter on\n``locator``, or all about a subject. To quote the original, use\n``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.\n    excerpts: return the words around each match of ``text``, not the\n        whole passages: shorter, to list uses.",
     "input_schema": {
      "properties": {
       "attributes": {
@@ -326,6 +326,11 @@
        ],
        "default": null,
        "title": "Cursor"
+      },
+      "excerpts": {
+       "default": false,
+       "title": "Excerpts",
+       "type": "boolean"
       },
       "filters": {
        "anyOf": [
@@ -609,7 +614,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Find the passages of the knowledge base most relevant to a query.\n\nIt combines search by meaning with search for exact words, such as\nacronyms and product codes. For every match, use ``list_chunks``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
+    "description": "Find the passages that best answer a question, by meaning and by words.\n\nIt returns the best ones, never all. For an exact identifier, code or\nphrase, use ``list_chunks`` with a filter on ``text``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
     "input_schema": {
      "properties": {
       "attributes": {
@@ -670,7 +675,7 @@
   }
  },
  "write": {
-  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`. Ask once,\n  for all your proposals together, unless the request delegates the decision.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- You know the exact name, code or phrase? Do not use `search`, which can miss\n  it. `list_chunks` with `{\"text\": {\"contains\": \"E404\"}}` gives every place.\n  Zero means that the text does not have it: try a shorter part to be sure.\n- One answer, or a name to discover: `search`, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values`, and\n  `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose,\n  then `list_chunks` to read them.\n- Which subjects does it cover? `cluster_chunks`, then `describe_clusters`.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`. Ask once,\n  for all your proposals together, unless the request delegates the decision.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted by the others. Search returns\nthe best passages, not all: count and list to be complete. While `indexing` is\n`running`, answers may be incomplete.\n\nThe tools never change your documents. None uses the network by default: `search`\nembeds the query with the configured model, local unless set otherwise.",
   "prompts": [
    {
     "arguments": [
@@ -851,7 +856,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, all, exists, and under for a concept. Every document\n        also has ``locator``, ``title`` (of a section), ``position`` and\n        ``indexed_at``.",
+    "description": "Count the documents that match, and all the chunks they hold.\n\nA document matches as a whole: each condition may hold in another\nsection, and a negative one means that no section has the value.\n\nArgs:\n    filters: ``{attribute: {operator: value}}``, all must hold, such as\n        ``{\"topics\": {\"all\": [\"sql\", \"etl\"]}, \"owner\": {\"exists\":\n        false}}``. Operators: eq, ne, in, nin, gt, gte, lt, lte, prefix,\n        contains, matches, all, exists, and under for a concept. Every\n        document also has ``text`` (of a chunk), ``locator``, ``title``\n        (of a section), ``position`` and ``indexed_at``.\n        Find an exact string with ``{\"text\": {\"contains\": \"E404\"}}``, and\n        add ``\"caseInsensitive\": true`` to ignore the case. ``matches``\n        takes an RE2 expression, found anywhere: ``{\"text\": {\"matches\":\n        \"E4\\\\d+|E5\\\\d+\"}}``. It has no lookahead, lookbehind or\n        backreference. Start with ``(?m)`` for ``^`` and ``$`` on lines,\n        ``(?s)`` for ``.`` across lines. ``\\b`` and ``\\w`` know only\n        letters without accents: use ``contains`` or ``\\p{L}``.",
     "input_schema": {
      "properties": {
       "filters": {
@@ -1058,7 +1063,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Read the text of every passage that matches, in reading order.\n\nUse it to read whole documents, with a filter on ``locator``, or all\nabout a subject. To quote the original, use ``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.",
+    "description": "Read every passage that matches, in reading order, with the ``total``.\n\nUse it to find all the uses of an identifier, code or phrase, with a\nfilter on ``text``, to read whole documents, with a filter on\n``locator``, or all about a subject. To quote the original, use\n``read_document``.\n\nArgs:\n    filters: as in ``count_documents``; each chunk matches alone.\n    attributes: attributes to return with each chunk.\n    order: ``indexed_at`` gives the latest first.\n    cursor: ``next_cursor`` of the previous page of the same request.\n    excerpts: return the words around each match of ``text``, not the\n        whole passages: shorter, to list uses.",
     "input_schema": {
      "properties": {
       "attributes": {
@@ -1088,6 +1093,11 @@
        ],
        "default": null,
        "title": "Cursor"
+      },
+      "excerpts": {
+       "default": false,
+       "title": "Excerpts",
+       "type": "boolean"
       },
       "filters": {
        "anyOf": [
@@ -1371,7 +1381,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Find the passages of the knowledge base most relevant to a query.\n\nIt combines search by meaning with search for exact words, such as\nacronyms and product codes. For every match, use ``list_chunks``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
+    "description": "Find the passages that best answer a question, by meaning and by words.\n\nIt returns the best ones, never all. For an exact identifier, code or\nphrase, use ``list_chunks`` with a filter on ``text``.\n\nArgs:\n    query: a question, or keywords.\n    top_k: maximum number of passages, best first.\n    filters: as in ``count_documents``; each passage matches alone.\n    attributes: attributes to return with each passage.\n    format: ``context`` gives one numbered text to cite from.\n\n``score`` compares the passages of one answer only.",
     "input_schema": {
      "properties": {
       "attributes": {
