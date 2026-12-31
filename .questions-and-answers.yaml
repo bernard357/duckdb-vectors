@@ -1,9 +1,11 @@
 # Questions about the code and the pages of this repository, for an index of the
 # repository itself. The root of the repository is the root of the pages.
 #
-# They come from scripts/benchmark_agent_exact_matches.py (#191). An agent wrote the
-# questions and the grades, and read the lists in the files with a regular expression.
-# They are all in the split dev, because they already served to judge a change.
+# An agent wrote the questions and the grades, and read the answers in the files.
+# - exact-* and meaning-* come from scripts/benchmark_agent_exact_matches.py (#191).
+#   They are in the split dev, because they already served to judge a change.
+# - definition-* ask where a function is defined. The 40 names were drawn at random
+#   among those defined once in the repository. Half are in the split test.
 #
 # A quote is a part of a line without backticks or links, which the index removes.
 # A list has one quote for each file. lint-questions tells when a quote has left its
@@ -379,6 +381,446 @@ evidence:
   grades:
     agent: 2
 hash: 7b56a4e99b7e
+---
+id: definition-bedrock-factory
+question: Where is the function _bedrock_factory defined?
+answer: In src/duckdb_vectors/embedders/registry.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/embedders/registry.py
+  quote: def _bedrock_factory(
+  grades:
+    agent: 2
+hash: a560b8b6a36d
+---
+id: definition-clean-cell
+question: Where is the function _clean_cell defined?
+answer: In src/duckdb_vectors/chunkers/office.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/chunkers/office.py
+  quote: 'def _clean_cell(value: object) -> str:'
+  grades:
+    agent: 2
+hash: f1c640cb8de8
+---
+id: definition-composite-factory
+question: Where is the function _composite_factory defined?
+answer: In src/duckdb_vectors/chunkers/registry.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/chunkers/registry.py
+  quote: 'def _composite_factory(variant: str | None) -> Chunker:'
+  grades:
+    agent: 2
+hash: 7390b1ba7eab
+---
+id: definition-embed-batch
+question: Where is the method _embed_batch of the class HuggingFaceEmbedder defined?
+answer: In src/duckdb_vectors/embedders/huggingface.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/embedders/huggingface.py
+  quote: 'def _embed_batch(self, texts: list[str]) -> list[list[float]]:'
+  grades:
+    agent: 2
+hash: b54e79faecd4
+---
+id: definition-ensure-schema-once
+question: Where is the method _ensure_schema_once of the class VectorStore defined?
+answer: In src/duckdb_vectors/store.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/store.py
+  quote: 'def _ensure_schema_once(self) -> None:'
+  grades:
+    agent: 2
+hash: 904a65db17cc
+---
+id: definition-explicit-keys
+question: Where is the function _explicit_keys defined?
+answer: In src/duckdb_vectors/manifest.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/manifest.py
+  quote: 'def _explicit_keys(tree: Any, where: str = "") -> set[str]:'
+  grades:
+    agent: 2
+hash: f04999050ca1
+---
+id: definition-html-factory
+question: Where is the function _html_factory defined?
+answer: In src/duckdb_vectors/chunkers/registry.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/chunkers/registry.py
+  quote: 'def _html_factory(variant: str | None) -> Chunker:'
+  grades:
+    agent: 2
+hash: a12215c8318c
+---
+id: definition-max-depth
+question: Where is the method _max_depth of the class ChunkingConfig defined?
+answer: In src/duckdb_vectors/manifest.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/manifest.py
+  quote: 'def _max_depth(cls, value: int) -> int:'
+  grades:
+    agent: 2
+hash: 5d9a16d6e1c6
+---
+id: definition-parent-of
+question: Where is the function _parent_of defined?
+answer: In src/duckdb_vectors/annotation/assessment.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/annotation/assessment.py
+  quote: 'def _parent_of(candidate: Candidate, ids: dict[str, str]) -> str:'
+  grades:
+    agent: 2
+hash: 2e2de6fbdfeb
+---
+id: definition-read-lines
+question: Where is the function _read_lines defined?
+answer: In src/duckdb_vectors/batch/queue.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/batch/queue.py
+  quote: 'def _read_lines(path: Path) -> list[dict]:'
+  grades:
+    agent: 2
+hash: 86565544dccc
+---
+id: definition-variant-for
+question: Where is the function _variant_for defined?
+answer: In src/duckdb_vectors/chunkers/registry.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/chunkers/registry.py
+  quote: 'def _variant_for(name: str, variant: str | None, claimed: frozenset[str]) -> str:'
+  grades:
+    agent: 2
+hash: ff84081ba5b3
+---
+id: definition-vector-ranking
+question: Where is the method _vector_ranking of the class VectorStore defined?
+answer: In src/duckdb_vectors/store.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/store.py
+  quote: def _vector_ranking(
+  grades:
+    agent: 2
+hash: 50cf96f7f96c
+---
+id: definition-without-given
+question: Where is the function _without_given defined?
+answer: In src/duckdb_vectors/labels.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/labels.py
+  quote: def _without_given(
+  grades:
+    agent: 2
+hash: ad45572f810b
+---
+id: definition-apply-derived
+question: Where is the function apply_derived defined?
+answer: In src/duckdb_vectors/annotation/annotate.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/annotate.py
+  quote: def apply_derived(
+  grades:
+    agent: 2
+hash: 4d5b5d4f578d
+---
+id: definition-changes-of
+question: Where is the function changes_of defined?
+answer: In src/duckdb_vectors/cli/status.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/cli/status.py
+  quote: def changes_of(
+  grades:
+    agent: 2
+hash: a1b6bd9bcb0b
+---
+id: definition-content-reason
+question: Where is the method content_reason of the class RepositoryWalk defined?
+answer: In src/duckdb_vectors/indexing.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/indexing.py
+  quote: 'def content_reason(self, path: Path) -> SkipReason | None:'
+  grades:
+    agent: 2
+hash: 0749e322db71
+---
+id: definition-contexts-for-pdf
+question: Where is the function contexts_for_pdf defined?
+answer: In src/duckdb_vectors/annotation/annotate.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/annotate.py
+  quote: def contexts_for_pdf(
+  grades:
+    agent: 2
+hash: 8d6e793fa943
+---
+id: definition-embedding-key
+question: Where is the function embedding_key defined?
+answer: In src/duckdb_vectors/batch/queue.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/batch/queue.py
+  quote: 'def embedding_key(model_id: str, text: str) -> str:'
+  grades:
+    agent: 2
+hash: 3dc635686833
+---
+id: definition-graph-namespace
+question: Where is the method graph_namespace of the class VectorStore defined?
+answer: In src/duckdb_vectors/store.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/store.py
+  quote: 'def graph_namespace(self) -> str | None:'
+  grades:
+    agent: 2
+hash: 57f0599c7de2
+---
+id: definition-group-ids
+question: Where is the function group_ids defined?
+answer: In src/duckdb_vectors/catalog.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/catalog.py
+  quote: 'def group_ids(con: duckdb.DuckDBPyConnection) -> set[str]:'
+  grades:
+    agent: 2
+hash: 908531f65e71
+---
+id: definition-has-drafts
+question: Where is the function has_drafts defined?
+answer: In src/duckdb_vectors/catalog.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/catalog.py
+  quote: 'def has_drafts(con: duckdb.DuckDBPyConnection) -> bool:'
+  grades:
+    agent: 2
+hash: 1eb29b62bdb5
+---
+id: definition-has-legacy
+question: Where is the function has_legacy defined?
+answer: In src/duckdb_vectors/annotation/annotate.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/annotate.py
+  quote: 'def has_legacy(entries: Any) -> bool:'
+  grades:
+    agent: 2
+hash: 8956fa096c1f
+---
+id: definition-hash-questions
+question: Where is the function hash_questions defined?
+answer: In src/duckdb_vectors/cli/questions.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/cli/questions.py
+  quote: def hash_questions(
+  grades:
+    agent: 2
+hash: 1c97303a4802
+---
+id: definition-list-files
+question: Where is the function list_files defined?
+answer: In src/duckdb_vectors/indexing.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/indexing.py
+  quote: def list_files(
+  grades:
+    agent: 2
+hash: 7fef30ec31c2
+---
+id: definition-load-jobs
+question: Where is the function load_jobs defined?
+answer: In src/duckdb_vectors/batch/jobs.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/batch/jobs.py
+  quote: 'def load_jobs(directory: Path) -> list[dict]:'
+  grades:
+    agent: 2
+hash: 422bc89679df
+---
+id: definition-memory-findings
+question: Where is the function memory_findings defined?
+answer: In src/duckdb_vectors/cli/doctor.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/cli/doctor.py
+  quote: 'def memory_findings(manifest: Manifest | None) -> list[Finding]:'
+  grades:
+    agent: 2
+hash: a8e39a778f05
+---
+id: definition-pdf-topics
+question: Where is the function pdf_topics defined?
+answer: In src/duckdb_vectors/annotation/topics.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/annotation/topics.py
+  quote: def pdf_topics(
+  grades:
+    agent: 2
+hash: d5a8e69ef506
+---
+id: definition-probable-duplicate
+question: Where is the function probable_duplicate defined?
+answer: In src/duckdb_vectors/memory_review.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/memory_review.py
+  quote: 'def probable_duplicate(vectors: Vectors, one: int, other: int) -> bool:'
+  grades:
+    agent: 2
+hash: 6529d75c17ad
+---
+id: definition-profile-corpus
+question: Where is the function profile_corpus defined?
+answer: In src/duckdb_vectors/corpus_profile.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/corpus_profile.py
+  quote: 'def profile_corpus(store: "VectorStore") -> CorpusProfile:'
+  grades:
+    agent: 2
+hash: a2be78f5757c
+---
+id: definition-read-members
+question: Where is the function read_members defined?
+answer: In src/duckdb_vectors/labels.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/labels.py
+  quote: 'def read_members(con: duckdb.DuckDBPyConnection, group: str) -> list[Target]:'
+  grades:
+    agent: 2
+hash: b3e6f2d3bb4a
+---
+id: definition-read-target
+question: Where is the function read_target defined?
+answer: In src/duckdb_vectors/annotation/documents.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/documents.py
+  quote: 'def read_target(path: Path, target: str) -> dict:'
+  grades:
+    agent: 2
+hash: a291cf395571
+---
+id: definition-reasons-of
+question: Where is the function reasons_of defined?
+answer: In src/duckdb_vectors/cycle.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/cycle.py
+  quote: 'def reasons_of(changes: Changes) -> str:'
+  grades:
+    agent: 2
+hash: 45aae8158a1a
+---
+id: definition-reciprocal-rank
+question: Where is the function reciprocal_rank defined?
+answer: In src/duckdb_vectors/evaluation/metrics.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/evaluation/metrics.py
+  quote: 'def reciprocal_rank(retrieved: Sequence[str], golden: Sequence[str]) -> float:'
+  grades:
+    agent: 2
+hash: 357d4bc0ebd2
+---
+id: definition-require-index
+question: Where is the function require_index defined?
+answer: In src/duckdb_vectors/catalog.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/catalog.py
+  quote: 'def require_index(con: duckdb.DuckDBPyConnection) -> None:'
+  grades:
+    agent: 2
+hash: d97f0764af71
+---
+id: definition-score-query
+question: Where is the function score_query defined?
+answer: In src/duckdb_vectors/evaluation/metrics.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/evaluation/metrics.py
+  quote: 'def score_query(retrieved: Sequence[str], golden: Sequence[str]) -> float:'
+  grades:
+    agent: 2
+hash: 0c2ec0c04efa
+---
+id: definition-section-subjects
+question: Where is the function section_subjects defined?
+answer: In src/duckdb_vectors/annotation/skos.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/skos.py
+  quote: def section_subjects(
+  grades:
+    agent: 2
+hash: 39dd0f0dfc6a
+---
+id: definition-vocabulary-folder
+question: Where is the method vocabulary_folder of the class Manifest defined?
+answer: In src/duckdb_vectors/manifest.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/manifest.py
+  quote: 'def vocabulary_folder(self) -> Path:'
+  grades:
+    agent: 2
+hash: c383d5d2dfc4
+---
+id: definition-walk-of
+question: Where is the function walk_of defined?
+answer: In src/duckdb_vectors/cli/_common.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/cli/_common.py
+  quote: 'def walk_of(ctx: typer.Context) -> dict[str, Any]:'
+  grades:
+    agent: 2
+hash: 9ad09608a367
+---
+id: definition-work-finding
+question: Where is the function work_finding defined?
+answer: In src/duckdb_vectors/cli/doctor.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/cli/doctor.py
+  quote: 'def work_finding(work: Path) -> Finding:'
+  grades:
+    agent: 2
+hash: c23332c71b66
+---
+id: definition-write-json
+question: Where is the function write_json defined?
+answer: In src/duckdb_vectors/evaluation/support.py.
+split: test
+evidence:
+- page: src/duckdb_vectors/evaluation/support.py
+  quote: 'def write_json(path: Path, value: Any) -> None:'
+  grades:
+    agent: 2
+hash: d4e49734ca56
 ---
 # Set aside: a name that does not exist has no passage, so it cannot be scored.
 #
