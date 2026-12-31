@@ -34,5 +34,5 @@
 - [X] T011 Prompt `organise_knowledge_base` and the three skills (FR-022, FR-023, FR-025)
 - [X] T012 `build-knowledge-base-procedure.md`, then the pages and references named in the ticket (FR-024)
 - [X] T013 Check that no command was removed or renamed (FR-026)
-- [ ] T014 **Paid**: record again the journeys, and one with delegation, in `features/` (SC-005). Recorded on 2026-12-31: every journey, and the delegation with how to undo the labels in 5 reports of 5. Left: a journey that checks that the questions come first
+- [X] T014 **Paid**: record again the journeys, and one with delegation, in `features/` (SC-005). Recorded on 2026-12-31: every journey, and the delegation with how to undo the labels in 5 reports of 5. The prompt with a delegation: at least 5 questions searched before any name, and again after the index, in 5 runs of 5
 - [X] T015 Two turns on a real corpus, written in the ticket (SC-006)

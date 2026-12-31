@@ -297,3 +297,20 @@ def test_an_agent_can_read_files_without_a_server(tmp_path, monkeypatch):
         assert given[given.index(option) + 1] == "Grep,Glob,Read"
     servers = given[given.index("--mcp-config") + 1]
     assert json.loads(servers) == {"mcpServers": {}}
+
+
+def test_the_words_added_to_a_prompt_follow_its_text(tmp_path, monkeypatch):
+    asked = []
+
+    def run(arguments, **options):
+        asked.append(arguments[arguments.index("--print") + 1])
+        return subprocess.CompletedProcess(arguments, 0, _stream(_start(), END), "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    world = World(
+        command=["server"], folder=tmp_path, state=dict, prompt=lambda name: f"<{name}>"
+    )
+    agent = ClaudeCode(lambda: world, "sonnet")
+    agent.run({"prompt": "tidy"})
+    agent.run({"prompt": "tidy", "added": "Go on."})
+    assert asked == ["<tidy>", "<tidy>\n\nGo on."]

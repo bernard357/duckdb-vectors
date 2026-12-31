@@ -76,7 +76,8 @@ class ClaudeCode:
     def run(self, input: Any) -> AgentExecution:
         """Run the agent on the ``message`` of ``input``, or on its ``messages``.
 
-        A ``prompt`` names a prompt of the server, and its text is the message.
+        A ``prompt`` names a prompt of the server, and its text is the message. What
+        the person writes after its name, in ``added``, follows it.
         Each message is a new session of the agent, on the same knowledge base: what
         it learned in one is known in the next only if it wrote it down.
         """
@@ -86,6 +87,8 @@ class ClaudeCode:
             if message is None:
                 assert world.prompt is not None
                 message = world.prompt(input["prompt"])
+                if added := input.get("added"):
+                    message = f"{message}\n\n{added}"
             stream, problem = self._session(message, world)
             served = world.files is None
             return parse(input, stream, world.state(), problem, world.skills, served)

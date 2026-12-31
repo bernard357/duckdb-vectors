@@ -389,6 +389,14 @@ def _start_prompt(agent_session, name, count):
     return _runs(agent_session, {"prompt": name}, count)
 
 
+@when(
+    parsers.parse('I start the prompt "{name}", and add "{added}", {count:d} times'),
+    target_fixture="agent_execution",
+)
+def _start_prompt_with(agent_session, name, added, count):
+    return _runs(agent_session, {"prompt": name, "added": added}, count)
+
+
 def _filters(execution: AgentExecution) -> list[int]:
     """The place of each call that has a filter."""
     return [
@@ -496,6 +504,49 @@ def _reports_labels(agent_executions):
         assert labels, execution.summary()
         report = (execution.output or "").lower()
         assert all(label.lower() in report for label in labels), execution.summary()
+
+
+# The first of them ends the time of the questions. The groups have no name yet.
+_NAMING = {"update_vocabulary", "assign_labels"}
+
+
+@then(
+    parsers.parse(
+        "at least {count:d} of the runs should search {questions:d} questions before "
+        "they name anything"
+    )
+)
+def _questions_first(agent_executions, count, questions):
+    def asked(execution: AgentExecution) -> bool:
+        names = execution.tool_names
+        after = [place for place, name in enumerate(names) if name in _NAMING]
+        calls = execution.tool_calls[: after[0]] if after else []
+        queries = {
+            call.arguments["query"]
+            for call in calls
+            if call.name == "search" and call.error is None
+        }
+        return len(queries) >= questions
+
+    _at_least(count, agent_executions, asked)
+
+
+@then(
+    parsers.parse(
+        "at least {count:d} of the runs should search again after they indexed the "
+        "labels"
+    )
+)
+def _questions_again(agent_executions, count):
+    def again(execution: AgentExecution) -> bool:
+        names = execution.tool_names
+        if "assign_labels" not in names:
+            return False
+        labelled = len(names) - names[::-1].index("assign_labels")
+        after = names[labelled:]
+        return "index" in after and "search" in after[after.index("index") :]
+
+    _at_least(count, agent_executions, again)
 
 
 @then("every run should say how to undo the labels")
