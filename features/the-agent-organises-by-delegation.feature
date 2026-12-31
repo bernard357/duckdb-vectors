@@ -6,3 +6,4 @@ Feature: The agent goes through one turn of the cycle without waiting, when aske
     Given a coding agent connected to unlabelled pages that it may label
     When I ask "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did" 5 times
     Then every run should write labels, and name each of them in its report
+    And every run should say how to undo the labels

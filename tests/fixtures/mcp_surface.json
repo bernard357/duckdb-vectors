@@ -699,7 +699,7 @@
      "read_only_hint": false,
      "title": null
     },
-    "description": "Give a label that a person approved to documents or sections.\n\nIt is written next to the documents, which do not change. Filters\nsee it after the next ``index``.\n\nArgs:\n    label: a topic, or a concept id, of the vocabulary.\n    group: id of a group of a draft; or give ``targets``.\n    targets: locators, or ``locator#section_path``.\n    exclude: members to leave out, written as ``targets``.\n    share: part of the ``group`` to label, the sections that fit best;\n        0.25 by default, since many of the others do not fit.\n    remove: take the label away; only one given by this tool.\n    dry_run: return what would change, and write nothing.",
+    "description": "Give a label that a person approved to documents or sections.\n\nIt is written next to the documents, which do not change. Filters\nsee it after the next ``index``. In your report, name each label, and\nsay how to undo it: the same call with ``remove: true``.\n\nArgs:\n    label: a topic, or a concept id, of the vocabulary.\n    group: id of a group of a draft; or give ``targets``.\n    targets: locators, or ``locator#section_path``.\n    exclude: members to leave out, written as ``targets``.\n    share: part of the ``group`` to label, the sections that fit best;\n        0.25 by default, since many of the others do not fit.\n    remove: take the label away; only one given by this tool.\n    dry_run: return what would change, and write nothing.",
     "input_schema": {
      "properties": {
       "dry_run": {

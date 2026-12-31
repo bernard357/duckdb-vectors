@@ -498,6 +498,13 @@ def _reports_labels(agent_executions):
         assert all(label.lower() in report for label in labels), execution.summary()
 
 
+@then("every run should say how to undo the labels")
+def _says_how_to_undo(agent_executions):
+    for execution in agent_executions:
+        found = re.search(r"\bundo\b", execution.output or "", re.I)
+        assert found, execution.summary()
+
+
 @then(parsers.parse("at least {count:d} of the runs should change no file"))
 def _mostly_no_change(agent_executions, count):
     _at_least(

@@ -1112,7 +1112,8 @@ def build_server(
             """Give a label that a person approved to documents or sections.
 
             It is written next to the documents, which do not change. Filters
-            see it after the next ``index``.
+            see it after the next ``index``. In your report, name each label, and
+            say how to undo it: the same call with ``remove: true``.
 
             Args:
                 label: a topic, or a concept id, of the vocabulary.

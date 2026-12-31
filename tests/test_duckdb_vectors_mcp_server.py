@@ -2073,3 +2073,10 @@ def test_the_limits_of_the_expressions_are_in_the_definition(surface):
     for limit in ("RE2", "lookahead", "backreference", "(?m)", "(?s)", "accents"):
         assert limit in text, limit
     assert r'"E4\\d+|E5\\d+"' in text  # as JSON needs it
+
+
+@pytest.mark.requirement("190-managed-documentation", "FR-023")
+def test_the_tool_asks_to_say_how_to_undo_the_labels(tmp_path):
+    tool = _definitions(_writing_server(tmp_path))["assign_labels"]
+    description = " ".join(tool.description.split())
+    assert "say how to undo it: the same call with ``remove: true``" in description

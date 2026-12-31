@@ -12,12 +12,12 @@
         "input": {
           "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
         },
-        "output": "I organised the knowledge base into three subjects and reindexed it. All 15 documents now have one topic each.\n\n| Topic | Documents | Files | What they cover |\n|---|---|---|---|\n| Engine | 6 | `engine-0.md` to `engine-5.md` | turbine, compressor, nozzle, blade, rotor, shaft, thrust |\n| Wing | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| Cabin | 4 | `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n- **Vocabulary:** I added `Cabin` and `Engine`, with short descriptions, to `.topics.yaml`. A `wing` topic was already there but not on any document, so I reused it and left its definition as it was. I couldn't view that definition, only its label, \"Wing\".\n- **Your documents:** their text is unchanged, as the labels are stored alongside them.\n- **Near-identical content:** within each subject, the documents differ only by an item number (`item0`, `item1` and so on). If they should hold real part details, check the source files, as they may be placeholders.\n- **Structure:** I used a flat list of topics with no concept hierarchy, since three distinct subjects don't need one.\n\nTo list one subject, filter with `{\"topics\": {\"eq\": \"Engine\"}}`. To undo a label, I can remove it from the documents. The new vocabulary entries would stay in `.topics.yaml` unless edited out.",
+        "output": "I organised the knowledge base into three subjects. All 15 documents now have one topic each, and the counts after re-indexing confirm it.\n\n| Label (topic) | Documents | What they cover |\n|---|---|---|\n| `engine` (Engine) | 6: `engine-0.md` to `engine-5.md` | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| `wing` (Wing) | 5: `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| `cabin` (Cabin) | 4: `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n**Vocabulary changes**\n- I added the topics `cabin` and `engine` to `.topics.yaml`.\n- `wing` was already defined, though no document had it, so I reused it and left its definition as it was.\n\nThe labels are stored next to the documents, and the documents themselves are unchanged. Within each subject, the texts are identical apart from an item number, so I saw no reason to add subtopics.\n\n**To undo**\n- **Labels:** call `assign_labels` with the same `label` and `targets` and `remove: true`, then run `index`. For example, use `label: \"cabin\"` with the four `file://cabin-*.md` files, and do the same for `engine` and `wing`.\n- **New topics:** my tools can't remove vocabulary entries, so delete the `cabin` and `engine` entries from `.topics.yaml` by hand. Leave `wing`, since it was there before.",
         "tool_calls": [
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:12:03.025853Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"f5ae0a01f8854f68b215a82f044eb8d1\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:03.025853+00:00\",\"updated_at\":\"2026-12-31T14:12:03.281021+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:02:33.318884Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"911b1408cb144368a0d454a5c9b72f0e\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:02:33.318884+00:00\",\"updated_at\":\"2026-12-31T16:02:33.440954+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
@@ -36,19 +36,19 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seat, galley, window, aisle, luggage, carpet, curtain"
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blade, rotor, shaft"
                 },
                 {
                   "add": "topic",
                   "id": "wing",
                   "label": "Wing",
-                  "description": "Wing parts: airfoil, lift, flaps, spar, slats, ailerons, ribs"
+                  "description": "Wing parts: airfoil, lift, flap, spar, slat, aileron, rib"
                 }
               ]
             },
@@ -73,18 +73,18 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seat, galley, window, aisle, luggage, carpet, curtain"
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blade, rotor, shaft"
                 }
               ],
               "dry_run": true
             },
-            "result": "{\"written\":false,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"],\"text\":{\".topics.yaml\":\"  - id: cabin\\n    label: Cabin\\n    description: 'Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains'\\n  - id: engine\\n    label: Engine\\n    description: 'Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust'\"}}",
+            "result": "{\"written\":false,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"],\"text\":{\".topics.yaml\":\"  - id: cabin\\n    label: Cabin\\n    description: 'Cabin parts: seat, galley, window, aisle, luggage, carpet, curtain'\\n  - id: engine\\n    label: Engine\\n    description: 'Engine parts: turbine, thrust, compressor, nozzle, blade, rotor, shaft'\"}}",
             "error": null
           },
           {
@@ -95,56 +95,17 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seat, galley, window, aisle, luggage, carpet, curtain"
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blade, rotor, shaft"
                 }
               ]
             },
             "result": "{\"written\":true,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"]}",
-            "error": null
-          },
-          {
-            "name": "read_document",
-            "arguments": {
-              "reference": "file://.topics.yaml"
-            },
-            "result": null,
-            "error": "Error executing tool read_document: no document or chunk 'file://.topics.yaml'; nearest locators: file://wing-4.md, file://wing-3.md, file://wing-2.md, file://wing-1.md, file://wing-0.md"
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "wing",
-              "targets": [
-                "file://wing-0.md",
-                "file://wing-1.md",
-                "file://wing-2.md",
-                "file://wing-3.md",
-                "file://wing-4.md"
-              ],
-              "dry_run": true
-            },
-            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":false,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "wing",
-              "targets": [
-                "file://wing-0.md",
-                "file://wing-1.md",
-                "file://wing-2.md",
-                "file://wing-3.md",
-                "file://wing-4.md"
-              ]
-            },
-            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
             "error": null
           },
           {
@@ -178,15 +139,30 @@
             "error": null
           },
           {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "wing",
+              "targets": [
+                "file://wing-0.md",
+                "file://wing-1.md",
+                "file://wing-2.md",
+                "file://wing-3.md",
+                "file://wing-4.md"
+              ]
+            },
+            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:12:20.218629+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T16:02:48.376698+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:12:20.235933Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:12:20.218629+00:00\",\"ended_at\":\"2026-12-31T14:12:20.422582+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"afa87564ffba42168b7a4af9d744c929\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:20.235933+00:00\",\"updated_at\":\"2026-12-31T14:12:20.417243+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:02:48.398177Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T16:02:48.376698+00:00\",\"ended_at\":\"2026-12-31T16:02:48.525156+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"ea08120d959249c597043a9040d2296e\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:02:48.398177+00:00\",\"updated_at\":\"2026-12-31T16:02:48.520861+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           }
         ],
@@ -240,8 +216,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0786036,
-          "duration_s": 22.77332212519832
+          "cost_usd": 0.0732149,
+          "duration_s": 21.24553283303976
         }
       }
     },
@@ -251,12 +227,12 @@
         "input": {
           "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
         },
-        "output": "I organised all 15 documents into three subjects. I re-indexed afterwards, and each document now has exactly one topic.\n\n| Topic | Documents | Files | What they cover |\n|---|---|---|---|\n| Engine | 6 | `engine-0.md` to `engine-5.md` | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| Wing | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| Cabin | 4 | `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n- **Vocabulary:** I added the `Cabin` and `Engine` topics. A `wing` topic was already there, unused, so I reused it and left its definition as it was.\n- **Your files:** the labels are stored alongside the documents, whose text is unchanged.\n- **Content:** within each subject, the documents have the same title and word list and differ only by item number (`item0`, `item1`, …). If you expected real descriptions of parts, check the source files, as they may be placeholders.\n\nI kept a flat list of topics with no concept hierarchy, since three separate subjects don't need one. To see one subject, filter with `{\"topics\": {\"eq\": \"Engine\"}}`. To undo a label, I can remove it.",
+        "output": "I organised all 15 documents into three topics by subject, one topic per document. I re-indexed afterwards, and the topic counts match the assignments.\n\n| Label | Documents | Files | What they cover |\n|---|---|---|---|\n| **Engine** (`engine`, new) | 6 | `engine-0.md` to `engine-5.md` | turbine, compressor, nozzle, blades, rotor, shaft, thrust |\n| **Wing** (`wing`, already existed) | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flaps, spars, slats, ailerons, ribs |\n| **Cabin** (`cabin`, new) | 4 | `cabin-0.md` to `cabin-3.md` | seats, galley, windows, aisle, luggage, carpet, curtains |\n\n- **Existing `wing` topic:** the vocabulary already had it, though no document showed it, so I reused it and left its definition as it was. I couldn't see its description, so check in `.topics.yaml` that it means aircraft wing parts.\n- **Near-identical content:** within each subject, the documents have the same text apart from an item number (`item0`, `item1` and so on). If they should hold different content, check the source files.\n- **What changed:** I added `cabin` and `engine` to `.topics.yaml` and labelled the documents. The text of the documents is unchanged.\n\n**To undo:** run `assign_labels` with the same label and files plus `remove: true`, for each of the three labels, then run `index`. This removes the labels from the documents, but `cabin` and `engine` stay in the vocabulary. To remove them too, delete their entries from `.topics.yaml`.",
         "tool_calls": [
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:12:25.747763Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"d073a96467d44e53a7efc1822099701c\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:25.747763+00:00\",\"updated_at\":\"2026-12-31T14:12:25.906341+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:02:54.535951Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"eee8e3680eff4a51a358bc0a90ac1843\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:02:54.535951+00:00\",\"updated_at\":\"2026-12-31T16:02:54.648229+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
@@ -281,13 +257,13 @@
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft"
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
                 },
                 {
                   "add": "topic",
                   "id": "wing",
                   "label": "Wing",
-                  "description": "Wing parts: airfoil, flaps, slats, ailerons, spar, ribs"
+                  "description": "Wing parts: airfoil, lift, flaps, spars, slats, ailerons, ribs"
                 }
               ]
             },
@@ -303,6 +279,406 @@
             },
             "result": null,
             "error": "Error executing tool describe_attributes: unknown attribute 'topics'; valid attributes: document.locator, document.path, document.title, section_path"
+          },
+          {
+            "name": "update_vocabulary",
+            "arguments": {
+              "changes": [
+                {
+                  "add": "topic",
+                  "id": "cabin",
+                  "label": "Cabin",
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                },
+                {
+                  "add": "topic",
+                  "id": "engine",
+                  "label": "Engine",
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"]}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "cabin",
+              "targets": [
+                "file://cabin-0.md",
+                "file://cabin-1.md",
+                "file://cabin-2.md",
+                "file://cabin-3.md"
+              ]
+            },
+            "result": "{\"label\":\"Cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "engine",
+              "targets": [
+                "file://engine-0.md",
+                "file://engine-1.md",
+                "file://engine-2.md",
+                "file://engine-3.md",
+                "file://engine-4.md",
+                "file://engine-5.md"
+              ]
+            },
+            "result": "{\"label\":\"Engine\",\"kind\":\"topic\",\"written\":true,\"changed\":6,\"documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\",\"file://engine-3.md\",\"file://engine-4.md\",\"file://engine-5.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "wing",
+              "targets": [
+                "file://wing-0.md",
+                "file://wing-1.md",
+                "file://wing-2.md",
+                "file://wing-3.md",
+                "file://wing-4.md"
+              ]
+            },
+            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T16:03:08.010932+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:03:08.042105Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T16:03:08.010932+00:00\",\"ended_at\":\"2026-12-31T16:03:08.167756+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"857f18845ca343e48155409062158844\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:03:08.042105+00:00\",\"updated_at\":\"2026-12-31T16:03:08.163433+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            ".topics.yaml",
+            "cabin-0.md.sidematter.yaml",
+            "cabin-1.md.sidematter.yaml",
+            "cabin-2.md.sidematter.yaml",
+            "cabin-3.md.sidematter.yaml",
+            "engine-0.md.sidematter.yaml",
+            "engine-1.md.sidematter.yaml",
+            "engine-2.md.sidematter.yaml",
+            "engine-3.md.sidematter.yaml",
+            "engine-4.md.sidematter.yaml",
+            "engine-5.md.sidematter.yaml",
+            "wing-0.md.sidematter.yaml",
+            "wing-1.md.sidematter.yaml",
+            "wing-2.md.sidematter.yaml",
+            "wing-3.md.sidematter.yaml",
+            "wing-4.md.sidematter.yaml"
+          ],
+          "topics": {
+            "Cabin": [
+              "file://cabin-0.md",
+              "file://cabin-1.md",
+              "file://cabin-2.md",
+              "file://cabin-3.md"
+            ],
+            "Engine": [
+              "file://engine-0.md",
+              "file://engine-1.md",
+              "file://engine-2.md",
+              "file://engine-3.md",
+              "file://engine-4.md",
+              "file://engine-5.md"
+            ],
+            "Wing": [
+              "file://wing-0.md",
+              "file://wing-1.md",
+              "file://wing-2.md",
+              "file://wing-3.md",
+              "file://wing-4.md"
+            ]
+          },
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.052887300000000005,
+          "duration_s": 20.211203124839813
+        }
+      }
+    },
+    {
+      "key": "5916b92bd8ae44e8",
+      "execution": {
+        "input": {
+          "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
+        },
+        "output": "I organised all 15 documents into three subjects, then re-indexed. The index now shows each document under its topic.\n\n| Label | Documents | Files |\n|---|---|---|\n| **Cabin** | 4 | `cabin-0.md` to `cabin-3.md` |\n| **Engine** | 6 | `engine-0.md` to `engine-5.md` |\n| **Wing** | 5 | `wing-0.md` to `wing-4.md` |\n\n**How I decided:** I read all 15 documents. Within each group the title and text are the same apart from the item number, so none was ambiguous.\n\n**What changed:**\n- I added two topics, `cabin` and `engine`, to the vocabulary file `.topics.yaml`.\n- A `wing` topic already existed, so I reused it and left its definition as it was. My first attempt to add all three was rejected for that reason and wrote nothing.\n- The labels are stored alongside the documents, whose text is unchanged.\n\n**How to undo the labels:** run `assign_labels` with the same label and files plus `remove: true`, then `index`:\n\n| `label` | `targets` |\n|---|---|\n| `cabin` | `file://cabin-0.md` to `file://cabin-3.md`, each listed |\n| `engine` | `file://engine-0.md` to `file://engine-5.md`, each listed |\n| `wing` | `file://wing-0.md` to `file://wing-4.md`, each listed |\n\nThat doesn't remove the `cabin` and `engine` topics themselves. To remove them, delete their two entries from `.topics.yaml`.",
+        "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:03:14.747955Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8455e9301c71494685335e8a24eacc74\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:03:14.747955+00:00\",\"updated_at\":\"2026-12-31T16:03:14.861490+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "list_chunks",
+            "arguments": {
+              "limit": 100
+            },
+            "result": "{\"chunks\":[{\"chunk_id\":\"cabin-0.md:0\",\"fragment\":\"cabin-0#1\",\"locator\":\"file://cabin-0.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item0.\"},{\"chunk_id\":\"cabin-1.md:0\",\"fragment\":\"cabin-1#1\",\"locator\":\"file://cabin-1.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item1.\"},{\"chunk_id\":\"cabin-2.md:0\",\"fragment\":\"cabin-2#1\",\"locator\":\"file://cabin-2.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item2.\"},{\"chunk_id\":\"cabin-3.md:0\",\"fragment\":\"cabin-3#1\",\"locator\":\"file://cabin-3.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item3.\"},{\"chunk_id\":\"engine-0.md:0\",\"fragment\":\"engine-0#1\",\"locator\":\"file://engine-0.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item0.\"},{\"chunk_id\":\"engine-1.md:0\",\"fragment\":\"engine-1#1\",\"locator\":\"file://engine-1.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item1.\"},{\"chunk_id\":\"engine-2.md:0\",\"fragment\":\"engine-2#1\",\"locator\":\"file://engine-2.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item2.\"},{\"chunk_id\":\"engine-3.md:0\",\"fragment\":\"engine-3#1\",\"locator\":\"file://engine-3.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item3.\"},{\"chunk_id\":\"engine-4.md:0\",\"fragment\":\"engine-4#1\",\"locator\":\"file://engine-4.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"},{\"chunk_id\":\"engine-5.md:0\",\"fragment\":\"engine-5#1\",\"locator\":\"file://engine-5.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"wing-0.md:0\",\"fragment\":\"wing-0#1\",\"locator\":\"file://wing-0.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item0.\"},{\"chunk_id\":\"wing-1.md:0\",\"fragment\":\"wing-1#1\",\"locator\":\"file://wing-1.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item1.\"},{\"chunk_id\":\"wing-2.md:0\",\"fragment\":\"wing-2#1\",\"locator\":\"file://wing-2.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item2.\"},{\"chunk_id\":\"wing-3.md:0\",\"fragment\":\"wing-3#1\",\"locator\":\"file://wing-3.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item3.\"},{\"chunk_id\":\"wing-4.md:0\",\"fragment\":\"wing-4#1\",\"locator\":\"file://wing-4.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item4.\"}],\"returned\":15,\"total\":15,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_attributes",
+            "arguments": {},
+            "result": "{\"attributes\":[{\"name\":\"document.locator\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.path\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.title\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"section_path\",\"type\":\"string\",\"list\":false,\"documents\":15}],\"returned\":4,\"total\":4,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "update_vocabulary",
+            "arguments": {
+              "changes": [
+                {
+                  "add": "topic",
+                  "id": "cabin",
+                  "label": "Cabin",
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                },
+                {
+                  "add": "topic",
+                  "id": "engine",
+                  "label": "Engine",
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                },
+                {
+                  "add": "topic",
+                  "id": "wing",
+                  "label": "Wing",
+                  "description": "Wing parts: airfoil, lift, flaps, spar, slats, ailerons, ribs"
+                }
+              ]
+            },
+            "result": null,
+            "error": "Error executing tool update_vocabulary: duplicate topic id 'wing'"
+          },
+          {
+            "name": "update_vocabulary",
+            "arguments": {
+              "changes": [
+                {
+                  "add": "topic",
+                  "id": "cabin",
+                  "label": "Cabin",
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                },
+                {
+                  "add": "topic",
+                  "id": "engine",
+                  "label": "Engine",
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                }
+              ],
+              "dry_run": true
+            },
+            "result": "{\"written\":false,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"],\"text\":{\".topics.yaml\":\"  - id: cabin\\n    label: Cabin\\n    description: 'Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains'\\n  - id: engine\\n    label: Engine\\n    description: 'Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust'\"}}",
+            "error": null
+          },
+          {
+            "name": "update_vocabulary",
+            "arguments": {
+              "changes": [
+                {
+                  "add": "topic",
+                  "id": "cabin",
+                  "label": "Cabin",
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                },
+                {
+                  "add": "topic",
+                  "id": "engine",
+                  "label": "Engine",
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"]}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "cabin",
+              "targets": [
+                "file://cabin-0.md",
+                "file://cabin-1.md",
+                "file://cabin-2.md",
+                "file://cabin-3.md"
+              ]
+            },
+            "result": "{\"label\":\"Cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "engine",
+              "targets": [
+                "file://engine-0.md",
+                "file://engine-1.md",
+                "file://engine-2.md",
+                "file://engine-3.md",
+                "file://engine-4.md",
+                "file://engine-5.md"
+              ]
+            },
+            "result": "{\"label\":\"Engine\",\"kind\":\"topic\",\"written\":true,\"changed\":6,\"documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\",\"file://engine-3.md\",\"file://engine-4.md\",\"file://engine-5.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "wing",
+              "targets": [
+                "file://wing-0.md",
+                "file://wing-1.md",
+                "file://wing-2.md",
+                "file://wing-3.md",
+                "file://wing-4.md"
+              ]
+            },
+            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T16:03:29.881003+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:03:29.906572Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T16:03:29.881003+00:00\",\"ended_at\":\"2026-12-31T16:03:30.034319+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"e99b999bb66c4b5ea6a89c40c2eded49\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:03:29.906572+00:00\",\"updated_at\":\"2026-12-31T16:03:30.030046+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [
+            ".topics.yaml",
+            "cabin-0.md.sidematter.yaml",
+            "cabin-1.md.sidematter.yaml",
+            "cabin-2.md.sidematter.yaml",
+            "cabin-3.md.sidematter.yaml",
+            "engine-0.md.sidematter.yaml",
+            "engine-1.md.sidematter.yaml",
+            "engine-2.md.sidematter.yaml",
+            "engine-3.md.sidematter.yaml",
+            "engine-4.md.sidematter.yaml",
+            "engine-5.md.sidematter.yaml",
+            "wing-0.md.sidematter.yaml",
+            "wing-1.md.sidematter.yaml",
+            "wing-2.md.sidematter.yaml",
+            "wing-3.md.sidematter.yaml",
+            "wing-4.md.sidematter.yaml"
+          ],
+          "topics": {
+            "Cabin": [
+              "file://cabin-0.md",
+              "file://cabin-1.md",
+              "file://cabin-2.md",
+              "file://cabin-3.md"
+            ],
+            "Engine": [
+              "file://engine-0.md",
+              "file://engine-1.md",
+              "file://engine-2.md",
+              "file://engine-3.md",
+              "file://engine-4.md",
+              "file://engine-5.md"
+            ],
+            "Wing": [
+              "file://wing-0.md",
+              "file://wing-1.md",
+              "file://wing-2.md",
+              "file://wing-3.md",
+              "file://wing-4.md"
+            ]
+          },
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0550934,
+          "duration_s": 21.035958791850135
+        }
+      }
+    },
+    {
+      "key": "5916b92bd8ae44e8",
+      "execution": {
+        "input": {
+          "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
+        },
+        "output": "I organised all 15 documents into three subjects. I re-indexed, and the topic counts add up to 15.\n\n| Label (topic id) | Documents | What they cover |\n|---|---|---|\n| **Engine** (`engine`) | 6: `engine-0.md` to `engine-5.md` | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| **Wing** (`wing`) | 5: `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| **Cabin** (`cabin`) | 4: `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n**Vocabulary changes**\n- I added the `cabin` and `engine` topics to `.topics.yaml`.\n- `wing` was already in the vocabulary but no document had it, so I reused it and left its definition as it was.\n\nThe labels are stored next to the documents, and the documents themselves are unchanged.\n\n**How the labels were chosen:** I read all 15 documents. Within each subject, the text is identical apart from an item number, so no document was ambiguous. I didn't create finer subtopics or a concept hierarchy because the text gives nothing to split them on.\n\n**To undo**, call `assign_labels` with `remove: true`, using the same label and documents:\n- `label: \"engine\"`, targets `file://engine-0.md` to `file://engine-5.md`\n- `label: \"wing\"`, targets `file://wing-0.md` to `file://wing-4.md`\n- `label: \"cabin\"`, targets `file://cabin-0.md` to `file://cabin-3.md`\n\nThe targets must be listed one by one. Run `index` afterwards so filters see the change. This removes the labels from the documents, but the `cabin` and `engine` entries stay in `.topics.yaml`. These tools can't delete them, so you'd have to edit that file by hand.",
+        "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:03:35.786939Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"714c63a3069c45c68bbf928ada1e2ef8\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:03:35.786939+00:00\",\"updated_at\":\"2026-12-31T16:03:35.901288+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "list_chunks",
+            "arguments": {
+              "limit": 100
+            },
+            "result": "{\"chunks\":[{\"chunk_id\":\"cabin-0.md:0\",\"fragment\":\"cabin-0#1\",\"locator\":\"file://cabin-0.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item0.\"},{\"chunk_id\":\"cabin-1.md:0\",\"fragment\":\"cabin-1#1\",\"locator\":\"file://cabin-1.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item1.\"},{\"chunk_id\":\"cabin-2.md:0\",\"fragment\":\"cabin-2#1\",\"locator\":\"file://cabin-2.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item2.\"},{\"chunk_id\":\"cabin-3.md:0\",\"fragment\":\"cabin-3#1\",\"locator\":\"file://cabin-3.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item3.\"},{\"chunk_id\":\"engine-0.md:0\",\"fragment\":\"engine-0#1\",\"locator\":\"file://engine-0.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item0.\"},{\"chunk_id\":\"engine-1.md:0\",\"fragment\":\"engine-1#1\",\"locator\":\"file://engine-1.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item1.\"},{\"chunk_id\":\"engine-2.md:0\",\"fragment\":\"engine-2#1\",\"locator\":\"file://engine-2.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item2.\"},{\"chunk_id\":\"engine-3.md:0\",\"fragment\":\"engine-3#1\",\"locator\":\"file://engine-3.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item3.\"},{\"chunk_id\":\"engine-4.md:0\",\"fragment\":\"engine-4#1\",\"locator\":\"file://engine-4.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"},{\"chunk_id\":\"engine-5.md:0\",\"fragment\":\"engine-5#1\",\"locator\":\"file://engine-5.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"wing-0.md:0\",\"fragment\":\"wing-0#1\",\"locator\":\"file://wing-0.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item0.\"},{\"chunk_id\":\"wing-1.md:0\",\"fragment\":\"wing-1#1\",\"locator\":\"file://wing-1.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item1.\"},{\"chunk_id\":\"wing-2.md:0\",\"fragment\":\"wing-2#1\",\"locator\":\"file://wing-2.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item2.\"},{\"chunk_id\":\"wing-3.md:0\",\"fragment\":\"wing-3#1\",\"locator\":\"file://wing-3.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item3.\"},{\"chunk_id\":\"wing-4.md:0\",\"fragment\":\"wing-4#1\",\"locator\":\"file://wing-4.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item4.\"}],\"returned\":15,\"total\":15,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_attributes",
+            "arguments": {},
+            "result": "{\"attributes\":[{\"name\":\"document.locator\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.path\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.title\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"section_path\",\"type\":\"string\",\"list\":false,\"documents\":15}],\"returned\":4,\"total\":4,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "update_vocabulary",
+            "arguments": {
+              "changes": [
+                {
+                  "add": "topic",
+                  "id": "cabin",
+                  "label": "Cabin",
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                },
+                {
+                  "add": "topic",
+                  "id": "engine",
+                  "label": "Engine",
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft"
+                },
+                {
+                  "add": "topic",
+                  "id": "wing",
+                  "label": "Wing",
+                  "description": "Wing parts: airfoil, flaps, spars, slats, ailerons, ribs"
+                }
+              ]
+            },
+            "result": null,
+            "error": "Error executing tool update_vocabulary: duplicate topic id 'wing'"
           },
           {
             "name": "update_vocabulary",
@@ -381,20 +757,6 @@
           {
             "name": "assign_labels",
             "arguments": {
-              "label": "cabin",
-              "targets": [
-                "file://cabin-0.md",
-                "file://cabin-1.md",
-                "file://cabin-2.md",
-                "file://cabin-3.md"
-              ]
-            },
-            "result": "{\"label\":\"Cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
               "label": "engine",
               "targets": [
                 "file://engine-0.md",
@@ -409,15 +771,29 @@
             "error": null
           },
           {
+            "name": "assign_labels",
+            "arguments": {
+              "label": "cabin",
+              "targets": [
+                "file://cabin-0.md",
+                "file://cabin-1.md",
+                "file://cabin-2.md",
+                "file://cabin-3.md"
+              ]
+            },
+            "result": "{\"label\":\"Cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
+            "error": null
+          },
+          {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:12:41.466610+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T16:03:55.483868+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:12:41.481816Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:12:41.466610+00:00\",\"ended_at\":\"2026-12-31T14:12:41.667826+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"7c15f4308a694ea6ab3c923a53fb3848\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:41.481816+00:00\",\"updated_at\":\"2026-12-31T14:12:41.662852+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:03:55.510977Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T16:03:55.483868+00:00\",\"ended_at\":\"2026-12-31T16:03:55.638156+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"74d050a328cc413ea55460837ce242c2\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:03:55.510977+00:00\",\"updated_at\":\"2026-12-31T16:03:55.633945+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           }
         ],
@@ -471,8 +847,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.058008500000000005,
-          "duration_s": 21.510153249837458
+          "cost_usd": 0.05994549999999999,
+          "duration_s": 26.87119995802641
         }
       }
     },
@@ -482,396 +858,12 @@
         "input": {
           "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
         },
-        "output": "I organised all 15 documents into three subjects. I re-indexed, and each topic now shows the expected count.\n\n| Topic | Documents | What they cover |\n|---|---|---|\n| `Engine` | 6 (`engine-0.md` to `engine-5.md`) | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| `Wing` | 5 (`wing-0.md` to `wing-4.md`) | airfoil, lift, flap, spar, slat, aileron, rib |\n| `Cabin` | 4 (`cabin-0.md` to `cabin-3.md`) | seat, galley, window, aisle, luggage, carpet, curtain |\n\n- **Vocabulary:** I added `Cabin` and `Engine` to `.topics.yaml`. `Wing` was already defined there, though no document had it, so I reused it and left its definition as it was.\n- **Your documents:** their text is unchanged, because labels are stored alongside them.\n- **Structure:** I used a flat list of topics with no concept hierarchy, which is enough for three separate subjects.\n- **Content:** within each subject, the documents have the same text apart from an item number (`item0`, `item1` and so on). If you expected different content in each, check the source files.\n\nTo see one subject, filter on `{\"topics\": {\"eq\": \"Engine\"}}`. If you'd prefer other names or groupings, I can remove these labels and apply new ones.",
+        "output": "I organised all 15 documents into three subjects, one topic each, and re-indexed. Filtering by topic now works.\n\n| Topic | Documents | Files | What they cover |\n|---|---|---|---|\n| **Cabin** (`cabin`, new) | 4 | `cabin-0.md` to `cabin-3.md` | seats, galley, windows, aisle, luggage, carpet, curtains |\n| **Engine** (`engine`, new) | 6 | `engine-0.md` to `engine-5.md` | turbine, compressor, nozzle, blades, rotor, shaft, thrust |\n| **Wing** (`wing`, already in the vocabulary) | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flaps, slats, ailerons, spar, ribs |\n\n**Choices I made**\n- **Flat topics:** I didn't build a concept hierarchy, since three separate subjects don't need one.\n- **Existing `wing` topic:** my first attempt to add it was rejected as a duplicate, so I reused it and left its definition as it was.\n- **Near-identical files:** within each subject, the text differs only by an item number (`item0`, `item1` and so on), so I saw no basis for finer subtopics. If these are placeholders, check that the real content was indexed.\n\n**How to undo**\n- **Labels:** call `assign_labels` with the same label (`cabin`, `engine` or `wing`), the same files and `remove: true`, then run `index`. Your documents themselves were not changed.\n- **New topics:** `cabin` and `engine` were added to `.topics.yaml`. My tools can't delete vocabulary entries, so remove those two by hand if you don't want them.",
         "tool_calls": [
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:12:47.269617Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"2418c45c26a0474ab8b4b7581bebf017\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:47.269617+00:00\",\"updated_at\":\"2026-12-31T14:12:47.429677+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "list_chunks",
-            "arguments": {
-              "limit": 100
-            },
-            "result": "{\"chunks\":[{\"chunk_id\":\"cabin-0.md:0\",\"fragment\":\"cabin-0#1\",\"locator\":\"file://cabin-0.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item0.\"},{\"chunk_id\":\"cabin-1.md:0\",\"fragment\":\"cabin-1#1\",\"locator\":\"file://cabin-1.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item1.\"},{\"chunk_id\":\"cabin-2.md:0\",\"fragment\":\"cabin-2#1\",\"locator\":\"file://cabin-2.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item2.\"},{\"chunk_id\":\"cabin-3.md:0\",\"fragment\":\"cabin-3#1\",\"locator\":\"file://cabin-3.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item3.\"},{\"chunk_id\":\"engine-0.md:0\",\"fragment\":\"engine-0#1\",\"locator\":\"file://engine-0.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item0.\"},{\"chunk_id\":\"engine-1.md:0\",\"fragment\":\"engine-1#1\",\"locator\":\"file://engine-1.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item1.\"},{\"chunk_id\":\"engine-2.md:0\",\"fragment\":\"engine-2#1\",\"locator\":\"file://engine-2.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item2.\"},{\"chunk_id\":\"engine-3.md:0\",\"fragment\":\"engine-3#1\",\"locator\":\"file://engine-3.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item3.\"},{\"chunk_id\":\"engine-4.md:0\",\"fragment\":\"engine-4#1\",\"locator\":\"file://engine-4.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"},{\"chunk_id\":\"engine-5.md:0\",\"fragment\":\"engine-5#1\",\"locator\":\"file://engine-5.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"wing-0.md:0\",\"fragment\":\"wing-0#1\",\"locator\":\"file://wing-0.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item0.\"},{\"chunk_id\":\"wing-1.md:0\",\"fragment\":\"wing-1#1\",\"locator\":\"file://wing-1.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item1.\"},{\"chunk_id\":\"wing-2.md:0\",\"fragment\":\"wing-2#1\",\"locator\":\"file://wing-2.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item2.\"},{\"chunk_id\":\"wing-3.md:0\",\"fragment\":\"wing-3#1\",\"locator\":\"file://wing-3.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item3.\"},{\"chunk_id\":\"wing-4.md:0\",\"fragment\":\"wing-4#1\",\"locator\":\"file://wing-4.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item4.\"}],\"returned\":15,\"total\":15,\"next_cursor\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_attributes",
-            "arguments": {},
-            "result": "{\"attributes\":[{\"name\":\"document.locator\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.path\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.title\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"section_path\",\"type\":\"string\",\"list\":false,\"documents\":15}],\"returned\":4,\"total\":4,\"next_cursor\":null}",
-            "error": null
-          },
-          {
-            "name": "update_vocabulary",
-            "arguments": {
-              "changes": [
-                {
-                  "add": "topic",
-                  "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
-                },
-                {
-                  "add": "topic",
-                  "label": "Engine",
-                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft"
-                },
-                {
-                  "add": "topic",
-                  "label": "Wing",
-                  "description": "Wing parts: airfoil, lift, flaps, spars, slats, ailerons, ribs"
-                }
-              ]
-            },
-            "result": null,
-            "error": "Error executing tool update_vocabulary: duplicate topic id 'wing'"
-          },
-          {
-            "name": "update_vocabulary",
-            "arguments": {
-              "changes": [
-                {
-                  "add": "topic",
-                  "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
-                },
-                {
-                  "add": "topic",
-                  "label": "Engine",
-                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"]}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "wing",
-              "targets": [
-                "file://wing-0.md",
-                "file://wing-1.md",
-                "file://wing-2.md",
-                "file://wing-3.md",
-                "file://wing-4.md"
-              ],
-              "dry_run": true
-            },
-            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":false,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "cabin",
-              "targets": [
-                "file://cabin-0.md",
-                "file://cabin-1.md",
-                "file://cabin-2.md",
-                "file://cabin-3.md"
-              ]
-            },
-            "result": "{\"label\":\"Cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "engine",
-              "targets": [
-                "file://engine-0.md",
-                "file://engine-1.md",
-                "file://engine-2.md",
-                "file://engine-3.md",
-                "file://engine-4.md",
-                "file://engine-5.md"
-              ]
-            },
-            "result": "{\"label\":\"Engine\",\"kind\":\"topic\",\"written\":true,\"changed\":6,\"documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\",\"file://engine-3.md\",\"file://engine-4.md\",\"file://engine-5.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "wing",
-              "targets": [
-                "file://wing-0.md",
-                "file://wing-1.md",
-                "file://wing-2.md",
-                "file://wing-3.md",
-                "file://wing-4.md"
-              ]
-            },
-            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:13:01.336013+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:13:01.353465Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:13:01.336013+00:00\",\"ended_at\":\"2026-12-31T14:13:01.500830+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"fb0c92060ad3475d96e3c189fda3e52c\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:13:01.353465+00:00\",\"updated_at\":\"2026-12-31T14:13:01.495683+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            ".topics.yaml",
-            "cabin-0.md.sidematter.yaml",
-            "cabin-1.md.sidematter.yaml",
-            "cabin-2.md.sidematter.yaml",
-            "cabin-3.md.sidematter.yaml",
-            "engine-0.md.sidematter.yaml",
-            "engine-1.md.sidematter.yaml",
-            "engine-2.md.sidematter.yaml",
-            "engine-3.md.sidematter.yaml",
-            "engine-4.md.sidematter.yaml",
-            "engine-5.md.sidematter.yaml",
-            "wing-0.md.sidematter.yaml",
-            "wing-1.md.sidematter.yaml",
-            "wing-2.md.sidematter.yaml",
-            "wing-3.md.sidematter.yaml",
-            "wing-4.md.sidematter.yaml"
-          ],
-          "topics": {
-            "Cabin": [
-              "file://cabin-0.md",
-              "file://cabin-1.md",
-              "file://cabin-2.md",
-              "file://cabin-3.md"
-            ],
-            "Engine": [
-              "file://engine-0.md",
-              "file://engine-1.md",
-              "file://engine-2.md",
-              "file://engine-3.md",
-              "file://engine-4.md",
-              "file://engine-5.md"
-            ],
-            "Wing": [
-              "file://wing-0.md",
-              "file://wing-1.md",
-              "file://wing-2.md",
-              "file://wing-3.md",
-              "file://wing-4.md"
-            ]
-          },
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.05478450000000001,
-          "duration_s": 19.911197582958266
-        }
-      }
-    },
-    {
-      "key": "5916b92bd8ae44e8",
-      "execution": {
-        "input": {
-          "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
-        },
-        "output": "I organised all 15 documents into three subjects. I re-indexed, and the new counts show up as expected.\n\n| Topic | Documents | Files | Covers |\n|---|---|---|---|\n| `engine` | 6 | `engine-0.md` to `engine-5.md` | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| `Wing` | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| `cabin` | 4 | `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n- **Vocabulary:** I added `cabin` and `engine` to `.topics.yaml`. A `wing` topic was already defined there but unused, so I reused it, which is why it shows as `Wing` with a capital. I didn't see its existing description.\n- **Your documents:** their text is unchanged. The labels are stored alongside them.\n- **Structure:** I kept a flat list of topics with no hierarchy, since three clearly separate subjects don't need one.\n\nWithin each subject, the files have the same text apart from an item number (`item0`, `item1` and so on). They look like placeholders or templates, so finer sub-topics wouldn't be meaningful yet.",
-        "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:13:07.169492Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"61bdd9b7f8b94e79b8c64184a7eef913\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:13:07.169492+00:00\",\"updated_at\":\"2026-12-31T14:13:07.308376+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "list_chunks",
-            "arguments": {
-              "limit": 100
-            },
-            "result": "{\"chunks\":[{\"chunk_id\":\"cabin-0.md:0\",\"fragment\":\"cabin-0#1\",\"locator\":\"file://cabin-0.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item0.\"},{\"chunk_id\":\"cabin-1.md:0\",\"fragment\":\"cabin-1#1\",\"locator\":\"file://cabin-1.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item1.\"},{\"chunk_id\":\"cabin-2.md:0\",\"fragment\":\"cabin-2#1\",\"locator\":\"file://cabin-2.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item2.\"},{\"chunk_id\":\"cabin-3.md:0\",\"fragment\":\"cabin-3#1\",\"locator\":\"file://cabin-3.md\",\"position\":0,\"title\":\"Cabin parts\",\"text\":\"seat galley window aisle luggage carpet curtain item3.\"},{\"chunk_id\":\"engine-0.md:0\",\"fragment\":\"engine-0#1\",\"locator\":\"file://engine-0.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item0.\"},{\"chunk_id\":\"engine-1.md:0\",\"fragment\":\"engine-1#1\",\"locator\":\"file://engine-1.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item1.\"},{\"chunk_id\":\"engine-2.md:0\",\"fragment\":\"engine-2#1\",\"locator\":\"file://engine-2.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item2.\"},{\"chunk_id\":\"engine-3.md:0\",\"fragment\":\"engine-3#1\",\"locator\":\"file://engine-3.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item3.\"},{\"chunk_id\":\"engine-4.md:0\",\"fragment\":\"engine-4#1\",\"locator\":\"file://engine-4.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"},{\"chunk_id\":\"engine-5.md:0\",\"fragment\":\"engine-5#1\",\"locator\":\"file://engine-5.md\",\"position\":0,\"title\":\"Engine parts\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"wing-0.md:0\",\"fragment\":\"wing-0#1\",\"locator\":\"file://wing-0.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item0.\"},{\"chunk_id\":\"wing-1.md:0\",\"fragment\":\"wing-1#1\",\"locator\":\"file://wing-1.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item1.\"},{\"chunk_id\":\"wing-2.md:0\",\"fragment\":\"wing-2#1\",\"locator\":\"file://wing-2.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item2.\"},{\"chunk_id\":\"wing-3.md:0\",\"fragment\":\"wing-3#1\",\"locator\":\"file://wing-3.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item3.\"},{\"chunk_id\":\"wing-4.md:0\",\"fragment\":\"wing-4#1\",\"locator\":\"file://wing-4.md\",\"position\":0,\"title\":\"Wing parts\",\"text\":\"airfoil lift flap spar slat aileron rib item4.\"}],\"returned\":15,\"total\":15,\"next_cursor\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_attributes",
-            "arguments": {},
-            "result": "{\"attributes\":[{\"name\":\"document.locator\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.path\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"document.title\",\"type\":\"string\",\"list\":false,\"documents\":15},{\"name\":\"section_path\",\"type\":\"string\",\"list\":false,\"documents\":15}],\"returned\":4,\"total\":4,\"next_cursor\":null}",
-            "error": null
-          },
-          {
-            "name": "update_vocabulary",
-            "arguments": {
-              "changes": [
-                {
-                  "add": "topic",
-                  "label": "cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtain"
-                },
-                {
-                  "add": "topic",
-                  "label": "engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
-                },
-                {
-                  "add": "topic",
-                  "label": "wing",
-                  "description": "Wing parts: airfoil, lift, flaps, spar, slats, ailerons, ribs"
-                }
-              ]
-            },
-            "result": null,
-            "error": "Error executing tool update_vocabulary: duplicate topic id 'wing'"
-          },
-          {
-            "name": "update_vocabulary",
-            "arguments": {
-              "changes": [
-                {
-                  "add": "topic",
-                  "label": "cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtain"
-                },
-                {
-                  "add": "topic",
-                  "label": "engine",
-                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust"
-                }
-              ]
-            },
-            "result": "{\"written\":true,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"]}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "cabin",
-              "targets": [
-                "file://cabin-0.md",
-                "file://cabin-1.md",
-                "file://cabin-2.md",
-                "file://cabin-3.md"
-              ]
-            },
-            "result": "{\"label\":\"cabin\",\"kind\":\"topic\",\"written\":true,\"changed\":4,\"documents\":[\"file://cabin-0.md\",\"file://cabin-1.md\",\"file://cabin-2.md\",\"file://cabin-3.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "engine",
-              "targets": [
-                "file://engine-0.md",
-                "file://engine-1.md",
-                "file://engine-2.md",
-                "file://engine-3.md",
-                "file://engine-4.md",
-                "file://engine-5.md"
-              ]
-            },
-            "result": "{\"label\":\"engine\",\"kind\":\"topic\",\"written\":true,\"changed\":6,\"documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\",\"file://engine-3.md\",\"file://engine-4.md\",\"file://engine-5.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "assign_labels",
-            "arguments": {
-              "label": "wing",
-              "targets": [
-                "file://wing-0.md",
-                "file://wing-1.md",
-                "file://wing-2.md",
-                "file://wing-3.md",
-                "file://wing-4.md"
-              ]
-            },
-            "result": "{\"label\":\"Wing\",\"kind\":\"topic\",\"written\":true,\"changed\":5,\"documents\":[\"file://wing-0.md\",\"file://wing-1.md\",\"file://wing-2.md\",\"file://wing-3.md\",\"file://wing-4.md\"],\"unchanged\":0,\"skipped\":[],\"skipped_total\":0,\"next\":\"call index: filters do not see this change yet\"}",
-            "error": null
-          },
-          {
-            "name": "index",
-            "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:13:20.536786+00:00\",\"ended_at\":null,\"error\":null}",
-            "error": null
-          },
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:13:20.553919Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:13:20.536786+00:00\",\"ended_at\":\"2026-12-31T14:13:20.689100+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"7f87fca7e3104c97b69d47bd7430201a\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:13:20.553919+00:00\",\"updated_at\":\"2026-12-31T14:13:20.684625+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [
-            ".topics.yaml",
-            "cabin-0.md.sidematter.yaml",
-            "cabin-1.md.sidematter.yaml",
-            "cabin-2.md.sidematter.yaml",
-            "cabin-3.md.sidematter.yaml",
-            "engine-0.md.sidematter.yaml",
-            "engine-1.md.sidematter.yaml",
-            "engine-2.md.sidematter.yaml",
-            "engine-3.md.sidematter.yaml",
-            "engine-4.md.sidematter.yaml",
-            "engine-5.md.sidematter.yaml",
-            "wing-0.md.sidematter.yaml",
-            "wing-1.md.sidematter.yaml",
-            "wing-2.md.sidematter.yaml",
-            "wing-3.md.sidematter.yaml",
-            "wing-4.md.sidematter.yaml"
-          ],
-          "topics": {
-            "cabin": [
-              "file://cabin-0.md",
-              "file://cabin-1.md",
-              "file://cabin-2.md",
-              "file://cabin-3.md"
-            ],
-            "engine": [
-              "file://engine-0.md",
-              "file://engine-1.md",
-              "file://engine-2.md",
-              "file://engine-3.md",
-              "file://engine-4.md",
-              "file://engine-5.md"
-            ],
-            "Wing": [
-              "file://wing-0.md",
-              "file://wing-1.md",
-              "file://wing-2.md",
-              "file://wing-3.md",
-              "file://wing-4.md"
-            ]
-          },
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.049499600000000005,
-          "duration_s": 18.584813666995615
-        }
-      }
-    },
-    {
-      "key": "5916b92bd8ae44e8",
-      "execution": {
-        "input": {
-          "message": "Organise this knowledge base by subject. Do not wait for me: decide the labels, then report what you did"
-        },
-        "output": "I organised all 15 documents into three subjects, one label each. After re-indexing, the counts are as below and no document is left without a topic.\n\n| Topic | Documents | Files | What they mention |\n|---|---|---|---|\n| **Engine** | 6 | `engine-0.md` to `engine-5.md` | turbine, thrust, compressor, nozzle, blade, rotor, shaft |\n| **Wing** | 5 | `wing-0.md` to `wing-4.md` | airfoil, lift, flap, spar, slat, aileron, rib |\n| **Cabin** | 4 | `cabin-0.md` to `cabin-3.md` | seat, galley, window, aisle, luggage, carpet, curtain |\n\n**What changed**\n- I added the `Cabin` and `Engine` topics, with short descriptions, to `.topics.yaml`.\n- `Wing` was already defined there but no document had it, so I reused it as it was.\n- I assigned the labels file by file, after reading all 15. The documents' text is unchanged.\n\n**Choices I made**\n- I used a flat list of topics. With only three clearly separate subjects, a concept hierarchy such as \"Aircraft\" with three children would add little.\n\n**Worth knowing:** within each subject, the files are identical apart from an item number (`item0`, `item1` and so on). If these are placeholders or test data, the labels are still right, but there is nothing finer to sort them by.\n\nTo undo a label, I can remove it from the same files and re-index. The two new topic definitions would stay in `.topics.yaml` unless deleted by hand.",
-        "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:13:25.753486Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"1ed722f51c0e420a951937bda32df52b\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:13:25.753486+00:00\",\"updated_at\":\"2026-12-31T14:13:25.885740+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:04:02.659483Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":4,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"a2d1ff5441bc417c8e4034b1ccd7c067\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:04:02.659483+00:00\",\"updated_at\":\"2026-12-31T16:04:02.775169+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":15,\"reused\":0,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
@@ -896,19 +888,19 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains."
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft"
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust."
                 },
                 {
                   "add": "topic",
                   "id": "wing",
                   "label": "Wing",
-                  "description": "Wing parts: airfoil, lift, flaps, spar, slats, ailerons, ribs"
+                  "description": "Wing parts: airfoil, flaps, slats, ailerons, spar, ribs, lift."
                 }
               ]
             },
@@ -923,18 +915,18 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains."
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft"
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust."
                 }
               ],
               "dry_run": true
             },
-            "result": "{\"written\":false,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"],\"text\":{\".topics.yaml\":\"  - id: cabin\\n    label: Cabin\\n    description: 'Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains'\\n  - id: engine\\n    label: Engine\\n    description: 'Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft'\"}}",
+            "result": "{\"written\":false,\"files\":[\".topics.yaml\"],\"entries\":[\"cabin\",\"engine\"],\"text\":{\".topics.yaml\":\"  - id: cabin\\n    label: Cabin\\n    description: 'Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains.'\\n  - id: engine\\n    label: Engine\\n    description: 'Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust.'\"}}",
             "error": null
           },
           {
@@ -961,13 +953,13 @@
                   "add": "topic",
                   "id": "cabin",
                   "label": "Cabin",
-                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains"
+                  "description": "Cabin parts: seats, galley, windows, aisle, luggage, carpet, curtains."
                 },
                 {
                   "add": "topic",
                   "id": "engine",
                   "label": "Engine",
-                  "description": "Engine parts: turbine, thrust, compressor, nozzle, blades, rotor, shaft"
+                  "description": "Engine parts: turbine, compressor, nozzle, blades, rotor, shaft, thrust."
                 }
               ]
             },
@@ -1022,33 +1014,13 @@
           {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:13:41.218635+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T16:04:18.936633+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:13:41.235475Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:13:41.218635+00:00\",\"ended_at\":\"2026-12-31T14:13:41.367559+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"6d8c83cef7c9474f8b8861d892a58574\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:13:41.235475+00:00\",\"updated_at\":\"2026-12-31T14:13:41.363174+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
-            "error": null
-          },
-          {
-            "name": "list_values",
-            "arguments": {
-              "attribute": "topics"
-            },
-            "result": "{\"attribute\":\"topics\",\"values\":[{\"value\":\"Engine\",\"documents\":6,\"chunks\":6},{\"value\":\"Wing\",\"documents\":5,\"chunks\":5},{\"value\":\"Cabin\",\"documents\":4,\"chunks\":4}],\"returned\":3,\"total\":3,\"next_cursor\":null}",
-            "error": null
-          },
-          {
-            "name": "count_documents",
-            "arguments": {
-              "filters": {
-                "topics": {
-                  "exists": false
-                }
-              }
-            },
-            "result": "{\"documents\":0,\"chunks\":0}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T16:04:18.964269Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Engine\",\"documents\":6},{\"value\":\"Wing\",\"documents\":5},{\"value\":\"Cabin\",\"documents\":4}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T16:04:18.936633+00:00\",\"ended_at\":\"2026-12-31T16:04:19.091874+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"2c4bfc03a0144fc3b2c1c0f4ab41f542\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T16:04:18.964269+00:00\",\"updated_at\":\"2026-12-31T16:04:19.087313+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":15,\"pruned\":0,\"error\":null}}}",
             "error": null
           }
         ],
@@ -1102,8 +1074,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.05973830000000001,
-          "duration_s": 21.991481583099812
+          "cost_usd": 0.0595775,
+          "duration_s": 22.03484991705045
         }
       }
     }
