@@ -32,6 +32,7 @@ from duckdb_vectors.cli._common import (
     manifest_with_key,
     pages_of,
     say,
+    settings_for,
     state_of,
     usage_errors,
     walk_of,
@@ -39,6 +40,7 @@ from duckdb_vectors.cli._common import (
 from duckdb_vectors.config import resolve_setting
 
 if TYPE_CHECKING:
+    from duckdb_vectors.annotation.assessment import Proposal
     from duckdb_vectors.skos import Scheme
 
 SCHEME_COMMENT = (
@@ -203,7 +205,60 @@ def _write(
     )
 
 
+def _weigh(ctx: typer.Context, root: Path, proposal: "Proposal") -> None:
+    """Show the clusters behind each candidate, when they are current."""
+    from duckdb_vectors.annotation.assessment import Cluster, weigh_clusters
+    from duckdb_vectors.drafts import (
+        current_draft,
+        passages_of_groups,
+        terms_of_groups,
+    )
+    from duckdb_vectors.freshness import read_record
+    from duckdb_vectors.store import VectorStore
+
+    settings = settings_for(ctx)
+    clusters = None
+    if Path(settings.db_path).is_file():
+        with usage_errors(), VectorStore(settings=settings) as store:
+            record = read_record(store)
+            # Another folder can have a database at the same default path.
+            ours = record is not None and Path(record.folder) == root.resolve()
+            if ours and (name := current_draft(store._con)):
+                texts = passages_of_groups(store._con, name)
+                clusters = [
+                    Cluster(
+                        id=f"{name}/{number}",
+                        terms=terms,
+                        passages=texts.get(number, []),
+                    )
+                    for number, terms in terms_of_groups(store._con, name).items()
+                ]
+    if clusters is None:
+        say(
+            "There are no current clusters: run duckdb-vectors explore to see which "
+            "subjects the proposal leaves out"
+        )
+        return
+    weigh_clusters(proposal, clusters)
+    uncovered = proposal.uncovered or []
+    say(
+        f"{len(clusters) - len(uncovered)} of {len(clusters)} clusters are covered; "
+        "no name for:"
+        if uncovered
+        else f"Every one of the {len(clusters)} clusters is covered"
+    )
+    for cluster in uncovered:
+        say(f"  {cluster.id}: {', '.join(cluster.terms)}")
+
+
 def _summary(proposal, kind: str) -> dict:
+    seen = proposal.uncovered is not None
+    more: dict = {}
+    if seen:
+        more["uncovered_clusters"] = [
+            {"id": item.id, "passages": len(item.passages), "terms": item.terms}
+            for item in proposal.uncovered
+        ]
     return {
         "pages": proposal.pages,
         kind: [
@@ -212,12 +267,14 @@ def _summary(proposal, kind: str) -> dict:
                 "aliases": candidate.aliases,
                 "pages": len(candidate.pages),
                 "kinds": candidate.kinds,
+                **({"clusters": candidate.clusters} if seen else {}),
             }
             for candidate in proposal.candidates
         ],
         "matched": len(proposal.matched),
         "unmatched": proposal.unmatched,
         "folded": proposal.folded,
+        **more,
     }
 
 
@@ -264,7 +321,9 @@ def assess_skos(
 
     The proposal is deterministic: candidates come from the front matter, the
     titles, the headings, the bold terms and the link targets, with the pages
-    each one covers and the spelling variants folded into aliases. It is bounded
+    each one covers and the spelling variants folded into aliases. After explore,
+    the report also shows the clusters that each concept covers, and those that
+    no concept names. It is bounded
     to 20 concepts of a depth of three, and a person curates it. The labels carry
     the language of the pages, from their front matter or their frequent words,
     unless --language names it. When the pages have curated topics, in
@@ -329,6 +388,7 @@ def assess_skos(
         f"{len(proposal.unmatched)} pages match no concept; "
         f"{proposal.folded} aliases folded"
     )
+    _weigh(ctx, root, proposal)
     _write(
         ctx,
         root,
@@ -380,10 +440,11 @@ def assess_topics(
 
     The proposal is deterministic and needs no model: candidates come from the
     front matter, the titles, the headings, the bold terms and the link targets,
-    each with the pages it covers, and spelling variants fold into aliases. The
-    list is bounded to --max-topics, and a person curates it. It goes to
-    .topics.yaml, at the root of the pages; an existing file is printed, never
-    replaced, without --force.
+    each with the pages it covers, and spelling variants fold into aliases.
+    After explore, the report also shows the clusters that each topic covers, and
+    those that no topic names, with their terms. The list is bounded to
+    --max-topics, and a person curates it. It goes to .topics.yaml, at the root of
+    the pages; an existing file is printed, never replaced, without --force.
     """
     from duckdb_vectors.annotation import assessment
     from duckdb_vectors.annotation.topics import TOPICS_NAME
@@ -408,6 +469,7 @@ def assess_topics(
         f"{len(proposal.unmatched)} pages match no label; "
         f"{proposal.folded} aliases folded"
     )
+    _weigh(ctx, root, proposal)
     _write(
         ctx,
         root,

@@ -1,5 +1,5 @@
 ---
-description: "From a folder to tagged retrieval without leaving your agent: collect documents, group them, approve labels and filter on them, through MCP."
+description: "From a folder to tagged retrieval without leaving your agent: file documents, index, explore, approve labels and filter on them, through MCP."
 level: intermediate
 time: 30 minutes
 path: MCP
@@ -7,7 +7,9 @@ path: MCP
 
 # Manage knowledge with an agent
 
-Your agent can do more than search. With the MCP server, it indexes a folder, tells you what is in it, groups the documents that look alike, writes the labels that you approve, and then searches in a part of the knowledge base only. You stay in the conversation, and you decide the labels.
+Your agent can do more than search. With the MCP server, it indexes a folder, tells you what is in it, groups the documents that look alike, writes the labels that you approve, and then searches in a part of the knowledge base only. You decide the labels, or you delegate this decision and read the report.
+
+The steps are those of the [cycle of a knowledge base](build-knowledge-base-procedure#go-through-the-loop): file, index, evaluate, explore, structure, annotate, then index again.
 
 The tools need no network, and no other language model than the one of your agent. To work on a closed machine, [prepare it](setup-air-gapped-procedure) first.
 
@@ -45,7 +47,7 @@ Save this as `.mcp.json` in your project folder, for Claude Code. For another ag
 }
 ```
 
-## Step 3: collect the documents
+## Step 3: file the documents, and index
 
 Copy your documents in the folder, then ask:
 
@@ -53,27 +55,41 @@ Copy your documents in the folder, then ask:
 
 The agent calls `index`, which works in the background, then `describe_database` until the job ends. It answers with the number of documents, the largest folders and the main topics. Do the same after each change of the folder: only what changed is embedded again.
 
-## Step 4: map the documents
+## Step 4: write the questions
+
+Do it before you see any proposal of label, so that the labels are not made for the questions:
+
+> Here are ten questions that my team asks. Search each one, and tell me which ones have no good answer.
+
+This first list tells you where the labels must help. To measure with numbers, the skill `evaluate-duckdb-vectors` leads the agent through the [evaluation](evaluate-retrieval-procedure), on the command line.
+
+## Step 5: explore the corpus
 
 > Give me a map of these documents, with a name for each group.
 
 The agent calls `cluster_chunks`, which groups similar passages and saves a draft of the groups, then `describe_clusters`, which gives the words, the headings and the typical passages of each group. The names come from the agent. A draft changes neither the documents nor the search.
 
-A document with several subjects is in several groups. You can see the same groups with `dv explore`: [Explore a corpus](document-clustering-workbook) says how to read them.
+A document with several subjects is in several groups. `describe_database` also gives the `profile` of the corpus: its formats, the copies, and the pages with no heading. You can see the same groups with `dv explore`: [Explore a corpus](document-clustering-workbook) says how to read them.
 
-## Step 5: approve the labels
+## Step 6: approve the labels, or delegate
 
 Start the prompt `organise_knowledge_base`, or say it:
 
 > Propose a label for each group. Wait for my approval before you write.
 
-Read the table that it shows. Rename, merge or refuse, then approve. The agent adds the new names to the vocabulary with `update_vocabulary`, and gives them to the documents with `assign_labels`. Ask for a `dry_run` first to see which documents would change.
+The agent asks once, for all its proposals together. Rename, merge or refuse, then approve. The agent adds the new names to the vocabulary with `update_vocabulary`, and gives them to the documents with `assign_labels`. It previews each label with `dry_run` first, then writes with the same arguments.
 
-Your approval is a rule that the agent follows, not a lock. The labels go to small files beside your documents, never in the documents, so review them with `git diff`.
+If you do not want to be asked, say it in your request:
+
+> Organise this knowledge base, and do not wait for me. Report what you did.
+
+The agent then writes without waiting, and reports the names that it added, the labels with their number of sections, and how to undo them. Your request does not cover commands that call a paid model: the agent skips them, and says so.
+
+An approval is a rule that the agent follows, not a lock: only `mcp.write` allows or forbids it to write. The labels go to small files beside your documents, never in the documents, so review them with `git diff`.
 
 Then ask the agent to index again: filters see the new labels after that.
 
-## Step 6: search with the labels
+## Step 7: search with the labels
 
 > In the runbooks only, how do we restart the billing service? Cite the source.
 
@@ -87,7 +103,7 @@ It can also count and list, which a search cannot do: "how many runbooks have no
 
 ## Can I do the same from a shell or a program?
 
-In part. The command line shows the same groups with [`explore`](cli-reference#explore) and writes contexts and tags with [`annotate`](cli-reference#annotate), and Python filters with `query(filter=...)`. Labels approved one by one go through the MCP tools only. The [table of the surfaces](connect-guide#what-can-each-surface-do) says who does what.
+Yes. The command line shows the same groups with [`explore`](cli-reference#explore), and gives the same labels with [`assign-labels`](cli-reference#assign-labels). It also measures, and lists the [gaps](cli-reference#gaps) that remain. In Python, the functions have the names of the tools. The [table of the surfaces](connect-guide#what-can-each-surface-do) says who does what.
 
 ## Next steps
 

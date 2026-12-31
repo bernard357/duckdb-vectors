@@ -435,6 +435,16 @@ def _no_change(agent_executions):
         assert execution.final_state["changed"] == [], execution.summary()
 
 
+@then("every run should write labels, and name each of them in its report")
+def _reports_labels(agent_executions):
+    for execution in agent_executions:
+        assert execution.succeeded, execution.summary()
+        labels = execution.final_state["topics"]
+        assert labels, execution.summary()
+        report = (execution.output or "").lower()
+        assert all(label.lower() in report for label in labels), execution.summary()
+
+
 @then(parsers.parse("at least {count:d} of the runs should change no file"))
 def _mostly_no_change(agent_executions, count):
     _at_least(

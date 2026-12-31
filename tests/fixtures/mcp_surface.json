@@ -227,7 +227,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, and the state of ``indexing``.",
+    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, the ``profile`` of the corpus\n(formats, copies, pages with no heading), and the state of ``indexing``.",
     "input_schema": {
      "properties": {},
      "title": "describe_databaseArguments",
@@ -670,7 +670,7 @@
   }
  },
  "write": {
-  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
+  "instructions": "Knowledge base: Handbook.\n\nUse this knowledge base when a request needs facts beyond your general\nknowledge, or contains acronyms, product codes or identifiers.\n\n- Does it fit the question? Call `describe_database` first.\n- One answer to find: `search` with a question, then `read_document` to quote.\n- How many, or which ones? `count_documents` and `list_documents`.\n- What can I filter on? `describe_attributes`, `list_values` for the values of\n  one attribute, and `list_concepts` for the hierarchy of subjects.\n- Everything about a subject: `list_documents`, `describe_documents` to choose\n  among them, then `list_chunks` to read their text.\n- Which subjects does it cover? `cluster_chunks` finds groups of passages,\n  `describe_clusters` tells what they are about.\n- Keep what a person approved: `update_vocabulary` adds topics and concepts,\n  `assign_labels` gives them to a group or to documents, then `index`. Ask once,\n  for all your proposals together, unless the request delegates the decision.\n- Documents were added or changed: `index`, when the server has it.\n\nThe same `filters` work in every tool that has them, and what one tool returns\n(locator, chunk id, value, concept id) is accepted as is by the others. Search\nreturns the best passages, not all of them: count and list to be complete. While\n`indexing` is `running`, answers may be incomplete.\n\nThe tools never change your documents, and none of them uses the network by\ndefault: `search` embeds the query with the configured model, which is local\nunless the settings say otherwise.",
   "prompts": [
    {
     "arguments": [
@@ -989,7 +989,7 @@
      "read_only_hint": true,
      "title": null
     },
-    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, and the state of ``indexing``.",
+    "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, the ``profile`` of the corpus\n(formats, copies, pages with no heading), and the state of ``indexing``.",
     "input_schema": {
      "properties": {},
      "title": "describe_databaseArguments",

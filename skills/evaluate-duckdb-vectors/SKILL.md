@@ -39,6 +39,14 @@ before the report.
 
 ## Workflow
 
+This is the stage "evaluate" of the
+[cycle](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): it
+comes after `index`, and before any vocabulary is written. When only one knowledge
+base is measured, with no scenario to compare, steps 1 and 2 are enough, then
+`duckdb-vectors evaluate-retrieval --split dev` and `duckdb-vectors gaps`: each gap
+names the stage that repairs it. Commands that write or grade questions can call a
+paid model. Say it before you run them, and skip them without a clear yes.
+
 1. __Get a questions file.__ If the user has `.questions-and-answers.yaml`, go
    to step 2. If not, build it: `generate-questions --file
    .questions-and-answers.yaml` mines questions from the pages,

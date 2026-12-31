@@ -1,0 +1,7 @@
+version: 1
+title: Office handbook
+description: A small corpus with known defects.
+pages: pages
+embeddings: hashing
+topics:
+  scheme: pages/.topics.yaml

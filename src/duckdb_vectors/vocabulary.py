@@ -67,6 +67,11 @@ class Vocabulary(BaseModel):
     scheme: Scheme | None = None
     problems: list[str] = []
 
+    def size(self) -> int:
+        """The number of topics and concepts."""
+        topics = len(self.topics.topics) if self.topics else 0
+        return topics + (len(self.scheme.concepts) if self.scheme else 0)
+
 
 def read_vocabulary(
     folder: Path, topics_path: str | None = None, scheme_path: str | None = None

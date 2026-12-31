@@ -125,7 +125,7 @@ def test_the_whole_workflow_runs_offline_from_the_manifest(base):
     assert status["pages"]["not_indexed"] == []
     assert status["database"]["chunks"] > 0
     assert status["questions"]["judged"] > 0
-    assert status["next"] == "duckdb-vectors evaluate-retrieval"
+    assert status["next"] == "duckdb-vectors explore"
     assert read_target(base / "refund-policy.md", "sidematter")["sections"]
 
 

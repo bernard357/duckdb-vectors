@@ -166,16 +166,20 @@ def test_no_script_holds_a_credential(path):
 
 
 @pytest.mark.requirement("170-knowledge-loop", "FR-030")
+@pytest.mark.requirement("190-managed-documentation", "FR-022", "FR-023", "FR-025")
 def test_the_skill_of_the_documents_follows_the_loop_of_the_server():
     """The skill and the prompt of the MCP server ask for approval, then write."""
     path = ROOT / "skills" / "duckdb-vectors" / "SKILL.md"
     skill = path.read_text(encoding="utf-8")
-    loop = skill.split("## Group and label documents")[1].split("\n## ")[0]
+    loop = skill.split("## Improve a knowledge base")[1].split("\n## ")[0]
     assert "`organise_knowledge_base`" in loop
     assert "`mcp.write: true`" in loop
-    steps = ["approval", "`update_vocabulary`", "`assign_labels`", "`index`"]
+    steps = ["__Evaluate__", "__Explore__", "__Structure__", "approval"]
+    steps += ["`update_vocabulary`", "`assign_labels`", "with `index`"]
     places = [loop.index(step) for step in steps]
     assert places == sorted(places)
+    assert "Write with the arguments of the preview" in loop
+    assert "When the request delegates the decision" in loop
 
 
 def test_the_two_skills_have_six_scripts():

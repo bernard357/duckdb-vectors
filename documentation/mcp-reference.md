@@ -1,6 +1,6 @@
 ---
 description: "The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index."
-budget: 3900
+budget: 4000
 ---
 # MCP
 
@@ -168,6 +168,7 @@ The [filters reference](filters-reference) gives the operators, the built-in fie
 | `embedding` | The `model` that built the index, and its `dimensions`. |
 | `prefix_fields`, `suffix_fields` | The attributes embedded before and after the text. |
 | `cluster_drafts` | The names of the saved drafts of groups. |
+| `profile` | The shape of the corpus: `formats`, each with its `documents`, `chunks` and `bytes`; `copies`, documents that have the same text or are the transcoded page of the other; `without_heading`, the Markdown pages with no heading. The lists hold the first 20, and `copies_total` and `without_heading_total` count them all. Null before the first indexing. |
 | `memory` | `active_notes`, and whether agents may write notes (`writable`). Present with `recall`. |
 | `indexing` | The indexing job, described below. |
 
@@ -367,8 +368,11 @@ your own entries stay. A document that has the label already is counted in
 `index`.
 
 The prompt `organise_knowledge_base`, with an optional `subject`, gives an agent
-the whole recipe. It is always there: without the permission, it ends with
-proposals. The [clustering workbook](document-clustering-workbook#how-do-groups-become-labels)
+the whole recipe, in the order of the
+[cycle](build-knowledge-base-procedure#go-through-the-loop). The agent asks for one
+approval, for all its proposals together. When the request of the person delegates
+the decision, it writes without waiting, and reports. The prompt is always there:
+without the permission to write, it ends with proposals. The [clustering workbook](document-clustering-workbook#how-do-groups-become-labels)
 tells the steps.
 
 ## The shape of an `update_vocabulary` result

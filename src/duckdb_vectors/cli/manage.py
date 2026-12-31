@@ -30,7 +30,7 @@ from duckdb_vectors.manifest import (
 TEMPLATE = """\
 # yaml-language-server: $schema=https://bernard357.github.io/duckdb-vectors/manifest.schema.json
 version: 1
-pages: .                        # folder of Markdown and PDF documents
+{pages}  # folder of the documents
 recursive: true
 database: vectors.duckdb
 work: .duckdb-vectors           # caches, questions, results, batch queue
@@ -126,9 +126,18 @@ def _block(name: str, fields: list[str], example: str) -> list[str]:
     return [f"# {name}:", "#   fields:", f'#     - "{example}"']
 
 
-def render_manifest(folder: Path) -> str:
-    """The commented manifest of ``init``, with the fields found in ``folder``."""
-    prefix, suffix = reserved_fields(folder)
+def render_manifest(root: Path, pages: Path | None = None) -> str:
+    """The commented manifest of ``init`` for the folder ``root``.
+
+    It has the fields found in ``pages``, which is ``root`` by default.
+    """
+    prefix, suffix = reserved_fields(pages or root)
+    where = "."
+    if pages is not None:
+        base, folder = root.resolve(), pages.resolve()
+        inside = folder.is_relative_to(base)
+        where = (folder.relative_to(base) if inside else folder).as_posix()
+    line = yaml.safe_dump({"pages": where}, allow_unicode=True).strip()
     lines = [
         "# Fields embedded before (prefix) and after (suffix) each chunk, read",
         "# from the front matter or the sidematter. Rebuild the index after a change.",
@@ -136,7 +145,9 @@ def render_manifest(folder: Path) -> str:
         *_block("suffix", suffix, "notes: $.notes"),
         "bm25: true" if prefix or suffix else "# bm25: true",
     ]
-    return TEMPLATE.format(projection="\n".join(lines), prompts=render_prompts())
+    return TEMPLATE.format(
+        pages=line.ljust(30), projection="\n".join(lines), prompts=render_prompts()
+    )
 
 
 def render_prompts() -> str:
@@ -156,6 +167,11 @@ def render_prompts() -> str:
 @app.command()
 def init(
     folder: str = typer.Argument(".", help="Folder of the knowledge base."),
+    pages: str | None = typer.Option(
+        None,
+        "--pages",
+        help="Folder of the documents, when it is not the folder of the manifest.",
+    ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing file."),
     output: OutputFormat = OUTPUT_OPTION,
 ) -> None:
@@ -170,7 +186,10 @@ def init(
     target = root / MANIFEST_NAME
     if target.exists() and not force:
         raise typer.BadParameter(f"{target} exists; use --force to overwrite it")
-    target.write_text(render_manifest(root), encoding="utf-8")
+    documents = Path(pages).expanduser() if pages else None
+    if documents is not None and not documents.is_dir():
+        raise typer.BadParameter(f"{documents}: not a folder")
+    target.write_text(render_manifest(root, documents), encoding="utf-8")
     say(f"wrote {target}")
     say("hint: add .duckdb-vectors/ to .gitignore, since it holds caches and results")
     emit({"manifest": str(target.resolve())}, output)

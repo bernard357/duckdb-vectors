@@ -63,6 +63,18 @@ $ uvx duckdb-vectors search "your question"
 
 Everything runs on your machine. Do not enable the cloud options of markitdown, which send content to a remote service.
 
+## How do I convert again after a change?
+
+The skill has a script that remembers where each page comes from. It needs Python only, and runs the converters above:
+
+```shell
+$ python3 skills/transcode-to-markdown/scripts/transcode.py documents knowledge --include .docx
+```
+
+Keep the two folders apart: an original beside its page is a copy, and `duckdb-vectors explore --profile` reports it. Each page has the path and the hash of its original in its front matter, under `origin`. They are not embedded with the text. Run the command again, and only the new and changed originals are converted. A page that you corrected by hand is never replaced, and no page is deleted: the report names them under `corrected` and `gone`.
+
+By default, the script converts only `.doc`, `.ppt` and `.rtf`, which `duckdb-vectors` does not read. `--include` adds another format.
+
 ## Next steps
 
 - [Build a knowledge base](build-knowledge-base-procedure): the full procedure around this step.

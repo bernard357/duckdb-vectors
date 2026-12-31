@@ -1975,3 +1975,18 @@ def test_the_search_tool_leaves_out_replaced_notes(tmp_path):
     for name in ("memory.status", "$.memory.status"):
         replaced = found(filters={name: "superseded"})
         assert replaced[old.note.locator]["status"] == "superseded"
+
+
+@pytest.mark.requirement("190-managed-documentation", "FR-022", "FR-023", "FR-025")
+def test_the_recipe_follows_the_cycle_and_lets_a_person_delegate(tmp_path):
+    recipe = _recipe(_writing_server(tmp_path))
+    stages = ["write five to ten questions", "`cluster_chunks`", "`update_vocabulary`"]
+    stages += ["`assign_labels`", "Call `index`", "Report the names"]
+    places = [recipe.index(stage) for stage in stages]
+    assert places == sorted(places)
+    assert "once for all the proposals together" in recipe
+    assert "delegates the decision" in recipe
+    assert "write with the same arguments" in recipe
+    assert "preview again when you change" in recipe
+    assert "does not cover commands that call a paid model" in recipe
+    assert "`remove: true`" in recipe

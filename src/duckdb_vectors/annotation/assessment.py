@@ -39,6 +39,8 @@ MIN_PAGES = 2
 SECTION_PAGES = 30
 MIN_SECTIONS = 2
 MAX_WORDS = 5
+# The part of the passages of a cluster that must name a candidate.
+CLUSTER_SHARE = 0.25
 # A heading that navigates rather than names a subject, at any frequency.
 FURNITURE = frozenset(
     {
@@ -94,6 +96,8 @@ _WORD = re.compile(r"[^\W_]+", re.UNICODE)
 _FENCE = re.compile(r"^[ \t]*(```|~~~)")
 # The number of a numbered heading, as in "2.2.4 Vernalisation".
 _NUMBER = re.compile(r"^\d+(?:[.\-]\d+)*[.)]?\s+(?=\S)")
+# The anchor that some generators put after a heading: "Next steps {#next-steps}".
+_ANCHOR = re.compile(r"\s*\{#[^{}]*\}\s*$")
 # What may close a prefix shared by every page title: "Book — Chapter".
 _SEPARATORS = (" — ", " – ", " - ", ": ", " | ")
 
@@ -117,6 +121,7 @@ class Candidate(BaseModel):
     parents: list[str] = []
     weight: int = 0
     sections: int = 0
+    clusters: list[str] = []
     id: str = ""
     description: str = ""
 
@@ -133,6 +138,14 @@ class Candidate(BaseModel):
         )
 
 
+class Cluster(BaseModel):
+    """A cluster of the exploration, with the text of its passages."""
+
+    id: str
+    terms: list[str] = []
+    passages: list[str] = []
+
+
 class Proposal(BaseModel):
     """The outcome of an assess pass over one folder of pages."""
 
@@ -143,6 +156,7 @@ class Proposal(BaseModel):
     folded: int = 0
     language: str = DEFAULT_LANGUAGE
     source: str = "pages"
+    uncovered: list[Cluster] | None = None
 
     @property
     def total(self) -> int:
@@ -190,8 +204,9 @@ def body_of(text: str) -> str:
 
 
 def heading_text(title: str) -> str:
-    """A heading without its number: "2.2.4 Vernalisation" is "Vernalisation"."""
-    return _NUMBER.sub("", title.strip(), count=1)
+    """A heading without its number and its anchor: "2.2.4 Vernalisation {#v}" is
+    "Vernalisation"."""
+    return _NUMBER.sub("", _ANCHOR.sub("", title.strip()), count=1)
 
 
 def sections_of(body: str) -> list[str]:
@@ -496,6 +511,29 @@ def coverage(
         else:
             unmatched.append(name)
     return matched, unmatched
+
+
+def weigh_clusters(proposal: Proposal, clusters: Iterable[Cluster]) -> None:
+    """Add to ``proposal`` the clusters that each candidate covers.
+
+    A candidate covers a cluster when its label or an alias is in at least a
+    quarter of the passages, the share that ``assign_labels`` gives a label to.
+    The clusters that no candidate covers are in ``uncovered``: their subject has
+    no name yet. The candidates and their order do not change.
+    """
+    proposal.uncovered = []
+    patterns = [(item, _pattern([item])) for item in proposal.candidates]
+    for cluster in clusters:
+        covered = False
+        for candidate, pattern in patterns:
+            if pattern is None or not cluster.passages:
+                continue
+            named = sum(1 for text in cluster.passages if pattern.search(text))
+            if named / len(cluster.passages) >= CLUSTER_SHARE:
+                candidate.clusters.append(cluster.id)
+                covered = True
+        if not covered:
+            proposal.uncovered.append(cluster)
 
 
 def assess_topics(

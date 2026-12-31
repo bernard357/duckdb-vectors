@@ -33,4 +33,4 @@
 
 - Commands, tools and skills are named because they are what a person or an agent sees and types.
 - FR-024 to FR-026 have no scenario of their own: they are checked by the text of the pages and skills, and by SC-004.
-- The stages were not run by hand on two corpora yet. See the assumptions.
+- The stages were run by hand on English and French corpora: see the [research](../research.md).

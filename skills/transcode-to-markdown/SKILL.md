@@ -2,8 +2,8 @@
 name: transcode-to-markdown
 license: MIT
 description: >
-  Convert Word, PowerPoint and OpenDocument files (.docx, .odt, .pptx, .odp)
-  into Markdown, so that a folder of reference documents can be indexed and
+  Convert Word, PowerPoint, RTF and OpenDocument files (.doc, .ppt, .rtf, .docx,
+  .odt, .pptx, .odp) into Markdown, and again only when an original changes, so that a folder of reference documents can be indexed and
   searched with duckdb-vectors. Runs Microsoft markitdown on demand with uvx
   (no install), after converting OpenDocument files with LibreOffice.
   Use this whenever the user wants to turn office documents into Markdown,
@@ -24,12 +24,38 @@ best-effort basic tool: read [Known limits](#known-limits) before promising
 anything to the user.
 ## Prerequisites
 - [`uv`](https://docs.astral.sh/uv/) for `uvx`.
-- LibreOffice, only for `.odt` and `.odp` files. Find the `soffice` binary
+- LibreOffice, for `.doc`, `.ppt`, `.rtf`, `.odt` and `.odp` files. Find the `soffice` binary
   first on the `PATH`, then at `/Applications/LibreOffice.app/Contents/MacOS/soffice`
   on macOS. If neither exists, stop and tell the user to install LibreOffice
   (`brew install --cask libreoffice` on macOS), or to export the files to
   `.docx` and `.pptx` themselves.
-## Convert one file
+## Before you convert
+
+`duckdb-vectors` reads `.docx`, `.odt`, `.pptx`, `.odp`, spreadsheets, HTML and PDF
+files itself. Leave them to it: put them in the folder of pages as they are. Convert
+only the formats that it does not read, `.doc`, `.ppt` and `.rtf`, or the files that
+the user wants to correct by hand.
+## Convert a folder
+Keep the originals in a folder of their own, outside of the folder of pages. Else each
+document is indexed twice. Then run the script of this skill:
+```shell
+$ python3 scripts/transcode.py <originals> <pages>
+$ python3 scripts/transcode.py <originals> <pages> --include .docx
+```
+`--include` adds a format that is read natively, and `--dry-run` writes nothing. Each
+page is named after the full name of its file, `report.doc.md`, and says where it comes
+from in its front matter: the path of the original, and the hash of its content. This
+`origin` is not embedded with the text.
+
+Run the same command again after a change: only the new and changed originals are
+converted. Read the report, and tell the user about:
+
+- `corrected`: pages that a person changed by hand, and whose original changed too. The
+  script leaves them as they are. Show the difference, and let the user choose.
+- `gone`: pages whose original is not there any more. Nothing is deleted: ask the user.
+- `native`: files left to `duckdb-vectors`.
+- `failed`: files that could not be read, with the reason.
+## Convert one file by hand
 Pick the command by extension. `<out>` is the Markdown file to write.
 ```shell
 $ uvx --from 'markitdown[docx,pptx]' markitdown <file.docx|file.pptx> -o <out>.md
@@ -40,17 +66,6 @@ folder first, then run the command above on the result:
 $ soffice --headless --convert-to docx --outdir <scratch> <file.odt>
 $ soffice --headless --convert-to pptx --outdir <scratch> <file.odp>
 ```
-## Convert a folder
-Mirror the source tree under an output folder, one `.md` per source file.
-Two files with the same name and different extensions would collide, so name
-the output after the full file name (`report.docx.md`) when that happens.
-```shell
-$ mkdir -p <outdir>
-$ for f in <srcdir>/*.docx <srcdir>/*.pptx; do
->   uvx --from 'markitdown[docx,pptx]' markitdown "$f" -o "<outdir>/$(basename "$f").md"
-> done
-```
-Convert the OpenDocument files the same way after the `soffice` step.
 ## Check the result
 Open each output and look for the losses listed below. Report to the user
 which files lost what. Do not try to repair them in this version.

@@ -139,12 +139,13 @@ def test_the_generation_model_is_not_called(tmp_path, monkeypatch):
 @pytest.mark.requirement("189-explore-corpus", "FR-013")
 def test_the_status_suggests_to_explore_then_lists_the_clusters(base):
     before = json.loads(run("status", *base))
-    assert before["next"] == "duckdb-vectors explore"
+    stage = before["stages"][3]
+    assert (stage["command"], stage["state"]) == ("duckdb-vectors explore", "to do")
     explore(base)
     after = json.loads(run("status", *base))
     (draft,) = after["database"]["clusters"]
     assert (draft["name"], draft["state"]) == ("corpus", "current")
-    assert after["next"] == "duckdb-vectors search QUERY"
+    assert after["stages"][3]["state"] == "done"
 
 
 @pytest.mark.parametrize(

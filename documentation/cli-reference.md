@@ -1,10 +1,10 @@
 ---
-description: "The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes."
-budget: 6500
+description: "The duckdb-vectors command: its global options, its 35 commands in workflow order, their options and exit codes."
+budget: 7200
 pageClass: option-tables
 ---
 # CLI
-The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 33 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
+The `duckdb-vectors` command covers the whole life of a knowledge base with one flat list of 35 commands, each doing one thing. `report` and `init-skos` are deprecated aliases of `status` and `assess-skos --template`. Run `duckdb-vectors --help` to list them, `duckdb-vectors <command> --help` for the options of one command, and `duckdb-vectors --version` for the tag-derived package version.
 
 The package also installs `dv`, a short alias for the same command: `dv search "how do retries work?"` behaves exactly like the long form. Keep `duckdb-vectors` in scripts, MCP configs and the Dockerfile.
 ## Overview
@@ -15,7 +15,7 @@ $ cd my-kb && duckdb-vectors init           # writes .duckdb-vectors.yaml
 $ duckdb-vectors annotate                   # contexts of every section and PDF page
 $ duckdb-vectors index                      # pages, database, embeddings and tags come from the manifest
 $ duckdb-vectors search "how do retries work?"
-$ duckdb-vectors status                     # where the knowledge base stands, and the next command
+$ duckdb-vectors status                     # the six stages, and the next command
 ```
 
 Steps are never chained, so the cost of model calls stays explicit. A command that lacks an input, such as questions or a split, fails with the command that produces it.
@@ -53,13 +53,14 @@ The tables come from the code, so they match the release that this page describe
 
 ### init
 
-`duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `prefix.fields` and `suffix.fields` filled with the reserved keys found in existing sidematter files (`breadcrumbs` and `context` before the text, `notes` after it) and `bm25: true` when any is found, a commented `annotation` block with the attributes of each provider, a commented `prompts` section that names the reference file of each prompt, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
+`duckdb-vectors init [FOLDER]` writes a commented manifest in `FOLDER` (default: the current folder). It refuses to overwrite one without `--force`. The file has the schema modeline, `pages: .` or the folder given with `--pages`, `recursive: true`, `database: vectors.duckdb`, `work: .duckdb-vectors`, the default `local:` model, `prefix.fields` and `suffix.fields` filled with the reserved keys found in existing sidematter files (`breadcrumbs` and `context` before the text, `notes` after it) and `bm25: true` when any is found, a commented `annotation` block with the attributes of each provider, a commented `prompts` section that names the reference file of each prompt, and a commented `batch` block. It runs no model, downloads nothing and prints a hint to add `.duckdb-vectors/` to `.gitignore`.
 
 <!-- options: init -->
 
 | Option | Value | Default | Meaning |
 | --- | --- | --- | --- |
 | `FOLDER` | text | `.` | Folder of the knowledge base. |
+| `--pages` | text | none | Folder of the documents, when it is not the folder of the manifest. |
 | `--force` | flag | off | Overwrite an existing file. |
 | `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
 
@@ -86,7 +87,7 @@ Proposes a [concept scheme](organize-concepts-with-skos-procedure) for your page
 
 ### assess-topics
 
-Proposes a flat [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) in `.topics.yaml`, in the same way, and adds `topics.scheme` to the manifest. With `--check`, it verifies the identifiers, the labels, the other names, the descriptions, the limit of 50 topics, and the `topics` of the pages.
+Proposes a flat [list of topics](project-tags-in-embeddings-procedure#what-about-a-list-of-topics) in `.topics.yaml`, in the same way, and adds `topics.scheme` to the manifest. With `--check`, it verifies the identifiers, the labels, the other names, the descriptions, the limit of 50 topics, and the `topics` of the pages. After [`explore`](#explore), the report of both commands shows the clusters that each name covers, when it is in a quarter of their passages, and lists in `uncovered_clusters` those that no name covers.
 
 <!-- options: assess-topics -->
 
@@ -146,15 +147,16 @@ Proposes a flat [list of topics](project-tags-in-embeddings-procedure#what-about
 
 ### status
 
-`duckdb-vectors status` is to a knowledge base what `git status` is to a repository. It reports:
-- the manifest in use;
-- the pages, with those whose annotation is missing or stale;
-- the SKOS scheme, its count of concepts and its findings, when `skos.scheme` is set;
-- the database: path, embeddings model, dimensions, chunks, tag fields and the pages not yet indexed;
-- the drafts of [clusters](#explore), with their state: `current`, or `outdated` when the text has changed since;
-- the questions and their split, the batch jobs and the latest retrieval results;
-- the next command to run.
-`--documents` also lists the indexed sources.
+`duckdb-vectors status` is to a knowledge base what `git status` is to a repository. It writes nothing and calls no model. It reports:
+
+- `stages`: the six stages of the [cycle](build-knowledge-base-procedure#go-through-the-loop), each with its `state` (`done`, `to do`, `to do again` or `not checked`), the `reason` and a `command`. `paid` marks a command that can call a paid model, and `alternative` gives another one, such as a free one;
+- `ready`: whether search can answer now. The stages after `index` are `optional`;
+- `next`: the command of the first stage to do. Unfinished batch jobs come before;
+- `pages`: the files that changed since the last indexing, in all the formats that `index` reads: `not_indexed`, `modified`, `deleted`, `relabelled` when only the sidematter changed, and `unreadable`. A renamed file is one deleted and one not indexed;
+- the manifest in use, the SKOS scheme and its findings, and the database, with the state of its [clusters](#explore): `current`, or `outdated` when the text has changed since;
+- the questions that `evaluate-retrieval` would read and their split, the batch jobs, and the latest retrieval results.
+
+`--documents` also lists the indexed sources. An index made by an earlier release has no record of its files, so `status` asks to run `index` once.
 
 <!-- options: status -->
 
@@ -298,7 +300,7 @@ A filter that is not valid exits with status 2 and the reason. Unlike the MCP to
 
 ### explore
 
-`duckdb-vectors explore` shows what the corpus contains: one line per cluster of similar passages. `explore corpus/3` shows the evidence of one cluster. The database keeps them. No model is called. See [Explore a corpus](document-clustering-workbook).
+`duckdb-vectors explore` shows what the corpus contains: one line per cluster of similar passages. `explore corpus/3` shows the evidence of one cluster. The database keeps them. `explore --profile` shows instead the formats and their sizes, the copies, and the Markdown pages with no heading. No model is called. See [Explore a corpus](document-clustering-workbook).
 
 <!-- options: explore -->
 
@@ -311,6 +313,7 @@ A filter that is not valid exits with status 2 and the reason. Unlike the MCP to
 | `--filter` | text | none | Explore the passages that match this JSON object only. Same filters as the MCP tools. |
 | `--name` | text | none | Name of the saved clusters (default corpus). |
 | `--dry-run` | flag | off | Print the clusters and save nothing. |
+| `--profile` | flag | off | Print the formats, the copies and the pages with no heading instead. |
 | `--output` | `text`, `json`, `yaml` | `text` | Output: text (default), json or yaml. |
 
 <!-- end -->
@@ -394,6 +397,27 @@ With `annotation.model`, it also writes a [context](generate-contextual-tags-pro
 | `--skos-scheme` | text | setting | SKOS concept scheme, a Turtle file (default: DUCKDB_VECTORS_SKOS_SCHEME, then skos.scheme of the manifest). |
 | `--drop-repeated-lines`, `--keep-repeated-lines` | flag | setting | Drop the running headers and footers of PDF pages (default: DUCKDB_VECTORS_DROP_REPEATED_LINES, then the manifest, then drop). |
 | `--work` | text | setting | Work folder for caches, questions and results. |
+| `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
+
+<!-- end -->
+
+### assign-labels
+
+`duckdb-vectors assign-labels LABEL --group corpus/3` gives a topic or a concept of the vocabulary to the sections of a cluster that fit it best. With `--target`, it gives it to documents or sections that you name. It does what [`assign_labels`](mcp-reference#write-approved-labels) does on MCP and in Python, with the same defaults, answers and refusals. Labels go to the sidematter, and filters see them after the next `index`.
+
+<!-- options: assign-labels -->
+
+| Option | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `LABEL` | text | required | A topic, or the id of a concept, of the vocabulary. |
+| `--group` | text | none | A cluster of explore, such as corpus/3. |
+| `--target` | text | none | A document, such as file://leave.md, or a section of it, locator#section_path. Repeat it; give this or --group. |
+| `--exclude` | text | none | A member to leave out, written as --target. Repeat it. |
+| `--share` | number | none | Part of the group to label, the sections that fit best (default 0.25). |
+| `--remove` | flag | off | Take the label away; only one given by this command. |
+| `--dry-run` | flag | off | Show what would change, and write nothing. |
+| `--database` | text | setting | DuckDB file path. |
+| `--embeddings` | text | setting | Embeddings model, such as local:BAAI/bge-small-en-v1.5. |
 | `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
 
 <!-- end -->
@@ -562,6 +586,20 @@ With `annotation.model`, it also writes a [context](generate-contextual-tags-pro
 | `--grades` | text | `effective` | Grading channel: effective, human or agent. |
 | `--work` | text | setting | Work folder for caches, questions and results. |
 | `--output` | `json`, `yaml` | `json` | Structured output format: json or yaml. |
+
+<!-- end -->
+
+### gaps
+
+`duckdb-vectors gaps` lists what the knowledge base lacks, and the stage that repairs it: questions without an answer in the first 20 results, clusters without a label, labels that no document has, pages without a label, pages that are not indexed, and stale annotations. It reads the last evaluation, and calls no model. A kind that cannot be checked is named, with the command to run first. Only the development questions are named; those of the test are counted. The JSON has `gaps`, `not_checked` and `test_questions`.
+
+<!-- options: gaps -->
+
+| Option | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `--database` | text | setting | DuckDB file path. |
+| `--embeddings` | text | setting | Embeddings model, such as local:BAAI/bge-small-en-v1.5. |
+| `--output` | `text`, `json`, `yaml` | `text` | Output: text (default), json or yaml. |
 
 <!-- end -->
 

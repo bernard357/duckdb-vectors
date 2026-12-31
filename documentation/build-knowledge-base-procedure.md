@@ -1,89 +1,140 @@
 ---
-description: "Turn documents in various formats into one DuckDB file ready for semantic and keyword search."
+description: "Turn a folder of documents into a knowledge base: quick answers first, then a loop that makes the answers better."
 ---
 # Build a knowledge base
 
-This procedure describes the successive steps for the creation of a relevant knowledge base for RAG. We start with one or multiple documents in various formats, and we deliver a single DuckDB file that is ready for semantic and keyword searches.
+You have a folder of documents, and you want good answers from it. Two commands are enough to start. When the answers matter for a team, a loop of six stages makes them better, one turn after the other.
 
-## Understand the indexation process
+![At the top, a line for quick answers: file, index, question. Below, a loop for knowledge management: from index to evaluate, explore, structure, annotate, and back to index.](./media/managed-documentation-cycle.excalidraw.png)
 
-The diagram below illustrates the preparation of a DuckDB knowledge base.
+Both paths share one index, so nothing is lost when you go from the first to the second. At any time, `duckdb-vectors status` says where you are, and gives the next command.
 
-![transcode to markdown, then tag pages and sections, then embed tags with chunks of text](./media/indexing-documents.excalidraw.png)
+## Get quick answers
 
-Each of the steps illustrated above are described in following sections:
-
-1. You start by selecting the reference documents that, together, constitute the explicit knowledge used by a specialized conversational agent.
-2. While `duckdb-vectors` can ingest PDF files, it is better to transcode reference documents to the Markdown format. This format is efficient for chunking, and it accepts structured meta-data.
-3. Tag the documents, adding meta-information that scopes full pages, sections, or both, from the cheapest layer to the most expensive one.
-4. For the creation of the DuckDB database, each page is split in meaningful chunks. Context is preserved by prefixing chunks with selected tags.
-5. At the end of the process, you can control the content of the knowledge base and play with sample searches.
-
-You can take these steps from the command line, as below, or let your agent take some of them through MCP:
-
-| Step | Command line | From your agent, through MCP |
-| --- | --- | --- |
-| Gather and transcode | Copy files in the folder, convert them | The skill `transcode-to-markdown` |
-| Tag | `annotate`, or by hand | `cluster_chunks`, then `assign_labels` with the labels that you approve |
-| Index | `index` | `index`, on the folder that you configured |
-| Check | `status`, `search`, `sql --check` | `describe_database`, `count_documents`, `search` |
-
-[Manage knowledge with an agent](manage-knowledge-with-agent-procedure) is the complete path with MCP. With no network, [prepare the machine](setup-air-gapped-procedure) first.
-
-Let us dive a bit deeper into each of these steps.
-
-## Step 1: gather relevant documents
-
-Start by scoping a domain of expertise. Write down, in a few lines, what the agent has to answer about, for whom, and what it must not answer. This statement is your filter: a document that does not help answer these questions stays out. A small, focused corpus retrieves better than a large and loose one.
-
-Then collect documents from two kinds of sources, and take from both:
-
-- __External sources__ carry what the industry already agrees on: standards, regulations, vendor documentation, and well-known best practices.
-- __Internal sources__ carry what your organization knows: curated know-how, opinionated ways of working, and standard operating procedures. They are often the most valuable, because nobody else has written them down.
-
-Many formats can be considered. In the end you need a folder of files, and Markdown is the preferred format. You find it in git repositories, wikis, and documentation sites. In a corporate environment, office automation produces PDF files and editable documents such as Word, Excel, PowerPoint, or equivalents. Put everything in one folder tree, and keep a note of where each file comes from, so that you can refresh it later.
-
-The folder must be on disk when you index. It can come from a git checkout, an S3 sync or a wiki export. For SharePoint and Confluence, follow [these steps](import-wiki-content-procedure).
-
-## Step 2: transcode documents to Markdown
-
-`duckdb-vectors` reads Markdown, PDF, HTML and office files natively, so this step is optional: the [chunkers reference](chunkers-reference) lists the formats. Transcoding to Markdown still pays when you want to review or repair the text before it is indexed. The challenge is to preserve the meaning and the structure of the source as much as possible, and more specifically:
-
-- the text itself, assembled in consistent blocks
-- the links, that can be used for the navigation of end-users
-- the text attributes, to distinguish the nuances of bold and highlighted text
-- the headers, that convey the document structure and that are used in semantic chunking
-- the tables, that can be used as data sheets
-- the diagrams, that can get a textual representation in mermaid format
-- the pictures
-
-End-users can consider three families of tools:
-
-- __Converters.__ [markitdown](https://github.com/microsoft/markitdown) converts PDF, Word, Excel, PowerPoint, HTML and more to Markdown from the command line. [pandoc](https://pandoc.org/) is a good choice for Word and HTML.
-- __Extraction services.__ For scanned or complex PDF files, an OCR or document-analysis service, such as Amazon Textract, recovers text and tables that a converter cannot read.
-- __Agentic transformation.__ A language model reads the converted page, or a picture of it, and repairs what converters get wrong: it rebuilds a table, describes a picture, and redraws a diagram in mermaid. Use it where fidelity matters, and review a sample of the output.
-
-For a first pass, `markitdown` runs on demand with `uvx`:
+Put your files in one folder, index it, then ask a question:
 
 ```shell
-$ uvx "markitdown[all]" handbook.docx -o handbook.md
+$ duckdb-vectors index ./pages
+$ duckdb-vectors search "how do we roll back a release?"
 ```
 
-The [transcoding procedure](transcode-to-markdown-procedure) applies it to a folder of Word, PowerPoint and OpenDocument files, and lists what is lost on the way. The `transcode-to-markdown` skill runs the same procedure from a conversation with your agent, so that you can review the result on the spot. PDF files are indexed directly, so they need no conversion unless their structure matters to you.
+Search is ready after `index`, and you can stop here. When you add, modify or delete files, `duckdb-vectors status` names them: run `index` again, and only what changed is embedded.
 
-## Step 3: tag Markdown pages and sections
+From an agent, [connect the MCP server](connect-guide), then ask it to index the folder.
 
-Tags are meta-information attached to a page or to a section. Chunking removes context, so a chunk can no longer say which product, which company or which contract it belongs to. A tag puts that context back. The tags of a page are also stored with its chunks, so that a plain `SELECT` can filter on page attributes. For example, to list the chunks of the policy pages:
+## Go through the loop
 
-```sql
-SELECT locator, title
-FROM kb_chunks
-WHERE json_extract_string(metadata, '$.kind') = 'policy';
+Start the loop when a wrong answer has a cost. First, write the settings once, so that no command needs an option:
+
+```shell
+$ duckdb-vectors init --pages ./pages
 ```
 
-Do not start here. Index first, ask your questions, and add tags only if the wrong passages come back. [Improve retrieval step by step](improve-retrieval-workbook) then says what to try, in the order of the measured gain and of the cost. The [tags reference](tags-reference) defines what a tag is, how a sidematter file is merged, and which keys are reserved.
+This writes a commented `.duckdb-vectors.yaml` beside your folder of pages, the [manifest](settings-reference). The commands find it from this folder and from any folder below, and they keep the index that you have. Then take the stages in order:
 
-A Python program can also label groups of passages, for example behind a page where people review them. Show the groups to a person, and write only the labels that this person approves:
+| Stage | Command line | From an agent, through MCP | Python |
+| --- | --- | --- | --- |
+| 1. File | Copy, edit or delete files | The skill `transcode-to-markdown` | Your own code |
+| 2. Index | `index` | `index` | `index_folder` |
+| 3. Evaluate | `evaluate-retrieval`, `gaps` | The skill `evaluate-duckdb-vectors` | None |
+| 4. Explore | `explore` | `cluster_chunks`, `describe_clusters`, `describe_database` | `cluster_chunks`, `describe_clusters`, `profile_corpus` |
+| 5. Structure | `assess-topics`, `assess-skos` | `update_vocabulary` | `update_vocabulary` |
+| 6. Annotate | `annotate`, `assign-labels` | `assign_labels` | `assign_labels` |
+
+After the last stage, index again: the labels go into the index, and `status` asks for a new evaluation. No stage but the first two is an obligation. Leave the loop when the evaluation is good enough for you.
+
+An agent can lead a whole turn: see [Manage knowledge with an agent](manage-knowledge-with-agent-procedure). With no network, [prepare the machine](setup-air-gapped-procedure) first.
+
+## Stage 1: file
+
+Write down, in a few lines, what the knowledge base has to answer, for whom, and what it must not answer. A document that does not help stays out: a small, focused corpus retrieves better than a large and loose one.
+
+Take from external sources what the industry agrees on, such as standards, regulations and vendor documentation. Take from internal sources what only your organisation knows. These are often the most valuable, since nobody else has written them down.
+
+Everything goes in one folder on disk. It can come from a git checkout, an S3 sync or a wiki export. For SharePoint and Confluence, follow [these steps](import-wiki-content-procedure). Adding a page, correcting one and deleting an obsolete one are the same stage: [refresh and retire documents](refresh-documents-procedure) has the details.
+
+`duckdb-vectors` reads Markdown, PDF, HTML and office files natively: the [chunkers reference](chunkers-reference) lists the formats. Transcode to Markdown only the formats that it does not read, or the files whose text you want to repair. The [transcoding procedure](transcode-to-markdown-procedure) keeps the origin of each page, so that only what changed is transcoded again.
+
+## Stage 2: index
+
+```shell
+$ duckdb-vectors index
+```
+
+Only the passages whose text or tags changed are embedded again. The manifest can also put tags in the embeddings, before or after the text of each passage. Do it for a tag that the evaluation showed to be useful:
+
+```yaml
+prefix:
+  fields:
+    - "breadcrumbs: $.breadcrumbs"
+    - "topics: $.topics[*]"
+bm25: true
+```
+
+The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains these lines. Keep the prefix short, since models cut the input that is beyond their window.
+
+## Stage 3: evaluate
+
+Write the questions before the vocabulary. Otherwise you write labels for the questions that you just read, and the measure only looks good.
+
+Collect 20 to 50 questions that people really ask, and quote the passages that answer them in `.questions-and-answers.yaml`, at the root of the pages. The [evaluation procedure](evaluate-retrieval-procedure) has the format, and the commands that write questions with a model, which can cost money. Then measure, and read what is missing:
+
+```shell
+$ duckdb-vectors evaluate-retrieval --split dev
+$ duckdb-vectors gaps
+```
+
+Each gap says which stage repairs it:
+
+| Gap | Repaired in |
+| --- | --- |
+| A question without a relevant passage in the first 20 results | Evaluate when the question or its quote is wrong, else file, structure or annotate |
+| A cluster without a label | Structure |
+| A label that no document has | Structure or annotate |
+| A page without a label | Annotate |
+| A page that is not indexed | File or index |
+| An annotation older than its page | Annotate |
+
+Read the quote of such a question before you change anything else: a wrong quote looks like a bad search. The questions kept for the test are counted, never named. On the first turn, some kinds are not checked yet: the command says which one, and what to run.
+
+## Stage 4: explore
+
+```shell
+$ duckdb-vectors explore
+$ duckdb-vectors explore corpus/3
+$ duckdb-vectors explore --profile
+```
+
+The first command groups similar passages, with the terms of each cluster. The second one shows the evidence of one cluster. The third one gives the formats and sizes, the documents that are copies, and the pages with no heading. Delete the copies, and add headings to these pages, since passages are cut on them. [Explore a corpus](document-clustering-workbook) says how to read the clusters.
+
+## Stage 5: structure
+
+A vocabulary is a short list of names for the subjects of the corpus. Start with topics, a flat list. Move to [concepts](organize-concepts-with-skos-procedure) when you need a hierarchy.
+
+```shell
+$ duckdb-vectors assess-topics
+```
+
+It writes a first `.topics.yaml` from the titles and the headings, and never replaces a file that you have edited. After `explore`, it also shows which clusters each name covers, and the clusters that have no name, with their terms. These are the subjects that the headings hide. A proposal is only a start: drop the names that are not subjects, merge those that repeat each other, and add the words that people use as aliases.
+
+## Stage 6: annotate
+
+```shell
+$ duckdb-vectors annotate
+```
+
+It matches the vocabulary with the text of each section, and calls no model unless `annotation.model` is set. For a subject that the text does not name, give the label yourself, to a cluster or to a page. Look first, then write:
+
+```shell
+$ duckdb-vectors assign-labels Runbooks --group corpus/3 --dry-run
+$ duckdb-vectors assign-labels Runbooks --group corpus/3
+$ duckdb-vectors index
+$ duckdb-vectors search "restart the service" --filter '{"topics": "Runbooks"}'
+```
+
+A group gives the label to its best quarter only. If you change `--share` or `--exclude`, preview again, since other sections are selected. Labels go to small files next to the documents, never into them, so review them in git as you review code. The [tags reference](tags-reference) defines them.
+
+The same in Python, for example behind a page where people approve the names:
 
 ```python
 from duckdb_vectors import (
@@ -102,67 +153,18 @@ with VectorStore(manifest=".duckdb-vectors.yaml") as store:
     hits = store.query("restart the service", filter={"topics": {"eq": "Runbooks"}})
 ```
 
-The labels go to files next to the documents, so review them in git as you review code. The [Python reference](python-api-reference#label-documents) has the arguments.
+## Check the knowledge base
 
-## Step 4: prefix chunks with tags before embedding
+After the second `index`, run `evaluate-retrieval --split dev` and `gaps` again, and compare with the first turn. [Improve retrieval step by step](improve-retrieval-workbook) says what to try next, in the order of the measured gain and of the cost.
 
-Indexing builds the DuckDB file, and it updates it when you run it again. Only the chunks whose text or tags changed are embedded again.
-
-```shell
-$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb
-```
-
-Optionally, write the settings once in the folder of the knowledge base, so that no command needs a flag. `duckdb-vectors init ./pages` writes a commented `.duckdb-vectors.yaml`, the [manifest](settings-reference). Then `duckdb-vectors index`, `search` and `status` find it from any sub-folder.
-
-Three options control how tags reach the embeddings:
-
-- `--prefix-field "label: $.path"` declares one tag embedded before the chunk text. The path is a JSONPath expression evaluated on the front matter and the sidematter of each page. Repeat the option for several tags. The order of the options is the order of the lines in the prefix.
-- `--suffix-field "label: $.path"` declares one tag embedded after the chunk text, such as the footnotes that `annotate` writes to `notes`.
-- `--bm25` also matches the tags in the exact-token search, so that a query that names a product finds chunks whose text never says it.
-
-For example:
+Two more checks look at the file itself. The first one reports pages with no title, and empty, oversized or repeated passages. It exits with status 1 when it finds something, so a CI pipeline can run it:
 
 ```shell
-$ duckdb-vectors index ./pages --recursive --database knowledge.duckdb \
-    --prefix-field "product: $.product.name" \
-    --prefix-field "audience: $.audience[*]" \
-    --prefix-field "context: $.context" \
-    --suffix-field "notes: $.notes" \
-    --bm25
+$ duckdb-vectors sql --check
+$ duckdb-vectors tags --queries my-queries.txt
 ```
 
-The path `$.audience[*]` takes every item of a list, `$.context` takes the section context written by `duckdb-vectors annotate`, and `$.notes` the footnotes that each section calls. The [tagged retrieval workbook](tags-reference#which-jsonpath-expressions-work) lists the supported JSONPath expressions. Keep the prefix short: models cut input beyond their window, and a long prefix pushes the end of the chunk out of it. The [projection procedure](project-tags-in-embeddings-procedure#step-1-declare-the-tags) explains where the values come from, and the [evaluation procedure](evaluate-retrieval-procedure) tells you which tags to keep.
-
-## Step 5: check the knowledge base
-
-The [inspection procedure](inspect-knowledge-base-procedure) is the sub-procedure for this step. It goes further than the commands below: it reviews the coverage and the values of each tag, and the prefix that was embedded.
-
-Show where the knowledge base stands, which means its pages and its database: the number of chunks, the embeddings model, the declared tags, the pages not yet indexed, and, with `--documents`, the indexed sources. It ends with the next command to run.
-
-```shell
-$ duckdb-vectors status --database knowledge.duckdb
-```
-
-Then run sample searches, with questions that your users would really ask:
-
-```shell
-$ duckdb-vectors search "how do we roll back a release?" --database knowledge.duckdb --top-k 5
-```
-
-To find out which tags help and which only add noise, measure them against a file of real queries, one per line:
-
-```shell
-$ duckdb-vectors tags --database knowledge.duckdb \
-    --prefix-field "product: $.product.name" --queries my-queries.txt
-```
-
-Use the same embeddings model for `index`, `status` and `search`: set it in the manifest, or pass the same `--embeddings` each time. If the sample searches return the wrong passages, change the tags or the transcoding, index again, and compare.
-
-Query the knowledge base in SQL, and run the reference checks: pages with no title, empty, oversized or repeated chunks, and sections without topics. The command exits with status 1 when a check finds something, so a CI pipeline can run it on every change of the pages. The [SQL check procedure](check-knowledge-base-with-sql-procedure) shows how to write your own:
-
-```shell
-$ duckdb-vectors sql --check --database knowledge.duckdb
-```
+The second one tells which tags help, on a file of real queries. The [inspection procedure](inspect-knowledge-base-procedure) goes further.
 
 ## What about a wiki written by a model?
 

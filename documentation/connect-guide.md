@@ -18,9 +18,10 @@ There are four ways to use `duckdb-vectors`, and all of them work on the same Du
 | Filter on attributes | Yes | Yes, with `search --filter` and `sql` | Yes | Yes |
 | Read, list and count documents | Yes | Yes, with `get` and `sql` | Yes | Read and list |
 | Explore the corpus as clusters of passages | Yes, with `cluster_chunks` | Yes, with `explore` | Yes, with `cluster_chunks` | No |
-| Label documents | Labels that you approve, with `mcp.write` | Tags and contexts, with `annotate` | Labels that you approve, as with MCP | No |
+| Label documents | Labels that you approve, with `mcp.write` | Yes, with `annotate` and `assign-labels` | Labels that you approve, as with MCP | No |
 | Keep a memory of notes | Yes, with `memory.write` | Finds and checks them, does not write | Yes | No |
-| Check and measure | No | Yes, with `doctor` and `evaluate-retrieval` | No public function | No |
+| See formats, copies and pages with no heading | Yes, in `describe_database` | Yes, with `explore --profile` | Yes, with `profile_corpus` | No |
+| Check and measure | No | Yes, with `status`, `evaluate-retrieval`, `gaps` and `doctor` | No public function | No |
 | Needs Python on the machine | Yes, or the Windows installer | Yes, or the Windows installer | Yes | No |
 
 The references have the details: [MCP](mcp-reference), [CLI](cli-reference), [Python](python-api-reference), [TypeScript](typescript-api-reference).

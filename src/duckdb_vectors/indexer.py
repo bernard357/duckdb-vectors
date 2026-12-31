@@ -37,6 +37,7 @@ from duckdb_vectors.chunkers.notes import NoteChunker
 from duckdb_vectors.chunkers.registry import resolve_chunker
 from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.etag import compute_etag
+from duckdb_vectors.freshness import FileRecord, save_record, update_files
 from duckdb_vectors.indexing import (
     RepositoryWalk,
     SkippedFile,
@@ -381,6 +382,9 @@ def index_folder(
         if isinstance(chunker, FilesystemChunker)
         else None
     )
+    stamps: dict[Path, FileRecord] = {}
+    if isinstance(chunker, FilesystemChunker):
+        chunker.stamps = stamps
     status = IndexProgress(files_total=len(paths) if paths is not None else 0)
     written: list[Chunk] = []
     pending: list[Chunk] = []
@@ -492,7 +496,9 @@ def index_folder(
                 try:
                     held.enter_context(watch.lock())
                     walk_rules = getattr(chunker, "rules", None) or WalkRules()
-                    watch.catch_up(walk_rules, written, unread, scheme, stamp, report)
+                    watch.catch_up(
+                        walk_rules, written, unread, scheme, stamp, report, stamps
+                    )
                 except (LockBusyError, OSError) as error:
                     # The notes stay as they are: the next run reads them again.
                     logger.warning("the notes were not read a last time: %s", error)
@@ -544,6 +550,21 @@ def index_folder(
         store.refresh_graph(graph, namespace, names)
         _forget_document_clusters(store)
         rebuild_stats(store, scheme, stamp)
+        if paths is not None:
+            save_record(
+                store,
+                folder,
+                {
+                    path: found
+                    for path, found in stamps.items()
+                    if not is_excluded(
+                        folder, path.relative_to(folder).as_posix(), skipped
+                    )
+                },
+                unread,
+                recursive,
+                bool(report.written or report.pruned),
+            )
         if status.files_done != report.files and progress is not None:
             status.files_done = report.files
             progress(status.model_copy())
@@ -562,6 +583,8 @@ def index_folder(
             logger.exception("Could not record the failed indexing job")
         raise
     finally:
+        if isinstance(chunker, FilesystemChunker):
+            chunker.stamps = None
         with _ACTIVE_LOCK:
             _ACTIVE_RUNS.discard(job.run_id)
 
@@ -599,14 +622,16 @@ def index_files(
     report = IndexReport()
     chunker.begin_indexing()
     try:
+        chunker.stamps = {}
         chunks = list(chunker.chunk_files(Path(folder), list(paths)))
     finally:
+        stamps, chunker.stamps = chunker.stamps or {}, None
         chunker.end_indexing()
     if chunks:
         stamp = datetime.datetime.now(datetime.UTC)
         _write_batch(store, chunks, _scheme(store), stamp, report)
-    else:
-        store.release()
+    update_files(store, Path(folder), stamps)
+    store.release()
     report.files = chunker._files_seen
     report.skipped = _walk_skips(chunker)
     report.skipped_files = _walk_skipped_files(chunker)
@@ -703,6 +728,7 @@ class _MemoryWatch:
         scheme: Scheme | None,
         stamp: datetime.datetime,
         report: IndexReport,
+        stamps: dict[Path, FileRecord],
     ) -> None:
         """Index what changed since the start; the caller holds the lock.
 
@@ -723,7 +749,11 @@ class _MemoryWatch:
             report.skipped[file.reason] -= 1
 
         kept = self._kept(changed, rules)
+        for path in (*changed, *gone):
+            stamps.pop(path, None)
+        self._chunker.stamps = stamps
         chunks = list(self._chunker.chunk_files(self._folder, kept))
+        self._chunker.stamps = None
         if chunks:
             _write_batch(self._store, chunks, scheme, stamp, report)
         written.extend(chunks)

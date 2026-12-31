@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from duckdb_vectors import catalog, drafts, labelling
+from duckdb_vectors import catalog, corpus_profile, drafts, labelling
 from duckdb_vectors.catalog import CatalogError
 from duckdb_vectors.chunkers.base import Chunker
 from duckdb_vectors.config import Settings
@@ -121,7 +121,8 @@ _REMEMBER_NOTHING_INSTRUCTIONS = """\
 
 _KEEP_INSTRUCTIONS = """\
 - Keep what a person approved: `update_vocabulary` adds topics and concepts,
-  `assign_labels` gives them to a group or to documents, then `index`.
+  `assign_labels` gives them to a group or to documents, then `index`. Ask once,
+  for all your proposals together, unless the request delegates the decision.
 """
 
 _KEEP_NOTHING_INSTRUCTIONS = """\
@@ -130,38 +131,50 @@ _KEEP_NOTHING_INSTRUCTIONS = """\
 """
 
 _PROPOSE = """\
-Organise {scope} together with the person you work for.
+Organise {scope} together with the person you work for. The order is that of the
+cycle: index, evaluate, explore, structure, annotate, then index again.
 
 1. Call `describe_database`. If it has topics or concepts, read them with
-   `list_values` and `list_concepts`: reuse them before you invent new ones.
-2. Call `cluster_chunks`{filtered}. It groups passages, so a document can be in
-   several groups.
-3. Call `describe_clusters`, ten groups at a time. If the groups are too broad or
-   too narrow, group again with another number of groups.
+   `list_values` and `list_concepts`: reuse them before you invent new ones. Tell
+   the person which documents its `profile` gives as copies or with no heading.
+2. Before you name anything, write five to ten questions that people would ask,
+   those of the person first. Call `search` for each, and note the ones with no
+   good answer: they tell where labels must help.
+3. Call `cluster_chunks`{filtered}. It groups passages, so a document can be in
+   several groups. Then call `describe_clusters`, ten groups at a time. If the
+   groups are too broad or too narrow, group again with another number of groups.
    A group is only a hint, and mixes subjects: read all the sections of each
    promising group with `list_chunks`, and pick those that fit one clear name.
    Add those that you met in other groups.
-4. Show the person one table: group, size, proposed name, an existing label or a
-   new one, and what does not fit. Prefer a few clear names. Say which groups
-   you would merge, split or leave out, how many sections you picked, and which
-   groups you did not read.
+4. Make one table: group, size, proposed name, an existing label or a new one,
+   and what does not fit. Prefer a few clear names. Say which groups you would
+   merge, split or leave out, how many sections you picked, and which groups you
+   did not read.
 """
 
 _KEEP = """\
-5. Ask the person to approve, rename, merge or reject. Wait for the answer, and
-   write nothing before it.
-6. Add the approved new names with `update_vocabulary`: call it with
-   `dry_run: true` first, and show the text to be added.
-7. For each approved group, call `assign_labels` with `dry_run: true`, tell how
-   many documents change, then call it again without. Leave out with `exclude`
-   the members that the person rejected. Give the sections that you picked as
-   `targets`, written `locator#section_path`. Give the `group` only when
-   it is too large to read: the label then goes to its best sections. Show the
-   person the `examples` of the dry run, down to the weakest, and lower `share`,
-   or drop the group, if some do not fit.
+5. Show the table. Ask the person to approve, rename, merge or reject, once for
+   all the proposals together, and write nothing before the answer. Only when the
+   request itself delegates the decision, such as "do not wait for me", go on
+   without asking.
+6. Add the new names with `update_vocabulary`: call it with `dry_run: true`
+   first, and read the text to be added.
+7. For each group, call `assign_labels` with the sections that you picked as
+   `targets`, written `locator#section_path`. Give the `group` only when it is
+   too large to read: the label then goes to its best sections. Call it with
+   `dry_run: true` first, and read the `examples`, down to the weakest: lower
+   `share`, or drop the group, if some do not fit. Leave out with `exclude` the
+   members that were rejected. Then write with the same arguments. Another
+   `share` or `exclude` selects other sections: preview again when you change
+   them.
 8. Call `index`, then `describe_database` until `indexing.state` is `idle`.
-   Check each label with `count_documents`, and report what changed and what was
-   skipped.
+   Check each label with `count_documents`, and search the questions of step 2
+   again, with a filter on the labels when it helps.
+9. Report the names that you added, each label with its number of sections, what
+   was skipped, the questions that still have no good answer, and how to undo:
+   `assign_labels` with `remove: true`, or the version control of the folder.
+   A delegation does not cover commands that call a paid model: skip them, and
+   say so.
 """
 
 _KEEP_NOTHING = """\
@@ -724,7 +737,8 @@ def build_server(
 
         It returns the numbers of documents and chunks, the largest folders
         and topics, sample titles, how many attributes and concepts exist, the
-        embedding model, the drafts of groups, and the state of ``indexing``.
+        embedding model, the drafts of groups, the ``profile`` of the corpus
+        (formats, copies, pages with no heading), and the state of ``indexing``.
         """
         # The live state first: a job writes its final record before it turns
         # idle, so an idle state never comes with a record still running.
@@ -732,16 +746,19 @@ def build_server(
         indexing["last_job"] = None
         prefix = resolved.memory_prefix if remembers else None
         active = 0
+        shape: dict[str, Any] | None = None
         try:
             with open_catalog(resolved) as con:
                 figures = catalog.overview(con)
+                if figures["chunks"]:
+                    shape = corpus_profile.profile(con).model_dump()
                 if prefix is not None:
                     active = catalog.count_active_notes(con, prefix)
                 if last := settled(read_index_job(_StateOf(con))):
                     indexing["last_job"] = last.model_dump()
         except NoIndexError:
             figures = catalog.overview(None)
-        answer = {"title": title, "description": about, **figures}
+        answer = {"title": title, "description": about, **figures, "profile": shape}
         if manifest is not None and manifest.memory is not None and remembers:
             writable = manifest.memory.write
             answer["memory"] = {"active_notes": active, "writable": writable}

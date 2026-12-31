@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from duckdb_vectors.annotation.topics import TopicList
     from duckdb_vectors.generation.prompts import Prompt
     from duckdb_vectors.skos import Scheme
+    from duckdb_vectors.vocabulary import Vocabulary
 from duckdb_vectors.manifest import (
     ChunkingConfig,
     Manifest,
@@ -232,6 +233,26 @@ def topics_of(ctx: typer.Context, flag: str | None = None) -> "TopicList | None"
         return load_topics(path)
     except TopicsError as error:
         raise typer.BadParameter(str(error)) from error
+
+
+def vocabulary_of(
+    ctx: typer.Context, settings: Settings | None = None
+) -> "Vocabulary | None":
+    """The topics and the concepts in use, or ``None`` without a manifest.
+
+    A file that cannot be read is in ``problems``: nothing is raised.
+    """
+    from duckdb_vectors.vocabulary import read_vocabulary
+
+    manifest = state_of(ctx).manifest()
+    if manifest is None:
+        return None
+    scheme = settings.skos_scheme if settings else None
+    return read_vocabulary(
+        manifest.vocabulary_folder,
+        resolve_setting("topics_scheme", None, manifest).value,
+        scheme or resolve_setting("skos_scheme", None, manifest).value,
+    )
 
 
 def manifest_with_key(

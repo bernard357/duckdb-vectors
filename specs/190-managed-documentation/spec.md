@@ -125,7 +125,7 @@ A person keeps the originals outside of the folder of pages. Each transcoded pag
 - A file that `index` leaves out by rule, or cannot read: it is not reported as modified at each run. An unreadable file is a gap, with its reason.
 - A renamed page: reported as one page added and one deleted.
 - A page modified, then put back as it was: not reported as modified.
-- A knowledge base without a manifest: `dv status` says that it cannot compare files with the index, instead of saying that all is well.
+- A knowledge base without a manifest: `dv status` compares the folder that was indexed last. When this folder is not there, it says that it cannot compare, instead of saying that all is well.
 - An index made by an earlier release: if it does not hold what the comparison needs, `dv status` says so, and suggests to index.
 - Clusters that are outdated: they are not used as evidence, and the stage "explore" is to do again.
 - Evaluation of the test questions only: the gaps say that the development questions were not evaluated, and how to do it.
@@ -161,7 +161,7 @@ A person keeps the originals outside of the folder of pages. Each transcoded pag
 
 | Kind of gap | Condition | Repaired in |
 | --- | --- | --- |
-| Question without answer | No relevant passage in the first 20 results of the hybrid search | File, structure or annotate |
+| Question without answer | No relevant passage in the first 20 results of the hybrid search | Evaluate, when the question or its quote is wrong; else file, structure or annotate |
 | Cluster without label | No chunk of the cluster has a topic or a concept of the vocabulary | Structure |
 | Unused label | No document has this topic or concept, or a narrower concept | Structure or annotate |
 | Page without label | The vocabulary exists, and neither the page nor its sections have a topic or a concept | Annotate |
@@ -177,7 +177,7 @@ A person keeps the originals outside of the folder of pages. Each transcoded pag
 
 - **FR-018**: With current clusters, `assess-topics` and `assess-skos` MUST show for each candidate the clusters that it covers, and list the clusters that no candidate covers, with their distinctive terms.
 - **FR-019**: Without current clusters, both commands MUST give the same proposals as today, and say that clusters would help.
-- **FR-020**: Both commands MUST keep proposing only: they write no vocabulary file.
+- **FR-020**: Both commands MUST keep their rules on files: they write a proposal only where no vocabulary exists, never replace a curated file without `--force`, and `--dry-run` writes nothing. The clusters are shown in the report, not in the file.
 
 **Annotate**
 
@@ -242,4 +242,4 @@ No stage needs a ticket of its own for now.
 - The evaluation compares fields that are embedded with the text, such as topics in a prefix. It does not measure filters, so "validated tagged retrieval" means the first kind only.
 - Labels go to sidematter files, under version control in most cases, so a person can review and undo the work of an agent after the fact.
 - The new commands are named `dv gaps` and `dv assign-labels`, the second one after the MCP tool. The plan can propose better names.
-- The ticket asks to run the stages by hand on two corpora before this specification. It is not done yet: do it before the plan, and correct this page with what it shows.
+- The stages were run by hand on 2026-12-31, on English and French corpora. The [research](research.md) has what each stage gave, and FR-020 was corrected after it.

@@ -1,0 +1,9 @@
+version: 1
+topics:
+  - id: leave
+    label: Leave
+    aliases: [holiday]
+    description: Days off, holidays and how to ask for them.
+  - id: visitors
+    label: Visitors
+    description: How to receive a visitor. No page of this corpus is about it.

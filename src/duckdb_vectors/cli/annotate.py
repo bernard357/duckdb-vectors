@@ -25,6 +25,7 @@ from duckdb_vectors.cli._common import (
     state_of,
     topics_of,
     usage_errors,
+    vocabulary_of,
     walk_of,
     work_of,
 )
@@ -150,6 +151,8 @@ def annotate(
                 topics=topics,
                 **walk,
             )
+        if not code and not dry_run:
+            _record(ctx, folder, work_folder)
         exit_with(code)
         return
     if not contexts:
@@ -171,6 +174,8 @@ def annotate(
             target,
             **walk,
         )
+        if not dry_run:
+            _record(ctx, folder, work_folder)
         emit(derived, output)
         return
     spec, attributes = annotation_model(ctx, model)
@@ -215,7 +220,18 @@ def annotate(
         if report is None:
             exit_with(code)
             return
+    if not dry_run:
+        _record(ctx, folder, work_folder)
     emit(report, output)
+
+
+def _record(ctx: typer.Context, folder: Path, work: Path) -> None:
+    """Keep what was annotated, for ``status``."""
+    from duckdb_vectors.annotation.record import write_annotated
+
+    write_annotated(
+        folder, work, vocabulary_of(ctx), not_annotated(ctx), **walk_of(ctx)
+    )
 
 
 def section_context_prompt(manifest: Manifest | None) -> Prompt:

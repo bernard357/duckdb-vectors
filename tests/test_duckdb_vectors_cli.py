@@ -426,6 +426,18 @@ def test_init_writes_a_manifest_and_refuses_a_second_run(tmp_path):
     assert runner.invoke(app, ["init", str(tmp_path), "--force"]).exit_code == 0
 
 
+def test_init_writes_beside_the_folder_of_the_pages(tmp_path, monkeypatch):
+    pages = tmp_path / "my pages"
+    pages.mkdir()
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["init", "--pages", str(pages)])
+    assert result.exit_code == 0, result.output
+    manifest = yaml.safe_load((tmp_path / ".duckdb-vectors.yaml").read_text("utf-8"))
+    assert manifest["pages"] == "my pages"
+    missing = runner.invoke(app, ["init", "--pages", "nowhere", "--force"])
+    assert missing.exit_code == 2
+
+
 def test_init_prefills_the_tags_found_in_sidematter_files(tmp_path):
     (tmp_path / "a.md").write_text("# A\n")
     (tmp_path / "a.md.sidematter.yaml").write_text(
@@ -544,7 +556,8 @@ def test_status_holds_every_field_report_had_and_report_still_answers(tmp_path):
         block["prefix_fields"] == old["prefix_fields"]
         and block["documents"] == old["documents"]
     )
-    assert status["next"] == "duckdb-vectors explore"
+    assert status["next"] == f"duckdb-vectors init --pages {docs}"
+    assert "Search is ready" in status["ready"]
 
 
 def test_status_without_a_database_says_to_index_and_creates_nothing(tmp_path):

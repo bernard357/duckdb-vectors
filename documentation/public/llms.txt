@@ -23,11 +23,11 @@
 
 ## Manage air-gapped knowledge and code
 
-- [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure): From a folder to tagged retrieval without leaving your agent: collect documents, group them, approve labels and filter on them, through MCP.
+- [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure): From a folder to tagged retrieval without leaving your agent: file documents, index, explore, approve labels and filter on them, through MCP.
 - [Index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure): Index a repository, old or new, with no network: which files are read, how functions are cut, and how an agent explores the code.
 - [Prepare an air-gapped machine](https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure): Install and use duckdb-vectors on a machine with no network: what works offline, what to bring in first, and how to check it.
 - [Set up Windows machines](https://bernard357.github.io/duckdb-vectors/setup-windows-offline-procedure): Deploy the offline Windows package, choose or add an embedding model, and solve the known problems.
-- [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn documents in various formats into one DuckDB file ready for semantic and keyword search.
+- [Build a knowledge base](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure): Turn a folder of documents into a knowledge base: quick answers first, then a loop that makes the answers better.
 - [Bring content from SharePoint or Confluence](https://bernard357.github.io/duckdb-vectors/import-wiki-content-procedure): Export a SharePoint library or a Confluence space to a folder, clean it, index it, and keep it up to date.
 - [Index Word and PowerPoint files](https://bernard357.github.io/duckdb-vectors/transcode-to-markdown-procedure): Convert Word and PowerPoint files to Markdown, then index them with duckdb-vectors.
 - [Refresh and retire documents](https://bernard357.github.io/duckdb-vectors/refresh-documents-procedure): Replace, correct, retire and erase documents, schedule the refresh, and avoid the mistakes that empty an index or leave old text in it.
@@ -57,7 +57,7 @@
 ## Look up the reference
 
 - [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index.
-- [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 33 commands in workflow order, their options and exit codes.
+- [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 35 commands in workflow order, their options and exit codes.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns.
 - [TypeScript API](https://bernard357.github.io/duckdb-vectors/typescript-api-reference): Every export of the TypeScript SDK: how to open a knowledge base, search, filter and read, with the options, results, errors and limits.
 - [Settings](https://bernard357.github.io/duckdb-vectors/settings-reference): Every setting on one page: its key in .duckdb-vectors.yaml, environment variable, command line option, default and meaning.

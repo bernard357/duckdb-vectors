@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from duckdb_vectors.annotation import assessment
 from duckdb_vectors.cli import app
 
 runner = CliRunner()
@@ -238,3 +239,74 @@ def test_check_skos_of_a_folder_without_pages(pages, tmp_path):
     scheme = str(pages / ".skos.ttl")
     result = run("assess-skos", str(empty), "--check", "--skos-scheme", scheme)
     assert result.exit_code == 0, result.output
+
+
+@pytest.fixture
+def cycle(tmp_path):
+    """The corpus with known defects, indexed, with no vocabulary."""
+    base = tmp_path / "cycle"
+    shutil.copytree(FIXTURE.parent / "cycle", base)
+    (base / "pages" / ".topics.yaml").unlink()
+    manifest = base / ".duckdb-vectors.yaml"
+    manifest.write_text(manifest.read_text().split("topics:")[0])
+    assert run("--manifest", str(base), "index").exit_code == 0
+    return base
+
+
+@pytest.mark.requirement("190-managed-documentation", "FR-018")
+@pytest.mark.requirement("190-managed-documentation", "FR-019")
+@pytest.mark.parametrize(
+    ("command", "kind"), [("assess-topics", "topics"), ("assess-skos", "concepts")]
+)
+def test_the_clusters_are_shown_as_evidence_and_change_no_proposal(
+    cycle, command, kind
+):
+    def assess():
+        result = run("--manifest", str(cycle), command, "--dry-run")
+        assert result.exit_code == 0, result.output
+        draft, _, report = result.stdout.partition("\n{")
+        return draft, json.loads("{" + report), result.stderr
+
+    draft, without, hint = assess()
+    assert "run duckdb-vectors explore" in hint
+    assert "uncovered_clusters" not in without
+    assert run("--manifest", str(cycle), "explore").exit_code == 0
+    again, report, _ = assess()
+    assert again == draft
+    clusters = [name for item in report[kind] for name in item.pop("clusters")]
+    uncovered = [item["id"] for item in report.pop("uncovered_clusters")]
+    assert report == without
+    assert clusters and not set(clusters) & set(uncovered)
+    listed = run("--manifest", str(cycle), "explore", "--output", "json")
+    every = {item["id"] for item in json.loads(listed.stdout)["groups"]}
+    assert set(clusters) | set(uncovered) == every
+
+
+def test_a_cluster_with_no_name_is_listed_with_its_terms():
+    proposal = assessment.Proposal(
+        candidates=[assessment.Candidate(label="Leave", aliases=["day off"])]
+    )
+    groups = [
+        assessment.Cluster(id="c/1", terms=["x"], passages=["A Day Off", "", "", ""]),
+        assessment.Cluster(id="c/2", terms=["oil"], passages=["turbine"] * 4),
+        assessment.Cluster(id="c/3", passages=["leave", "", "", "", ""]),
+    ]
+    assessment.weigh_clusters(proposal, groups)
+    assert proposal.candidates[0].clusters == ["c/1"]
+    assert [(item.id, item.terms) for item in proposal.uncovered] == [
+        ("c/2", ["oil"]),
+        ("c/3", []),
+    ]
+
+
+@pytest.mark.requirement("190-managed-documentation", "FR-020")
+def test_a_curated_vocabulary_is_never_replaced(cycle):
+    topics = cycle / "pages" / ".topics.yaml"
+    topics.write_text("version: 1\ntopics: []\n")
+    run("--manifest", str(cycle), "explore")
+    assert run("--manifest", str(cycle), "assess-topics").exit_code == 1
+    assert topics.read_text() == "version: 1\ntopics: []\n"
+
+
+def test_the_anchor_of_a_heading_is_not_in_a_label():
+    assert assessment.heading_text("2.1 Room plan {#room-plan}") == "Room plan"

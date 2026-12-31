@@ -408,6 +408,35 @@ def listing(con: duckdb.DuckDBPyConnection) -> ClusterDrafts:
     )
 
 
+def current_draft(con: duckdb.DuckDBPyConnection) -> str | None:
+    """The latest clusters whose text did not change, or ``None``."""
+    for name, row in _rows(con).items():
+        if _state(con, row) == "current":
+            return name
+    return None
+
+
+def terms_of_groups(con: duckdb.DuckDBPyConnection, name: str) -> dict[int, list[str]]:
+    """The distinctive terms of each group of a draft, by number."""
+    evidence = _stored(con, name)["evidence"]
+    return {number: item["terms"] for number, item in enumerate(evidence, start=1)}
+
+
+def passages_of_groups(
+    con: duckdb.DuckDBPyConnection, name: str
+) -> dict[int, list[str]]:
+    """The title and the text of the passages of each group, by number."""
+    found: dict[int, list[str]] = {}
+    for number, text in con.execute(
+        "SELECT m.number, coalesce(c.title, '') || chr(10) || c.text "
+        "FROM cluster_members AS m JOIN chunks AS c USING (chunk_id) "
+        "WHERE m.draft = ? ORDER BY m.number, m.rank",
+        [name],
+    ).fetchall():
+        found.setdefault(number, []).append(text)
+    return found
+
+
 def _numbers(name: str, groups: Iterable[str | int] | None, count: int) -> list[int]:
     """The numbers of the requested groups, or of the largest ones."""
     if groups is None:

@@ -18,6 +18,7 @@ from duckdb_vectors.chunkers.pdf import PdfChunker
 from duckdb_vectors.chunkers.registry import register_chunker, resolve_chunker
 from duckdb_vectors.chunkers.text import TextChunker
 from duckdb_vectors.config import Settings
+from duckdb_vectors.corpus_profile import CorpusProfile, profile_corpus
 from duckdb_vectors.drafts import (
     ClusterDeletion,
     ClusterDescription,
@@ -67,6 +68,7 @@ __all__ = [
     "ClusterDraft",
     "ClusterDrafts",
     "CompositeChunker",
+    "CorpusProfile",
     "Correction",
     "DatabaseLockedError",
     "Embedder",
@@ -98,6 +100,7 @@ __all__ = [
     "describe_clusters",
     "format_context",
     "index_folder",
+    "profile_corpus",
     "register_chunker",
     "register_embedder",
     "resolve_chunker",

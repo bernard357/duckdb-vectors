@@ -288,6 +288,26 @@ describe_clusters(
 
 With a name, it returns a `ClusterDescription`, and without one a `ClusterDrafts`, with the fields of the [MCP answer](mcp-reference#the-shape-of-a-describe-clusters-result).
 
+### profile_corpus
+
+Tells the shape of the corpus: the formats and their sizes, the copies, and the Markdown pages with no heading. It reads the index only, and calls no model.
+
+<!-- signature: profile_corpus -->
+
+```text
+profile_corpus(
+    store: 'VectorStore',
+) -> CorpusProfile
+```
+
+<!-- end -->
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `store` | required | The `VectorStore` that holds the documents. |
+
+It returns a `CorpusProfile`, with the fields of `profile` in the [MCP answer](mcp-reference#the-shape-of-a-describe-database-result). It raises `CatalogError` when nothing is indexed.
+
 ## Label documents
 
 These two functions do what the [MCP tools](mcp-reference#write-approved-labels) of the same names do, with the same arguments, defaults and answers. They write files next to the documents, and filters see the labels after the next `index_folder`. The store needs a [manifest](settings-reference#the-manifest), which names the folder of the documents. `mcp.write` is not needed, since it protects a person from an agent: ask a person to approve the labels before you write them.
@@ -797,6 +817,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `ClusterDraft` | this page, returned by `cluster_chunks` |
 | `ClusterDrafts` | this page, returned by `describe_clusters` |
 | `CompositeChunker` | [Chunkers reference](chunkers-reference) |
+| `CorpusProfile` | this page, returned by `profile_corpus` |
 | `DatabaseLockedError` | this page, under [errors](#errors) |
 | `Embedder` | [Embedders reference](embedders-reference) |
 | `EmbeddingMismatchError` | this page, under [errors](#errors) |
@@ -828,6 +849,7 @@ These methods are used by the indexer and the commands. They can change without 
 | `describe_clusters` | this page |
 | `format_context` | this page |
 | `index_folder` | this page |
+| `profile_corpus` | this page |
 | `register_chunker` | this page, and the [Chunkers reference](chunkers-reference) |
 | `register_embedder` | this page, and the [Embedders reference](embedders-reference) |
 | `resolve_chunker` | this page, and the [Chunkers reference](chunkers-reference) |

@@ -10,12 +10,15 @@ from duckdb_vectors.cli._app import app
 
 from duckdb_vectors.cli import manage  # isort: skip  # init, config
 from duckdb_vectors.cli import assess  # isort: skip  # assess-skos, assess-topics
-from duckdb_vectors.cli import knowledge  # isort: skip  # status, index, search...
+from duckdb_vectors.cli import status  # isort: skip  # status
+from duckdb_vectors.cli import knowledge  # isort: skip  # index, search...
 from duckdb_vectors.cli import doctor  # isort: skip  # doctor
 from duckdb_vectors.cli import sql  # isort: skip  # SQL and quality gates
 from duckdb_vectors.cli import annotate  # isort: skip  # annotate, move-tags-to-*
+from duckdb_vectors.cli import labels  # isort: skip  # assign-labels
 from duckdb_vectors.cli import questions  # isort: skip  # the question workflow
 from duckdb_vectors.cli import evaluate  # isort: skip  # evaluate-retrieval
+from duckdb_vectors.cli import gaps  # isort: skip  # gaps
 from duckdb_vectors.cli import campaign  # isort: skip  # reference sets, campaigns
 
 
@@ -57,9 +60,12 @@ __all__ = [
     "campaign",
     "doctor",
     "evaluate",
+    "gaps",
     "knowledge",
+    "labels",
     "main",
     "manage",
     "questions",
     "sql",
+    "status",
 ]

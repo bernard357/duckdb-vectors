@@ -21,7 +21,7 @@ description: >
 Help a user put back, next to each chunk, what it loses when it is cut from its
 page: a context, its headings, its footnotes, its topics or its concepts. The
 method pages are the reference; this skill runs their commands and never
-replaces a person's review. Start from the
+replaces a person's review, unless they delegate it. Start from the
 [retrieval ladder](https://bernard357.github.io/duckdb-vectors/improve-retrieval-workbook),
 and read [references/annotation-methods.md](references/annotation-methods.md)
 to pick a method and
@@ -42,7 +42,12 @@ it.
 
 ## Workflow
 
-1. __Name the symptom.__ Ask which questions fail, or read the failing hits.
+These are the stages "explore", "structure" and "annotate" of the
+[cycle](https://bernard357.github.io/duckdb-vectors/build-knowledge-base-procedure).
+`duckdb-vectors status` tells which one comes next. The stage "evaluate" comes
+before them: without questions, hand over to `evaluate-duckdb-vectors` first.
+
+1. __Name the symptom.__ Run `duckdb-vectors gaps`, ask which questions fail, or read the failing hits.
    Pick the cheapest method that answers it, from the decision table in
    `references/annotation-methods.md`. Breadcrumbs first; a context when pages
    carry little metadata; topics or SKOS when queries use words the pages lack.
@@ -50,10 +55,13 @@ it.
    `python scripts/assess_collection.py PAGES --topics` (or `--skos`). It
    writes the proposals and `coverage.md` to `assess-proposals/`, never over a
    curated file. Show the user the widest candidates and the pages that match
-   nothing.
-3. __Stop for review.__ The user drops furniture, merges duplicates, adds the
-   aliases searchers use and rewrites every description. Do not accept a
-   proposal on their behalf. Then copy the reviewed `.topics.yaml` to the root
+   nothing. After `duckdb-vectors explore`, `duckdb-vectors assess-topics
+   --dry-run` also lists the clusters that no candidate names: propose a name for
+   each clear one, since headings miss these subjects.
+3. __Review once.__ Show all the proposals together, and wait for one answer. When
+   the request delegates the decision, such as "do not wait for me", review them
+   yourself, and report every name that you kept. The review drops furniture, merges duplicates, adds the
+   aliases searchers use and rewrites every description. Then copy the reviewed `.topics.yaml` to the root
    of the pages, or run `duckdb-vectors assess-skos PAGES` and replace its
    `.skos.ttl` with the reviewed one, and run `duckdb-vectors assess-topics
    --check` or `assess-skos --check` until it exits 0.
@@ -62,7 +70,10 @@ it.
    contexts, `annotation.model` must be set: never invent one. Run
    `duckdb-vectors annotate --dry-run`, show the count of calls, then
    `duckdb-vectors annotate`. Exit status 3 means batch jobs are running: run
-   it again later.
+   it again later. A delegation does not cover a paid model: without a clear yes,
+   use `--no-context`, and say what you skipped. For a subject that the text does
+   not name, preview `duckdb-vectors assign-labels LABEL --group corpus/3
+   --dry-run`, then write with the same arguments.
 5. __Check.__ Run `python scripts/inspect_annotations.py`. Fix every problem it
    reports before going on: stale pages, collisions between the front matter and
    the sidematter, text past the window of the model.
@@ -70,6 +81,9 @@ it.
    `python scripts/write_scenarios.py --method breadcrumbs --method context`,
    one scenario per method, plus `--combine` for the union. Hand the printed
    `evaluate-campaign` command to `evaluate-duckdb-vectors`.
+7. __Index and report.__ Run `duckdb-vectors index`, then `duckdb-vectors gaps`.
+   Report the names added, each label with its number of sections, and how to undo:
+   `assign-labels --remove`, or git.
 
 ## Rules
 

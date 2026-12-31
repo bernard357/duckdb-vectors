@@ -1,0 +1,29 @@
+id: leave-delay
+question: How long before a holiday do I ask for a leave day?
+answer: Two weeks before.
+split: dev
+evidence:
+- page: leave.md
+  quote: Ask for a leave day in the portal, two weeks before the first day of holiday.
+  grades:
+    human: 2
+---
+id: canteen-hours
+question: Which room has seats, to book a lunch beside its door?
+answer: From noon to two.
+split: dev
+evidence:
+- page: no-heading.md
+  quote: The cafeteria opens at noon and closes at two.
+  grades:
+    human: 2
+---
+id: secret-test
+question: Which form is for the receipts of a trip?
+answer: The travel expense form.
+split: test
+evidence:
+- page: travel.md
+  quote: Send the receipts of a trip with the travel expense form before the end of the month.
+  grades:
+    human: 2

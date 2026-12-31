@@ -1,4 +1,4 @@
-"""The commands of the database: status, index, search, tags, explore, graph
+"""The commands of the database: index, search, tags, explore, graph
 and mcp."""
 
 import json
@@ -28,206 +28,20 @@ from duckdb_vectors.cli._common import (
     excluded,
     exit_with,
     first,
-    not_annotated,
     pages_of,
     require_pages,
     scheme_of,
     settings_for,
     state_of,
     usage_errors,
-    walk_of,
     work_of,
 )
-from duckdb_vectors.config import Settings
 from duckdb_vectors.formatting import color_enabled, render_results
 
 if TYPE_CHECKING:
+    from duckdb_vectors.corpus_profile import CorpusProfile
     from duckdb_vectors.drafts import ClusterDescription, ClusterDraft
     from duckdb_vectors.store import VectorStore
-
-DOCUMENT_SUFFIXES = (".md", ".pdf")
-
-
-def _database_status(settings: Settings, with_documents: bool) -> dict:
-    """The database block of ``status``; the file is never created."""
-    path = Path(settings.db_path)
-    block: dict = {
-        "path": settings.db_path,
-        "embeddings": settings.backend,
-        "exists": path.exists(),
-    }
-    if not path.exists():
-        return block
-    from duckdb_vectors.store import VectorStore
-
-    store = VectorStore(settings=settings)
-    try:
-        chunks = store.list_vectors()
-        locators = sorted({chunk.locator for chunk in chunks if chunk.locator})
-        block.update(
-            {
-                "dimensions": store.dimensions,
-                "chunks": len(chunks),
-                "prefix_fields": settings.prefix_fields,
-                "suffix_fields": settings.suffix_fields,
-                "bm25": settings.bm25,
-            }
-        )
-        block["indexed_documents"] = len(locators)
-        if with_documents:
-            block["documents"] = locators
-        block["_documents"] = locators
-        from duckdb_vectors.drafts import listing
-
-        block["clusters"] = [draft.model_dump() for draft in listing(store._con).drafts]
-    finally:
-        store.close()
-    return block
-
-
-def _pages_status(ctx: typer.Context, settings: Settings, indexed: set[str]) -> dict:
-    """The pages block of ``status``: documents, stale annotations, not indexed."""
-    from duckdb_vectors.annotation.annotate import stale_pages
-    from duckdb_vectors.annotation.documents import documents
-    from duckdb_vectors.config import resolve_setting
-    from duckdb_vectors.locator import local_path
-
-    manifest = state_of(ctx).manifest()
-    folder = pages_of(ctx)
-    skip = excluded(ctx, settings)
-    walk = walk_of(ctx)
-    kept = documents(folder, skip, **walk)
-    found = [path.relative_to(folder).as_posix() for path in kept]
-    block: dict = {"folder": str(folder), "documents": len(found)}
-    if resolve_setting("annotation_model", None, manifest).value:
-        target = manifest.annotation.write_to if manifest else "sidematter"
-        block["stale_annotations"] = stale_pages(
-            folder, target, not_annotated(ctx, settings), **walk
-        )
-    block["not_indexed"] = [
-        name for name in found if name not in {local_path(value) for value in indexed}
-    ]
-    return block
-
-
-def _questions_status(work: Path) -> dict | None:
-    path = work / "validation.json"
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    items = data.get("items", [])
-    split = data.get("split") or {}
-    return {
-        "questions": len(items),
-        "strata": sorted({item.get("stratum", "") for item in items}),
-        "split": split.get("digest"),
-        "pooled": sum(1 for item in items if item.get("pooled")),
-        "judged": sum(1 for item in items if item.get("grades")),
-    }
-
-
-def _batch_status(work: Path) -> list[dict]:
-    from duckdb_vectors.batch.jobs import load_jobs
-
-    return [
-        {key: job.get(key) for key in ("name", "status", "records", "kind", "fetched")}
-        for job in load_jobs(work / "batch")
-    ]
-
-
-def _results_status(work: Path) -> list[str]:
-    folder = work / "results"
-    if not folder.is_dir():
-        return []
-    files = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime)
-    return [str(path) for path in files[-3:]]
-
-
-def next_command(
-    has_manifest: bool,
-    database: dict,
-    pages: dict | None,
-    questions: dict | None,
-    jobs: list[dict],
-) -> str:
-    """The command to run next, as ``git status`` suggests one."""
-    if any(job["status"] not in ("Completed", "Failed") for job in jobs):
-        return "run the command that queued the batch jobs again, later"
-    if pages and pages.get("stale_annotations"):
-        return "duckdb-vectors annotate"
-    if not database.get("exists") or (pages and pages.get("not_indexed")):
-        return "duckdb-vectors index" if has_manifest else "duckdb-vectors index FOLDER"
-    if questions is None:
-        if not database.get("clusters"):
-            return "duckdb-vectors explore"
-        return "duckdb-vectors search QUERY"
-    if not questions["split"]:
-        return "duckdb-vectors split-questions"
-    if not questions["pooled"]:
-        return "duckdb-vectors pool-passages"
-    if not questions["judged"]:
-        return "duckdb-vectors judge-passages"
-    return "duckdb-vectors evaluate-retrieval"
-
-
-def _skos_status(path: str | None) -> dict | None:
-    """The scheme in use, its count of concepts and its findings, or ``None``."""
-    if not path:
-        return None
-    from duckdb_vectors.skos import SkosError, load_scheme
-
-    try:
-        scheme = load_scheme(path)
-    except SkosError as error:
-        return {"scheme": path, "error": str(error)}
-    return {
-        "scheme": path,
-        "concepts": len(scheme.concepts),
-        "findings": [str(finding) for finding in scheme.check()],
-    }
-
-
-@app.command()
-def status(
-    ctx: typer.Context,
-    database: str | None = DATABASE_OPTION,
-    embeddings: str | None = EMBEDDINGS_OPTION,
-    documents: bool = typer.Option(
-        False, "--documents", "--sources", help="List the indexed documents."
-    ),
-    skos_scheme: str | None = SKOS_SCHEME_OPTION,
-    db: str | None = DB_ALIAS,
-    backend: str | None = BACKEND_ALIAS,
-    output: OutputFormat = OUTPUT_OPTION,
-) -> None:
-    """Show where the knowledge base stands, and the next command to run.
-
-    The manifest in use, the pages (with the annotations that are missing or
-    stale), the SKOS scheme and its findings, the database, the questions and
-    their split, the batch jobs and the latest retrieval results.
-    """
-    settings = settings_for(
-        ctx, first(database, db), first(embeddings, backend), skos_scheme=skos_scheme
-    )
-    manifest = state_of(ctx).manifest()
-    with usage_errors():
-        block = _database_status(settings, documents)
-        indexed = set(block.pop("_documents", []))
-        pages = _pages_status(ctx, settings, indexed) if manifest else None
-        work = work_of(ctx)
-        questions = _questions_status(work)
-        jobs = _batch_status(work)
-    payload = {
-        "manifest": str(manifest.path) if manifest else None,
-        "pages": pages,
-        "skos": _skos_status(settings.skos_scheme),
-        "database": block,
-        "questions": questions,
-        "batch": jobs,
-        "results": _results_status(work),
-        "next": next_command(manifest is not None, block, pages, questions, jobs),
-    }
-    emit(payload, output)
 
 
 @app.command()
@@ -636,6 +450,43 @@ def _evidence_lines(described: "ClusterDescription") -> list[str]:
     return lines
 
 
+def _count(number: int, one: str, many: str) -> str:
+    return f"{number} {one if number == 1 else many}"
+
+
+def _profile_lines(shape: "CorpusProfile") -> list[str]:
+    """The formats, then the copies and the pages with no heading."""
+    lines = [f"{'FORMAT':<8}  {'DOCUMENTS':>9}  {'CHUNKS':>7}  {'BYTES':>12}"]
+    for item in shape.formats:
+        size = "" if item.bytes is None else f"{item.bytes:,}"
+        lines.append(
+            f"{item.format:<8}  {item.documents:>9}  {item.chunks:>7}  {size:>12}"
+        )
+    for title, total, names in (
+        (
+            "Copies",
+            shape.copies_total,
+            [f"{' = '.join(item.documents)} ({item.reason})" for item in shape.copies],
+        ),
+        ("Pages with no heading", shape.without_heading_total, shape.without_heading),
+    ):
+        lines += ["", f"{title}: {total}", *(f"  {name}" for name in names)]
+        if total > len(names):
+            lines.append(f"  and {total - len(names)} more")
+    return lines
+
+
+def _profile_line(shape: "CorpusProfile") -> str:
+    """The profile in one line, after the clusters."""
+    kinds = ", ".join(f"{item.documents} {item.format}" for item in shape.formats)
+    copies = _count(shape.copies_total, "copy", "copies")
+    bare = _count(shape.without_heading_total, "page", "pages")
+    return (
+        f"Documents: {kinds}; {copies}; {bare} with no heading. "
+        "Details: duckdb-vectors explore --profile"
+    )
+
+
 @app.command()
 def explore(
     ctx: typer.Context,
@@ -662,6 +513,11 @@ def explore(
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the clusters and save nothing."
     ),
+    profile: bool = typer.Option(
+        False,
+        "--profile",
+        help="Print the formats, the copies and the pages with no heading instead.",
+    ),
     db: str | None = DB_ALIAS,
     backend: str | None = BACKEND_ALIAS,
     output: ExploreFormat = typer.Option(
@@ -673,7 +529,10 @@ def explore(
     Each cluster has its distinctive terms, and a document can be in several.
     They are saved in the database, where search --filter, an agent or a Python
     program can use them. No document changes, and no language model is called.
+    With --profile, it shows instead the number and size of the documents by
+    format, those that are copies, and the pages with no heading.
     """
+    from duckdb_vectors.corpus_profile import profile_corpus
     from duckdb_vectors.drafts import cluster_chunks, describe_clusters
     from duckdb_vectors.store import VectorStore
 
@@ -683,8 +542,11 @@ def explore(
             f"there is no database at {settings.db_path}: run duckdb-vectors index"
         )
     wanted = None if filter_ is None else _filter_of(filter_)
+    clustering = groups is not None or wanted is not None or name is not None
+    if profile and (cluster is not None or clustering or dry_run):
+        raise typer.BadParameter("give --profile alone", param_hint="'--profile'")
     if cluster is not None:
-        if groups is not None or wanted is not None or name is not None or dry_run:
+        if clustering or dry_run:
             raise typer.BadParameter(
                 "--groups, --filter, --name and --dry-run make clusters: give them "
                 "without the name of a cluster",
@@ -698,9 +560,15 @@ def explore(
     store = VectorStore(settings=settings)
     try:
         with usage_errors():
-            if cluster is None:
+            if profile:
+                shape = profile_corpus(store)
+                payload, lines = shape.model_dump(), _profile_lines(shape)
+            elif cluster is None:
                 draft = cluster_chunks(store, wanted, groups, name, dry_run)
-                payload, lines = draft.model_dump(), _cluster_lines(draft)
+                payload = draft.model_dump()
+                shape = profile_corpus(store)
+                lines = _cluster_lines(draft)
+                lines.insert(-1, _profile_line(shape))
             else:
                 described = describe_clusters(store, cluster.split("/")[0], [cluster])
                 payload, lines = described.model_dump(), _evidence_lines(described)

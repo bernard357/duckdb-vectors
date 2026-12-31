@@ -65,17 +65,33 @@ To start the server for a client that has none yet:
 $ uvx duckdb-vectors mcp --index /abs/path/to/docs --recursive --database /abs/path/to/kb.duckdb
 ```
 
-## Group and label documents
+## Improve a knowledge base, one turn at a time
 
-Follow the prompt `organise_knowledge_base` of the server when the client offers it.
-Else, in this order:
+For quick answers, index then search, and stop there. When the person wants better
+answers, or an organised corpus, follow the prompt `organise_knowledge_base` of the
+server when the client offers it. Else take the stages in this order:
 
-1. Read the labels that exist with `list_values` and `list_concepts`.
-2. Group the passages with `cluster_chunks`, then describe the groups.
-3. Propose names in one table, and wait for the approval of the person. Write nothing
-   before it.
-4. Call `update_vocabulary`, then `assign_labels`, each with `dry_run` first.
-5. Call `index`: filters see the labels only after it.
+1. __File__ and __index__: add, modify or delete the documents, then `index`.
+2. __Evaluate__: write the questions before any name, those of the person first.
+   Search each one, and note those with no good answer.
+3. __Explore__: read the `profile` of `describe_database`, then `cluster_chunks` and
+   `describe_clusters`.
+4. __Structure__: read the labels that exist with `list_values` and `list_concepts`,
+   then make one table of names for all your proposals.
+5. __Annotate__, after the approval: `update_vocabulary`, then `assign_labels`, each with `dry_run` first.
+   Write with the arguments of the preview. When you change `share` or `exclude`,
+   preview again: other sections are selected.
+6. __Index__ again, with `index`: filters see the labels only after it. Then search the questions
+   of stage 2 again.
+
+Who decides:
+
+- By default, ask once per turn, for all the proposals together, and write nothing
+  before the answer.
+- When the request delegates the decision, such as "do not wait for me", write without
+  waiting. Then report the names that you added, each label with its number of
+  sections, and how to undo: `assign_labels` with `remove`, or git.
+- A delegation does not cover a command that calls a paid model. Skip it, and say so.
 
 A group is a hint, not a class: read its sections with `list_chunks`, and label only
 those that fit, as `targets`.
@@ -96,7 +112,10 @@ The JSON is a list of results, best first. Each one has a `score` and a `chunk`,
 its `text`, `title` and `locator`. To index an unchanged folder again embeds nothing,
 so it is safe before a search.
 
-To see what an unknown index covers:
+`status` gives the six stages above with their state, the files that changed since the
+last indexing, and the next command. It marks the commands that can cost money. `gaps`
+lists what is missing, and the stage that repairs it. `explore` and `assign-labels` do
+what `cluster_chunks` and `assign_labels` do. To see what an unknown index covers:
 
 ```shell
 $ uvx duckdb-vectors status --documents --database /abs/path/to/kb.duckdb --output json

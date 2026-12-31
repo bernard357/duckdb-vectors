@@ -33,6 +33,7 @@ from typing import Any
 
 from duckdb_vectors import locator as locators
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, Assigned, orphans
+from duckdb_vectors.freshness import FileRecord, stamp_of
 from duckdb_vectors.indexing import (
     MAX_REPORTED_SKIPS,
     RefusedFileError,
@@ -68,8 +69,12 @@ def reserve(metadata: dict, group: str, values: dict[str, Any]) -> None:
     metadata[group] = {**(current or {}), **values}
 
 
-def _read(owner: "FilesystemChunker", path: Path) -> list[Chunk]:
+def _read(
+    owner: "FilesystemChunker", path: Path, stamps: dict[Path, FileRecord] | None
+) -> list[Chunk]:
     """Read and chunk one file in a worker; an exception travels in the future."""
+    if stamps is not None:
+        stamps[path] = stamp_of(path)
     return list(owner.chunk_file(path))
 
 
@@ -92,6 +97,8 @@ class FilesystemChunker:
     _unread: list[str] | None = None
     _unread_ids: list[str] | None = None
     _walked: tuple[Path, bool, list[Path]] | None = None
+    stamps: dict[Path, FileRecord] | None = None
+    """When it is a dictionary, the state of each file, taken before reading it."""
     rules: WalkRules = WalkRules()
     mimetypes: frozenset[str] = frozenset()
     parallel_safe: bool = False
@@ -358,6 +365,8 @@ class FilesystemChunker:
                 for path in paths:
                     self._files_seen += 1
                     self.begin_file(path)
+                    if self.stamps is not None:
+                        self.stamps[path] = stamp_of(path)
                     source = path.relative_to(folder).as_posix()
                     locator = str(locators.for_path(source))
                     assigned = Assigned.of(path)
@@ -434,7 +443,9 @@ class FilesystemChunker:
                     continue
                 if not owner.parallel_safe:
                     break
-                window.append((pending, owner, pool.submit(_read, owner, pending)))
+                window.append(
+                    (pending, owner, pool.submit(_read, owner, pending, self.stamps))
+                )
                 pending = next(remaining, None)
             if window:
                 path, owner, future = window.popleft()
@@ -458,7 +469,9 @@ class FilesystemChunker:
         self._files_seen += 1
         self.begin_file(path)
         try:
-            chunks = list(owner.chunk_file(path)) if future is None else future.result()
+            chunks = (
+                _read(owner, path, self.stamps) if future is None else future.result()
+            )
         except RefusedFileError as error:
             self._record_refused(folder, path, error)
         except Exception:
