@@ -1,0 +1,391 @@
+# Questions about the code and the pages of this repository, for an index of the
+# repository itself. The root of the repository is the root of the pages.
+#
+# They come from scripts/benchmark_agent_exact_matches.py (#191). An agent wrote the
+# questions and the grades, and read the lists in the files with a regular expression.
+# They are all in the split dev, because they already served to judge a change.
+#
+# A quote is a part of a line without backticks or links, which the index removes.
+# A list has one quote for each file. lint-questions tells when a quote has left its
+# file, but not when a new file uses the name: read the list again after a change.
+id: exact-uses-of-a-function
+question: Which files of src/duckdb_vectors mention compile_filters?
+answer: '7 files: src/duckdb_vectors/catalog.py, src/duckdb_vectors/cli/knowledge.py, src/duckdb_vectors/excerpts.py,
+  src/duckdb_vectors/filters.py, src/duckdb_vectors/mcp_server.py, src/duckdb_vectors/memory.py,
+  src/duckdb_vectors/store.py.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/catalog.py
+  quote: from duckdb_vectors.filters import FIELDS, FilterError, closest, compile_filters
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/cli/knowledge.py
+  quote: compile_filters(wanted, store.attribute_paths() or None, **names)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/excerpts.py
+  quote: '"''filters'', such as {''text'': {''contains'': ''compile_filters''}}"'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/filters.py
+  quote: def compile_filters(
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/mcp_server.py
+  quote: from duckdb_vectors.filters import FilterError, compile_filters
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/memory.py
+  quote: compile_filters(filter, self._store.attribute_paths(), **names)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/store.py
+  quote: from duckdb_vectors.filters import GROUP, attribute_rows, compile_filters
+  grades:
+    agent: 1
+hash: e17444d339da
+---
+id: exact-uses-of-a-setting
+question: Which files of src/duckdb_vectors and documentation mention lock_timeout, in lowercase?
+answer: '11 files: src/duckdb_vectors/cli/doctor.py, src/duckdb_vectors/config.py, src/duckdb_vectors/indexer.py,
+  src/duckdb_vectors/labelling.py, src/duckdb_vectors/mcp_server.py, src/duckdb_vectors/memory.py,
+  src/duckdb_vectors/store.py, documentation/index-code-base-procedure.md, documentation/performance-workbook.md,
+  documentation/python-api-reference.md, documentation/settings-reference.md.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/cli/doctor.py
+  quote: '"close the other process, or raise lock_timeout",'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/config.py
+  quote: 'def _resolve_lock_timeout(lock_timeout: float | None) -> float:'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/indexer.py
+  quote: return file_lock(settings.work / MEMORY_LOCK, settings.lock_timeout)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/labelling.py
+  quote: held.enter_context(file_lock(self.lock_path, self.lock_timeout))
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/mcp_server.py
+  quote: con = connect_locked(settings.db_path, settings.lock_timeout)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/memory.py
+  quote: lock = file_lock(self._lock_path, self._store.settings.lock_timeout)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/store.py
+  quote: '``settings.lock_timeout`` seconds, then raises :class:`DatabaseLockedError`.'
+  grades:
+    agent: 1
+- page: documentation/index-code-base-procedure.md
+  quote: '$ duckdb-vectors search "database lock" --filter ''{"text":'
+  grades:
+    agent: 1
+- page: documentation/performance-workbook.md
+  quote: Measured with two processes querying one database file at once, every query succeeded
+    (15 of 15 each), and so did every query issued while a third process re-indexed (10
+    of 10).
+  grades:
+    agent: 1
+- page: documentation/python-api-reference.md
+  quote: the lock for
+  grades:
+    agent: 1
+- page: documentation/settings-reference.md
+  quote: another process holds the file
+  grades:
+    agent: 2
+hash: 883be278780e
+---
+id: exact-uses-of-an-error
+question: Which files of src/duckdb_vectors and documentation mention NewerSchemaError?
+answer: '8 files: src/duckdb_vectors/__init__.py, src/duckdb_vectors/cli/__init__.py, src/duckdb_vectors/cli/doctor.py,
+  src/duckdb_vectors/mcp_server.py, src/duckdb_vectors/memory_tools.py, src/duckdb_vectors/schema.py,
+  documentation/python-api-reference.md, documentation/upgrade-reference.md.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/__init__.py
+  quote: from duckdb_vectors.schema import NewerSchemaError
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/cli/__init__.py
+  quote: from duckdb_vectors.schema import NewerSchemaError
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/cli/doctor.py
+  quote: 'except schema.NewerSchemaError as error:'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/mcp_server.py
+  quote: 'except (CatalogError, NewerSchemaError, ReadOnlyDatabaseError) as error:'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/memory_tools.py
+  quote: from duckdb_vectors.schema import NewerSchemaError
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/schema.py
+  quote: 'class NewerSchemaError(ValueError):'
+  grades:
+    agent: 2
+- page: documentation/python-api-reference.md
+  quote: A newer release wrote the file, in a form that this one could misread.
+  grades:
+    agent: 1
+- page: documentation/upgrade-reference.md
+  quote: A release that finds a higher version raises
+  grades:
+    agent: 1
+hash: b5094e47fae6
+---
+id: exact-uses-of-a-table
+question: Which files of src/duckdb_vectors and documentation mention the table chunk_attributes?
+answer: '9 files: src/duckdb_vectors/attribute_stats.py, src/duckdb_vectors/catalog.py,
+  src/duckdb_vectors/drafts.py, src/duckdb_vectors/filters.py, src/duckdb_vectors/gaps.py,
+  src/duckdb_vectors/memory.py, src/duckdb_vectors/store.py, documentation/design-decisions-workbook.md,
+  documentation/performance-workbook.md.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/attribute_stats.py
+  quote: '"SELECT chunk_id, path, value, num, flag, type FROM chunk_attributes"'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/catalog.py
+  quote: rows = con.execute("SELECT DISTINCT path FROM chunk_attributes ORDER BY path")
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/drafts.py
+  quote: JOIN chunk_attributes AS a USING (chunk_id)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/filters.py
+  quote: present = f"chunk_id IN (SELECT chunk_id FROM chunk_attributes AS a WHERE {base})"
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/gaps.py
+  quote: '"SELECT chunk_id, ''topic'' AS kind, value AS label FROM chunk_attributes "'
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/memory.py
+  quote: FROM chunk_attributes AS a JOIN chunks AS c USING (chunk_id)
+  grades:
+    agent: 1
+- page: src/duckdb_vectors/store.py
+  quote: '"DELETE FROM chunk_attributes WHERE chunk_id IN (SELECT unnest(?))",'
+  grades:
+    agent: 1
+- page: documentation/design-decisions-workbook.md
+  quote: The metadata again, one row per value, so that filters are typed
+  grades:
+    agent: 2
+- page: documentation/performance-workbook.md
+  quote: Indexing takes about 1.3 s with the derived tables against 0.7 s without, the file
+    grows 1.5 MB, and the stats rebuild takes under 10 ms.
+  grades:
+    agent: 1
+hash: 5d3cd4043465
+---
+id: exact-error-classes
+question: Which files of src/duckdb_vectors define a class whose name ends with Error?
+answer: '23 files: src/duckdb_vectors/annotation/topics.py, src/duckdb_vectors/catalog.py,
+  src/duckdb_vectors/chunkers/mail.py, src/duckdb_vectors/edits.py, src/duckdb_vectors/embedders/base.py,
+  src/duckdb_vectors/evaluation/campaign.py, src/duckdb_vectors/evaluation/reference.py,
+  src/duckdb_vectors/filters.py, src/duckdb_vectors/fragments.py, src/duckdb_vectors/generation/engines.py,
+  src/duckdb_vectors/grouping.py, src/duckdb_vectors/indexer.py, src/duckdb_vectors/indexing.py,
+  src/duckdb_vectors/locator.py, src/duckdb_vectors/locks.py, src/duckdb_vectors/manifest.py,
+  src/duckdb_vectors/mcp_server.py, src/duckdb_vectors/memory.py, src/duckdb_vectors/notes.py,
+  src/duckdb_vectors/provenance.py, src/duckdb_vectors/schema.py, src/duckdb_vectors/skos.py,
+  src/duckdb_vectors/store.py.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/annotation/topics.py
+  quote: 'class TopicsError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/catalog.py
+  quote: 'class EmptyIndexError(CatalogError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/chunkers/mail.py
+  quote: 'class MailSupportError(RuntimeError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/edits.py
+  quote: 'class LabelError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/embedders/base.py
+  quote: 'class ModelNotAvailableError(LookupError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/evaluation/campaign.py
+  quote: 'class CampaignError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/evaluation/reference.py
+  quote: 'class ReferenceError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/filters.py
+  quote: 'class FilterError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/fragments.py
+  quote: 'class ReferenceError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/generation/engines.py
+  quote: 'class MissingSdkError(ImportError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/grouping.py
+  quote: 'class GroupingError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/indexer.py
+  quote: 'class EmptyFolderError(RuntimeError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/indexing.py
+  quote: 'class RefusedFileError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/locator.py
+  quote: 'class LocatorError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/locks.py
+  quote: 'class LockBusyError(TimeoutError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/manifest.py
+  quote: 'class ManifestError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/mcp_server.py
+  quote: 'class NoIndexError(ToolError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/memory.py
+  quote: 'class MemoryRefusedError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/notes.py
+  quote: 'class InvalidNoteError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/provenance.py
+  quote: 'class EmbeddingMismatchError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/schema.py
+  quote: 'class NewerSchemaError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/skos.py
+  quote: 'class SkosError(ValueError):'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/store.py
+  quote: 'class ReadOnlyDatabaseError(PermissionError):'
+  grades:
+    agent: 2
+hash: 2e017cf1fb2e
+---
+id: exact-environment-variables
+question: Which environment variables that start with DUCKDB_VECTORS_ does the code of src/duckdb_vectors
+  name in full?
+answer: '11 variables: DUCKDB_VECTORS_ALLOWED_HOSTS, DUCKDB_VECTORS_ALLOWED_ORIGINS, DUCKDB_VECTORS_ANNOTATION_MODEL,
+  DUCKDB_VECTORS_BM25, DUCKDB_VECTORS_DROP_REPEATED_LINES, DUCKDB_VECTORS_LOCK_TIMEOUT,
+  DUCKDB_VECTORS_MANIFEST, DUCKDB_VECTORS_MODELS_FOLDER, DUCKDB_VECTORS_OFFLINE, DUCKDB_VECTORS_PREFIX_FIELDS,
+  DUCKDB_VECTORS_SKOS_SCHEME.'
+split: dev
+evidence:
+- page: src/duckdb_vectors/cli/knowledge.py
+  quote: Origin/Host allowlist, which DUCKDB_VECTORS_ALLOWED_HOSTS and
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/knowledge.py
+  quote: DUCKDB_VECTORS_ALLOWED_ORIGINS tune. Several clients then share one server,
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/_common.py
+  quote: '"DUCKDB_VECTORS_ANNOTATION_MODEL. Use `fake` to try the path offline."'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/_common.py
+  quote: '"(default: DUCKDB_VECTORS_BM25, then the manifest).",'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/_common.py
+  quote: '"(default: DUCKDB_VECTORS_DROP_REPEATED_LINES, then the manifest, then drop).",'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/config.py
+  quote: '"""Return the explicit timeout, else ``DUCKDB_VECTORS_LOCK_TIMEOUT``, else 10."""'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/_app.py
+  quote: '"Default: DUCKDB_VECTORS_MANIFEST, then a walk up from this folder."'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/manage.py
+  quote: or DUCKDB_VECTORS_MODELS_FOLDER. Files already there are not downloaded
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/embedders/base.py
+  quote: '``DUCKDB_VECTORS_MODELS_FOLDER``, ``DUCKDB_VECTORS_OFFLINE`` and the'
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/tagging.py
+  quote: The string form is what ``DUCKDB_VECTORS_PREFIX_FIELDS`` carries. Blank items
+  grades:
+    agent: 2
+- page: src/duckdb_vectors/cli/_common.py
+  quote: 'help="SKOS concept scheme, a Turtle file (default: DUCKDB_VECTORS_SKOS_SCHEME,
+    "'
+  grades:
+    agent: 2
+hash: 0d30dda275c9
+---
+id: meaning-lock-wait
+question: Which setting tells how long to wait when another process holds the database?
+answer: lock_timeout, 10 seconds by default, or the variable DUCKDB_VECTORS_LOCK_TIMEOUT.
+split: dev
+evidence:
+- page: documentation/settings-reference.md
+  quote: another process holds the file
+  grades:
+    agent: 2
+hash: c57d8b811872
+---
+id: meaning-fusion
+question: How are the ranking by meaning and the ranking by words merged into one?
+answer: 'By rank, with Reciprocal Rank Fusion: a passage at rank r of a list receives 1
+  / (60 + r), and the two values are added.'
+split: dev
+evidence:
+- page: documentation/concepts-workbook.md
+  quote: The two rankings are fused by rank, with Reciprocal Rank Fusion, so that a chunk
+    that both methods like rises to the top.
+  grades:
+    agent: 2
+- page: documentation/design-decisions-workbook.md
+  quote: Reciprocal Rank Fusion ignores the scores and adds up ranks
+  grades:
+    agent: 2
+hash: 7b56a4e99b7e
+---
+# Set aside: a name that does not exist has no passage, so it cannot be scored.
+#
+# id: absent-function
+# question: Which files use the function rebuild_all_vectors?
+# answer: None. No file has this name.
+# ---
+# id: absent-setting
+# question: Where do we read the setting max_parallel_queries?
+# answer: Nowhere. No file has this name.
