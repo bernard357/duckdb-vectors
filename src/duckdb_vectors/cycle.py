@@ -6,7 +6,9 @@ here reads a file, a database or a model. After an indexing, search is ready,
 and the stages that follow are optional.
 """
 
+import os
 import shlex
+import subprocess
 from typing import Literal
 
 from pydantic import BaseModel
@@ -90,8 +92,16 @@ def reasons_of(changes: Changes) -> str:
     )
 
 
+def quoted(path: str, windows: bool = os.name == "nt") -> str:
+    """``path`` as one word of a command that a person pastes in their shell.
+
+    The command prompt of Windows knows double quotes only.
+    """
+    return subprocess.list2cmdline([path]) if windows else shlex.quote(path)
+
+
 def _folder(facts: Facts) -> str:
-    return shlex.quote(facts.folder) if facts.folder else "FOLDER"
+    return quoted(facts.folder) if facts.folder else "FOLDER"
 
 
 def _file(facts: Facts) -> Stage:

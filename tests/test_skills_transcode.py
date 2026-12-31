@@ -21,17 +21,17 @@ _spec.loader.exec_module(skill)
 
 
 def reader(source):
-    return f"# {source.stem}\n\n{source.read_text()}\n"
+    return f"# {source.stem}\n\n{source.read_text('utf-8')}\n"
 
 
 @pytest.fixture
 def places(tmp_path):
     sources, pages = tmp_path / "sources", tmp_path / "pages"
     (sources / "old").mkdir(parents=True)
-    (sources / "old" / "été.doc").write_text("first text")
-    (sources / "notes.rtf").write_text("some notes")
-    (sources / "native.docx").write_text("read by duckdb-vectors")
-    (sources / "~$notes.rtf").write_text("a lock")
+    (sources / "old" / "été.doc").write_text("first text", "utf-8")
+    (sources / "notes.rtf").write_text("some notes", "utf-8")
+    (sources / "native.docx").write_text("read by duckdb-vectors", "utf-8")
+    (sources / "~$notes.rtf").write_text("a lock", "utf-8")
     return sources, pages
 
 
@@ -43,7 +43,7 @@ def run(places, **options):
 @pytest.mark.requirement("190-managed-documentation", "FR-009")
 def test_a_page_says_where_it_comes_from_and_does_not_embed_it(places, tmp_path):
     run(places)
-    text = (places[1] / "old" / "été.doc.md").read_text()
+    text = (places[1] / "old" / "été.doc.md").read_text("utf-8")
     _, origin, _ = skill.split_page(text)
     assert origin["path"] == "../sources/old/été.doc"
     assert origin["sha256"] == skill.digest(b"first text")
@@ -61,12 +61,12 @@ def test_only_the_originals_that_changed_are_transcoded_again(places):
     sources, pages = places
     assert run(places)["written"] == ["notes.rtf.md", "old/été.doc.md"]
     before = (pages / "notes.rtf.md").stat().st_mtime_ns
-    (sources / "old" / "été.doc").write_text("second text")
+    (sources / "old" / "été.doc").write_text("second text", "utf-8")
     report = run(places)
     assert report["written"] == ["old/été.doc.md"]
     assert report["unchanged"] == ["notes.rtf.md"]
     assert (pages / "notes.rtf.md").stat().st_mtime_ns == before
-    assert "second text" in (pages / "old" / "été.doc.md").read_text()
+    assert "second text" in (pages / "old" / "été.doc.md").read_text("utf-8")
 
 
 @pytest.mark.requirement("190-managed-documentation", "FR-010")
@@ -74,33 +74,37 @@ def test_a_corrected_page_and_an_orphan_are_reported_and_stay(places):
     sources, pages = places
     run(places)
     page = pages / "notes.rtf.md"
-    page.write_text(page.read_text().replace("some notes", "better notes"))
-    (sources / "notes.rtf").write_text("changed notes")
+    page.write_text(
+        page.read_text("utf-8").replace("some notes", "better notes"), "utf-8"
+    )
+    (sources / "notes.rtf").write_text("changed notes", "utf-8")
     (sources / "old" / "été.doc").unlink()
     report = run(places)
     assert report["corrected"] == ["notes.rtf.md"]
     assert report["gone"] == ["old/été.doc.md"]
     assert "written" not in report
-    assert "better notes" in page.read_text()
+    assert "better notes" in page.read_text("utf-8")
     assert (pages / "old" / "été.doc.md").exists()
 
 
 def test_a_page_of_another_hand_is_never_replaced(places):
     pages = places[1]
     pages.mkdir()
-    (pages / "notes.rtf.md").write_text("# Mine\n")
+    (pages / "notes.rtf.md").write_text("# Mine\n", "utf-8")
     assert run(places)["corrected"] == ["notes.rtf.md"]
-    assert (pages / "notes.rtf.md").read_text() == "# Mine\n"
+    assert (pages / "notes.rtf.md").read_text("utf-8") == "# Mine\n"
 
 
 def test_tags_added_to_the_header_stay(places):
     sources, pages = places
     run(places)
     page = pages / "notes.rtf.md"
-    page.write_text(page.read_text().replace("---\n", "---\nowner: finance\n", 1))
-    (sources / "notes.rtf").write_text("changed notes")
+    page.write_text(
+        page.read_text("utf-8").replace("---\n", "---\nowner: finance\n", 1), "utf-8"
+    )
+    (sources / "notes.rtf").write_text("changed notes", "utf-8")
     assert run(places)["written"] == ["notes.rtf.md"]
-    text = page.read_text()
+    text = page.read_text("utf-8")
     assert "owner: finance" in text and "changed notes" in text
     assert text.count("origin:") == 1
 

@@ -6,7 +6,7 @@ import pytest
 import typer
 
 from duckdb_vectors.cli import app
-from duckdb_vectors.cycle import Facts, Questions, next_of, ready_of, stages_of
+from duckdb_vectors.cycle import Facts, Questions, next_of, quoted, ready_of, stages_of
 from duckdb_vectors.freshness import Changes
 
 ORDER = ["file", "index", "evaluate", "explore", "structure", "annotate"]
@@ -143,7 +143,7 @@ def test_without_a_manifest_the_folder_is_in_the_command():
     more = {"manifest": False, "folder": "my pages", "changes": Changes(added=["a"])}
     stages = stages_of(facts(**more))
     assert next_of(stages) == "duckdb-vectors index 'my pages'"
-    assert stages[2].command == "duckdb-vectors init --pages 'my pages'"
+    assert stages[2].command == f"duckdb-vectors init --pages {quoted('my pages')}"
     assert stages[3].command == "duckdb-vectors explore"
 
 
@@ -177,3 +177,10 @@ def test_every_command_of_the_release_before_is_still_there():
     """.split()
     assert len(before) == 33
     assert set(before) <= set(typer.main.get_command(app).commands)
+
+
+@pytest.mark.requirement("190-managed-documentation", "FR-004")
+def test_a_path_can_be_pasted_in_the_shell_of_the_system():
+    assert quoted("my pages", windows=False) == "'my pages'"
+    assert quoted("C:\\my pages", windows=True) == '"C:\\my pages"'
+    assert quoted("C:\\pages", windows=True) == "C:\\pages"

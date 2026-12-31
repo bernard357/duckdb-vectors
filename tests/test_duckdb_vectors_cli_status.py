@@ -1,6 +1,7 @@
 """``status`` follows the cycle of managed documentation (issue #190)."""
 
 import json
+import os
 import shlex
 import shutil
 from pathlib import Path
@@ -26,6 +27,11 @@ def run(base, *args):
     result = runner.invoke(app, ["--manifest", str(base), *args])
     assert result.exit_code == 0, result.output
     return result.stdout
+
+
+def words_of(command):
+    """The words of a command, where a path of Windows keeps its backslashes."""
+    return shlex.split(command, posix=os.name != "nt")
 
 
 def status(base, *args):
@@ -238,9 +244,9 @@ def test_a_plain_folder_goes_through_one_turn(tmp_path, monkeypatch):
         if command in given or not command.startswith("duckdb-vectors "):
             break
         given.append(command)
-        done = runner.invoke(app, shlex.split(command)[1:])
+        done = runner.invoke(app, words_of(command)[1:])
         assert done.exit_code == 0, f"{command}: {done.output}"
-    names = [shlex.split(command)[1] for command in given]
+    names = [words_of(command)[1] for command in given]
     # Then the labels are in the index, and status asks for a second evaluation.
     assert names == ["init", "evaluate-retrieval", "explore", "annotate", "index"]
     assert command == given[1]

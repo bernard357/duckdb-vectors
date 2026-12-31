@@ -16,6 +16,24 @@ from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.store import VectorStore
 
 
+def _forget_settings(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("DUCKDB_VECTORS_"):
+            monkeypatch.delenv(name)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolated_session():
+    """The same for the fixtures that the tests of a module share.
+
+    They are made before the fixtures of a test, so their index would go to the
+    database that ``make`` exports.
+    """
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _forget_settings(monkeypatch)
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _isolated_environment(monkeypatch):
     """No ``DUCKDB_VECTORS_*`` variable of the shell or of ``make`` leaks into a test.
@@ -23,9 +41,7 @@ def _isolated_environment(monkeypatch):
     A variable outranks a manifest, so one that ``make`` exports by default would
     hide the manifest that a test writes.
     """
-    for name in list(os.environ):
-        if name.startswith("DUCKDB_VECTORS_"):
-            monkeypatch.delenv(name)
+    _forget_settings(monkeypatch)
 
 
 TAGGED = Path(__file__).parent.parent / "fixtures" / "tagged"
