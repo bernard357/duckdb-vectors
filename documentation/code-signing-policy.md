@@ -1,21 +1,17 @@
 ---
-description: "Who signs the Windows package of duckdb-vectors, who approves a release, and what the program sends over the network."
+description: "What is signed in the Windows package of duckdb-vectors, who approves a release, and what the program sends over the network."
 ---
 # Code signing policy
 
-This page says who signs the Windows package of `duckdb-vectors`, who approves a signature, and what the program sends over the network.
+This page says what will be signed in the Windows package of `duckdb-vectors`, who approves a signature, and what the program sends over the network.
 
 ## State of the signature
 
-No release is signed yet. We are preparing an application to [SignPath Foundation](https://signpath.org/), which signs open source projects for free. Until it is accepted, Windows shows an unknown publisher, and [Set up Windows machines, offline](setup-windows-offline-procedure#blocked) says what to do.
+No release is signed yet, and no certificate is planned at this time. Windows therefore shows an unknown publisher, and [Set up Windows machines, offline](setup-windows-offline-procedure#blocked) says what to do.
 
-Once it is accepted, this line applies to the signed releases:
+The next two sections apply from the first signed release. The section on privacy applies today.
 
-> Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)
-
-Windows then names SignPath Foundation as the publisher, and not the author of the project.
-
-## What is signed
+## What will be signed
 
 - The installer, `duckdb-vectors-YY.MM.DD.msi`, and the two programs that this project builds in it: `duckdb-vectors.exe` and `duckdb-vectors-app.exe`.
 - Not the libraries of other projects that the package contains. They keep the signature of their own publisher, or none.
@@ -30,7 +26,7 @@ GitHub Actions builds the package from the public source, with [release-windows.
 | Reviewers | Review each change proposed by someone who is not an author | [bernard357](https://github.com/bernard357) |
 | Approvers | Approve each release to sign, by hand | [bernard357](https://github.com/bernard357) |
 
-Each member uses multi-factor authentication on GitHub, and on SignPath once the project has an account there.
+Each member uses multi-factor authentication on GitHub.
 
 ## Privacy
 

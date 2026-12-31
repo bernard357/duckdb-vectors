@@ -108,7 +108,7 @@ Contributions are welcome. Adding an embedding backend or a chunker is a great f
 
 ## Code signing policy
 
-The Windows package is not signed yet. The [code signing policy](https://bernard357.github.io/duckdb-vectors/code-signing-policy) says who will sign it, who approves a release, and what the program sends over the network.
+The Windows package is not signed yet. The [code signing policy](https://bernard357.github.io/duckdb-vectors/code-signing-policy) says what will be signed, who approves a release, and what the program sends over the network.
 
 ## License
 
