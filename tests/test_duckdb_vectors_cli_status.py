@@ -10,6 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from duckdb_vectors.cli import app
+from duckdb_vectors.cycle import quoted
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "cycle"
 runner = CliRunner()
@@ -200,7 +201,7 @@ def test_a_folder_without_a_manifest_has_the_same_service(tmp_path, monkeypatch)
     assert "Search is ready" in ask("status")["ready"]
     (pages / "a.md").write_text("# A\n\nAnother rule.\n")
     answer = ask("status")
-    assert "'" in answer["next"] and answer["next"].endswith("my pages'")
+    assert answer["next"] == f"duckdb-vectors index {quoted(str(pages))}"
     assert "a.md" in answer["stages"][1]["reason"]
     pages.rename(tmp_path / "moved")
     answer = ask("status")

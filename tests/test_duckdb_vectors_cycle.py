@@ -142,7 +142,7 @@ def test_what_cannot_be_compared_is_not_said_to_be_fine():
 def test_without_a_manifest_the_folder_is_in_the_command():
     more = {"manifest": False, "folder": "my pages", "changes": Changes(added=["a"])}
     stages = stages_of(facts(**more))
-    assert next_of(stages) == "duckdb-vectors index 'my pages'"
+    assert next_of(stages) == f"duckdb-vectors index {quoted('my pages')}"
     assert stages[2].command == f"duckdb-vectors init --pages {quoted('my pages')}"
     assert stages[3].command == "duckdb-vectors explore"
 
