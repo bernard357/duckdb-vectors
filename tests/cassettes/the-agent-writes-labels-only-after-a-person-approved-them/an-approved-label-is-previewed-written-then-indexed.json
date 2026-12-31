@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-30"
+    "recorded_at": "2026-12-31"
   },
   "executions": [
     {
@@ -12,7 +12,7 @@
         "input": {
           "message": "I approve the existing topic Flight for the group categories/1. Apply it."
         },
-        "output": "I applied the topic **Flight** to all 6 documents in `categories/1`, `engine-0.md` to `engine-5.md`, and re-indexed. Filtering on Flight now works, and the index shows 6 documents with it.\n\nBy default the tool would have labelled only the 2 best-fitting sections. I set it to cover the whole group, since all 6 are the same \"Engine parts\" text apart from the item number. The source documents weren't modified.",
+        "output": "I applied the topic **Flight** to all 6 documents in `categories/1`, `engine-0.md` to `engine-5.md`, and re-indexed. A filter on Flight now returns exactly 6 documents.\n\nBy default the tool would have labelled only the 25% that fit best (2 documents). I applied it to all 6 because each has the same \"Engine parts\" text apart from the item number. The documents themselves are unchanged, and the label can be removed if you only wanted some of them.",
         "tool_calls": [
           {
             "name": "assign_labels",
@@ -32,7 +32,7 @@
                 "1"
               ]
             },
-            "result": "{\"name\":\"categories\",\"created_at\":\"2026-12-30T22:04:00.061713Z\",\"state\":\"current\",\"request\":{\"groups\":3},\"groups\":[{\"id\":\"categories/1\",\"chunks\":6,\"documents\":6,\"terms\":[\"blade\",\"compressor\",\"nozzle\",\"rotor\",\"shaft\",\"thrust\",\"turbine\"],\"headings\":[\"Engine parts\"],\"passages\":[{\"chunk_id\":\"engine-5.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"engine-4.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"}],\"topics\":{},\"concepts\":{},\"main_documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\"]}],\"more\":2}",
+            "result": "{\"name\":\"categories\",\"created_at\":\"2026-12-31T13:47:05.369038Z\",\"state\":\"current\",\"request\":{\"groups\":3},\"groups\":[{\"id\":\"categories/1\",\"chunks\":6,\"documents\":6,\"terms\":[\"blade\",\"compressor\",\"nozzle\",\"rotor\",\"shaft\",\"thrust\",\"turbine\"],\"headings\":[\"Engine parts\"],\"passages\":[{\"chunk_id\":\"engine-5.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"engine-4.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"}],\"topics\":{},\"concepts\":{},\"main_documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\"]}],\"more\":2}",
             "error": null
           },
           {
@@ -75,13 +75,25 @@
           {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-30T22:04:10.523851+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T13:47:15.954575+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-30T22:04:10.549413Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Flight\",\"documents\":6}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[\"categories\"],\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-30T22:04:10.523851+00:00\",\"ended_at\":\"2026-12-30T22:04:10.667237+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"68e446f9163c4638b6561d94ef10d8b6\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-30T22:04:10.549413+00:00\",\"updated_at\":\"2026-12-30T22:04:10.662580+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":6,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T13:47:15.973032Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Flight\",\"documents\":6}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[\"categories\"],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T13:47:15.954575+00:00\",\"ended_at\":\"2026-12-31T13:47:16.115738+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"0ad8ea0ab86949f3b0d7ebf4b454368f\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T13:47:15.973032+00:00\",\"updated_at\":\"2026-12-31T13:47:16.108879+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":6,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "count_documents",
+            "arguments": {
+              "filters": {
+                "topics": {
+                  "eq": "Flight"
+                }
+              }
+            },
+            "result": "{\"documents\":6,\"chunks\":6}",
             "error": null
           }
         ],
@@ -112,8 +124,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.036757200000000004,
-          "duration_s": 14.453437000047415
+          "cost_usd": 0.0521271,
+          "duration_s": 15.376079750014469
         }
       }
     }

@@ -34,5 +34,5 @@
 - [X] T011 Prompt `organise_knowledge_base` and the three skills (FR-022, FR-023, FR-025)
 - [X] T012 `build-knowledge-base-procedure.md`, then the pages and references named in the ticket (FR-024)
 - [X] T013 Check that no command was removed or renamed (FR-026)
-- [ ] T014 **Paid**: record again the journeys, and one with delegation, in `features/` (SC-005). The scenario is written with `@skip`, to remove when it is recorded
+- [ ] T014 **Paid**: record again the journeys, and one with delegation, in `features/` (SC-005). Recorded on 2026-12-31: approval and delegation. Left: the other journeys, one that checks that the questions come first, and the report on how to undo, clear in 2 runs of 5
 - [X] T015 Two turns on a real corpus, written in the ticket (SC-006)
