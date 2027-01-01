@@ -10,7 +10,7 @@ Each prefix selects a back-end. In a manifest, the attributes named `<prefix>_<a
 
 | Prefix | Runs | Attributes | Extra | Former prefix |
 | --- | --- | --- | --- | --- |
-| `local:<model>` | a bundled ONNX model through fastembed, with the core install; `local:hashing` is the deterministic test embedder | none | none | `fastembed:` |
+| `local:<model>` | a local model through fastembed, with the core install; `local:hashing` is the deterministic test embedder | none | none | `fastembed:` |
 | `huggingface:<repo>` | any ONNX repository of the Hugging Face Hub | `huggingface_token` | none | `hf:` |
 | `bedrock:<model>` | Amazon Bedrock embeddings, such as `bedrock:titan` or `bedrock:cohere.embed-multilingual-v3` | `bedrock_region`, `bedrock_profile` | `bedrock` | none |
 
@@ -26,7 +26,7 @@ from duckdb_vectors import register_embedder
 register_embedder("mybackend", lambda variant: MyEmbedder(variant))
 ```
 
-The `local:` prefix runs a bundled ONNX model with no torch dependency. Pick the dimension tier that fits your relevance/size budget:
+The `local:` prefix runs a model through fastembed, with no torch dependency. The default model is a table with one row for each token: it stays on disk, and a text reads the rows of its own words. The other models run in ONNX Runtime, and are loaded whole. Pick the dimension tier that fits your relevance/size budget:
 
 | Backend | Spec | Dimensions | Window | Use for |
 | --- | --- | --- | --- | --- |

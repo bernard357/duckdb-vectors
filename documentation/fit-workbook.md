@@ -33,7 +33,7 @@ Say no when one of these lines describes your case:
 | Many writers, or writes all day long | A DuckDB file has one writer at a time. |
 | A search service for many clients over the network | The HTTP server accepts local connections only, and has no authentication. |
 | Different rights for different users in one index | There are no access rights inside a file. Make one file per audience, or choose a database that has them. |
-| Less than 1.5 GB of memory for the process | The default model needs about 1.4 GB on Linux. A cloud model avoids it. |
+| Less than 1 GB of memory for the process | The default model needs about 1 GB on Linux. A cloud model avoids it. |
 | Complete answers rather than passages | The package stops at retrieval. Your agent or your framework writes the answer. |
 
 ## When is a network vector database the better fit?

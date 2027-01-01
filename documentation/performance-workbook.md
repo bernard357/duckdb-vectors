@@ -131,7 +131,7 @@ The decision on #131 was to accept the trade-off: a shape now fails only when it
 
 ## How did these numbers change?
 
-Most of them improved by fixing one measured cost at a time. The before and after values below were measured on the same MacBook Pro M1 (2021) when each change was made, and are kept here to show which changes paid off:
+Most of them improved by fixing one measured cost at a time. The before and after values below were measured on the same MacBook Pro M1 (2021) when each change was made, except where a row says otherwise, and are kept here to show which changes paid off:
 
 | Change | Before | After | Source |
 | --- | --- | --- | --- |
@@ -142,6 +142,7 @@ Most of them improved by fixing one measured cost at a time. The before and afte
 | Rebuild the keyword index once, not on every write | 110 s to write 50,000 chunks | 93 s | Unreleased |
 | One `DELETE` and one `INSERT` per batch, not two statements per chunk | 93 s to write 50,000 chunks; first index of the real corpus 17.7 s | 19.7 s; 3.6 s | Unreleased |
 | Default model: 256-dim static instead of 384-dim contextual | 1,000-chunk file 9.5 MB; query embedding ~4.4 ms | 4.5 MB; ~0.3 ms (same benchmark) | v261024 |
+| The default model keeps its table on disk | indexing 65 pages in a Linux container: 1.6 GB at the peak, 7 s | 1.2 GB, 7 s | Unreleased |
 
 The Source column names the release in [CHANGES.md](https://github.com/bernard357/duckdb-vectors/blob/main/CHANGES.md) that records each change. The model row compares two figures measured with the same earlier benchmark script; the 4.8 MB of the first table comes from the current script, whose synthetic chunks differ slightly, so do not compare it with the 9.5 MB.
 

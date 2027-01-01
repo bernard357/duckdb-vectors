@@ -63,6 +63,10 @@
 - **FR-003**: The `huggingface:` loader MUST handle the four ONNX graph shapes above (#38, #40).
 - **FR-004**: Every boto-dependent function MUST accept an optional boto3 `session`.
 - **FR-005**: The recorded model identifier MUST govern vector reuse across runs.
+- **FR-006**: The default model MUST give the vectors that ONNX Runtime gives with the same table, within 1e-6 (#195).
+- **FR-007**: The default model MUST leave its table on disk and read the rows that a text needs, with one tokenizer in memory (#195).
+- **FR-008**: When the files of the default model have another form than the one expected, the system MUST run them with fastembed (#195).
+- **FR-009**: The default model already in the cache of a former release MUST be used with no download, offline included (#195).
 
 ### Key Entities
 
@@ -75,6 +79,7 @@
 
 - **SC-001**: Per-model latency and relevance are measured rows in the performance workbook (#39, #41).
 - **SC-002**: An index built under `hf:` reads unchanged under `huggingface:` with zero re-embedding.
+- **SC-003**: A search with the default model runs in a Linux container limited to 1 GB of memory (#195).
 
 ## Assumptions
 

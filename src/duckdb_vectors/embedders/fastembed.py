@@ -5,9 +5,12 @@ fastembed runs ONNX models with no torch dependency, keeping container images
 small and cold starts fast. The default model
 ``minishlab/potion-multilingual-128M`` is a static Model2Vec model producing
 compact 256-dimension multilingual vectors — the smallest vectors and database
-while still serving international documentation.
+while still serving international documentation. fastembed finds its files and
+its tokenizer, and :mod:`~duckdb_vectors.embedders.static_table` runs it without
+loading its table in memory.
 """
 
+from pathlib import Path
 from typing import Any
 
 from duckdb_vectors.embedders.base import (
@@ -15,8 +18,12 @@ from duckdb_vectors.embedders.base import (
     fetch_licence,
     files_under,
 )
+from duckdb_vectors.embedders.static_table import StaticModel, open_static_model
 
 DEFAULT_MODEL = "minishlab/potion-multilingual-128M"
+
+# Where fastembed 0.9 and older get the default model.
+_ONNX_REPOSITORY = "minishlab/potion-multilingual-128m-onnx"
 
 # Dimensions for the models we name explicitly. Unknown models are probed once.
 _KNOWN_DIMENSIONS = {
@@ -56,7 +63,8 @@ class FastembedEmbedder:
         self._model_name = model_name or DEFAULT_MODEL
         self._cache_dir = cache_dir
         self._local_files_only = local_files_only
-        self._model = None
+        self._model: Any = None
+        self._static: StaticModel | None = None
         self._dimensions: int | None = _KNOWN_DIMENSIONS.get(self._model_name)
         self._query, self._document = _PROMPTS.get(self._model_name, ("{}", "{}"))
         self._counter: Any = None
@@ -72,17 +80,31 @@ class FastembedEmbedder:
                     "The 'fastembed' backend requires fastembed. Install it "
                     "with 'pip install duckdb-vectors'."
                 ) from exc
+            if self._model_name == DEFAULT_MODEL:
+                self._static = _cached_static(self._cache_dir)
+                if self._static is not None:
+                    self._model = self._static
+                    return self._model
             try:
-                self._model = TextEmbedding(
-                    model_name=self._model_name, **self._where()
+                model = TextEmbedding(
+                    model_name=self._model_name, **self._options(), **self._where()
                 )
+                if self._model_name == DEFAULT_MODEL:
+                    self._static = _open_static(model)
             except Exception as exc:
                 if not self._local_files_only:
                     raise
                 raise ModelNotAvailableError(
                     f"local:{self._model_name}", self._cache_dir
                 ) from exc
+            self._model = self._static or model
         return self._model
+
+    def _options(self) -> dict[str, Any]:
+        """For the default model: find the files, and do not load the table."""
+        if self._model_name != DEFAULT_MODEL:
+            return {}
+        return {"lazy_load": True, "mmap": True}
 
     def _where(self) -> dict[str, Any]:
         """The cache folder and the offline flag, as fastembed takes them."""
@@ -150,19 +172,72 @@ class FastembedEmbedder:
     @property
     def input_window(self) -> int | None:
         """The tokens the model reads; the rest of a text is cut, unseen."""
+        self._load()
+        if self._static is not None:
+            return self._static.window
         truncation = self._tokenizer().truncation
         return truncation["max_length"] if truncation else None
 
     def count_tokens(self, texts: list[str]) -> list[int]:
         """The tokens of each passage, prompt included, before any cut."""
+        prompted = [self._document.format(text) for text in texts]
+        self._load()
+        if self._static is not None:
+            return self._static.count_tokens(prompted)
         if self._counter is None:
             from tokenizers import Tokenizer
 
             self._counter = Tokenizer.from_str(self._tokenizer().to_str())
             self._counter.no_truncation()
             self._counter.no_padding()
-        prompted = [self._document.format(text) for text in texts]
         return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
+
+
+def _cached_static(cache_dir: str | None) -> StaticModel | None:
+    """The default model, from the ONNX file that fastembed 0.9 and older download.
+
+    fastembed 0.10 reads the same table from another repository. Without this look
+    in the cache, an upgrade would download 500 MB again, and a package of models
+    made before it would no longer work offline.
+    """
+    from fastembed.common.utils import define_cache_dir
+    from huggingface_hub import try_to_load_from_cache
+
+    found = try_to_load_from_cache(
+        _ONNX_REPOSITORY, "model.onnx", cache_dir=cache_dir or define_cache_dir()
+    )
+    return _open_folder(Path(found).parent) if isinstance(found, str) else None
+
+
+def _open_folder(folder: Path) -> StaticModel | None:
+    """The model of a folder with an ONNX file, or ``None`` to let fastembed do."""
+    from fastembed.common.preprocessor_utils import load_tokenizer
+
+    files = ("tokenizer.json", "tokenizer_config.json")
+    if not all((folder / name).is_file() for name in files):
+        return None
+    return open_static_model(folder, lambda: load_tokenizer(folder)[0])
+
+
+def _open_static(model: Any) -> StaticModel | None:
+    """The default model as fastembed found it, without its table in memory.
+
+    ``None`` when its files have another form: fastembed then runs the model.
+    """
+    inner = model.model
+    found = _open_folder(Path(inner._model_dir))
+    if found is not None:
+        return found
+    # Loads the files. Only a static model of fastembed 0.10 has the next attributes.
+    list(model.embed([""]))
+    table = getattr(inner, "embeddings", None)
+    plain = (
+        getattr(inner, "weights", None) is None
+        and getattr(inner, "token_mapping", None) is None
+    )
+    if table is None or not plain:
+        return None
+    return StaticModel(table, inner.unk_token_id, inner.tokenizer)
 
 
 def _hf_source(model_name: str) -> str | None:

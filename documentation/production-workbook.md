@@ -3,11 +3,11 @@ description: "Threads, replicas, read-only files, memory, upgrades, network use,
 ---
 # Run in production
 
-The questions to settle before an agent with `duckdb-vectors` goes live. Each answer says what works, what does not, and what we have not tested. The measurements were made in December 2026, before the release that this page describes.
+The questions to settle before an agent with `duckdb-vectors` goes live. Each answer says what works, what does not, and what we have not tested. The measurements were made in December 2026 and January 2027, before the release that this page describes.
 
 ## What should I set before going live?
 
-- Give the process __2 GB of memory__ with the default model.
+- Give the process __1.5 GB of memory__ with the default model. 1 GB is enough for a search, with little margin.
 - Put the model in the image, and set `DUCKDB_VECTORS_OFFLINE=true`.
 - Run one search at start-up, so that the first user does not wait for the model.
 - Pin the version of the package.
@@ -76,18 +76,18 @@ A write raises `ReadOnlyDatabaseError`.
 
 ## How much memory and disk does it need?
 
-Measured in a Linux container (arm64), with this documentation as the corpus, 5,409 passages:
+Measured in a Linux container (arm64), with this documentation as the corpus:
 
 | Moment | Memory |
 | --- | --- |
-| Package imported | 86 MB |
-| File open | 150 MB |
-| First search, default model | 1.4 GB at the peak, 1.3 GB after |
-| After 21 searches | 1.35 GB |
+| Package imported, file open | 120 MB |
+| First search, default model | 0.95 to 1.1 GB at the peak |
+| After 21 searches | 1 GB |
+| Indexing the documentation | 1.2 GB at the peak |
 
-The model takes nearly all of it. The same search ran with a limit of 1.5 GB, and __was killed with a limit of 1 GB__. On a Mac, the peak was 2.1 GB. With a cloud model such as `bedrock:titan`, no model is loaded, and we expect the memory to stay near that of an open file. We have not measured it.
+The model takes nearly all of it, and mostly its tokenizer: the table of the model stays on disk, and a search reads the rows of its own words. The same search ran with a limit of 1 GB, and __was killed with a limit of 768 MB__. The lower peak is that of a model downloaded by a release before this change. With a cloud model such as `bedrock:titan`, no model is loaded, and we expect the memory to stay near that of an open file. We have not measured it.
 
-The first search took 2 to 7 seconds in these containers, because it loads the model.
+The first search took 1.4 to 4 seconds in these containers, because it loads the model.
 
 | On disk | Size |
 | --- | --- |
@@ -122,7 +122,7 @@ With a local model, your documents and your questions are processed on the machi
 | Texts and questions, to Amazon Bedrock | Only with a `bedrock:` model | Use a local model |
 | Pages, to a language model | Only when you run `annotate` or the evaluation commands with a cloud model | Do not run them, or use a local model |
 
-ONNX Runtime is the engine that runs the local models. Its [privacy notice](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md) says that telemetry is on by default in its official builds. `duckdb-vectors` turns it off: importing the package sets `ORT_DISABLE_TELEMETRY=1`, unless you have set the variable yourself.
+ONNX Runtime is the engine that runs the local models, except the default one. It is loaded in all cases. Its [privacy notice](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md) says that telemetry is on by default in its official builds. `duckdb-vectors` turns it off: importing the package sets `ORT_DISABLE_TELEMETRY=1`, unless you have set the variable yourself.
 
 The variable must be set before ONNX Runtime loads. If your program imports `onnxruntime`, `fastembed` or another package that uses it first, set `ORT_DISABLE_TELEMETRY=1` in the environment of the process. We checked version 1.32.0 on Linux, by watching the names that a search looks up: none by default, and `mobile.events.data.microsoft.com` when ONNX Runtime was loaded first. On Windows, the notice says that an older reporting channel, built into the system, ignores this variable. We have not tested it.
 
