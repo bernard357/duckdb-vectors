@@ -1,6 +1,8 @@
 # duckdb-vectors
 
-__RAG over a folder of documents, air-gapped knowledge bases and agent memory, in one local DuckDB file. MCP server, command line, Python and TypeScript. No vector database to run.__
+__Give your agent your documents, your code and a memory.__
+
+A frugal knowledge tool for your laptop, for an autonomous agent, or in a web page. Powered by DuckDB and embeddings.
 
 [![Python](https://img.shields.io/pypi/pyversions/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
 [![PyPI](https://img.shields.io/pypi/v/duckdb-vectors)](https://pypi.org/project/duckdb-vectors/)
@@ -12,15 +14,16 @@ __RAG over a folder of documents, air-gapped knowledge bases and agent memory, i
 
 🌐 __[Browse the documentation site](https://bernard357.github.io/duckdb-vectors/)__ — a searchable guide to every use case, harness, and deployment.
 
-`duckdb-vectors` turns a folder of documents into one DuckDB file that agents can search, by meaning and by exact word, in tens of milliseconds. The file ships with your agent, and everything can run on a machine with no network.
-
 People use it to:
 
-- __Package a folder for RAG.__ Markdown, PDF, HTML, office files, mail and code become one file, for a container, a web page or a desktop application. [From a folder to an answer](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure)
-- __Manage an air-gapped knowledge base or code base.__ From your agent, index the documents, group them, approve labels, then search in the part that you choose. [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure), or [index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
-- __Give a memory to coding agents.__ Personal notes that stay on your machine, inspired by [A-MEM](https://arxiv.org/pdf/2502.12110), and shared by all your agents. [Give a memory to an agent](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure)
+- __Search their own files.__ Ask your coding agent about years of documents, and get the answer with its source. The index stays on your machine. [Manage knowledge with an agent](https://bernard357.github.io/duckdb-vectors/manage-knowledge-with-agent-procedure)
+- __Understand a legacy system.__ Explore old code with its specifications and mails, name its parts, and keep what you learn. [Index a code base](https://bernard357.github.io/duckdb-vectors/index-code-base-procedure)
+- __Build an agent that knows its job.__ Pack your documents with your agent, in a container or on a small board ([preview](https://github.com/bernard357/duckdb-vectors/issues/198)). It answers with no database server to run. [Package a folder](https://bernard357.github.io/duckdb-vectors/package-folder-for-rag-procedure), and [give it a memory](https://bernard357.github.io/duckdb-vectors/setup-agent-memory-procedure)
+- __Put an agent in a web page.__ Publish your documents as a static site that answers in the browser of the visitor. Search works today, the agent is a [preview](https://github.com/bernard357/duckdb-vectors/issues/199). [Search in a web page](https://bernard357.github.io/duckdb-vectors/typescript-sdk-guide)
 
-![Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.](https://raw.githubusercontent.com/bernard357/duckdb-vectors/main/documentation/media/duckdb-vectors.excalidraw.png)
+![Four use cases, each with one DuckDB file. Search your own files: a coding agent and your documents, on your laptop. Understand a legacy system: a coding agent with code, specifications and mails, on your laptop or in a closed network. Build an agent that knows its job: your agent and your documents, in a container or on a small board (preview). Put an agent in a web page: a search in your documents, in the browser of the visitor, with the agent in preview.](https://raw.githubusercontent.com/bernard357/duckdb-vectors/main/documentation/media/use-cases.excalidraw.png)
+
+Under the hood, this is local RAG: `duckdb-vectors` turns a folder of documents or code into one DuckDB file that agents search by meaning and by exact word, in tens of milliseconds. Indexing and search can run on an air-gapped machine. To close the system from end to end, the language model of the agent has to be local too.
 
 ## Quick start
 

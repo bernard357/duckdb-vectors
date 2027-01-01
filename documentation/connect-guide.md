@@ -78,6 +78,9 @@ def retrieve_context(question: str, k: int = 5) -> str:
 
 ## Next steps
 
-- [Package a folder for RAG](package-folder-for-rag-procedure) goes from your documents to a file that you ship.
+- [Manage knowledge with an agent](manage-knowledge-with-agent-procedure) searches your own files from a coding agent.
+- [Index a code base](index-code-base-procedure) helps to understand a legacy system.
+- [Package a folder for RAG](package-folder-for-rag-procedure) goes from your documents to an agent that knows its job.
+- [Web page or desktop application](typescript-sdk-guide) puts the search in a static site.
 - [Your first agent](containerized-agent-guide) builds a self-contained agent image around this wrapper.
 - [MCP reference](mcp-reference) lists the tools that an MCP client sees.

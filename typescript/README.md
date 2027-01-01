@@ -1,6 +1,6 @@
 # duckdb-vectors for TypeScript
 
-A read-only SDK that searches, in a web page or a desktop application, a knowledge base built by the [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) Python package. The search runs in the browser, with no server, and gives the passages that Python gives.
+Publish your documents as a static site that answers in the browser of the visitor. This is a read-only SDK that searches, in a web page or a desktop application, a knowledge base built by the [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) Python package. The search runs in the browser, with no server, and gives the passages that Python gives. An agent with its language model in the page is a [preview](https://github.com/bernard357/duckdb-vectors/issues/199).
 
 ```shell
 $ npm install duckdb-vectors

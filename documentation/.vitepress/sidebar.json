@@ -22,7 +22,51 @@
     ]
   },
   {
-    "text": "Package a folder for RAG",
+    "text": "Search your own files",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Manage knowledge with an agent",
+        "link": "/manage-knowledge-with-agent-procedure"
+      },
+      {
+        "text": "Connect a coding agent",
+        "link": "/coding-agents-guide"
+      },
+      {
+        "text": "Connect to your agent or editor",
+        "link": "/connect-guide"
+      },
+      {
+        "text": "Prepare an air-gapped machine",
+        "link": "/setup-air-gapped-procedure"
+      },
+      {
+        "text": "Set up Windows machines",
+        "link": "/setup-windows-offline-procedure"
+      }
+    ]
+  },
+  {
+    "text": "Understand a legacy system",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Index a code base",
+        "link": "/index-code-base-procedure"
+      },
+      {
+        "text": "Explore a corpus",
+        "link": "/document-clustering-workbook"
+      },
+      {
+        "text": "Browse by concept (SKOS) <span class=\"VPBadge tip\">Advanced</span>",
+        "link": "/organize-concepts-with-skos-procedure"
+      }
+    ]
+  },
+  {
+    "text": "Build an agent that knows its job",
     "collapsed": false,
     "items": [
       {
@@ -34,55 +78,63 @@
         "link": "/containerized-agent-guide"
       },
       {
-        "text": "Web page or desktop application",
-        "link": "/typescript-sdk-guide"
+        "text": "Give a memory to an agent",
+        "link": "/setup-agent-memory-procedure"
       },
       {
-        "text": "Connect a framework",
-        "link": "/frameworks-guide"
+        "text": "Let an agent pick its skills",
+        "link": "/setup-skills-search-procedure"
       },
       {
-        "text": "Docker Agent",
-        "link": "/docker-agent-guide"
-      },
-      {
-        "text": "AWS Lambda",
-        "link": "/aws-lambda-guide"
-      },
-      {
-        "text": "AWS Bedrock AgentCore",
-        "link": "/aws-bedrock-agentcore-guide"
-      },
-      {
-        "text": "Agent sandbox on Kubernetes",
-        "link": "/agent-sandbox-kubernetes-guide"
-      },
-      {
-        "text": "Run in production",
-        "link": "/production-workbook"
+        "text": "Where to run it",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "Connect a framework",
+            "link": "/frameworks-guide"
+          },
+          {
+            "text": "Docker Agent",
+            "link": "/docker-agent-guide"
+          },
+          {
+            "text": "AWS Lambda",
+            "link": "/aws-lambda-guide"
+          },
+          {
+            "text": "AWS Bedrock AgentCore",
+            "link": "/aws-bedrock-agentcore-guide"
+          },
+          {
+            "text": "Agent sandbox on Kubernetes",
+            "link": "/agent-sandbox-kubernetes-guide"
+          },
+          {
+            "text": "Run in production",
+            "link": "/production-workbook"
+          }
+        ]
       }
     ]
   },
   {
-    "text": "Manage air-gapped knowledge and code",
+    "text": "Put an agent in a web page",
     "collapsed": false,
     "items": [
       {
-        "text": "Manage knowledge with an agent",
-        "link": "/manage-knowledge-with-agent-procedure"
+        "text": "Web page or desktop application",
+        "link": "/typescript-sdk-guide"
       },
       {
-        "text": "Index a code base",
-        "link": "/index-code-base-procedure"
-      },
-      {
-        "text": "Prepare an air-gapped machine",
-        "link": "/setup-air-gapped-procedure"
-      },
-      {
-        "text": "Set up Windows machines",
-        "link": "/setup-windows-offline-procedure"
-      },
+        "text": "Share a knowledge base safely",
+        "link": "/confidential-content-procedure"
+      }
+    ]
+  },
+  {
+    "text": "Prepare your documents",
+    "collapsed": false,
+    "items": [
       {
         "text": "Build a knowledge base",
         "link": "/build-knowledge-base-procedure"
@@ -100,10 +152,6 @@
         "link": "/refresh-documents-procedure"
       },
       {
-        "text": "Share a knowledge base safely",
-        "link": "/confidential-content-procedure"
-      },
-      {
         "text": "Handle several languages",
         "link": "/multilingual-content-procedure"
       },
@@ -114,36 +162,6 @@
       {
         "text": "Check with SQL",
         "link": "/check-knowledge-base-with-sql-procedure"
-      },
-      {
-        "text": "Explore a corpus",
-        "link": "/document-clustering-workbook"
-      },
-      {
-        "text": "Browse by concept (SKOS) <span class=\"VPBadge tip\">Advanced</span>",
-        "link": "/organize-concepts-with-skos-procedure"
-      }
-    ]
-  },
-  {
-    "text": "Give a memory to agents",
-    "collapsed": false,
-    "items": [
-      {
-        "text": "Give a memory to an agent",
-        "link": "/setup-agent-memory-procedure"
-      },
-      {
-        "text": "Connect to your agent or editor",
-        "link": "/connect-guide"
-      },
-      {
-        "text": "Connect a coding agent",
-        "link": "/coding-agents-guide"
-      },
-      {
-        "text": "Let an agent pick its skills",
-        "link": "/setup-skills-search-procedure"
       }
     ]
   },

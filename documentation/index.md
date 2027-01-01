@@ -1,12 +1,12 @@
 ---
-description: "Package a folder of documents for RAG in one local file, manage an air-gapped knowledge base, and give a memory to agents: MCP server, command line, Python and TypeScript."
+description: "Give your agent your documents, your code and a memory, in one DuckDB file with no database server to run: local RAG, air-gapped knowledge bases and agent memory."
 layout: home
 title: duckdb-vectors
 
 hero:
   name: duckdb-vectors
-  text: Your documents, searchable by agents, in one DuckDB file
-  tagline: RAG over a folder, air-gapped knowledge bases and agent memory. Hybrid search in tens of milliseconds, with no vector database to run.
+  text: Give your agent your documents, your code and a memory.
+  tagline: "A frugal knowledge tool for your laptop, for an autonomous agent, or in a web page. Powered by DuckDB and embeddings."
   image:
     src: /duckdb-vectors-square.png
     alt: A robot and a duck working together in a small blue house, the agent and its DuckDB file in one container.
@@ -19,27 +19,33 @@ hero:
       link: /fit-workbook
 
 features:
-  - title: Package a folder for RAG
-    details: Turn a folder of documents into one file, and ship it with your agent, in a container, a web page or a desktop application.
-    link: /package-folder-for-rag-procedure
-    linkText: From a folder to an answer
-  - title: Manage air-gapped knowledge and code
-    details: Index, group and label documents or a code base from your agent, on a machine with no network. Then search in the part that you choose.
+  - title: Search your own files
+    details: Ask your coding agent about years of documents, and get the answer with its source. The index stays on your machine.
     link: /manage-knowledge-with-agent-procedure
     linkText: Manage knowledge with an agent
-  - title: Give a memory to your agents
-    details: Personal notes that stay on your machine, inspired by A-MEM, and shared by all your coding agents.
-    link: /setup-agent-memory-procedure
-    linkText: Give a memory to an agent
+  - title: Understand a legacy system
+    details: Explore old code with its specifications and mails, name its parts, and keep what you learn.
+    link: /index-code-base-procedure
+    linkText: Index a code base
+  - title: Build an agent that knows its job
+    details: Pack your documents with your agent, in a container or on a small board (preview). It answers with no database server to run.
+    link: /package-folder-for-rag-procedure
+    linkText: Package a folder
+  - title: Put an agent in a web page
+    details: Publish your documents as a static site that answers in the browser of the visitor. Search works today, the agent is a preview.
+    link: /typescript-sdk-guide
+    linkText: Search in a web page
 ---
 
-## Four ways to use it
+![Four use cases, each with one DuckDB file. Search your own files: a coding agent and your documents, on your laptop. Understand a legacy system: a coding agent with code, specifications and mails, on your laptop or in a closed network. Build an agent that knows its job: your agent and your documents, in a container or on a small board (preview). Put an agent in a web page: a search in your documents, in the browser of the visitor, with the agent in preview.](media/use-cases.excalidraw.png)
 
-The same file serves an agent, a shell, a Python program and a web page. [What each one can do](connect-guide#what-can-each-surface-do) is in one table.
+Two parts are in preview: the agent [on a small board](https://github.com/bernard357/duckdb-vectors/issues/198) and the agent [in a web page](https://github.com/bernard357/duckdb-vectors/issues/199).
 
-::: code-group
+## Start with your coding agent
 
-```json [MCP]
+Add this MCP server to Claude Code, Cursor, Copilot, Codex or [another coding agent](coding-agents-guide), with the path of your folder:
+
+```json
 {
   "mcpServers": {
     "knowledge": {
@@ -50,42 +56,14 @@ The same file serves an agent, a shell, a Python program and a web page. [What e
 }
 ```
 
-```shell [CLI]
-$ pip install duckdb-vectors
-$ duckdb-vectors index ./docs
-$ duckdb-vectors search "my question"
-```
+Then ask a question about your documents, and ask for the source. The server indexes the folder when your agent starts it. The index stays on your machine, and the passages that the agent reads go to its language model.
 
-```python [Python]
-from duckdb_vectors import VectorStore, index_folder
-
-with VectorStore() as store:
-    index_folder(store, "docs", recursive=True)
-    for hit in store.query("my question", top_k=3):
-        print(hit.score, hit.chunk.locator, hit.chunk.text)
-```
-
-```typescript [TypeScript]
-// Reads a file that the package built, in a web page or a desktop application.
-import { openKnowledgeBase } from "duckdb-vectors";
-
-const kb = await openKnowledgeBase({
-  database: "knowledge/knowledge.duckdb",
-  model: "knowledge/model/",
-  engine: "knowledge/engine/",
-  worker: "knowledge/worker.js",
-});
-const hits = await kb.search("my question", { topK: 3 });
-```
-
-:::
-
-The references have every detail: [MCP](mcp-reference), [CLI](cli-reference), [Python](python-api-reference) and [TypeScript](typescript-api-reference).
+You can also use the [command line](cli-reference), [Python](python-api-reference) or [TypeScript](typescript-api-reference): [one table](connect-guide#what-can-each-surface-do) says what each can do.
 
 ## Pick your door
 
 - __Try it.__ Get a cited answer in your coding agent in five minutes, [with Python](quickstart-tutorial) or [on Windows, offline](windows-offline-tutorial).
 - __Decide.__ [Is it for me?](fit-workbook), [how it compares](comparison-workbook), the [design decisions](design-decisions-workbook), and what to know to [run in production](production-workbook).
-- __Connect.__ Plug it into a [coding agent](coding-agents-guide), a [framework](frameworks-guide), a [web page or a desktop application](typescript-sdk-guide), or [another tool](connect-guide).
-- __Work with no network.__ [Prepare an air-gapped machine](setup-air-gapped-procedure), then [index a code base](index-code-base-procedure) or your documents.
+- __Keep a memory.__ [Give a memory to your agents](setup-agent-memory-procedure): notes that stay on your machine.
+- __Work with no network.__ [Prepare an air-gapped machine](setup-air-gapped-procedure). The language model of your agent has to be local too.
 - __Improve.__ [Refresh the documents](refresh-documents-procedure), [share them safely](confidential-content-procedure), and [fix wrong passages](troubleshoot-retrieval-procedure).

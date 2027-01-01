@@ -13,7 +13,7 @@ export default withMermaid(
   defineConfig({
     title: 'duckdb-vectors',
     description:
-      'RAG over a folder of documents, air-gapped knowledge bases and agent memory, in one local DuckDB file.',
+      'Give your agent your documents, your code and a memory: local RAG, air-gapped knowledge bases and agent memory, in one DuckDB file.',
     // Served from the project Pages URL bernard357.github.io/duckdb-vectors/.
     // If a custom domain is added later, this flips to '/'.
     base: '/duckdb-vectors/',

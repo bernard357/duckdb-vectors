@@ -120,7 +120,8 @@ Yes, and it is simpler. A finished file needs no extension to be searched. Build
 
 ## Next steps
 
-- [Package a folder for RAG](package-folder-for-rag-procedure): one file, for your agent.
-- [Manage knowledge with an agent](manage-knowledge-with-agent-procedure) and [Index a code base](index-code-base-procedure): explore and label with no network.
+- [Manage knowledge with an agent](manage-knowledge-with-agent-procedure): search your own files, and label them.
+- [Index a code base](index-code-base-procedure): understand a legacy system.
+- [Package a folder for RAG](package-folder-for-rag-procedure): build an agent that knows its job.
 - [Give a memory to an agent](setup-agent-memory-procedure): notes that stay on the machine.
 - [What leaves the machine?](production-workbook#what-leaves-the-machine): what the package can send, and how to stop it.

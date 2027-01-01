@@ -7,7 +7,7 @@ path: All
 
 # Package a folder for RAG
 
-You have a folder of documents, and an agent that should answer from them. Here you turn the folder into one DuckDB file, check that it finds the right passages, then ship the file with your agent. There is no database server to run, and no code to write for the reading, the cutting and the embedding of the documents.
+You build an agent that knows its job: you have a folder of documents, and the agent should answer from them. Here you turn the folder into one DuckDB file, check that it finds the right passages, then ship the file with your agent. There is no database server to run, and no code to write for the reading, the cutting and the embedding of the documents.
 
 `duckdb-vectors` finds the passages. Your agent, or your framework, writes the answer.
 
@@ -101,6 +101,7 @@ Everything is in `knowledge.duckdb`: the text, the metadata, the vectors and the
 | --- | --- | --- |
 | A container | Index during the build of the image, and copy the model in it | [Your first agent](containerized-agent-guide) |
 | AWS Lambda, Bedrock AgentCore, Kubernetes | The same image, with the settings of the platform | [Lambda](aws-lambda-guide), [AgentCore](aws-bedrock-agentcore-guide), [Kubernetes](agent-sandbox-kubernetes-guide) |
+| A small board | Copy the file and the model on it. This is a [preview](https://github.com/bernard357/duckdb-vectors/issues/198): we have not run it on a board yet | |
 | A web page | Publish the file and the model as static files | [TypeScript guide](typescript-sdk-guide) |
 | A desktop application | Pack the same files in the application | [TypeScript guide](typescript-sdk-guide#put-the-files-on-a-host) |
 
@@ -111,5 +112,6 @@ The file holds the full text of your documents, and is not encrypted. In a web p
 ## Next steps
 
 - [Manage knowledge with an agent](manage-knowledge-with-agent-procedure): group and label the documents, then filter on the labels.
+- [Give a memory to an agent](setup-agent-memory-procedure): notes that the agent keeps. In a container, run one instance with a persistent volume, since a DuckDB file has one writer at a time.
 - [Refresh and retire documents](refresh-documents-procedure): keep the file up to date.
 - [Run in production](production-workbook): processes, memory, upgrades.

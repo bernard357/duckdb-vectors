@@ -8,20 +8,38 @@ You are about to mention `duckdb-vectors` in a post, a talk, an awesome-list or 
 In 8 words:
 
 ```text
-RAG, knowledge and memory in one file.
+Give your agent your documents, code and memory.
+```
+
+In 2 lines:
+
+```text
+Give your agent your documents, your code and a memory.
+A frugal knowledge tool for your laptop, for an autonomous agent, or in a web page. Powered by DuckDB and embeddings.
 ```
 
 In 1 sentence:
 
 ```text
-duckdb-vectors turns a folder of documents or code into one local DuckDB file that agents search, organize and use as a memory, through MCP, the command line, Python or TypeScript, with no vector database to run.
+duckdb-vectors puts your documents, your code and a memory in one local DuckDB file that your agent searches, organizes and completes, through MCP, the command line, Python or TypeScript, with no database server to run.
 ```
 
 In 1 paragraph:
 
 ```text
-duckdb-vectors indexes a folder of documents or code into a single DuckDB file, and answers questions by meaning and by exact word in tens of milliseconds. The file ships with the agent, in a container, a web page or a desktop application, so there is no external vector database to run, pay for, or keep alive. Through the MCP server, an agent also groups the documents, writes the labels that you approve and keeps notes for later sessions. Everything can run on a machine with no network.
+duckdb-vectors gives an agent your documents, your code and a memory, in a single DuckDB file. Ask your coding agent about years of documents and get the answer with its source, explore a legacy system with its specifications and mails, pack your documents with an agent in a container, or publish them as a static site with a search in the browser. The agent finds passages by meaning and by exact word in tens of milliseconds, writes the labels that you approve and keeps notes for later sessions. Indexing and search can run with no network; for a system closed from end to end, the language model has to be local too.
 ```
+
+The four use cases:
+
+```text
+Search your own files. Ask your coding agent about years of documents, and get the answer with its source. The index stays on your machine.
+Understand a legacy system. Explore old code with its specifications and mails, name its parts, and keep what you learn.
+Build an agent that knows its job. Pack your documents with your agent, in a container or on a small board (preview). It answers with no database server to run.
+Put an agent in a web page. Publish your documents as a static site that answers in the browser of the visitor. Search works today, the agent is a preview.
+```
+
+Keep the word "preview" until the [board](https://github.com/bernard357/duckdb-vectors/issues/198) and the [agent in a web page](https://github.com/bernard357/duckdb-vectors/issues/199) are delivered.
 
 ## Quotable facts
 Each fact links to the page that backs it.
@@ -57,13 +75,13 @@ Each fact links to the page that backs it.
 [Which model and dimension should I choose?](embedders-reference#which-model-and-dimension-should-i-choose)
 
 ## Diagram
-The picture compares the usual external vector database with a DuckDB file baked into the agent's container. Download [the image](/duckdb-vectors.excalidraw.png) and use this alternative text:
+The picture shows the four use cases, each with one DuckDB file. Download [the image](/use-cases.excalidraw.png) and use this alternative text:
 
 ```text
-Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.
+Four use cases, each with one DuckDB file. Search your own files: a coding agent and your documents, on your laptop. Understand a legacy system: a coding agent with code, specifications and mails, on your laptop or in a closed network. Build an agent that knows its job: your agent and your documents, in a container or on a small board (preview). Put an agent in a web page: a search in your documents, in the browser of the visitor, with the agent in preview.
 ```
 
-![Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.](media/duckdb-vectors.excalidraw.png)
+![Four use cases, each with one DuckDB file. Search your own files: a coding agent and your documents, on your laptop. Understand a legacy system: a coding agent with code, specifications and mails, on your laptop or in a closed network. Build an agent that knows its job: your agent and your documents, in a container or on a small board (preview). Put an agent in a web page: a search in your documents, in the browser of the visitor, with the agent in preview.](media/use-cases.excalidraw.png)
 
 ## Badges
 
@@ -86,13 +104,13 @@ $ duckdb-vectors search "my question"
 A short social post:
 
 ```text
-A folder of documents, an agent, and no wish to run a vector database? duckdb-vectors packages the folder in one DuckDB file: hybrid search in tens of milliseconds, local and offline. Your agent can also label the documents and keep a memory. MCP, CLI, Python, TypeScript. https://bernard357.github.io/duckdb-vectors/
+Give your agent your documents, your code and a memory. One DuckDB file, no database server to run: on your laptop, in a container, or as a static site with a search in the browser. Local RAG with MCP, CLI, Python and TypeScript. https://bernard357.github.io/duckdb-vectors/
 ```
 
 A line for an awesome-list:
 
 ```markdown
-- [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) - RAG over a folder of documents, air-gapped knowledge bases and agent memory in one local DuckDB file. MCP server, CLI, Python and TypeScript.
+- [duckdb-vectors](https://github.com/bernard357/duckdb-vectors) - Give your agent your documents, your code and a memory: local RAG and agent memory in one DuckDB file. MCP server, CLI, Python and TypeScript.
 ```
 
 ## Catalog fields
@@ -100,7 +118,7 @@ A line for an awesome-list:
 | Field | Value |
 | --- | --- |
 | Name | `duckdb-vectors` |
-| One-line pitch | RAG over a folder of documents, air-gapped knowledge bases and agent memory, in one local DuckDB file, with no vector database to run. |
+| One-line pitch | Give your agent your documents, your code and a memory: local RAG, air-gapped knowledge bases and agent memory in one DuckDB file, with no database server to run. |
 | Keywords | duckdb, rag, mcp, agent-memory, air-gapped, knowledge-base, semantic-search, hybrid-search, code-search, embeddings, agents, typescript |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
 | TypeScript | `npm install duckdb-vectors`, a [read-only SDK](typescript-api-reference) for web pages and desktop applications |

@@ -1,7 +1,7 @@
 {
   "name": "duckdb-vectors",
   "version": "0.0.0",
-  "description": "RAG in a web page or a desktop application: search a folder of documents packaged by duckdb-vectors in one DuckDB file, with no server",
+  "description": "Publish your documents as a static site that answers in the browser: RAG search over one DuckDB file, in a web page or a desktop application, with no server",
   "keywords": [
     "rag",
     "semantic-search",

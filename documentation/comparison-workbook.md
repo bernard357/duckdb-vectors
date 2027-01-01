@@ -1,11 +1,49 @@
 ---
-description: "duckdb-vectors compared with QMD, LanceDB, Chroma, sqlite-vec, FAISS and DuckDB VSS, criterion by criterion, with sources and dates."
+description: "duckdb-vectors compared use case by use case, then with QMD, LanceDB, Chroma, sqlite-vec, FAISS and DuckDB VSS, criterion by criterion, with sources and dates."
 ---
 # How it compares
 
 Several good projects put search next to an agent, with no service to run. This page compares them on what they do, not on quality: __we have run no head-to-head benchmark__, so nothing here says that one finds better passages than another.
 
-Every statement about another product was read in its own documentation on __22 December 2026__. The [sources](#where-do-these-facts-come-from) are at the end. Products change, so check the point that decides for you.
+Every statement about another product was read in its own documentation, on __1 January 2027__ for the use cases and on __22 December 2026__ for the engines. The [sources](#where-do-these-facts-come-from) are at the end. Products change, so check the point that decides for you.
+
+## What else can search my own files?
+
+| Product | What it is | Pick it when |
+| --- | --- | --- |
+| [AnythingLLM](https://github.com/Mintplex-Labs/anything-llm) | A complete application to chat with documents, on the desktop or in Docker, with its own agents, several users and a choice of vector databases | You want a chat application with its screens, or accounts for a team |
+| [Khoj](https://github.com/khoj-ai/khoj) | A personal AI application that you host, over Markdown, PDF, Word, Notion and more. With `pip`, it needs PostgreSQL. Its page says that it is in maintenance mode | You already use it, or you work from Obsidian or Emacs |
+| [QMD](https://github.com/tobi/qmd) | A local search engine for notes, with a command and an MCP server | See [below](#when-should-i-pick-qmd) |
+
+Pick `duckdb-vectors` when you already have an agent, and want to give it your documents with no application to host.
+
+## What else helps to understand a legacy system?
+
+| Product | What it is | Pick it when |
+| --- | --- | --- |
+| [GitNexus](https://github.com/abhigyanpatwari/GitNexus) | A graph of symbols, calls and execution flows, for agents through MCP. It indexes locally, with no language model. Its license forbids commercial use, unless you buy another one | You ask what calls a function, or what a change can break |
+| [Serena](https://github.com/oraios/serena) | Tools to find, edit and refactor code by symbol, through MCP. It uses language servers for more than 40 languages, or a paid JetBrains plugin | Your agent changes the code, in a project that a language server can read |
+
+`duckdb-vectors` has no call graph, and edits no code. Pick it when the knowledge is also outside the code, in specifications, scanned pages and mails, or when you want to label the parts and keep notes. It can work next to one of the two.
+
+## What else gives an agent its knowledge and its memory?
+
+| Product | What it is | Pick it when |
+| --- | --- | --- |
+| [OpenClaw](https://github.com/openclaw/openclaw) | A personal assistant that runs on your computer and answers in your chat channels. Its memory is made of Markdown files | You want a complete assistant |
+| [Hermes](https://github.com/NousResearch/hermes-agent) | An agent for the terminal, the desktop and chat channels, which keeps a memory and writes its own skills | You want a complete agent that learns from its sessions |
+| [mem0](https://github.com/mem0ai/mem0) | A memory layer, as a library, a server or a cloud service. A language model extracts the facts from the conversations | You build an application that remembers each of its users |
+
+OpenClaw and Hermes are agents, and `duckdb-vectors` is not: it is the knowledge that you give to one. Pick it when your documents matter more than past conversations, and when you want to pack them with the agent. Its [notes](setup-agent-memory-procedure) are written by the agent, with no call to another model.
+
+## What else puts an agent in a web page?
+
+| Product | What it is | Pick it when |
+| --- | --- | --- |
+| [Transformers.js](https://github.com/huggingface/transformers.js) | A library that runs many kinds of models in the browser, on the processor or with WebGPU: embeddings, text generation, images, sound | You need a model in the page, and write the rest |
+| [WebLLM](https://github.com/mlc-ai/web-llm) | An engine for language models in the browser, with WebGPU and the interface of OpenAI | You need a chat in the page, with no server |
+
+Both run models, and `duckdb-vectors` finds passages: they complete each other. Today our SDK only searches, and the agent in the page is a [preview](https://github.com/bernard357/duckdb-vectors/issues/199).
 
 ## How do the engines compare?
 
@@ -80,7 +118,12 @@ Pick one of them when you already build on its framework, or like its API. `duck
 
 ## Where do these facts come from?
 
-Read on 22 December 2026:
+Read on 1 January 2027, for the use cases:
+
+- The README of [AnythingLLM](https://github.com/Mintplex-Labs/anything-llm/blob/master/README.md), [Khoj](https://github.com/khoj-ai/khoj/blob/master/README.md), [QMD](https://github.com/tobi/qmd/blob/main/README.md), [GitNexus](https://github.com/abhigyanpatwari/GitNexus/blob/main/README.md), [Serena](https://github.com/oraios/serena/blob/main/README.md), [OpenClaw](https://github.com/openclaw/openclaw/blob/main/README.md), [Hermes](https://github.com/NousResearch/hermes-agent/blob/main/README.md), [mem0](https://github.com/mem0ai/mem0/blob/main/README.md), [Transformers.js](https://github.com/huggingface/transformers.js/blob/main/README.md) and [WebLLM](https://github.com/mlc-ai/web-llm/blob/main/README.md).
+- __OpenClaw__: its page on [memory](https://docs.openclaw.ai/concepts/memory).
+
+Read on 22 December 2026, for the engines:
 
 - __QMD__: the [README](https://github.com/tobi/qmd/blob/main/README.md).
 - __LanceDB__ 0.42.1: the [README](https://github.com/lancedb/lancedb/blob/main/README.md), [hybrid search](https://docs.lancedb.com/search/hybrid-search), [reranking](https://docs.lancedb.com/reranking), [filtering](https://docs.lancedb.com/search/filtering) and the index of its documentation.

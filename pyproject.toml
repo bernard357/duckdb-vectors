@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "duckdb-vectors"
 dynamic = ["version"]
-description = "RAG over a folder of documents, air-gapped knowledge bases and agent memory in one local DuckDB file — MCP server, command line and Python, no vector database to run."
+description = "Give your agent your documents, your code and a memory: local RAG, air-gapped knowledge bases and agent memory in one DuckDB file, with no database server to run."
 readme = "README.md"
 # The upper bound follows onnxruntime, which fastembed needs: it has no wheel for
 # Python 3.15 and no source release. Without the bound, pip on 3.15 goes back in

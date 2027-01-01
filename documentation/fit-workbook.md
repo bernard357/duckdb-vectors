@@ -5,11 +5,14 @@ description: "Decide in a few minutes whether a search index in one DuckDB file 
 
 `duckdb-vectors` gives an agent hybrid search over your documents, from one DuckDB file and with no service to run. This page helps you say yes or no. To choose between products, read [How it compares](comparison-workbook).
 
-## What do people use it for?
+## Which situation is yours?
 
-- __Package a folder for RAG.__ You have documents and an agent, and you want no database service between them. [Start here](package-folder-for-rag-procedure).
-- __Manage an air-gapped knowledge base or code base.__ You index, group, label and search on a machine with no network, from your agent. [Start here](manage-knowledge-with-agent-procedure), or [with code](index-code-base-procedure).
-- __Give a memory to agents.__ Your coding agents share notes that stay on your machine. [Start here](setup-agent-memory-procedure).
+- __You have years of documents, and a coding agent.__ You want answers with their source, from an index that stays on your machine. [Search your own files](manage-knowledge-with-agent-procedure).
+- __You inherit an old system.__ You want to explore the code with its specifications and mails, name its parts, and keep what you learn. [Understand a legacy system](index-code-base-procedure).
+- __You build an agent for one job.__ You want to pack your documents with it, in a container or on a small board ([preview](https://github.com/bernard357/duckdb-vectors/issues/198)), with no database server. [Build an agent that knows its job](package-folder-for-rag-procedure).
+- __You publish documents.__ You want a static site that answers in the browser of the visitor. Search works today, the agent is a [preview](https://github.com/bernard357/duckdb-vectors/issues/199). [Put an agent in a web page](typescript-sdk-guide).
+
+![Four use cases, each with one DuckDB file. Search your own files: a coding agent and your documents, on your laptop. Understand a legacy system: a coding agent with code, specifications and mails, on your laptop or in a closed network. Build an agent that knows its job: your agent and your documents, in a container or on a small board (preview). Put an agent in a web page: a search in your documents, in the browser of the visitor, with the agent in preview.](media/use-cases.excalidraw.png)
 
 ## When does it fit?
 
@@ -20,8 +23,6 @@ Say yes when most of these lines describe your case:
 - One agent, or a few agents on one machine, search the corpus. Or each replica of the agent carries its own copy.
 - Questions mix plain language with exact terms, such as acronyms, product codes and error numbers.
 - You want to ship the knowledge with the agent, or to work with no network.
-
-![Two ways to add semantic search to an agent: the usual external vector database with a network round trip, versus a DuckDB file baked into the agent's own container.](media/duckdb-vectors.excalidraw.png)
 
 ## When should I choose something else?
 

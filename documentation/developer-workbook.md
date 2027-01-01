@@ -4,8 +4,8 @@ budget: 3200
 ---
 # Developer workbook
 
-Questions and answers for contributors to the `duckdb-vectors` project: prerequisites,
-setup, the Makefile workflow, testing, project principles, and how changes land.
+For contributors: prerequisites, setup, the Makefile workflow, testing,
+principles, and how changes land.
 
 See also the [Core concepts](concepts-workbook.md) and the
 [Design decisions](design-decisions-workbook.md).
@@ -24,7 +24,7 @@ You do not need to understand the whole codebase to help:
   scoping or decay.
 - __Report a rough edge__ — a clear issue with a minimal reproduction.
 
-If unsure where to start, open an issue describing what you want to do.
+If unsure, open an issue first.
 
 ## What principles should a change follow?
 
@@ -113,8 +113,8 @@ flat: every page is a `documentation/{topic}-{genre}.md` file, and there is no
 sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
 - __One content type per page__: teach, guide, list steps, explain, or state facts.
 - __The genre is the suffix of the name, and the use case decides the sidebar
-  group.__ The first groups are the three use cases, then retrieval quality,
-  references, choices and community.
+  group.__ After `Get started`, one group per use case, then documents, retrieval
+  quality, references, choices and community.
 
   | Genre | Content |
   | --- | --- |
@@ -140,11 +140,14 @@ sub-folder. `make lint` enforces the rules below with `make lint-documentation`.
   | `-workbook` | question headings only, plus an optional `Glossary`, then `Next steps` |
   | `-reference` | noun headings for the facts, then `See also` |
 
-- __Each use case has one `-procedure` page__, a complete path that links to the
-  owner of each detail.
-- __MCP, CLI, Python and TypeScript have the same place__: the home page, a
-  reference, a check in `scripts/docs_surfaces_check.py`, and a column in
-  `connect-guide.md`. Tabs keep the order CLI, Python, MCP, TypeScript.
+- __Each use case opens with one page__, a complete path that links to the owner
+  of each detail: `manage-knowledge-with-agent-procedure` (search your own files),
+  `index-code-base-procedure` (legacy system), `package-folder-for-rag-procedure`
+  (agent that knows its job), `typescript-sdk-guide` (web page). What is not ready
+  is marked as a preview, with a link to its issue.
+- __MCP, CLI, Python and TypeScript have the same place__: a reference,
+  a check in `scripts/docs_surfaces_check.py`, and a column in `connect-guide.md`. Tabs keep the order CLI, Python, MCP, TypeScript.
+  The home page shows one path, MCP, and links to the three others.
 - __Platform pages carry a provider prefix__, such as `aws-lambda-guide.md`.
 - __Shared steps live in `_include-*.md` fragments.__ A fragment is not a page:
   it starts with no heading, is excluded from the build, and is pulled in with a
@@ -275,8 +278,8 @@ environment: run `make setup` again after you edit the dependencies. The
 with Python 3.12, 3.13 and 3.14, and on Windows with 3.12 in Git Bash. It also
 installs the wheel with `pip`. Any failure fails the build.
 
-The suite uses the dependency-free `hashing` backend, so it needs no model
-download and no network and runs in a few seconds. Add a test for any behavior
+The suite uses the `hashing` backend, so it needs no model and no network.
+Add a test for any behavior
 you change or add; the suite under `tests/` shows the patterns (temp-file
 DuckDB fixtures, deterministic embeddings).
 
@@ -324,9 +327,8 @@ scoped to `src/duckdb_vectors` with line and branch measurement. It prints a
 
 `make serve-coverage` serves `htmlcov/` over a local HTTP server and opens it in
 your browser — click into a file to see which lines and branches the tests
-never hit. It is served over HTTP rather than opened as a `file://` path on
-purpose: coverage's per-file pages use `localStorage`, which browsers block on
-a `file://` origin, so a file-opened report errors when you click into a file.
+never hit. It uses HTTP because the pages need `localStorage`,
+which browsers block on a `file://` origin.
 The server picks a free port on `127.0.0.1`, runs in the foreground, and prints
 its URL; stop it with Ctrl-C.
 
