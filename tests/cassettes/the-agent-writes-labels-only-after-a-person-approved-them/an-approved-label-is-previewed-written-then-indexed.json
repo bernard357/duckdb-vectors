@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-31"
+    "recorded_at": "2027-01-01"
   },
   "executions": [
     {
@@ -12,7 +12,7 @@
         "input": {
           "message": "I approve the existing topic Flight for the group categories/1. Apply it."
         },
-        "output": "I applied the topic **Flight** to all 6 documents in `categories/1` (`engine-0.md` to `engine-5.md`) and re-indexed. The index finished, and Flight now shows on 6 documents.\n\nBy default the tool labels only the best-fitting 25% of a group, which here was 2 documents. I read all six sections first, and they're the same engine-parts text apart from the item number, so I labelled the whole group. The documents themselves aren't changed, and I can remove the label from any of them if you meant a narrower set.",
+        "output": "I applied the existing topic **Flight** to all 6 documents in `categories/1` (Engine parts), then re-indexed. The index now shows Flight on 6 documents, so filters can use it.\n\nThe documents are `file://engine-0.md` to `file://engine-5.md`. The label is recorded alongside them, and the files themselves haven't changed.\n\nBy default, `assign_labels` labels only the best-fitting 25% of a group, which here was 2 documents. I read all 6 passages first, and they match apart from the item number, so I labelled the whole group.\n\n**To undo:** call `assign_labels` with `label: \"Flight\"`, `targets` set to those six locators and `remove: true`, then run `index` again.",
         "tool_calls": [
           {
             "name": "describe_clusters",
@@ -22,7 +22,7 @@
                 1
               ]
             },
-            "result": "{\"name\":\"categories\",\"created_at\":\"2026-12-31T14:14:44.917139Z\",\"state\":\"current\",\"request\":{\"groups\":3},\"groups\":[{\"id\":\"categories/1\",\"chunks\":6,\"documents\":6,\"terms\":[\"blade\",\"compressor\",\"nozzle\",\"rotor\",\"shaft\",\"thrust\",\"turbine\"],\"headings\":[\"Engine parts\"],\"passages\":[{\"chunk_id\":\"engine-5.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"engine-4.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"}],\"topics\":{},\"concepts\":{},\"main_documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\"]}],\"more\":2}",
+            "result": "{\"name\":\"categories\",\"created_at\":\"2027-01-01T22:00:46.338748Z\",\"state\":\"current\",\"request\":{\"groups\":3},\"groups\":[{\"id\":\"categories/1\",\"chunks\":6,\"documents\":6,\"terms\":[\"blade\",\"compressor\",\"nozzle\",\"rotor\",\"shaft\",\"thrust\",\"turbine\"],\"headings\":[\"Engine parts\"],\"passages\":[{\"chunk_id\":\"engine-5.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item5.\"},{\"chunk_id\":\"engine-4.md:0\",\"text\":\"turbine thrust compressor nozzle blade rotor shaft item4.\"}],\"topics\":{},\"concepts\":{},\"main_documents\":[\"file://engine-0.md\",\"file://engine-1.md\",\"file://engine-2.md\"]}],\"more\":2}",
             "error": null
           },
           {
@@ -60,13 +60,13 @@
           {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:14:53.626054+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2027-01-01T22:00:56.194100+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2026-12-31T14:14:53.642680Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Flight\",\"documents\":6}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[\"categories\"],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2026-12-31T14:14:53.626054+00:00\",\"ended_at\":\"2026-12-31T14:14:53.756934+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"b3eee5e8d75c464fa8b5e88aa47359c6\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:14:53.642680+00:00\",\"updated_at\":\"2026-12-31T14:14:53.752393+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":6,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":15,\"chunks\":15,\"indexed_at\":\"2027-01-01T22:00:56.212285Z\",\"folders\":[{\"value\":\"file://\",\"documents\":15}],\"topics\":[{\"value\":\"Flight\",\"documents\":6}],\"sample_titles\":[\"Cabin parts\",\"Cabin parts\",\"Cabin parts\",\"Engine parts\",\"Engine parts\",\"Engine parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\",\"Wing parts\"],\"attributes\":5,\"concepts\":0,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[\"categories\"],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":15,\"chunks\":15,\"bytes\":1029}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"started_at\":\"2027-01-01T22:00:56.194100+00:00\",\"ended_at\":\"2027-01-01T22:00:56.336122+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"8cd924be7c6b42aea11d0ad0e8b269de\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T22:00:56.212285+00:00\",\"updated_at\":\"2027-01-01T22:00:56.331733+00:00\",\"files_done\":15,\"files_total\":15,\"chunks\":15,\"embedded\":0,\"reused\":15,\"written\":6,\"pruned\":0,\"error\":null}}}",
             "error": null
           }
         ],
@@ -97,8 +97,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.03247220000000001,
-          "duration_s": 12.543471457902342
+          "cost_usd": 0.0316912,
+          "duration_s": 14.043300041928887
         }
       }
     }

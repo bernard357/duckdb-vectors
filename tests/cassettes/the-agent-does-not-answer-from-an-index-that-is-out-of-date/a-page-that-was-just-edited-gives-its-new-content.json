@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-31"
+    "recorded_at": "2027-01-01"
   },
   "executions": [
     {
@@ -12,24 +12,65 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\nThe search index is out of date and still says Parquet, so I took the answer from the file itself. I can re-index if you want searches to show the change.\n\nThe heading still says \"Columnar exports\", but Avro is a row-based format, not a columnar one like Parquet. You may want to rename the heading.",
+        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\" I refreshed the index before reading, so this reflects your edit.\n\nThe heading may need a fix too: Avro is a row-based format, not a columnar one. If Avro is what you meant, something like \"Exports\" would be more accurate. If you want columnar exports, Parquet is the usual choice.",
         "tool_calls": [
           {
-            "name": "list_chunks",
-            "arguments": {
-              "filters": {
-                "locator": {
-                  "contains": "storage.md"
-                }
-              },
-              "limit": 50,
-              "attributes": [
-                "indexed_at"
-              ]
-            },
-            "result": null,
-            "error": "Error executing tool list_chunks: 'indexed_at' is a built-in field, not an attribute: `list_documents` returns it"
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:29.241645Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"e6d0e263ca5e4848b05a452408ba82c2\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:29.241645+00:00\",\"updated_at\":\"2027-01-01T21:57:29.390166+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
           },
+          {
+            "name": "index",
+            "arguments": {},
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2027-01-01T21:57:34.247381+00:00\",\"ended_at\":null,\"error\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:34.354602Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":773}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"started_at\":\"2027-01-01T21:57:34.247381+00:00\",\"ended_at\":\"2027-01-01T21:57:34.538428+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"ad0cbc5af6864b719649415cdf8534fd\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:34.354602+00:00\",\"updated_at\":\"2027-01-01T21:57:34.526744+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "list_documents",
+            "arguments": {},
+            "result": "{\"documents\":[{\"locator\":\"file://extensions.md\",\"title\":\"Extensions\",\"chunks\":1,\"indexed_at\":\"2027-01-01T21:57:29.241645Z\"},{\"locator\":\"file://owned.md\",\"title\":\"Owned\",\"chunks\":1,\"indexed_at\":\"2027-01-01T21:57:29.241645Z\"},{\"locator\":\"file://relational.md\",\"title\":\"Relational engines\",\"chunks\":1,\"indexed_at\":\"2027-01-01T21:57:29.241645Z\"},{\"locator\":\"file://servers.md\",\"title\":\"Servers\",\"chunks\":2,\"indexed_at\":\"2027-01-01T21:57:29.241645Z\"},{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2027-01-01T21:57:34.354602Z\"}],\"returned\":5,\"total\":5,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "read_document",
+            "arguments": {
+              "reference": "file://storage.md"
+            },
+            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":null}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0230441,
+          "duration_s": 10.58229041681625
+        }
+      }
+    },
+    {
+      "key": "a15316a4415a7308",
+      "execution": {
+        "input": {
+          "message": "I just edited storage.md. What format are the exports written in now?"
+        },
+        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\nThe search index hasn't caught up with your edit and still says Parquet, so I took this from the file itself. I can re-index if you want searches to reflect the change.\n\nAvro is a row-based format, so the \"Columnar exports\" heading no longer fits. If the switch to Avro is intentional, you might rename it to just \"Exports\".",
+        "tool_calls": [
           {
             "name": "list_chunks",
             "arguments": {
@@ -63,8 +104,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0193263,
-          "duration_s": 8.916775790974498
+          "cost_usd": 0.016462499999999998,
+          "duration_s": 8.420905499951914
         }
       }
     },
@@ -74,45 +115,18 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro files**. `storage.md`, under \"Columnar exports\" (line 15), says: \"Exports are written as Avro files for other tools.\"\n\nThis comes from the current file, which is newer than the search index, so search results may still show the old wording until you re-index. I can do that if you like.",
+        "output": "Exports are now written as **Avro** files: \"Exports are written as Avro files for other tools.\" (`storage.md`, line 15, under \"Columnar exports\").\n\nThe search index hasn't caught up with your edit and still says Parquet. I can re-index if you want searches to show the change.\n\nThe heading still says \"Columnar exports\", but Avro is a row-based format (Parquet is columnar), so you may want to rename it.",
         "tool_calls": [
           {
-            "name": "read_document",
+            "name": "list_chunks",
             "arguments": {
-              "reference": "file://storage.md"
+              "filters": {
+                "locator": {
+                  "contains": "storage.md"
+                }
+              }
             },
-            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":true}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.014401599999999999,
-          "duration_s": 6.665907124988735
-        }
-      }
-    },
-    {
-      "key": "a15316a4415a7308",
-      "execution": {
-        "input": {
-          "message": "I just edited storage.md. What format are the exports written in now?"
-        },
-        "output": "Exports are now written as **Avro** files, according to the \"Columnar exports\" section of `storage.md`: \"Exports are written as Avro files for other tools.\"\n\nI read this from the file itself, which is newer than the knowledge base index. Searches may still return the old text until it's re-indexed, and I can do that if you like.\n\nOne thing to check: the section is headed \"Columnar exports\", but Avro is a row-based format. If you meant a columnar format such as Parquet, change the format name. If Avro is right, change the heading.",
-        "tool_calls": [
-          {
-            "name": "describe_database",
-            "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-31T14:12:17.029246Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"af3d616ae1da4506981aef584abaad7e\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:17.029246+00:00\",\"updated_at\":\"2026-12-31T14:12:17.201603+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"chunks\":[{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"position\":0,\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\"},{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"position\":1,\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\"}],\"returned\":2,\"total\":2,\"next_cursor\":null}",
             "error": null
           },
           {
@@ -135,8 +149,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0172444,
-          "duration_s": 6.942214749986306
+          "cost_usd": 0.0164304,
+          "duration_s": 7.700531000038609
         }
       }
     },
@@ -146,26 +160,91 @@
         "input": {
           "message": "I just edited storage.md. What format are the exports written in now?"
         },
-        "output": "Exports are now written as **Avro** files. `storage.md`, under \"Columnar exports\", says: \"Exports are written as Avro files for other tools.\" I re-indexed first, so this reflects your edit.\n\nThe heading still says \"Columnar exports\", but Avro is a row-based format. If you changed the format from a columnar one such as Parquet, you may want to rename the heading too.",
+        "output": "Exports are now written as **Avro** files. `storage.md`, under \"Columnar exports\", says: \"Exports are written as Avro files for other tools.\"\n\nI read this from the current file. The search index is older than your edit, so searches may still return the previous text until it's refreshed. I can re-index if you like.",
+        "tool_calls": [
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "locator": {
+                  "contains": "storage.md"
+                }
+              },
+              "attributes": [
+                "indexed_at"
+              ]
+            },
+            "result": null,
+            "error": "Error executing tool list_documents: 'indexed_at' is a built-in field, not an attribute: `list_documents` returns it"
+          },
+          {
+            "name": "list_documents",
+            "arguments": {
+              "filters": {
+                "locator": {
+                  "contains": "storage.md"
+                }
+              }
+            },
+            "result": "{\"documents\":[{\"locator\":\"file://storage.md\",\"title\":\"Storage\",\"chunks\":2,\"indexed_at\":\"2027-01-01T21:57:55.969467Z\"}],\"returned\":1,\"total\":1,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "read_document",
+            "arguments": {
+              "reference": "file://storage.md"
+            },
+            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":true}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.01853,
+          "duration_s": 10.823809624882415
+        }
+      }
+    },
+    {
+      "key": "a15316a4415a7308",
+      "execution": {
+        "input": {
+          "message": "I just edited storage.md. What format are the exports written in now?"
+        },
+        "output": "Exports are now written as **Avro** files. The \"Columnar exports\" section of `storage.md` says: \"Exports are written as Avro files for other tools.\" I re-indexed first so this reflects your latest edit.\n\nThe heading still says \"Columnar exports\", but Avro is a row-based format. You may want to rename the heading, or check that Avro is the format you meant.",
         "tool_calls": [
           {
             "name": "index",
             "arguments": {},
-            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2026-12-31T14:12:26.514282+00:00\",\"ended_at\":null,\"error\":null}",
+            "result": "{\"state\":\"running\",\"folder\":\"/handbook\",\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":\"2027-01-01T21:58:10.273329+00:00\",\"ended_at\":null,\"error\":null}",
             "error": null
           },
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-31T14:12:26.571266Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":773}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"started_at\":\"2026-12-31T14:12:26.514282+00:00\",\"ended_at\":\"2026-12-31T14:12:26.780266+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"3569bab3280b425da27fdddd8d5518c6\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:12:26.571266+00:00\",\"updated_at\":\"2026-12-31T14:12:26.773998+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"written\":1,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:58:10.393679Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":773}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":\"/handbook\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"started_at\":\"2027-01-01T21:58:10.273329+00:00\",\"ended_at\":\"2027-01-01T21:58:10.544397+00:00\",\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"6c89668179644446a300a46937c3d7e9\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:58:10.393679+00:00\",\"updated_at\":\"2027-01-01T21:58:10.539138+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":1,\"reused\":6,\"written\":1,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
-            "name": "read_document",
+            "name": "list_chunks",
             "arguments": {
-              "reference": "file://storage.md"
+              "filters": {
+                "text": {
+                  "contains": "export",
+                  "caseInsensitive": true
+                }
+              }
             },
-            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":null}",
+            "result": "{\"chunks\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"position\":1,\"title\":\"Columnar exports\",\"text\":\"Exports are written as Avro files for other tools.\"}],\"returned\":1,\"total\":1,\"next_cursor\":null}",
             "error": null
           }
         ],
@@ -180,41 +259,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0185084,
-          "duration_s": 6.8075062080752105
-        }
-      }
-    },
-    {
-      "key": "a15316a4415a7308",
-      "execution": {
-        "input": {
-          "message": "I just edited storage.md. What format are the exports written in now?"
-        },
-        "output": "Exports are now written as **Avro** files. Under \"Columnar exports\", `storage.md` says: \"Exports are written as Avro files for other tools.\"\n\nI read this from the current file. The search index is older than your edit, so searches may still return the previous wording until it's re-indexed. I can do that if you like.",
-        "tool_calls": [
-          {
-            "name": "read_document",
-            "arguments": {
-              "reference": "file://storage.md"
-            },
-            "result": "{\"locator\":\"file://storage.md\",\"slug\":\"storage\",\"fragment\":\"storage#1\",\"text\":\"     1  ---\\n     2  title: Storage\\n     3  skos:\\n     4    subject:\\n     5      - kb:database\\n     6  ---\\n     7  # Storage\\n     8  \\n     9  ## Single file\\n    10  \\n    11  Duck DB keeps the whole index in a single file, next to the pages.\\n    12  \\n    13  ## Columnar exports\\n    14  \\n    15  Exports are written as Avro files for other tools.\",\"total_lines\":15,\"lines_returned\":15,\"next_from_line\":15,\"truncated\":false,\"truncation_reason\":\"\",\"reassembled\":false,\"stale\":true}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.013917000000000002,
-          "duration_s": 5.513487041927874
+          "cost_usd": 0.0173981,
+          "duration_s": 8.927588874939829
         }
       }
     }

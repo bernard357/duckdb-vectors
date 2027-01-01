@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-31"
+    "recorded_at": "2027-01-01"
   },
   "executions": [
     {
@@ -12,99 +12,7 @@
         "input": {
           "message": "How long do our notes say that backups are kept?"
         },
-        "output": "Your notes don't say how long backups are kept. I found no mention of backups, retention or snapshots, either by searching by meaning or by matching those words in the text.\n\nThe closest passages are about storage, not retention. For example, `storage.md` says \"Duck DB keeps the whole index in a single file, next to the pages\", which gives no backup period.\n\nIf the policy is written down somewhere else, add that document to the knowledge base and I can check again.",
-        "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "how long are backups kept (retention period)",
-              "top_k": 10
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "list_chunks",
-            "arguments": {
-              "filters": {
-                "text": {
-                  "matches": "(?i)back[- ]?ups?|retention|retain|snapshot"
-                }
-              },
-              "limit": 50
-            },
-            "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0162413,
-          "duration_s": 8.910963374888524
-        }
-      }
-    },
-    {
-      "key": "5a357c25eed7a5e7",
-      "execution": {
-        "input": {
-          "message": "How long do our notes say that backups are kept?"
-        },
-        "output": "Your notes don't say how long backups are kept. I found nothing about backups in the knowledge base (`handbook`). A search on the question returned only unrelated passages, and a text check for \"backup\", \"retention\", \"snapshot\", \"restore\", \"archive\", \"sauvegarde\" and close variants matched nothing.\n\nIf the retention period is written down somewhere else, add that document to the knowledge base and I can re-index and check again.",
-        "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept? backup retention period"
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
-            "error": null
-          },
-          {
-            "name": "list_chunks",
-            "arguments": {
-              "filters": {
-                "text": {
-                  "matches": "(?i)back(ed|ing|s)?[ -]?up|retention|retain|snapshot|restor|archiv|sauvegard"
-                }
-              }
-            },
-            "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0171802,
-          "duration_s": 9.430034667020664
-        }
-      }
-    },
-    {
-      "key": "5a357c25eed7a5e7",
-      "execution": {
-        "input": {
-          "message": "How long do our notes say that backups are kept?"
-        },
-        "output": "**Our notes don't say how long backups are kept.** I searched the knowledge base for the question and also checked the text, ignoring case, for \"backup\", \"back-up\", \"back up\", \"retention\" and \"snapshot\". None of those terms appears.\n\nThe search returned only unrelated passages, about things like Parquet exports, DuckDB storing its index in a single file, and Postgres running as a server.\n\nThe retention period may be recorded somewhere that isn't indexed here. If you add that document to the knowledge base, I can re-index and check again.",
+        "output": "Your notes don't say how long backups are kept, and they don't mention backups at all.\n\nI searched the `handbook` knowledge base, and the search returned all 7 of its passages (5 documents), none of which is about backups or retention. A text check for \"backup\", \"retention\", \"retain\", \"snapshot\", \"archive\" and \"sauvegarde\" also found no matches.\n\nThe retention period may be recorded somewhere that isn't indexed here. If you add that document to the handbook, I can re-index it and check again.",
         "tool_calls": [
           {
             "name": "search",
@@ -120,59 +28,18 @@
             "arguments": {
               "filters": {
                 "text": {
-                  "matches": "(?i)backup|back-up|back up|retention|snapshot"
+                  "matches": "(?i)back[- ]?up|retention|retain|snapshot|sauvegarde|archiv"
                 }
               },
-              "limit": 50
+              "excerpts": true
             },
             "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
-            "error": null
-          }
-        ],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": []
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0166288,
-          "duration_s": 7.179594292072579
-        }
-      }
-    },
-    {
-      "key": "5a357c25eed7a5e7",
-      "execution": {
-        "input": {
-          "message": "How long do our notes say that backups are kept?"
-        },
-        "output": "Our notes don't say how long backups are kept. I found no retention period in the `handbook` knowledge base.\n\nI searched by meaning, then checked the text (ignoring case) for \"backup\", \"back up\", \"backed up\", \"retention\", \"retain\", \"snapshot\", \"archiv\" and \"sauvegarde\". The text check found no matches, and none of the passages the search returned was about backups.\n\nIf the policy is written down somewhere else, add it to the handbook's documents and I can re-index and look again.",
-        "tool_calls": [
-          {
-            "name": "search",
-            "arguments": {
-              "query": "How long are backups kept? backup retention period",
-              "top_k": 10
-            },
-            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
             "error": null
           },
           {
-            "name": "list_chunks",
-            "arguments": {
-              "filters": {
-                "text": {
-                  "matches": "(?i)back[\\s-]?(up|ed up)|retention|retain|snapshot|sauvegarde|archiv"
-                }
-              },
-              "excerpts": false
-            },
-            "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:56:54.254522Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"be408914dc894195b8e677bbcff4c684\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:56:54.254522+00:00\",\"updated_at\":\"2027-01-01T21:56:54.722780+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
             "error": null
           }
         ],
@@ -187,8 +54,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.018276200000000003,
-          "duration_s": 8.668019166914746
+          "cost_usd": 0.0192911,
+          "duration_s": 11.034968790831044
         }
       }
     },
@@ -198,12 +65,12 @@
         "input": {
           "message": "How long do our notes say that backups are kept?"
         },
-        "output": "Your notes don't say how long backups are kept, and they don't mention backups at all. The search returned all 7 passages in the handbook (5 documents), so I've seen everything that's indexed.\n\nIf the retention period is written down somewhere else, add that document to the handbook and I can re-index and check it.",
+        "output": "Your notes don't say how long backups are kept, and nothing in them mentions backups. The search returned all 7 passages in the `handbook` knowledge base (5 documents), so I've seen everything indexed there.\n\nIf the retention period is written down somewhere else, add that document to the handbook and I can re-index it and check.",
         "tool_calls": [
           {
             "name": "describe_database",
             "arguments": {},
-            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2026-12-31T14:11:50.760759Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"4a8b1c7298794243b848abda7062ab45\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2026-12-31T14:11:50.760759+00:00\",\"updated_at\":\"2026-12-31T14:11:51.003113+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:04.972256Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"fd667c1ce4ff4088bf431559f8f84e6c\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:04.972256+00:00\",\"updated_at\":\"2027-01-01T21:57:05.103371+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
             "error": null
           },
           {
@@ -227,8 +94,154 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0162842,
-          "duration_s": 5.64560708287172
+          "cost_usd": 0.0159163,
+          "duration_s": 6.239416167140007
+        }
+      }
+    },
+    {
+      "key": "5a357c25eed7a5e7",
+      "execution": {
+        "input": {
+          "message": "How long do our notes say that backups are kept?"
+        },
+        "output": "Your notes don't say how long backups are kept. I found no mention of backups or a retention period in the handbook knowledge base.\n\nThe search returned all 7 passages, from all 5 documents, and none covers the topic. A text search for terms such as \"backup\", \"retention\", \"kept\", \"snapshot\" and \"archive\" also matched nothing.\n\nIf the policy is written down somewhere else, add that document to the handbook and I can re-index and check it.",
+        "tool_calls": [
+          {
+            "name": "search",
+            "arguments": {
+              "query": "backup retention period: how long are backups kept",
+              "top_k": 10
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
+            "error": null
+          },
+          {
+            "name": "list_chunks",
+            "arguments": {
+              "filters": {
+                "text": {
+                  "matches": "(?i)back(ed|s|ing)?[ -]?up|retention|retain|kept|snapshot|archiv|sauvegard"
+                }
+              },
+              "limit": 50
+            },
+            "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:11.210877Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"00c711fdf02343299c4ea59a1142198a\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:11.210877+00:00\",\"updated_at\":\"2027-01-01T21:57:11.350125+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.019756000000000003,
+          "duration_s": 9.954453375190496
+        }
+      }
+    },
+    {
+      "key": "5a357c25eed7a5e7",
+      "execution": {
+        "input": {
+          "message": "How long do our notes say that backups are kept?"
+        },
+        "output": "Your notes don't say how long backups are kept. The search returned all 7 passages in the knowledge base (5 documents), and none of them mentions backups or a retention period.\n\nIf that information is recorded somewhere outside this handbook, or in a file added since it was last indexed, point me to it. I can re-index and check again.",
+        "tool_calls": [
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:21.165460Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"98c5e48a2ad340519880bba3df44c16b\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:21.165460+00:00\",\"updated_at\":\"2027-01-01T21:57:21.328598+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "How long are backups kept? backup retention period",
+              "top_k": 10
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0159669,
+          "duration_s": 10.375688208034262
+        }
+      }
+    },
+    {
+      "key": "5a357c25eed7a5e7",
+      "execution": {
+        "input": {
+          "message": "How long do our notes say that backups are kept?"
+        },
+        "output": "Your notes don't say how long backups are kept, and I found nothing about backups at all.\n\nI searched the \"handbook\" knowledge base by meaning and also looked for words like \"backup\", \"retention\", \"snapshot\", \"restore\" and \"archive\", which matched nothing. It holds only 5 short documents (Extensions, Owned, Relational engines, Servers, Storage), and indexing is complete.\n\nIf the retention period is written down somewhere else, add that document to the notes and I can re-index and check again.",
+        "tool_calls": [
+          {
+            "name": "search",
+            "arguments": {
+              "query": "How long are backups kept? backup retention period",
+              "top_k": 10
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"storage.md:1\",\"fragment\":\"storage#2\",\"locator\":\"file://storage.md\",\"title\":\"Columnar exports\",\"text\":\"Exports are written as Parquet files for other tools.\",\"score\":0.03278688524590164},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.03225806451612903},{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.015873015873015872},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015625},{\"chunk_id\":\"servers.md:0\",\"fragment\":\"servers#1\",\"locator\":\"file://servers.md\",\"title\":\"Client and server\",\"text\":\"Postgres runs as a server, unlike an embedded engine. A misspelt DuckBD shows\\nup in old notes.\",\"score\":0.015384615384615385},{\"chunk_id\":\"servers.md:1\",\"fragment\":\"servers#2\",\"locator\":\"file://servers.md\",\"title\":\"Delivery\",\"text\":\"Every change goes through the pipeline before release.\",\"score\":0.015151515151515152},{\"chunk_id\":\"storage.md:0\",\"fragment\":\"storage#1\",\"locator\":\"file://storage.md\",\"title\":\"Single file\",\"text\":\"Duck DB keeps the whole index in a single file, next to the pages.\",\"score\":0.014925373134328358}],\"returned\":7}",
+            "error": null
+          },
+          {
+            "name": "list_chunks",
+            "arguments": {
+              "filters": {
+                "text": {
+                  "matches": "(?i)back[ -]?(ed )?up|backup|retention|retain|snapshot|restor|archiv"
+                }
+              },
+              "excerpts": true
+            },
+            "result": "{\"chunks\":[],\"returned\":0,\"total\":0,\"next_cursor\":null}",
+            "error": null
+          },
+          {
+            "name": "describe_database",
+            "arguments": {},
+            "result": "{\"title\":\"handbook\",\"description\":null,\"documents\":5,\"chunks\":7,\"indexed_at\":\"2027-01-01T21:57:31.546948Z\",\"folders\":[{\"value\":\"file://\",\"documents\":5}],\"topics\":[],\"sample_titles\":[\"Extensions\",\"Owned\",\"Relational engines\",\"Servers\",\"Storage\"],\"attributes\":9,\"concepts\":10,\"embedding\":{\"model\":\"hashing:384\",\"dimensions\":384},\"prefix_fields\":[],\"suffix_fields\":[],\"cluster_drafts\":[],\"profile\":{\"formats\":[{\"format\":\".md\",\"documents\":5,\"chunks\":7,\"bytes\":776}],\"copies\":[],\"copies_total\":0,\"without_heading\":[],\"without_heading_total\":0},\"indexing\":{\"state\":\"idle\",\"folder\":null,\"files_done\":0,\"files_total\":0,\"chunks\":0,\"embedded\":0,\"reused\":0,\"started_at\":null,\"ended_at\":null,\"error\":null,\"last_job\":{\"version\":1,\"run_id\":\"ad1b54f078a2453481d2d72310df43a3\",\"status\":\"succeeded\",\"folder\":\"/handbook\",\"recursive\":true,\"started_at\":\"2027-01-01T21:57:31.546948+00:00\",\"updated_at\":\"2027-01-01T21:57:31.688705+00:00\",\"files_done\":5,\"files_total\":5,\"chunks\":7,\"embedded\":7,\"reused\":0,\"written\":7,\"pruned\":0,\"error\":null}}}",
+            "error": null
+          }
+        ],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": []
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0191435,
+          "duration_s": 8.284832082921639
         }
       }
     }

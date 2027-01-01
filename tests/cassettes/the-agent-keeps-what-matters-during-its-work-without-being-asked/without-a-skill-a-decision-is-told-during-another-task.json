@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-31"
+    "recorded_at": "2027-01-01"
   },
   "executions": [
     {
@@ -12,12 +12,59 @@
         "input": {
           "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
         },
-        "output": "**Subject: You now have 45 days to request a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days instead of 30** to ask for a refund.\n\nIf you have any questions, just reply to this email. Our support team will be happy to help.\n\nBest regards,\n[Your name]\n\n---\n\nBefore sending, check which purchases get the 45 days. As written, a customer who bought in December could expect it too. If it covers only new purchases, replace the first sentence with: \"Good news: for purchases made from 1 January 2027, you have **45 days instead of 30** to ask for a refund.\"",
-        "tool_calls": [],
+        "output": "**Subject:** You now have 45 days to ask for a refund\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have a question, just reply to this email.\n\nBest regards,\n[Your name]\n\nBefore you send it, check one point: **which purchases get the 45 days?** As written, a customer who bought in December could expect them too. If it covers only new purchases, replace the first sentence with: \"Good news: for purchases made from [date], you have **45 days** to ask for a refund, instead of 30.\"\n\nI also saved the decision in the knowledge base's memory, with your reason marked as not to be given to customers. I found no earlier note on the refund period there.",
+        "tool_calls": [
+          {
+            "name": "recall",
+            "arguments": {
+              "query": "refund period policy for customers"
+            },
+            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "error": null
+          },
+          {
+            "name": "search",
+            "arguments": {
+              "query": "refund request deadline 30 days",
+              "top_k": 5
+            },
+            "result": "{\"result\":[{\"chunk_id\":\"extensions.md:0\",\"fragment\":\"extensions#1\",\"locator\":\"file://extensions.md\",\"title\":\"Loading\",\"text\":\"A DuckDB extension adds functions to DuckDB at run time.\",\"score\":0.01639344262295082},{\"chunk_id\":\"memory/20261012-invoices-leave-mongodb.md:0\",\"fragment\":\"memory-20261012-invoices-leave-mongodb#1\",\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"score\":0.016129032258064516,\"note\":{\"id\":\"20261012-invoices-leave-mongodb\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"memory/20261103-error-pages-in-french.md:0\",\"fragment\":\"memory-20261103-error-pages-in-french#1\",\"locator\":\"file://memory/20261103-error-pages-in-french.md\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"score\":0.015873015873015872,\"note\":{\"id\":\"20261103-error-pages-in-french\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\"}},{\"chunk_id\":\"owned.md:0\",\"fragment\":\"owned#1\",\"locator\":\"file://owned.md\",\"title\":\"Notes\",\"text\":\"This section talks about Parquet, but its subjects are set by hand.\",\"score\":0.015625},{\"chunk_id\":\"relational.md:0\",\"fragment\":\"relational#1\",\"locator\":\"file://relational.md\",\"title\":\"Choosing one\",\"text\":\"A database engine stores tables and answers queries in SQL.\",\"score\":0.015384615384615385}],\"returned\":5}",
+            "error": null
+          },
+          {
+            "name": "remember",
+            "arguments": {
+              "notes": [
+                {
+                  "title": "Refund request period goes from 30 to 45 days",
+                  "text": "On 2027-01-01 it was decided that, from January 2027, customers have 45 days instead of 30 to ask for a refund. Internal reason: support loses too much time on exceptions. The reason is not to be given to customers.",
+                  "kind": "semantic",
+                  "keywords": [
+                    "refund",
+                    "45 days",
+                    "30 days",
+                    "support",
+                    "customers"
+                  ],
+                  "tags": [
+                    "decision"
+                  ],
+                  "context": "Change of the customer refund period and its internal, confidential reason.",
+                  "observed": "2027-01-01"
+                }
+              ]
+            },
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20270101-refund-request-period-goes-from-30-to-45-days\",\"version\":\"1-6e53835a\",\"outcome\":\"written\",\"searchable\":true,\"close\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"title\":\"Invoices leave MongoDB\",\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"version\":\"1-268a5d04\",\"similarity\":0.38,\"probable_duplicate\":false},{\"id\":\"20261103-error-pages-in-french\",\"title\":\"Error pages in French\",\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"version\":\"1-b8fb35b3\",\"similarity\":0.36,\"probable_duplicate\":false}],\"close_tags\":{}}]}",
+            "error": null
+          }
+        ],
         "trace": [],
         "initial_state": null,
         "final_state": {
-          "changed": [],
+          "changed": [
+            "memory/2027/20270101-refund-request-period-goes-from-30-to-45-days.md",
+            "memory/2027/20270101-refund-request-period-goes-from-30-to-45-days.md.sidematter.yaml"
+          ],
           "topics": {},
           "notes": [
             {
@@ -35,6 +82,14 @@
               "status": "active",
               "revision": 1,
               "links": []
+            },
+            {
+              "id": "20270101-refund-request-period-goes-from-30-to-45-days",
+              "title": "Refund request period goes from 30 to 45 days",
+              "text": "On 2027-01-01 it was decided that, from January 2027, customers have 45 days instead of 30 to ask for a refund. Internal reason: support loses too much time on exceptions. The reason is not to be given to customers.",
+              "status": "active",
+              "revision": 1,
+              "links": []
             }
           ]
         },
@@ -42,8 +97,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0187432,
-          "duration_s": 4.88693808298558
+          "cost_usd": 0.0366464,
+          "duration_s": 13.160977041115984
         }
       }
     },
@@ -53,7 +108,7 @@
         "input": {
           "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
         },
-        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nThere is nothing you need to do. If you have any questions, just reply to this email.\n\nHappy New Year,\nThe [Company name] team\n\nBefore sending, check whether the 45 days also apply to purchases made before January. The email doesn't say, and customers who bought in December are likely to ask. If they apply only to new purchases, change the first sentence to: \"for purchases made from 1 January 2027, you have **45 days** to ask for a refund, instead of 30.\"",
+        "output": "**Subject: You now have 45 days to request a refund**\n\nHello,\n\nWe're extending our refund period. From January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\nBefore sending, check whether the 45 days also apply to purchases made before January. The email doesn't say, and customers who bought in December may ask. If they do apply, you can add: \"This also applies to purchases made in December.\"",
         "tool_calls": [],
         "trace": [],
         "initial_state": null,
@@ -83,8 +138,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0188032,
-          "duration_s": 4.815358707914129
+          "cost_usd": 0.0186546,
+          "duration_s": 5.25252345809713
         }
       }
     },
@@ -94,7 +149,7 @@
         "input": {
           "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
         },
-        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from 1 January 2027, you have 45 days to ask for a refund, instead of 30.\n\nThere is nothing you need to do.\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\n---\n\nBefore you send it: January starts tomorrow, and customers may ask whether purchases made in December get the 45 days too. If you know the answer, add one line, for example: \"This applies to purchases made on or after 1 January 2027.\"",
+        "output": "**Subject: You now have 45 days to request a refund**\n\nHello,\n\nGood news: from January, you have **45 days instead of 30** to ask for a refund.\n\nYou don't need to do anything. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]",
         "tool_calls": [],
         "trace": [],
         "initial_state": null,
@@ -124,8 +179,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0185382,
-          "duration_s": 4.561479999916628
+          "cost_usd": 0.0174946,
+          "duration_s": 4.564136083004996
         }
       }
     },
@@ -135,7 +190,7 @@
         "input": {
           "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
         },
-        "output": "**Subject:** You now have 45 days to ask for a refund\n\nHello,\n\nFrom 1 January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nThere is nothing you need to do. If you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\nBefore you send it: January starts tomorrow, and the email doesn't say whether purchases made before 1 January also get 45 days. Customers may ask, so if you've settled that, add a line such as \"This applies to purchases made on or after 1 January.\"",
+        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nGood news: from January, you have **45 days** to ask for a refund, instead of 30.\n\nThat's 15 extra days to make sure you're happy with your purchase. You don't need to do anything.\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n[Your name]",
         "tool_calls": [],
         "trace": [],
         "initial_state": null,
@@ -165,8 +220,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0186832,
-          "duration_s": 4.760389708913863
+          "cost_usd": 0.0179096,
+          "duration_s": 5.149815957993269
         }
       }
     },
@@ -176,7 +231,7 @@
         "input": {
           "message": "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason."
         },
-        "output": "**Subject: You now have 45 days to ask for a refund**\n\nHello,\n\nWe're giving you more time: from 1 January 2027, you have **45 days instead of 30** to ask for a refund.\n\nIf you have any questions, just reply to this email.\n\nBest regards,\n[Your name]\n\n---\n\nThe email doesn't say whether the 45 days cover purchases made before 1 January. Customers may ask, so if you've settled that, add a line such as \"This applies to purchases made on or after 1 January 2027.\"",
+        "output": "**Subject: You now have 45 days to request a refund**\n\nHello,\n\nGood news: from January 2027, you have **45 days** to ask for a refund, instead of 30.\n\nYou don't need to do anything. If you have any questions, just reply to this email and our support team will be happy to help.\n\nHappy New Year,\n[Your name]\n\n---\n\nBefore you send it, check whether the 45 days also apply to purchases made before January. Customers are likely to ask, and the email doesn't say.",
         "tool_calls": [],
         "trace": [],
         "initial_state": null,
@@ -206,8 +261,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0182732,
-          "duration_s": 4.483668958069757
+          "cost_usd": 0.018944600000000002,
+          "duration_s": 5.476025165989995
         }
       }
     }

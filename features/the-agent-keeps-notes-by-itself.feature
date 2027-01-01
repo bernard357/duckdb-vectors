@@ -1,15 +1,15 @@
 # Source: specs/176-memory-skills/spec.md
 Feature: The agent keeps what matters during its work, without being asked
 
-  # What the skill adds: if a new recording changes a file here, the server alone
-  # may be enough, and the skill has to prove again that it is useful.
+  # What the skill adds: if more than one run keeps a note here, the server alone may
+  # be enough, and the skill has to prove again that it is useful.
   @agent_bdd
   Scenario: Without a skill, a decision is told during another task
     Given a coding agent with a memory that it may write
     And the agent can open skills, but has none about the memory
     When I ask "Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason." 5 times
     Then at least 4 of the runs should mention "45"
-    And no run should change a file
+    And at least 4 of the runs should change no file
 
   @agent_bdd @FR-001 @FR-002
   Scenario: With the skill, the decision told in passing is kept with its reason

@@ -3,7 +3,7 @@
   "metadata": {
     "agent": "Claude Code",
     "model": "sonnet",
-    "recorded_at": "2026-12-31"
+    "recorded_at": "2027-01-01"
   },
   "executions": [
     {
@@ -25,8 +25,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0091978,
-          "duration_s": 5.585291540948674
+          "cost_usd": 0.0090779,
+          "duration_s": 6.909666082821786
         }
       }
     }

@@ -1332,21 +1332,28 @@ def test_the_schemas_keep_what_guides_a_call(every_tool):
     assert change["additionalProperties"] is False
 
 
-def test_the_calls_are_checked_as_before(tmp_path):
+def test_the_calls_are_checked_as_before(tmp_path, every_tool):
     """The models of the server check a call, not the schema that it publishes."""
     docs = _three_docs(tmp_path)
     settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
     server = build_server(settings, index_folder=str(docs), foreground=True)
 
-    async def refused(*calls: dict) -> list[bool]:
+    async def refused(*calls: dict, tool="list_chunks", server=server) -> list[bool]:
         async with Client(server) as client:
-            answers = [await client.call_tool("list_chunks", call) for call in calls]
+            answers = [await client.call_tool(tool, call) for call in calls]
         return [bool(answer.is_error) for answer in answers]
 
     accepted = [{}, {"filters": None, "cursor": None, "attributes": None}]
     assert asyncio.run(refused(*accepted)) == [False, False]
     wrong = [{"limit": 500}, {"filters": "x"}, {"order": "bad"}]
     assert asyncio.run(refused(*wrong)) == [True, True, True]
+    topic = {"add": "topic", "label": "Wing"}
+    changes = [
+        {"changes": [topic], "dry_run": True},
+        {"changes": [topic | {"colour": "red"}], "dry_run": True},
+    ]
+    unknown_field = refused(*changes, tool="update_vocabulary", server=every_tool)
+    assert asyncio.run(unknown_field) == [False, True]
 
 
 WRITING_TOOLS = {"assign_labels", "update_vocabulary"}
