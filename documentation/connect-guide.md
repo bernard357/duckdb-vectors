@@ -42,7 +42,8 @@ Use the command line to build the file, to check it, and in scripts. The [perfor
 | Your tool | Surface | Page |
 | --- | --- | --- |
 | Claude Code, Claude Desktop, Cursor, VS Code with Copilot, Codex, Kilo Code, Kiro, OpenCode | MCP | [Connect a coding agent](coding-agents-guide) |
-| LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes | Python, or MCP | [Connect a framework](frameworks-guide) |
+| OpenClaw, Hermes | MCP | [Give your knowledge to OpenClaw or Hermes](personal-agents-guide) |
+| LangChain, LangGraph, Strands Agents, Pydantic AI | Python, or MCP | [Connect a framework](frameworks-guide) |
 | n8n | MCP over HTTP | [Connect a framework](frameworks-guide#n8n) |
 | Docker Agent | MCP | [Docker Agent](docker-agent-guide) |
 | A plain Python agent, in a container image | Python | [Your first agent](containerized-agent-guide) |

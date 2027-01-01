@@ -82,6 +82,10 @@
         "link": "/setup-agent-memory-procedure"
       },
       {
+        "text": "Give your knowledge to OpenClaw or Hermes",
+        "link": "/personal-agents-guide"
+      },
+      {
         "text": "Let an agent pick its skills",
         "link": "/setup-skills-search-procedure"
       },

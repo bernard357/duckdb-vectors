@@ -1,5 +1,5 @@
 ---
-description: "Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI, Hermes or n8n the search of duckdb-vectors."
+description: "Give an agent written with LangChain, LangGraph, Strands Agents, Pydantic AI or n8n the search of duckdb-vectors."
 level: intermediate
 time: 20 minutes
 path: SDK or MCP
@@ -7,7 +7,7 @@ path: SDK or MCP
 
 # Connect a framework
 
-Your framework runs the agent and the model. `duckdb-vectors` gives it one tool, which searches your documents and returns the best passages. The steps are the same for every Python framework, and only the way to declare the tool changes. For [n8n](#n8n), which has no Python, go to its section.
+Your framework runs the agent and the model. `duckdb-vectors` gives it one tool, which searches your documents and returns the best passages. The steps are the same for every Python framework, and only the way to declare the tool changes. For [n8n](#n8n), which has no Python, go to its section. For Hermes or OpenClaw, see [Give your knowledge to OpenClaw or Hermes](personal-agents-guide).
 
 ## What you will build
 
@@ -42,10 +42,6 @@ $ pip install duckdb-vectors strands-agents
 
 ```shell [Pydantic AI]
 $ pip install duckdb-vectors pydantic-ai
-```
-
-```shell [Hermes]
-$ pip install duckdb-vectors hermes-agent
 ```
 
 :::
@@ -131,46 +127,11 @@ def search(query: str, top_k: int = 5) -> str:
     return format_context(store.query(query, top_k=top_k))
 ```
 
-```python [Hermes]
-# ~/.hermes/plugins/duckdb-vectors/__init__.py
-import json
-
-from duckdb_vectors import VectorStore, format_context
-
-store = VectorStore(db_path="/absolute/path/to/vectors.duckdb")
-
-SCHEMA = {
-    "name": "search",
-    "description": "Search the documents of the team.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "The question."},
-            "top_k": {"type": "integer", "description": "How many passages."},
-        },
-        "required": ["query"],
-    },
-}
-
-def handle_search(params, **kwargs):
-    hits = store.query(params["query"], top_k=params.get("top_k", 5))
-    return json.dumps({"success": True, "passages": format_context(hits)})
-
-def register(ctx):
-    ctx.register_tool(
-        name="search",
-        toolset="duckdb_vectors",
-        schema=SCHEMA,
-        handler=handle_search,
-    )
-```
-
 :::
 
 `format_context` numbers the passages, gives the document of each one, and asks the model to cite them. To build your own text, use the [fields of a result](python-api-reference#results). To search only some documents, pass a [filter](filters-reference).
 
 - __LangGraph__ needs no tool here: a node of the graph searches for each question, and writes the passages in the state.
-- __Hermes__ loads a plugin, which is a folder. Next to `__init__.py`, add a `plugin.yaml` file with three lines: `name: duckdb-vectors`, `version: "1.0"` and a `description`.
 
 ## Step 3: run the agent
 
@@ -219,11 +180,6 @@ if __name__ == "__main__":
 ```python [Pydantic AI]
 if __name__ == "__main__":
     print(agent.run_sync("How do we roll back a release?").output)
-```
-
-```shell [Hermes]
-$ hermes plugins enable duckdb-vectors
-$ hermes
 ```
 
 :::
@@ -310,16 +266,6 @@ server = MCPServerStdio(
 agent = Agent("openai:gpt-4o-mini", toolsets=[server])
 ```
 
-```yaml [Hermes]
-# ~/.hermes/config.yaml
-mcp_servers:
-  duckdb-vectors:
-    command: duckdb-vectors
-    args: ["mcp"]
-    env:
-      DUCKDB_VECTORS_DATABASE: /absolute/path/to/vectors.duckdb
-```
-
 :::
 
 ## n8n
@@ -358,7 +304,7 @@ Replace the text of `query` with an expression that reads the question from your
 
 | Example | Status |
 | --- | --- |
-| LangChain tool, LangChain vector store, Hermes handler | Run on a real index, without a model |
+| LangChain tool, LangChain vector store | Run on a real index, without a model |
 | LangGraph graph | Run on a real index, with a stand-in for the model |
 | n8n MCP Client node | Run with n8n 3.6.8 in Docker Desktop on macOS |
 | Strands Agents, Pydantic AI, the answers of a real model, the MCP alternatives, the AI Agent node of n8n, and n8n in Docker on Linux | __Not run__ |
