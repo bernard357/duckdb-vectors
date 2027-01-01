@@ -121,18 +121,59 @@ def test_fastembed_model_identifier_prefix():
     assert FastembedEmbedder().model_identifier.startswith("fastembed:")
 
 
+def _word_tokenizer():
+    """A real tokenizer with one token per word, for tokenizers 0.x and 1.x."""
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+
+    tokenizer = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = Whitespace()
+    return tokenizer
+
+
+class _WordEncoding:
+    def __init__(self, length, width):
+        self.ids = [0] * width
+        self.attention_mask = [1] * length + [0] * (width - length)
+
+
+def _encode_words(texts, max_length, padded):
+    lengths = [len(text.split()[:max_length]) for text in texts]
+    widest = max(lengths)
+    return [_WordEncoding(n, widest if padded else n) for n in lengths]
+
+
+class _AdaptedTokenizer:
+    """The adapter of fastembed 0.10: the methods of 0.x, without ``to_str``."""
+
+    def __init__(self):
+        self.truncation = {"max_length": 4}
+        self.padding = {"pad_id": 0}
+
+    def no_truncation(self):
+        self.truncation = None
+
+    def no_padding(self):
+        self.padding = None
+
+    def encode_batch(self, texts):
+        cut = self.truncation and self.truncation["max_length"]
+        return _encode_words(texts, cut, self.padding is not None)
+
+
 class _FakeModel:
     """A loaded fastembed model: a tokenizer that cuts at 4 tokens, no download."""
 
-    def __init__(self):
-        from tokenizers import Tokenizer
-        from tokenizers.models import WordLevel
-        from tokenizers.pre_tokenizers import Whitespace
+    def __init__(self, tokenizer=None):
+        if tokenizer is None:
+            tokenizer = _word_tokenizer()
+            if hasattr(tokenizer, "compile"):
+                from fastembed.common._tokenizers_compat import wrap_tokenizer
 
-        tokenizer = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
-        tokenizer.pre_tokenizer = Whitespace()
-        tokenizer.enable_truncation(max_length=4)
-        tokenizer.enable_padding(pad_id=0, pad_token="[UNK]")
+                tokenizer = wrap_tokenizer(tokenizer)
+            tokenizer.enable_truncation(max_length=4)
+            tokenizer.enable_padding(pad_id=0, pad_token="[UNK]")
         self.model = type("Inner", (), {"tokenizer": tokenizer})()
         self.seen: list[str] = []
 
@@ -156,6 +197,16 @@ def test_fastembed_counts_tokens_past_the_window():
     embedder, model = _loaded()
     assert embedder.count_tokens(["one two three four five six", "one"]) == [6, 1]
     assert model.model.tokenizer.truncation["max_length"] == 4
+
+
+def test_fastembed_counts_tokens_with_the_adapter_of_fastembed_0_10():
+    embedder = FastembedEmbedder("some/model")
+    tokenizer = _AdaptedTokenizer()
+    embedder._model = _FakeModel(tokenizer)
+    assert embedder.input_window == 4
+    assert embedder.count_tokens(["one two three four five six", "one"]) == [6, 1]
+    assert tokenizer.truncation == {"max_length": 4}
+    assert tokenizer.padding is not None
 
 
 def test_embeddinggemma_gets_its_query_and_document_prompts():
@@ -738,15 +789,66 @@ def test_embeddinggemma_2_embeds_in_batches_of_8(gemma):
     assert [len(feeds["input_ids"]) for feeds in gemma._session.feeds] == [8, 8, 4]
 
 
-def test_the_tokenizer_cuts_at_the_window_of_the_model(tmp_path):
-    from tokenizers import Tokenizer
-    from tokenizers.models import WordLevel
+class _CompiledTokenizer:
+    """What tokenizers 1.x encodes with; an option left out keeps its setting."""
 
-    words = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
-    words.save(str(tmp_path / "tokenizer.json"))
-    embedder = HuggingFaceEmbedder(repo_id=GEMMA, model_dir=str(tmp_path))
-    truncation = embedder._build_tokenizer().truncation
-    assert truncation["max_length"] == embedder.input_window == 2048
+    def __init__(self, truncation, padding):
+        self._settings = {"truncation": truncation, "padding": padding}
+
+    def encode_batch(self, texts, **options):
+        settings = self._settings | options
+        return _encode_words(
+            texts, settings["truncation"], settings["padding"] is not None
+        )
+
+
+class _EditableTokenizer:
+    """The ``Tokenizer`` of 1.x: it holds the settings, and does not encode."""
+
+    truncation = padding = None
+
+    @classmethod
+    def from_file(cls, path):
+        return cls()
+
+    def compile(self):
+        return _CompiledTokenizer(self.truncation, self.padding)
+
+
+@pytest.fixture(params=["installed", "1.x"])
+def word_model(request, tmp_path, monkeypatch):
+    """An embedder with a window of 4, on the installed and on the 1.x interface."""
+    _word_tokenizer().save(str(tmp_path / "tokenizer.json"))
+    if request.param == "1.x":
+        import tokenizers
+
+        monkeypatch.setattr(tokenizers, "Tokenizer", _EditableTokenizer)
+        monkeypatch.setattr(tokenizers, "Truncation", lambda n: n, raising=False)
+        monkeypatch.setattr(tokenizers, "Padding", dict, raising=False)
+    return HuggingFaceEmbedder(
+        repo_id="some/model",
+        model_dir=str(tmp_path),
+        session=_GemmaSession(),
+        max_length=4,
+    )
+
+
+def test_embeddinggemma_2_reads_2048_tokens(gemma):
+    assert gemma.input_window == 2048
+
+
+def test_the_tokenizer_cuts_at_the_window_and_pads_the_batch(word_model):
+    word_model.embed(["one two three four five six", "one"])
+    feeds = word_model._session.feeds[0]
+    assert feeds["input_ids"].shape == (2, word_model.input_window) == (2, 4)
+    assert feeds["attention_mask"].tolist() == [[1, 1, 1, 1], [1, 0, 0, 0]]
+
+
+def test_huggingface_counts_tokens_past_the_window(word_model):
+    texts = ["one two three four five six", "one"]
+    assert word_model.count_tokens(texts) == [6, 1]
+    word_model.embed(texts)
+    assert word_model._session.feeds[0]["input_ids"].shape == (2, 4)
 
 
 @pytest.mark.parametrize("offline", [True, False])

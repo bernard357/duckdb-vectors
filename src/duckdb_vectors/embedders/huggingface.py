@@ -38,7 +38,9 @@ Everything heavy is imported lazily inside methods so the module imports
 cleanly offline and is unit-testable with a stubbed session and tokenizer.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from copy import copy
+from functools import partial
 from typing import Any
 
 from pydantic import BaseModel
@@ -341,9 +343,17 @@ class HuggingFaceEmbedder:
         if not os.path.exists(path):
             raise self._missing(path)
         tokenizer = Tokenizer.from_file(path)
-        tokenizer.enable_truncation(max_length=self._max_length)
-        tokenizer.enable_padding()
-        return tokenizer
+        if hasattr(tokenizer, "enable_truncation"):
+            tokenizer.enable_truncation(max_length=self._max_length)
+            tokenizer.enable_padding()
+            return tokenizer
+        # tokenizers 1.x: this object holds the settings, and compile() gives
+        # the one that encodes.
+        from tokenizers import Padding, Truncation
+
+        tokenizer.truncation = Truncation(self._max_length)
+        tokenizer.padding = Padding()
+        return tokenizer.compile()
 
     def _ensure_loaded(self) -> None:
         if self._session is None:
@@ -419,14 +429,20 @@ class HuggingFaceEmbedder:
     def count_tokens(self, texts: list[str]) -> list[int]:
         """The tokens of each passage, prompt included, before any cut."""
         if self._counter is None:
-            from tokenizers import Tokenizer
-
             self._ensure_loaded()
-            self._counter = Tokenizer.from_str(self._tokenizer.to_str())
-            self._counter.no_truncation()
-            self._counter.no_padding()
+            self._counter = self._uncut_encoder()
         prompted = [self._passage.format(text) for text in texts]
-        return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
+        return [len(encoding.ids) for encoding in self._counter(prompted)]
+
+    def _uncut_encoder(self) -> Callable[[list[str]], list[Any]]:
+        """Encode a batch with no cut and no padding; embedding keeps both."""
+        if hasattr(self._tokenizer, "no_truncation"):
+            tokenizer = copy(self._tokenizer)
+            tokenizer.no_truncation()
+            tokenizer.no_padding()
+            return tokenizer.encode_batch
+        # tokenizers 1.x takes these settings with each call.
+        return partial(self._tokenizer.encode_batch, truncation=None, padding=None)
 
     @property
     def dimensions(self) -> int:

@@ -10,6 +10,7 @@ its tokenizer, and :mod:`~duckdb_vectors.embedders.static_table` runs it without
 loading its table in memory.
 """
 
+from copy import copy
 from pathlib import Path
 from typing import Any
 
@@ -185,9 +186,8 @@ class FastembedEmbedder:
         if self._static is not None:
             return self._static.count_tokens(prompted)
         if self._counter is None:
-            from tokenizers import Tokenizer
-
-            self._counter = Tokenizer.from_str(self._tokenizer().to_str())
+            # The adapter of fastembed 0.10 for tokenizers 1.x has no to_str().
+            self._counter = copy(self._tokenizer())
             self._counter.no_truncation()
             self._counter.no_padding()
         return [len(encoding.ids) for encoding in self._counter.encode_batch(prompted)]
