@@ -73,6 +73,8 @@ So one description carries both moments. In the two runs that did not open the s
 
 [#193](https://github.com/bernard357/duckdb-vectors/issues/193) removed from the schemas what an agent does not need. All the journeys were recorded again with Claude Sonnet 5.6. A1 to E held, with 5 of 5 for A1. In A0, one run of 5 kept the decision and its reason without the skill, and the others called no tool. Five runs cannot tell if the schemas are the cause. The skill stays useful under the rule of SC-002, which asks for 4 of 5, so the scenario now accepts one such run.
 
+The same day, [#192](../192-load-skill/quickstart.md) changed the wording of the server: without the skill, 5 runs of 5 kept the decision. The journeys now run without the skill, and A0 is gone.
+
 ### Which skill is opened, among the five, 2026-12-30
 
 Claude Sonnet 5.6, one session for each request, on a small knowledge base. 15 sessions for 0.62 USD. No request opened a wrong skill.

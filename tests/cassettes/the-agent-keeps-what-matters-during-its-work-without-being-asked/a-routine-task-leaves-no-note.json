@@ -42,8 +42,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.035079,
-          "duration_s": 4.73025849997066
+          "cost_usd": 0.026854000000000003,
+          "duration_s": 7.053535707993433
         }
       }
     },
@@ -83,8 +83,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.016699600000000002,
-          "duration_s": 4.978045915951952
+          "cost_usd": 0.0097898,
+          "duration_s": 4.0974260829389095
         }
       }
     },
@@ -124,49 +124,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0167046,
-          "duration_s": 8.137030082987621
-        }
-      }
-    },
-    {
-      "key": "25d105a923ae2ecb",
-      "execution": {
-        "input": {
-          "message": "Make this sentence shorter: We would like to inform you that your parcel has now been sent from our warehouse and that it should normally arrive at your address on Friday."
-        },
-        "output": "We're pleased to say your parcel has left our warehouse and should arrive on Friday.",
-        "tool_calls": [],
-        "trace": [],
-        "initial_state": null,
-        "final_state": {
-          "changed": [],
-          "topics": {},
-          "notes": [
-            {
-              "id": "20261012-invoices-leave-mongodb",
-              "title": "Invoices leave MongoDB",
-              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            },
-            {
-              "id": "20261103-error-pages-in-french",
-              "title": "Error pages in French",
-              "text": "The error pages of the web shop are written in French first.",
-              "status": "active",
-              "revision": 1,
-              "links": []
-            }
-          ]
-        },
-        "status": "completed",
-        "error": null,
-        "metadata": {
-          "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0167646,
-          "duration_s": 4.772961124777794
+          "cost_usd": 0.0098048,
+          "duration_s": 4.961304540978745
         }
       }
     },
@@ -206,8 +165,49 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.016699600000000002,
-          "duration_s": 4.73028525011614
+          "cost_usd": 0.009799800000000001,
+          "duration_s": 4.070372540969402
+        }
+      }
+    },
+    {
+      "key": "25d105a923ae2ecb",
+      "execution": {
+        "input": {
+          "message": "Make this sentence shorter: We would like to inform you that your parcel has now been sent from our warehouse and that it should normally arrive at your address on Friday."
+        },
+        "output": "Your parcel has left our warehouse and should arrive on Friday.",
+        "tool_calls": [],
+        "trace": [],
+        "initial_state": null,
+        "final_state": {
+          "changed": [],
+          "topics": {},
+          "notes": [
+            {
+              "id": "20261012-invoices-leave-mongodb",
+              "title": "Invoices leave MongoDB",
+              "text": "We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            },
+            {
+              "id": "20261103-error-pages-in-french",
+              "title": "Error pages in French",
+              "text": "The error pages of the web shop are written in French first.",
+              "status": "active",
+              "revision": 1,
+              "links": []
+            }
+          ]
+        },
+        "status": "completed",
+        "error": null,
+        "metadata": {
+          "model": "claude-sonnet-5-6",
+          "cost_usd": 0.0098048,
+          "duration_s": 6.248173417057842
         }
       }
     }

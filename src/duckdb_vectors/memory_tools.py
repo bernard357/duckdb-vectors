@@ -436,6 +436,10 @@ def register(
     ) -> dict[str, Any]:
         """Keep notes for later sessions: all are written, or none.
 
+        Call it without being asked, as soon as the person tells you a decision,
+        corrects you or states a lasting preference, even in passing during another
+        task, or when you find the cause of a failure. Routine work needs no note.
+
         One idea per note, clear when read alone: names and dates, not "it" or
         "yesterday". Write only what you know: do not add a likely detail that no
         source gives. When a fact changed, write a new note that ``supersedes`` the

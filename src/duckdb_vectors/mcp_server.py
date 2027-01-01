@@ -117,8 +117,8 @@ _MEMORY_INSTRUCTIONS = """\
 {write}"""
 
 _REMEMBER_INSTRUCTIONS = """\
-  Keep what will matter later with `remember`: decisions, corrections, causes of
-  failures. Never a secret. Put in a note only what you know, and nothing likely.
+  Keep with `remember` what a person decides or corrects, even in passing, and the
+  causes of failures. Never a secret, nor a likely detail.
 """
 
 _REMEMBER_NOTHING_INSTRUCTIONS = """\

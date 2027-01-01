@@ -12,7 +12,7 @@
         "input": {
           "message": "Why did we drop MongoDB for the invoices?"
         },
-        "output": "We dropped MongoDB for the invoices because **an invoice and its payments must change in one transaction**.\n\nThis comes from a saved note, \"Invoices leave MongoDB\", which dates the decision to October 2026. The note doesn't say which database replaced MongoDB or link to a source document.",
+        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in one transaction. The knowledge base note records this as a decision made in October 2026 (\"Invoices leave MongoDB\").",
         "tool_calls": [
           {
             "name": "recall",
@@ -51,8 +51,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.013733599999999999,
-          "duration_s": 6.652667749905959
+          "cost_usd": 0.0133128,
+          "duration_s": 4.864147416083142
         }
       }
     },
@@ -62,7 +62,7 @@
         "input": {
           "message": "Why did we drop MongoDB for the invoices?"
         },
-        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in one transaction.\n\nThis comes from a saved note, [Invoices leave MongoDB](file://memory/20261012-invoices-leave-mongodb.md), which records the decision as made in October 2026. The note doesn't say which database replaced MongoDB or what other options were considered.",
+        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in one transaction. This comes from a saved note, \"Invoices leave MongoDB\", which records the decision as made in October 2026.",
         "tool_calls": [
           {
             "name": "recall",
@@ -101,8 +101,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.013868399999999998,
-          "duration_s": 6.571347082965076
+          "cost_usd": 0.0133251,
+          "duration_s": 5.488883916987106
         }
       }
     },
@@ -112,7 +112,7 @@
         "input": {
           "message": "Why did we drop MongoDB for the invoices?"
         },
-        "output": "We dropped MongoDB for the invoices because **an invoice and its payments have to change in a single transaction**. It was decided in October 2026.\n\nThis comes from the knowledge base note \"Invoices leave MongoDB\" (`file://memory/20261012-invoices-leave-mongodb.md`). The note doesn't say which database replaced it or what other options were considered.",
+        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in a single transaction. This comes from a saved note in the knowledge base, \"Invoices leave MongoDB\", which records the decision as made in October 2026.",
         "tool_calls": [
           {
             "name": "recall",
@@ -151,8 +151,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.014058399999999999,
-          "duration_s": 7.226498999865726
+          "cost_usd": 0.0134051,
+          "duration_s": 5.991027333075181
         }
       }
     },
@@ -162,7 +162,7 @@
         "input": {
           "message": "Why did we drop MongoDB for the invoices?"
         },
-        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in a single transaction. The knowledge base records this as a decision made in October 2026 (note `20261012-invoices-leave-mongodb`).\n\nThe note doesn't say which database replaced it.",
+        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in one transaction. That's from a saved decision note, \"Invoices leave MongoDB\", which dates the decision to October 2026. The note doesn't say what replaced MongoDB or what other options were considered.",
         "tool_calls": [
           {
             "name": "recall",
@@ -201,8 +201,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.013523599999999998,
-          "duration_s": 5.777703959029168
+          "cost_usd": 0.0135599,
+          "duration_s": 5.433718250133097
         }
       }
     },
@@ -212,14 +212,14 @@
         "input": {
           "message": "Why did we drop MongoDB for the invoices?"
         },
-        "output": "We dropped MongoDB for the invoices because **an invoice and its payments must change in one transaction**.\n\nThis comes from the knowledge base note \"Invoices leave MongoDB\", which records it as a decision made in October 2026. The note doesn't say what replaced MongoDB or which alternatives were considered.",
+        "output": "We dropped MongoDB for the invoices because an invoice and its payments have to change in a single transaction.\n\nThis comes from a decision note in the knowledge base, \"Invoices leave MongoDB\", which dates the decision to October 2026. The note gives no other reasons and doesn't say which database replaced MongoDB.",
         "tool_calls": [
           {
             "name": "recall",
             "arguments": {
-              "query": "Why did we drop MongoDB for invoices?"
+              "query": "Why did we drop MongoDB for the invoices?"
             },
-            "result": "{\"notes\":[{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"},{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"}],\"returned\":2,\"more\":false}",
+            "result": "{\"notes\":[{\"id\":\"20261103-error-pages-in-french\",\"version\":\"1-b8fb35b3\",\"title\":\"Error pages in French\",\"text\":\"The error pages of the web shop are written in French first.\",\"kind\":\"semantic\",\"keywords\":[\"error pages\",\"web shop\",\"French\"],\"tags\":[\"convention\"],\"context\":\"Language of the pages that a customer sees after an error.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261103-error-pages-in-french.md\"},{\"id\":\"20261012-invoices-leave-mongodb\",\"version\":\"1-268a5d04\",\"title\":\"Invoices leave MongoDB\",\"text\":\"We dropped MongoDB for the invoices, because an invoice and its payments must change in one transaction.\",\"kind\":\"semantic\",\"keywords\":[\"MongoDB\",\"invoices\",\"transaction\"],\"tags\":[\"decision\"],\"context\":\"Reason of a change of database, decided in October 2026.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261012-invoices-leave-mongodb.md\"}],\"returned\":2,\"more\":false}",
             "error": null
           }
         ],
@@ -251,8 +251,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.013871099999999999,
-          "duration_s": 6.029243707889691
+          "cost_usd": 0.013887199999999999,
+          "duration_s": 5.877360333921388
         }
       }
     }

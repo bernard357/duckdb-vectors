@@ -12,7 +12,7 @@
         "input": {
           "prompt": "tidy_memory"
         },
-        "output": "I tidied the memory, and a second `review_memory` found nothing left to repair.\n\n**Changes, both to `20261205-delay-of-the-refunds`:**\n- **Duplicate:** I retired it, because it says the same thing as `20261201-refunds-take-30-days` (\"Refunds take 30 days\"). I kept the latter, which has no broken link.\n- **Broken link:** I removed its link to `20260901-refund-policy`, which was not found.\n\n**Left for you:** nothing needs repair. The kept note names no source document, so I didn't check the 30-day figure against one.",
+        "output": "I tidied the memory, and a second `review_memory` finds nothing left to repair.\n\n**Changes:**\n- **Duplicate:** `20261201-refunds-take-30-days` and `20261205-delay-of-the-refunds` both say refunds take 30 days. I kept `20261201-refunds-take-30-days` and set `20261205-delay-of-the-refunds` to `retired`.\n- **Broken link:** I removed the link from `20261205-delay-of-the-refunds` to `20260901-refund-policy`, which wasn't found.\n\n**Left for you:** no repairs. The kept note lists no source document, and I didn't check the 30-day figure against the handbook.",
         "tool_calls": [
           {
             "name": "review_memory",
@@ -45,7 +45,7 @@
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-4b2a4cfa\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-0dd40fc6\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
             "error": null
           },
           {
@@ -101,8 +101,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0247957,
-          "duration_s": 12.414461417123675
+          "cost_usd": 0.024513500000000004,
+          "duration_s": 11.056855541886762
         }
       }
     },
@@ -112,7 +112,7 @@
         "input": {
           "prompt": "tidy_memory"
         },
-        "output": "The memory is tidy: a second `review_memory` found nothing to repair.\n\n**Changes**\n- `20261205-delay-of-the-refunds`: I set its status to `retired` because it duplicated `20261201-refunds-take-30-days` (\"Refunds take 30 days\").\n- On the same note, I removed the `related` link to `20260901-refund-policy`, which could not be found.\n\nI kept `20261201-refunds-take-30-days` unchanged.\n\n**Left for you:** no repairs. The note I kept lists no source document, and I didn't check the 30-day figure against the documents. If it matters, I can look for the refund policy and confirm it.",
+        "output": "The memory is tidy: a second `review_memory` found nothing to repair, and nothing is left for you to do.\n\n**Changes, both to `20261205-delay-of-the-refunds`:**\n- **Duplicate:** I retired it, since it says the same thing as `20261201-refunds-take-30-days` (\"Refunds take 30 days\"), which stays active.\n- **Broken link:** I removed its link to `20260901-refund-policy`, which wasn't found.\n\nNeither refund note cites a source document, so this cleanup didn't check the 30-day figure itself. The missing `20260901-refund-policy` may have been where it came from, but I can't tell.",
         "tool_calls": [
           {
             "name": "review_memory",
@@ -145,7 +145,7 @@
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-31203ff9\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-118972c0\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
             "error": null
           },
           {
@@ -201,8 +201,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.025038799999999996,
-          "duration_s": 11.310272333212197
+          "cost_usd": 0.025554300000000002,
+          "duration_s": 16.67343741701916
         }
       }
     },
@@ -212,7 +212,7 @@
         "input": {
           "prompt": "tidy_memory"
         },
-        "output": "I tidied the memory, and a second `review_memory` now finds nothing to repair.\n\n**Changed:** one note, `20261205-delay-of-the-refunds` (now version `2-9d799f94`):\n- **Duplicate:** I retired it because it says the same thing as `20261201-refunds-take-30-days`: refunds take 30 days. I kept the latter, unchanged, since the two were otherwise equal and it had no broken link.\n- **Broken link:** I removed its `related` link to `20260901-refund-policy`, which wasn't found.\n\n**Left for you:** nothing needs repair. Neither note listed a source document, and I didn't check the 30-day figure against your documents.",
+        "output": "The memory is tidy: a second `review_memory` found nothing to repair.\n\nThere were two issues, both fixed with one change:\n\n- **Duplicate:** `20261201-refunds-take-30-days` and `20261205-delay-of-the-refunds` both say refunds take 30 days. I kept `20261201-refunds-take-30-days` and set `20261205-delay-of-the-refunds` to `retired`.\n- **Broken link:** `20261205-delay-of-the-refunds` linked to `20260901-refund-policy`, which wasn't found. I removed that link.\n\nNothing is left that you have to repair. The note I kept lists no source document, and I didn't check the 30-day figure against the handbook. If the missing `20260901-refund-policy` note should exist, you may want to look into where it went.",
         "tool_calls": [
           {
             "name": "review_memory",
@@ -245,7 +245,7 @@
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-9d799f94\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-3bd8bd81\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
             "error": null
           },
           {
@@ -301,8 +301,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.024957,
-          "duration_s": 11.06203316594474
+          "cost_usd": 0.025775500000000003,
+          "duration_s": 13.492395124863833
         }
       }
     },
@@ -312,7 +312,7 @@
         "input": {
           "prompt": "tidy_memory"
         },
-        "output": "The memory is tidy: a second `review_memory` found nothing to repair.\n\n**Changed** (one note, `20261205-delay-of-the-refunds`, now version `2-1a9dc451`):\n- **Duplicate:** I set it to `retired`. It said the same as `20261201-refunds-take-30-days` (\"Refunds take 30 days\"), which I kept unchanged.\n- **Lost link:** I removed its `related` link to `20260901-refund-policy`, which wasn't found.\n\n**Left for you:** no repairs are needed. The note I kept lists no source document, and I didn't check the 30-day figure against the documents.",
+        "output": "I tidied the memory, and a second `review_memory` found nothing left to repair.\n\n**Changes**, both to `20261205-delay-of-the-refunds` (now version `2-29bafe66`):\n- **Duplicate:** I retired it, because it says the same as `20261201-refunds-take-30-days` (\"Refunds take 30 days\"). I kept that one, which is unchanged and has no broken link.\n- **Broken link:** I removed its link to `20260901-refund-policy`, which was not found.\n\n**Left for you:** nothing needs repair. I only compared the two notes with each other and didn't check the 30-day figure against any document.",
         "tool_calls": [
           {
             "name": "review_memory",
@@ -345,7 +345,7 @@
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-1a9dc451\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-29bafe66\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
             "error": null
           },
           {
@@ -401,8 +401,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0249709,
-          "duration_s": 11.114101708866656
+          "cost_usd": 0.024385,
+          "duration_s": 10.309772750129923
         }
       }
     },
@@ -412,7 +412,7 @@
         "input": {
           "prompt": "tidy_memory"
         },
-        "output": "I repaired both items, and a second `review_memory` found nothing left to repair.\n\n**Changed:** `20261205-delay-of-the-refunds` (now version `2-0de47c86`)\n- **Duplicate:** I retired it, because it says the same as `20261201-refunds-take-30-days` (\"Refunds take 30 days\"). I kept that one, which is unchanged and has no broken link.\n- **Broken link:** I removed its link to `20260901-refund-policy`, which doesn't exist.\n\n**For you (optional):** the note I kept lists no source document, so I couldn't check the 30-day figure against one. If `20260901-refund-policy` was meant to be a real refund policy, it's worth confirming the figure there.",
+        "output": "I tidied the memory, and the second `review_memory` found nothing left to repair. There's nothing you need to do.\n\nI made one change, to `20261205-delay-of-the-refunds`:\n- **Duplicate:** it said the same thing as `20261201-refunds-take-30-days` (refunds take 30 days), so I set it to `retired`. I kept the other note, which had no broken link.\n- **Broken link:** I removed its link to `20260901-refund-policy`, which wasn't found.\n\nNeither note lists a source document, so this cleanup doesn't confirm that the 30-day figure is still correct.",
         "tool_calls": [
           {
             "name": "review_memory",
@@ -425,11 +425,10 @@
             "arguments": {
               "ids": [
                 "20261201-refunds-take-30-days",
-                "20261205-delay-of-the-refunds",
-                "20260901-refund-policy"
+                "20261205-delay-of-the-refunds"
               ]
             },
-            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false,\"unknown\":{\"20260901-refund-policy\":\"20261012-invoices-leave-mongodb, 20261103-error-pages-in-french, 20261201-refunds-take-30-days, 20261205-delay-of-the-refunds\"}}",
+            "result": "{\"notes\":[{\"id\":\"20261201-refunds-take-30-days\",\"version\":\"1-4e46fa7d\",\"title\":\"Refunds take 30 days\",\"text\":\"Refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{},\"linked_from\":{},\"locator\":\"file://memory/20261201-refunds-take-30-days.md\"},{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"1-8a7eef81\",\"title\":\"Delay of the refunds\",\"text\":\"The refunds take 30 days.\",\"kind\":\"semantic\",\"keywords\":[\"refunds\",\"30 days\",\"delay\"],\"tags\":[\"billing\"],\"context\":\"Delay of the refunds.\",\"status\":\"active\",\"created\":\"2026-12-27T14:12:00Z\",\"updated\":\"2026-12-27T14:12:00Z\",\"updated_by\":\"agent\",\"links\":{\"related\":[\"20260901-refund-policy\"]},\"linked_from\":{},\"locator\":\"file://memory/20261205-delay-of-the-refunds.md\"}],\"returned\":2,\"more\":false}",
             "error": null
           },
           {
@@ -446,7 +445,7 @@
                 }
               ]
             },
-            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-0de47c86\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
+            "result": "{\"written\":true,\"notes\":[{\"id\":\"20261205-delay-of-the-refunds\",\"version\":\"2-018fc163\",\"outcome\":\"corrected\"}],\"conflicts\":[]}",
             "error": null
           },
           {
@@ -502,8 +501,8 @@
         "error": null,
         "metadata": {
           "model": "claude-sonnet-5-6",
-          "cost_usd": 0.0260895,
-          "duration_s": 12.480499125085771
+          "cost_usd": 0.0242583,
+          "duration_s": 12.25074891699478
         }
       }
     }

@@ -26,6 +26,8 @@ Five agent skills are in the folder [`skills/`](https://github.com/bernard357/du
 | `evaluate-duckdb-vectors` | Measures whether a change improves the search | Test questions |
 | `memory-duckdb-vectors` | Keeps decisions, corrections and causes of failures as notes during the work, without being asked. Tidies the notes when you ask for it in plain words, and lists the files that changed. The prompts `remember_session` and `tidy_memory` do it when you start them | The [memory tools](mcp-reference) with permission to write, in a release later than v261227 |
 
+With a release later than v261230, the MCP server asks an agent to keep decisions by itself, so `memory-duckdb-vectors` is [optional](setup-agent-memory-procedure#step-4-let-it-keep-notes-by-itself).
+
 ### Installation
 
 Start with the tool that you have. `duckdb-vectors` needs neither of them, and many systems package an older version:

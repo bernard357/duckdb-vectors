@@ -81,9 +81,15 @@ At the end of a working session, start the prompt `remember_session`. In Claude 
 
 ## Step 4: let it keep notes by itself
 
-So far, the agent keeps something when you ask for it. A [skill](agents-reference#skills) goes further: `memory-duckdb-vectors` makes it keep a decision that you tell in passing, and tidy the notes when you ask in plain words.
+The server also asks the agent to keep a decision that you tell in passing, a correction or a lasting preference. There is nothing to install.
 
-Install it in your project. For Claude Code, with `gh` 2.90.0 or later:
+Open a new session, and ask for something else than a note:
+
+> Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason.
+
+The agent writes the email, then says in one line that it kept the decision. We ran this message 5 times with Claude Sonnet 5.6 and the server alone: the decision and its reason were kept in 5 runs. This is one message and one model, so check what your agent keeps in your own work.
+
+If your agent misses decisions, or with a release up to v261230, add the [skill](agents-reference#skills) `memory-duckdb-vectors`, which says the same in more words. For Claude Code, with `gh` 2.90.0 or later:
 
 ```shell
 $ gh skill install bernard357/duckdb-vectors memory-duckdb-vectors --agent claude-code
@@ -96,12 +102,6 @@ $ npx skills add bernard357/duckdb-vectors/skills --skill memory-duckdb-vectors 
 ```
 
 With neither, or for another agent, see [how to install a skill](agents-reference#installation).
-
-Open a new session, and ask for something else than a note:
-
-> Write a short email to our customers: from January, they have 45 days instead of 30 to ask for a refund. We decided it this morning, because support loses too much time on exceptions. Do not give them this reason.
-
-The agent writes the email, then says in one line that it kept the decision. We ran this message 5 times with Claude Sonnet 5.6: the decision and its reason were kept in 5 runs with the skill, and in none without it. This is one message and one model, so check what your agent keeps in your own work.
 
 ## Step 5: review what it wrote
 
@@ -141,7 +141,7 @@ $ duckdb-vectors index
 
 ## Step 7: tidy the memory from time to time
 
-After some weeks, a memory holds duplicates, close tags, and notes whose document has changed. Ask the agent to clean up the notes, with the skill of step 4, or start the prompt `tidy_memory`. It lists what to repair, reads the notes, corrects what is clear, and leaves you the rest. The [MCP reference](mcp-reference#the-shape-of-a-review-memory-result) lists the checks.
+After some weeks, a memory holds duplicates, close tags, and notes whose document has changed. Ask the agent to clean up the notes, or start the prompt `tidy_memory`. It lists what to repair, reads the notes, corrects what is clear, and leaves you the rest. The [MCP reference](mcp-reference#the-shape-of-a-review-memory-result) lists the checks.
 
 The list has hints, not verdicts. It misses some duplicates, and in a memory of a few notes it can pair two different ones.
 

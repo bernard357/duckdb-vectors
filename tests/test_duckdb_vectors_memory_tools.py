@@ -95,6 +95,16 @@ def test_the_definitions_of_the_memory_stay_small(root):
     assert size // 4 <= 1200
 
 
+@pytest.mark.requirement("192-load-skill", "FR-006")
+def test_the_server_asks_to_keep_what_is_told_in_passing(root):
+    server = serve(root)
+    assert "even in passing" in " ".join(server.instructions.split())
+    remember = " ".join(tools(server)["remember"].description.split())
+    assert "without being asked" in remember
+    assert "even in passing" in remember
+    assert "Routine work needs no note" in remember
+
+
 @pytest.mark.requirement("176-memory-tools", "FR-019", "FR-021")
 def test_the_instructions_tell_to_recall_notes(tmp_path):
     memory_base(tmp_path)
@@ -291,7 +301,7 @@ def test_the_owner_allows_notes_and_labels_apart(tmp_path, memory, labels):
     assert bool(names & WRITING) is (memory is True)
     assert ("assign_labels" in names) is labels
     words = " ".join(server.instructions.split())
-    assert ("Keep what will matter later with `remember`" in words) is (memory is True)
+    assert ("Keep with `remember` what a person decides" in words) is (memory is True)
     assert ("cannot write notes" in words) is (memory is False)
     assert len(server.instructions) <= 2048
     assert not WRITING & set(tools(serve(tmp_path, pages=None)))
