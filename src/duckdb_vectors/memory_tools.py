@@ -62,11 +62,8 @@ type _Links = dict[
 
 
 def _bare(schema: dict[str, Any]) -> None:
-    """Take out what costs tokens and tells an agent nothing."""
-    schema.pop("title", None)
+    """Take out what costs tokens: an unknown field is refused with an advice."""
     schema.pop("additionalProperties", None)
-    for field in schema.get("properties", {}).values():
-        field.pop("title", None)
 
 
 class _Given(BaseModel):

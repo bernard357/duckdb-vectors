@@ -29,55 +29,24 @@
      "properties": {
       "delete": {
        "default": false,
-       "title": "Delete",
        "type": "boolean"
       },
       "dry_run": {
        "default": false,
-       "title": "Dry Run",
        "type": "boolean"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "groups": {
-       "anyOf": [
-        {
-         "maximum": 100,
-         "minimum": 2,
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Groups"
+       "maximum": 100,
+       "minimum": 2,
+       "type": "integer"
       },
       "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Name"
+       "type": "string"
       }
      },
-     "title": "cluster_chunksArguments",
      "type": "object"
     }
    },
@@ -93,20 +62,9 @@
     "input_schema": {
      "properties": {
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       }
      },
-     "title": "count_documentsArguments",
      "type": "object"
     }
    },
@@ -122,48 +80,19 @@
     "input_schema": {
      "properties": {
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "names": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 10,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Names"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "type": "array"
       }
      },
-     "title": "describe_attributesArguments",
      "type": "object"
     }
    },
@@ -179,43 +108,24 @@
     "input_schema": {
      "properties": {
       "groups": {
-       "anyOf": [
-        {
-         "items": {
-          "anyOf": [
-           {
-            "type": "string"
-           },
-           {
-            "type": "integer"
-           }
-          ]
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
          },
-         "maxItems": 20,
-         "minItems": 1,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Groups"
+         {
+          "type": "integer"
+         }
+        ]
+       },
+       "maxItems": 20,
+       "minItems": 1,
+       "type": "array"
       },
       "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Name"
+       "type": "string"
       }
      },
-     "title": "describe_clustersArguments",
      "type": "object"
     }
    },
@@ -230,7 +140,6 @@
     "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, the ``profile`` of the corpus\n(formats, copies, pages with no heading), and the state of ``indexing``.",
     "input_schema": {
      "properties": {},
-     "title": "describe_databaseArguments",
      "type": "object"
     }
    },
@@ -251,14 +160,12 @@
        },
        "maxItems": 20,
        "minItems": 1,
-       "title": "Locators",
        "type": "array"
       }
      },
      "required": [
       "locators"
      ],
-     "title": "describe_documentsArguments",
      "type": "object"
     }
    },
@@ -275,16 +182,13 @@
      "properties": {
       "cancel": {
        "default": false,
-       "title": "Cancel",
        "type": "boolean"
       },
       "workers": {
        "default": 16,
-       "title": "Workers",
        "type": "integer"
       }
      },
-     "title": "indexArguments",
      "type": "object"
     }
    },
@@ -300,56 +204,26 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "excerpts": {
        "default": false,
-       "title": "Excerpts",
        "type": "boolean"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 20,
        "maximum": 100,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "order": {
@@ -358,11 +232,9 @@
         "reading",
         "indexed_at"
        ],
-       "title": "Order",
        "type": "string"
       }
      },
-     "title": "list_chunksArguments",
      "type": "object"
     }
    },
@@ -381,30 +253,18 @@
        "default": 2,
        "maximum": 20,
        "minimum": 1,
-       "title": "Depth",
        "type": "integer"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "root": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Root"
+       "type": "string"
       }
      },
-     "title": "list_conceptsArguments",
      "type": "object"
     }
    },
@@ -420,51 +280,22 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "order": {
@@ -474,11 +305,9 @@
         "title",
         "indexed_at"
        ],
-       "title": "Order",
        "type": "string"
       }
      },
-     "title": "list_documentsArguments",
      "type": "object"
     }
    },
@@ -494,51 +323,28 @@
     "input_schema": {
      "properties": {
       "attribute": {
-       "title": "Attribute",
        "type": "string"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "prefix": {
        "default": "",
-       "title": "Prefix",
        "type": "string"
       }
      },
      "required": [
       "attribute"
      ],
-     "title": "list_valuesArguments",
      "type": "object"
     }
    },
@@ -554,55 +360,25 @@
     "input_schema": {
      "properties": {
       "from_line": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "From Line"
+       "type": "integer"
       },
       "line_numbers": {
        "default": true,
-       "title": "Line Numbers",
        "type": "boolean"
       },
       "max_bytes": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Max Bytes"
+       "type": "integer"
       },
       "max_lines": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Max Lines"
+       "type": "integer"
       },
       "reference": {
-       "title": "Reference",
        "type": "string"
       }
      },
      "required": [
       "reference"
      ],
-     "title": "read_documentArguments",
      "type": "object"
     }
    },
@@ -618,33 +394,14 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "format": {
        "default": "json",
@@ -652,23 +409,19 @@
         "json",
         "context"
        ],
-       "title": "Format",
        "type": "string"
       },
       "query": {
-       "title": "Query",
        "type": "string"
       },
       "top_k": {
        "default": 20,
-       "title": "Top K",
        "type": "integer"
       }
      },
      "required": [
       "query"
      ],
-     "title": "searchArguments",
      "type": "object"
     }
    }
@@ -704,82 +457,42 @@
      "properties": {
       "dry_run": {
        "default": false,
-       "title": "Dry Run",
        "type": "boolean"
       },
       "exclude": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 200,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Exclude"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "type": "array"
       },
       "group": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Group"
+       "type": "string"
       },
       "label": {
-       "title": "Label",
        "type": "string"
       },
       "remove": {
        "default": false,
-       "title": "Remove",
        "type": "boolean"
       },
       "share": {
-       "anyOf": [
-        {
-         "exclusiveMinimum": 0,
-         "maximum": 1,
-         "type": "number"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Share"
+       "exclusiveMinimum": 0,
+       "maximum": 1,
+       "type": "number"
       },
       "targets": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 200,
-         "minItems": 1,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Targets"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "minItems": 1,
+       "type": "array"
       }
      },
      "required": [
       "label"
      ],
-     "title": "assign_labelsArguments",
      "type": "object"
     }
    },
@@ -796,55 +509,24 @@
      "properties": {
       "delete": {
        "default": false,
-       "title": "Delete",
        "type": "boolean"
       },
       "dry_run": {
        "default": false,
-       "title": "Dry Run",
        "type": "boolean"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "groups": {
-       "anyOf": [
-        {
-         "maximum": 100,
-         "minimum": 2,
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Groups"
+       "maximum": 100,
+       "minimum": 2,
+       "type": "integer"
       },
       "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Name"
+       "type": "string"
       }
      },
-     "title": "cluster_chunksArguments",
      "type": "object"
     }
    },
@@ -860,20 +542,9 @@
     "input_schema": {
      "properties": {
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       }
      },
-     "title": "count_documentsArguments",
      "type": "object"
     }
    },
@@ -889,48 +560,19 @@
     "input_schema": {
      "properties": {
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "names": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 10,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Names"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "type": "array"
       }
      },
-     "title": "describe_attributesArguments",
      "type": "object"
     }
    },
@@ -946,43 +588,24 @@
     "input_schema": {
      "properties": {
       "groups": {
-       "anyOf": [
-        {
-         "items": {
-          "anyOf": [
-           {
-            "type": "string"
-           },
-           {
-            "type": "integer"
-           }
-          ]
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
          },
-         "maxItems": 20,
-         "minItems": 1,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Groups"
+         {
+          "type": "integer"
+         }
+        ]
+       },
+       "maxItems": 20,
+       "minItems": 1,
+       "type": "array"
       },
       "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Name"
+       "type": "string"
       }
      },
-     "title": "describe_clustersArguments",
      "type": "object"
     }
    },
@@ -997,7 +620,6 @@
     "description": "Tell what this knowledge base covers. Call it first.\n\nIt returns the numbers of documents and chunks, the largest folders\nand topics, sample titles, how many attributes and concepts exist, the\nembedding model, the drafts of groups, the ``profile`` of the corpus\n(formats, copies, pages with no heading), and the state of ``indexing``.",
     "input_schema": {
      "properties": {},
-     "title": "describe_databaseArguments",
      "type": "object"
     }
    },
@@ -1018,14 +640,12 @@
        },
        "maxItems": 20,
        "minItems": 1,
-       "title": "Locators",
        "type": "array"
       }
      },
      "required": [
       "locators"
      ],
-     "title": "describe_documentsArguments",
      "type": "object"
     }
    },
@@ -1042,16 +662,13 @@
      "properties": {
       "cancel": {
        "default": false,
-       "title": "Cancel",
        "type": "boolean"
       },
       "workers": {
        "default": 16,
-       "title": "Workers",
        "type": "integer"
       }
      },
-     "title": "indexArguments",
      "type": "object"
     }
    },
@@ -1067,56 +684,26 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "excerpts": {
        "default": false,
-       "title": "Excerpts",
        "type": "boolean"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 20,
        "maximum": 100,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "order": {
@@ -1125,11 +712,9 @@
         "reading",
         "indexed_at"
        ],
-       "title": "Order",
        "type": "string"
       }
      },
-     "title": "list_chunksArguments",
      "type": "object"
     }
    },
@@ -1148,30 +733,18 @@
        "default": 2,
        "maximum": 20,
        "minimum": 1,
-       "title": "Depth",
        "type": "integer"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "root": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Root"
+       "type": "string"
       }
      },
-     "title": "list_conceptsArguments",
      "type": "object"
     }
    },
@@ -1187,51 +760,22 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "order": {
@@ -1241,11 +785,9 @@
         "title",
         "indexed_at"
        ],
-       "title": "Order",
        "type": "string"
       }
      },
-     "title": "list_documentsArguments",
      "type": "object"
     }
    },
@@ -1261,51 +803,28 @@
     "input_schema": {
      "properties": {
       "attribute": {
-       "title": "Attribute",
        "type": "string"
       },
       "cursor": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Cursor"
+       "type": "string"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "limit": {
        "default": 50,
        "maximum": 200,
        "minimum": 1,
-       "title": "Limit",
        "type": "integer"
       },
       "prefix": {
        "default": "",
-       "title": "Prefix",
        "type": "string"
       }
      },
      "required": [
       "attribute"
      ],
-     "title": "list_valuesArguments",
      "type": "object"
     }
    },
@@ -1321,55 +840,25 @@
     "input_schema": {
      "properties": {
       "from_line": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "From Line"
+       "type": "integer"
       },
       "line_numbers": {
        "default": true,
-       "title": "Line Numbers",
        "type": "boolean"
       },
       "max_bytes": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Max Bytes"
+       "type": "integer"
       },
       "max_lines": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Max Lines"
+       "type": "integer"
       },
       "reference": {
-       "title": "Reference",
        "type": "string"
       }
      },
      "required": [
       "reference"
      ],
-     "title": "read_documentArguments",
      "type": "object"
     }
    },
@@ -1385,33 +874,14 @@
     "input_schema": {
      "properties": {
       "attributes": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "maxItems": 20,
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Attributes"
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "type": "array"
       },
       "filters": {
-       "anyOf": [
-        {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "title": "Filters"
+       "type": "object"
       },
       "format": {
        "default": "json",
@@ -1419,23 +889,19 @@
         "json",
         "context"
        ],
-       "title": "Format",
        "type": "string"
       },
       "query": {
-       "title": "Query",
        "type": "string"
       },
       "top_k": {
        "default": 20,
-       "title": "Top K",
        "type": "integer"
       }
      },
      "required": [
       "query"
      ],
-     "title": "searchArguments",
      "type": "object"
     }
    },
@@ -1460,7 +926,6 @@
           "concept",
           "aliases"
          ],
-         "title": "Add",
          "type": "string"
         },
         "aliases": {
@@ -1468,43 +933,36 @@
          "items": {
           "type": "string"
          },
-         "title": "Aliases",
          "type": "array"
         },
         "broader": {
          "default": "",
          "description": "Id of the parent concept",
-         "title": "Broader",
          "type": "string"
         },
         "description": {
          "default": "",
-         "title": "Description",
          "type": "string"
         },
         "id": {
          "default": "",
          "description": "Made from the label by default",
-         "title": "Id",
          "type": "string"
         },
         "label": {
          "default": "",
          "description": "Name of the topic or concept",
-         "title": "Label",
          "type": "string"
         },
         "of": {
          "default": "",
          "description": "With aliases: the topic or concept",
-         "title": "Of",
          "type": "string"
         }
        },
        "required": [
         "add"
        ],
-       "title": "Change",
        "type": "object"
       }
      },
@@ -1515,19 +973,16 @@
        },
        "maxItems": 50,
        "minItems": 1,
-       "title": "Changes",
        "type": "array"
       },
       "dry_run": {
        "default": false,
-       "title": "Dry Run",
        "type": "boolean"
       }
      },
      "required": [
       "changes"
      ],
-     "title": "update_vocabularyArguments",
      "type": "object"
     }
    }

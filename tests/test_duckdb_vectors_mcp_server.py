@@ -15,6 +15,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
+from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 from development.memory_testing import memory_base, new_note
@@ -1259,7 +1260,7 @@ def test_the_definitions_stay_small(surface):
         for name, tool in _definitions(surface).items()
         if name in DATA_TOOLS
     }
-    assert sum(sizes.values()) <= 3000, sizes
+    assert sum(sizes.values()) <= 2200, sizes
 
 
 def test_every_definition_stays_small_with_the_permission_to_write(tmp_path):
@@ -1269,7 +1270,83 @@ def test_every_definition_stays_small_with_the_permission_to_write(tmp_path):
         len(json.dumps([name, tool.description, tool.input_schema]))
         for name, tool in definitions.items()
     )
-    assert size // 4 <= 4000
+    assert size // 4 <= 3100
+
+
+@pytest.fixture
+def every_tool(tmp_path):
+    """A server with all its tools: a folder, a memory, and may write."""
+    return _writing_server(
+        tmp_path, text="embeddings: hashing\nmemory:\n  write: true\n"
+    )
+
+
+def _schemas(value, place=""):
+    """Each schema inside ``value``, with its place. Names of fields are no schema."""
+    if isinstance(value, list):
+        for number, item in enumerate(value):
+            yield from _schemas(item, f"{place}/{number}")
+    elif isinstance(value, dict):
+        if not place.endswith(("/properties", "/$defs")):
+            yield place, value
+        for key, item in value.items():
+            yield from _schemas(item, f"{place}/{key}")
+
+
+def test_the_schemas_have_nothing_that_an_agent_does_not_need(every_tool):
+    noise = [
+        f"{name}{place}"
+        for name, tool in _definitions(every_tool).items()
+        for place, schema in _schemas(tool.input_schema)
+        if "title" in schema
+        or {"type": "null"} in schema.get("anyOf", [])
+        or schema.get("default", "") is None
+        or schema.get("additionalProperties") is True
+    ]
+    assert noise == []
+
+
+def test_the_schemas_keep_what_guides_a_call(every_tool):
+    schemas = {
+        name: tool.input_schema for name, tool in _definitions(every_tool).items()
+    }
+    chunks = schemas["list_chunks"]["properties"]
+    assert chunks["limit"] == {
+        "default": 20,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer",
+    }
+    assert chunks["filters"] == {"type": "object"}
+    assert chunks["cursor"] == {"type": "string"}
+    assert chunks["excerpts"] == {"default": False, "type": "boolean"}
+    assert schemas["search"]["properties"]["format"]["enum"] == ["json", "context"]
+    assert schemas["search"]["required"] == ["query"]
+    groups = schemas["describe_clusters"]["properties"]["groups"]
+    assert groups["items"] == {"anyOf": [{"type": "string"}, {"type": "integer"}]}
+    assert groups["minItems"] == 1
+    note = schemas["remember"]["$defs"]["NoteIn"]
+    assert note["properties"]["title"] == {"type": "string"}
+    assert "title" in note["required"]
+    change = schemas["update_vocabulary"]["$defs"]["Change"]
+    assert change["additionalProperties"] is False
+
+
+def test_the_calls_are_checked_as_before(tmp_path):
+    """The models of the server check a call, not the schema that it publishes."""
+    docs = _three_docs(tmp_path)
+    settings = Settings(db_path=str(tmp_path / "kb.duckdb"), backend="hashing")
+    server = build_server(settings, index_folder=str(docs), foreground=True)
+
+    async def refused(*calls: dict) -> list[bool]:
+        async with Client(server) as client:
+            answers = [await client.call_tool("list_chunks", call) for call in calls]
+        return [bool(answer.is_error) for answer in answers]
+
+    accepted = [{}, {"filters": None, "cursor": None, "attributes": None}]
+    assert asyncio.run(refused(*accepted)) == [False, False]
+    wrong = [{"limit": 500}, {"filters": "x"}, {"order": "bad"}]
+    assert asyncio.run(refused(*wrong)) == [True, True, True]
 
 
 WRITING_TOOLS = {"assign_labels", "update_vocabulary"}

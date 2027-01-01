@@ -277,7 +277,8 @@ def test_python_takes_the_arguments_of_the_mcp_tool(tmp_path, function):
     tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
     schema = tools[function.__name__].input_schema
     expected = {
-        name: item.get("default", inspect.Parameter.empty)
+        # The schema does not say that an optional argument is ``None`` by default.
+        name: item.get("default")
         if name not in schema["required"]
         else inspect.Parameter.empty
         for name, item in schema["properties"].items()

@@ -40,7 +40,13 @@ import pydantic_core
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp_types import CallToolResult, ContentBlock, TextContent, ToolAnnotations
+from mcp_types import (
+    CallToolResult,
+    ContentBlock,
+    TextContent,
+    Tool,
+    ToolAnnotations,
+)
 from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -218,6 +224,47 @@ LABEL = ToolAnnotations(
     idempotent_hint=True,
     open_world_hint=False,
 )
+
+
+def _without_noise(schema: Any) -> Any:
+    """``schema`` without what Pydantic adds and an agent does not need.
+
+    That is the generated titles, ``null`` as the value of an optional argument,
+    which the agent can leave out, and ``additionalProperties: true``, the default
+    of JSON Schema. A field that is itself named ``title`` stays.
+    """
+    if isinstance(schema, list):
+        return [_without_noise(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    slim = {
+        key: value if key == "default" else _without_noise(value)
+        for key, value in schema.items()
+        if not (key == "title" and isinstance(value, str))
+        and not (key == "additionalProperties" and value is True)
+    }
+    kinds = slim.get("anyOf", [])
+    given = [kind for kind in kinds if kind != {"type": "null"}]
+    if len(given) < len(kinds):
+        del slim["anyOf"]
+        if slim.get("default", "") is None:
+            del slim["default"]
+        slim |= given[0] if len(given) == 1 else {"anyOf": given}
+    return slim
+
+
+class _Server(MCPServer):
+    """A server whose tools cost an agent less to read.
+
+    Only the published schemas change: a call is checked by the models of the
+    arguments, which still accept ``null``.
+    """
+
+    async def list_tools(self) -> list[Tool]:
+        tools = await super().list_tools()
+        for tool in tools:
+            tool.input_schema = _without_noise(tool.input_schema)
+        return tools
 
 
 # What `search` tells about a note, so that it is not taken for a document.
@@ -589,7 +636,7 @@ def build_server(
     instructions = _SERVER_INSTRUCTIONS.replace(
         "{keep}", _KEEP_INSTRUCTIONS if writes else _KEEP_NOTHING_INSTRUCTIONS
     ).replace("{memory}", of_memory)
-    server: MCPServer = MCPServer(
+    server: MCPServer = _Server(
         name="duckdb-vectors",
         title=title,
         description=_SERVER_DESCRIPTION,
