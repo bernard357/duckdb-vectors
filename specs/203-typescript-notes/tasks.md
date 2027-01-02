@@ -7,7 +7,7 @@
 - [X] T001 Try the lock on macOS and Linux, and the native package in Pi and OpenClaw
 - [X] T002 Try the lock on Windows, with the tests of the CI
 - [X] T003 Change the sentences of `AGENTS.md` that call `typescript/` read-only
-- [ ] T004 Amend the constitution, principle III: for the maintainer
+- [X] T004 Amend the constitution, principle III
 
 ## Phase 2: Common ground in Python
 

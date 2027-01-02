@@ -21,7 +21,7 @@ An entry `duckdb-vectors/node` gives six functions with the names, arguments and
 | Principle | Result |
 | --- | --- |
 | I. Frugal and embeddable | Two optional dependencies, for Node only. Justified in the commit body |
-| III. House conventions | No syntax that needs a transformation. `typescript/` is no longer read-only: an amendment is proposed, not applied |
+| III. House conventions | No syntax that needs a transformation. `typescript/` is no longer read-only: principle III is amended, in version 1.5.0 |
 | IV. Verification gate | The conformance set covers writes |
 | V. Releases | The commit body gives the order of upgrade: Python first |
 

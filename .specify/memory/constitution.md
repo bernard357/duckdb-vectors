@@ -1,6 +1,6 @@
 # duckdb-vectors Constitution
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-25
+**Version**: 1.5.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2027-01-02
 
 ## Core Principles
 
@@ -28,10 +28,11 @@ for data classes, never `@dataclass`. `X | None`, never `Optional[X]`;
 the same command works on Linux, macOS and Windows. Inject an optional boto3
 `session` into boto-dependent code.
 
-`typescript/` is the second shipped package: a read-only SDK that gives the
-answers of the Python one. Its sources run in Node without a build, so they avoid
-the syntax that needs a transformation. The type check is strict. A new runtime
-dependency is justified in the commit body, as in Python.
+`typescript/` is the second shipped package: an SDK that gives the answers of the
+Python one. It reads in web pages, and writes notes in Node. Its sources run in
+Node without a build, so they avoid the syntax that needs a transformation. The
+type check is strict. A new runtime dependency is justified in the commit body, as
+in Python.
 
 ### IV. The verification gate is non-negotiable
 `make lint` (python, typescript, markdown, documentation, dockerfile) and
