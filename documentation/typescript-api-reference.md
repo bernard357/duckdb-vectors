@@ -155,6 +155,7 @@ The functions have the names, the arguments and the answers of the MCP tools:
 - Index the documents, label them and group them.
 - Correct, retire and review notes, with `correct_notes` and `review_memory`.
 - Index the notes of a knowledge base that has a [vocabulary](organize-concepts-with-skos-procedure) or a list of topics. Node writes them, and the next `index` makes them searchable.
+- Check that the [rules of indexing](settings-reference#files-indexed) keep the folder of the notes. Python refuses to write where `.gitignore` or `indexing.ignore` leaves it out. Node does not read these rules, so its notes would leave the index at the next `index`.
 - Models that are not static, such as Bedrock or `local:google/embeddinggemma-300m`.
 
 ## Errors

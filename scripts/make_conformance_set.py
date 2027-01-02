@@ -696,6 +696,20 @@ def _writes() -> list[tuple[str, dict[str, Any]]]:
             context="Where the codes are.",
             links={"supersedes": ["team-codes"]},
         ),
+        # Tags that are nearly those of other notes, and one that is not.
+        (
+            "remember",
+            {
+                "notes": [
+                    note(
+                        text="Tags with another spelling.",
+                        tags=["billing", "refundpolicy", "travels", "securty", "new"],
+                    ),
+                    note(text="A tag that exists.", tags=["security"]),
+                ],
+                "dry_run": True,
+            },
+        ),
         # Refused, with nothing written.
         one(title="", keywords=["one"], tags=[], context="a\nb"),
         one(text=long),

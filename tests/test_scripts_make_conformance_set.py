@@ -250,6 +250,10 @@ def test_the_calls_that_write_have_their_answers_and_what_they_leave(
     refused = [c for c in expected["calls"] if "refused" in c]
     assert len(written) >= 3
     assert len(refused) >= 9
+    answers = [call["answer"] for call in expected["calls"] if "answer" in call]
+    notes = [note for answer in answers for note in answer.get("notes", [])]
+    # A tag that is new, and nearly another one, is told to the agent.
+    assert any(note.get("close_tags") for note in notes)
     left = expected["left"]
     # A person's file keeps its comments and its values, whatever changes beside.
     side = left["files"]["pages/memory/codes.md.sidematter.yaml"]
