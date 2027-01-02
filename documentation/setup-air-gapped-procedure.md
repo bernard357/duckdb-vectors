@@ -108,7 +108,7 @@ In the table of `doctor`, `extensions` must say `fts, markdown`, and `embedder` 
 
 | Message | What is missing |
 | --- | --- |
-| `Failed to download extension "fts"` | The extensions of step 2, or they are for another version of DuckDB or another system |
+| `the DuckDB extension 'markdown' is missing`, or `'fts'` | The extensions of step 2, or they are for another version of DuckDB or another system |
 | A model absent from the folder | The model of step 1, or the path of `models_folder` |
 | `No matching distribution found` | The packages were gathered with another version of Python or another system |
 

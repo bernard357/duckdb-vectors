@@ -8,7 +8,9 @@ Every module opens DuckDB with :func:`connect`, so that each connection looks
 in that folder.
 """
 
+import contextlib
 import os
+from collections.abc import Iterator
 from typing import Any
 
 import duckdb
@@ -17,7 +19,40 @@ import duckdb
 # and ICU are built into the Python package of DuckDB.
 EXTENSIONS: tuple[tuple[str, str], ...] = (("fts", "core"), ("markdown", "community"))
 
+_PREPARE = "https://bernard357.github.io/duckdb-vectors/setup-air-gapped-procedure"
+
 _folder: str | None = None
+
+
+class ExtensionNotAvailableError(RuntimeError):
+    """An extension that DuckDB can neither find on the machine nor download.
+
+    It concerns every document that needs the extension ``name``, so the walk
+    stops on it rather than reporting each file as damaged.
+    """
+
+    def __init__(self, name: str, cause: str) -> None:
+        self.name = name
+        folder = _folder or "~/.duckdb/extensions"
+        super().__init__(
+            f"the DuckDB extension '{name}' is missing, and it cannot be installed "
+            f"({cause}). Without a network, copy the extensions from a connected "
+            f"machine to {folder}: see {_PREPARE}"
+        )
+
+
+@contextlib.contextmanager
+def required(name: str) -> Iterator[None]:
+    """Run the ``INSTALL`` and the ``LOAD`` of the extension ``name``.
+
+    Raises:
+        ExtensionNotAvailableError: DuckDB refuses one of them.
+    """
+    try:
+        yield
+    except duckdb.Error as error:
+        cause = str(error).partition("\n")[0].strip()
+        raise ExtensionNotAvailableError(name, cause) from error
 
 
 def use_bundled_extensions(folder: str | os.PathLike[str]) -> None:

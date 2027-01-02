@@ -8,7 +8,9 @@ holds every rule about notes.
 import contextlib
 import datetime
 import logging
+import os
 from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -198,6 +200,22 @@ def refusals() -> Iterator[None]:
         ReadOnlyDatabaseError,
     ) as error:
         raise ToolError(str(error)) from error
+
+
+@contextlib.contextmanager
+def rights() -> Iterator[None]:
+    """Say that the memory cannot be written, and who can repair it."""
+    try:
+        yield
+    except PermissionError as error:
+        # A file that could not be created does not exist: name its folder.
+        path = Path(error.filename or "the memory folder")
+        place = next((p for p in (path, *path.parents) if os.path.exists(p)), path)
+        raise ToolError(
+            f"no note is written: {place} cannot be written by the user who runs "
+            "this server. Tell the person that the owner of this place must give "
+            "that user the right to write in it, or run the server as the owner"
+        ) from error
 
 
 def _shown(note: Note, linked_from: dict[str, list[str]]) -> dict[str, Any]:
@@ -426,7 +444,7 @@ def register(
     @contextlib.contextmanager
     def opened_to_write() -> Iterator[Memory]:
         # The first note of a memory can come before the first document.
-        with refusals(), open_store(True, True) as store:
+        with rights(), refusals(), open_store(True, True) as store:
             yield Memory(store, manifest)
 
     @tool(EXTEND)

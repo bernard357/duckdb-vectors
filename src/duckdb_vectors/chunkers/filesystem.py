@@ -33,6 +33,7 @@ from typing import Any
 
 from duckdb_vectors import locator as locators
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX, Assigned, orphans
+from duckdb_vectors.extensions import ExtensionNotAvailableError
 from duckdb_vectors.freshness import FileRecord, stamp_of
 from duckdb_vectors.indexing import (
     MAX_REPORTED_SKIPS,
@@ -338,6 +339,10 @@ class FilesystemChunker:
         still delivered in listing order, and the hooks always run on the
         calling thread. A file whose chunker is not safe is processed inline at
         its turn.
+
+        Raises:
+            ExtensionNotAvailableError: a DuckDB extension that the files need is
+                missing. Any other error of a file is reported, and the walk goes on.
         """
         folder = Path(folder)
         candidates = self.files(folder, recursive) if paths is None else paths
@@ -386,6 +391,8 @@ class FilesystemChunker:
                             yield chunk
                     except RefusedFileError as error:
                         self._record_refused(folder, path, error)
+                    except ExtensionNotAvailableError:
+                        raise  # the machine is not ready: the file is not at fault
                     except Exception:
                         # One unreadable file (a corrupt PDF, a vanished file)
                         # must not abort the whole repository walk.
@@ -474,6 +481,8 @@ class FilesystemChunker:
             )
         except RefusedFileError as error:
             self._record_refused(folder, path, error)
+        except ExtensionNotAvailableError:
+            raise  # the machine is not ready: the file is not at fault
         except Exception:
             self._record_unread(folder, path)
         else:

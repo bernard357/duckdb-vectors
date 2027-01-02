@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from development.memory_testing import memory_base, new_note, stored, write_note
 from duckdb_vectors import mcp_server, memory_tools
 from duckdb_vectors.config import Settings
-from duckdb_vectors.indexer import index_folder
+from duckdb_vectors.indexer import MEMORY_LOCK, index_folder
 from duckdb_vectors.manifest import MANIFEST_NAME, load_manifest
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.memory import Memory, MemoryRefusedError
@@ -429,6 +430,48 @@ def test_an_error_after_the_writing_does_not_hide_it(root, monkeypatch):
     assert answer["written"] is True
     assert answer["notes"][0]["outcome"] == "written"
     assert "close" not in answer["notes"][0]
+
+
+def _files(folder: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="needs file modes that bind the user",
+)
+@pytest.mark.parametrize("tool", sorted(WRITING))
+@pytest.mark.parametrize("place", ["notes", "lock"])
+@pytest.mark.requirement("176-memory-tools", "FR-024")
+def test_a_folder_that_cannot_be_written_says_who_can_repair_it(root, tool, place):
+    """As when the notes belong to another user."""
+    server = serve(root)
+    [lunch] = call(server, "recall", ids=[one(root, "Lunch")])["notes"]
+    fix = {"id": lunch["id"], "version": lunch["version"], "tags": ["food"]}
+    arguments = {
+        "remember": {"notes": [draft(text="Not kept.")]},
+        "correct_notes": {"changes": [fix]},
+    }[tool]
+    pages = root / "pages"
+    before = _files(pages)
+    if place == "notes":
+        closed = next((pages / "memory").rglob("*-lunch.md")).parent
+        mode = 0o555
+    else:
+        [closed] = root.rglob(MEMORY_LOCK)
+        mode = 0o444
+    usual = closed.stat().st_mode
+    closed.chmod(mode)
+    try:
+        with pytest.raises(ToolError) as refused:
+            call(server, tool, **arguments)
+    finally:
+        closed.chmod(usual)
+    message = str(refused.value)
+    assert f"{closed} cannot be written" in message
+    assert "the owner" in message
+    assert _files(pages) == before
+    assert call(server, tool, **arguments)["written"] is True
 
 
 @pytest.mark.requirement("176-memory-tools", "FR-007")

@@ -38,6 +38,7 @@ from duckdb_vectors.chunkers.filesystem import (
 )
 from duckdb_vectors.chunkers.sidematter import SIDEMATTER_SUFFIX
 from duckdb_vectors.chunkers.text import TextChunker
+from duckdb_vectors.extensions import ExtensionNotAvailableError
 from duckdb_vectors.models import Chunk
 
 logger = logging.getLogger(__name__)
@@ -339,7 +340,7 @@ class MailChunker(FilesystemChunker):
             try:
                 key = self._message_key(run, message, number)
                 yield from self._message_chunks(run, message, key)
-            except MailSupportError:
+            except (MailSupportError, ExtensionNotAvailableError):
                 raise
             except Exception:  # noqa: BLE001 - one bad message must not stop the walk
                 # The key of a repeated id depends on the content, so it does

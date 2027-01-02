@@ -795,11 +795,12 @@ hits = store.query("decommissioning", filter={"started": "2026-05-30"})
 | --- | --- | --- |
 | `CatalogError` | `ValueError` | `cluster_chunks`, `describe_clusters` or `assign_labels` cannot answer: nothing is indexed, or the draft, the group or the name is not valid. The message says what is valid. |
 | `LabelError` | `ValueError` | `update_vocabulary` or `assign_labels` refuses a request: an unknown label or group, a change that breaks a rule, a store without a manifest, or another writer at work for too long. Nothing is written. |
-| `FilterError` | `ValueError` | A filter has an operator, a value or a group that is not valid. |
+| `FilterError` | `ValueError` | A filter has an invalid operator, value or group. |
 | `EmbeddingMismatchError` | `ValueError` | The model is not the one that built the file. `index_folder` accepts another model with vectors of the same length, and embeds everything again, the texts of `add_texts` included. |
 | `FileNotFoundError`, `NotADirectoryError`, or another `OSError` | | The folder given to `index_folder` is missing, is not a folder, or cannot be read. The index is unchanged. |
 | `NewerSchemaError` | `ValueError` | A newer release wrote the file, in a form that this one could misread. The file is unchanged. Upgrade the package, or [index into another file](upgrade-reference#versions-of-a-file). |
 | `EmptyFolderError` | `RuntimeError` | `index_folder` found nothing to index, and the database holds files. The index is unchanged. |
+| `duckdb_vectors.extensions.ExtensionNotAvailableError` | `RuntimeError` | A DuckDB extension is [missing](setup-air-gapped-procedure). |
 | `ReadOnlyDatabaseError` | `PermissionError` | A write on a file that cannot be written, or a search whose keyword index is out of date on such a file. Close the store after the last write, before you ship the file. |
 | `MemoryRefusedError` | `ValueError` | A [memory](#keep-notes) refuses a call. Nothing is written. |
 | `DatabaseLockedError` | `TimeoutError` | [Another process](settings-reference#database-lock) holds the file for too long. |

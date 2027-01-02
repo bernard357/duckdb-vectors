@@ -100,7 +100,7 @@ If the note is missing, look in the memory of the agent itself: `~/.hermes/memor
 
 Yes. Each one starts its own server on the same manifest, and the servers take turns to write. Two conditions:
 
-- __The same user.__ The notes belong to the user who wrote them. With another user, an agent can search and recall, but `remember` fails. The official images have different users: see the next section.
+- __The same user.__ The notes belong to the user who wrote them. With another user, an agent can search and recall, but `remember` and `correct_notes` write nothing: they answer that the folder "cannot be written", and that its owner must give the right. The official images have different users: see the next section.
 - __A local disk, or a Docker volume.__ A network folder does not always respect the locks.
 
 ## How to do it with Docker
@@ -137,7 +137,7 @@ Do not use the option `--user` with the Hermes image: it does not start. In this
 
 ## Does it work offline?
 
-The server does, once the machine is [prepared](setup-air-gapped-procedure). Without the two DuckDB extensions, a Markdown page is reported as "could not be read", even if the page is correct. The model of the agent is another matter: with a model in the cloud, the passages that the agent reads leave your machine.
+The server does, once the machine is [prepared](setup-air-gapped-procedure). Without the two DuckDB extensions, `index` stops, and says which one is missing and how to prepare the machine. The model of the agent is another matter: with a model in the cloud, the passages that the agent reads leave your machine.
 
 ## What was tested?
 

@@ -356,6 +356,8 @@ def index_folder(
         NotADirectoryError: the path is not a folder.
         OSError: the folder cannot be listed.
         EmptyFolderError: the run would remove every indexed file.
+        ExtensionNotAvailableError: a DuckDB extension is missing, and it cannot be
+            installed.
         ReadOnlyDatabaseError: the database file cannot be written.
         EmbeddingMismatchError: the model does not fit the stored vectors.
     """

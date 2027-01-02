@@ -1862,8 +1862,10 @@ class VectorStore:
             self._rebuild_fts_locked()
 
     def _rebuild_fts_locked(self) -> None:
-        self._con.execute("INSTALL fts")
-        self._con.execute("LOAD fts")
+        con = self._con
+        with extensions.required("fts"):
+            con.execute("INSTALL fts")
+            con.execute("LOAD fts")
         if self.count() == 0:
             try:
                 self._con.execute("PRAGMA drop_fts_index('chunks')")

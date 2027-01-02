@@ -291,6 +291,7 @@ class MarkdownChunker(FilesystemChunker):
         self._max_depth = max_depth
         self._connection: duckdb.DuckDBPyConnection | None = None
         self._cursors: dict[int, duckdb.DuckDBPyConnection] = {}
+        self._missing: extensions.ExtensionNotAvailableError | None = None
         self._lock = threading.Lock()
 
     @classmethod
@@ -322,16 +323,30 @@ class MarkdownChunker(FilesystemChunker):
         loaded extension is shared - and the cursors are closed in
         :meth:`end_indexing`. The queries only read, so concurrent cursors do
         not contend on a write.
+
+        A missing extension is looked for once per run: each thread would
+        otherwise wait in turn for a network that does not answer.
+
+        Raises:
+            ExtensionNotAvailableError: the extension cannot be installed.
         """
         ident = threading.get_ident()
         with self._lock:
             con = self._cursors.get(ident)
             if con is not None:
                 return con
+            if self._missing is not None:
+                raise self._missing
             if self._connection is None:
                 root = extensions.connect()
-                root.execute("INSTALL markdown FROM community")
-                root.execute("LOAD markdown")
+                try:
+                    with extensions.required("markdown"):
+                        root.execute("INSTALL markdown FROM community")
+                        root.execute("LOAD markdown")
+                except extensions.ExtensionNotAvailableError as error:
+                    root.close()
+                    self._missing = error
+                    raise
                 self._connection = root
             con = self._connection.cursor()
             self._cursors[ident] = con
@@ -343,6 +358,7 @@ class MarkdownChunker(FilesystemChunker):
             for con in self._cursors.values():
                 con.close()
             self._cursors.clear()
+            self._missing = None
             if self._connection is not None:
                 self._connection.close()
                 self._connection = None

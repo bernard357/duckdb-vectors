@@ -208,6 +208,7 @@ The index is protected when documents are out of reach:
 
 - a folder that is missing or cannot be read stops the command with status 2, and the index is unchanged;
 - a folder with nothing left to index stops it with status 1, unless you give `--allow-empty`;
+- a missing DuckDB extension that cannot be installed stops it with status 1, and no passage is removed: [prepare the machine](setup-air-gapped-procedure);
 - a file or a sub-folder that cannot be read keeps its passages, and `skipped.unreadable` counts it. The exit status stays 0.
 
 <!-- options: index -->
