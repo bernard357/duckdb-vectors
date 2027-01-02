@@ -6,6 +6,8 @@
 #   They are in the split dev, because they already served to judge a change.
 # - definition-* ask where a function is defined. The 40 names were drawn at random
 #   among those defined once in the repository. Half are in the split test.
+# - agent-* are for an agent that answers with its sources (#197): the code and the
+#   pages together, or one fact that no general knowledge gives.
 #
 # A quote is a part of a line without backticks or links, which the index removes.
 # A list has one quote for each file. lint-questions tells when a quote has left its
@@ -821,6 +823,72 @@ evidence:
   grades:
     agent: 2
 hash: d4e49734ca56
+---
+id: agent-newer-database
+question: What happens when an older release opens a database that a newer release wrote,
+  and what should the person do?
+answer: It refuses to read it, with NewerSchemaError, since it could misread the file. The
+  person upgrades duckdb-vectors, or indexes the folder into another database.
+split: dev
+evidence:
+- page: src/duckdb_vectors/schema.py
+  quote: 'def require_supported(con: duckdb.DuckDBPyConnection, path: str) -> None:'
+  grades:
+    agent: 2
+- page: documentation/python-api-reference.md
+  quote: A newer release wrote the file, in a form that this one could misread.
+  grades:
+    agent: 2
+hash: 00a5a5713ebf
+---
+id: agent-change-of-model
+question: If I change the embedding model, are the documents that did not change embedded
+  again? Which function decides it?
+answer: Yes. compute_etag, in src/duckdb_vectors/etag.py, puts the model and the dimension
+  in the fingerprint, so another model changes every fingerprint.
+split: dev
+evidence:
+- page: src/duckdb_vectors/etag.py
+  quote: 'def compute_etag(text: str, model_identifier: str, dimension: int) -> str:'
+  grades:
+    agent: 2
+hash: 1fed32b74255
+---
+id: agent-network-drive
+question: Can several machines share one database file over a network drive?
+answer: 'No, it is not supported: DuckDB relies on file locks, which were not tested there.'
+split: dev
+evidence:
+- page: documentation/production-workbook.md
+  quote: DuckDB relies on file locks, and we have not tested them there.
+  grades:
+    agent: 2
+hash: 32ae8387b930
+---
+id: agent-limit-of-labels
+question: How many documents or sections can receive a label in one call, and where is this
+  limit set?
+answer: 200, with MAX_TARGETS in src/duckdb_vectors/labelling.py.
+split: dev
+evidence:
+- page: src/duckdb_vectors/labelling.py
+  quote: MAX_TARGETS = 200
+  grades:
+    agent: 2
+hash: 4f3c81ba13d5
+---
+id: agent-suggested-names
+question: When a name is wrong, how does the TypeScript SDK choose the names that it suggests,
+  and how many?
+answer: The function closest, in typescript/src/closest.ts, compares the common characters,
+  drops the names under a share of 0.5, and gives at most 5 names.
+split: dev
+evidence:
+- page: typescript/src/closest.ts
+  quote: const CUTOFF = 0.5;
+  grades:
+    agent: 2
+hash: 4334a47364a3
 ---
 # Set aside: a name that does not exist has no passage, so it cannot be scored.
 #

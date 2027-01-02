@@ -1,0 +1,26 @@
+# The code base of the tests of #197: the package, the TypeScript SDK and the pages.
+# The rest of the repository is left out, since scripts/ holds some of the questions
+# with their answers, and specs/ and tests/ repeat what the code says.
+version: 1
+title: duckdb-vectors
+description: Source code and documentation of duckdb-vectors, a local search for agents.
+pages: ../..
+database: ../../tmp/local-language-models/code.duckdb
+work: ../../tmp/local-language-models/code
+bm25: true
+indexing:
+  ignore:
+    - tests/
+    - specs/
+    - scripts/
+    - fixtures/
+    - skills/
+    - notes/
+    - features/
+    - node_modules/
+    - typescript/tests/
+    - /src/*
+    - "!/src/duckdb_vectors/"
+    - /*.*
+    - /Makefile
+    - /LICENSE
