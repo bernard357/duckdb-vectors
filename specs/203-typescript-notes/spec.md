@@ -91,7 +91,7 @@ There is no database yet, or a person changed notes by hand.
 - **FR-002**: Between two calls, the program MUST NOT hold the database. A call MUST wait for another writer, up to the limit of the settings, then say who holds it.
 - **FR-003**: The model MUST be read from the folder that Python uses. A missing model MUST be refused with what to do. A download MUST happen only when the program asks for it.
 - **FR-004**: A missing keyword extension MUST give a message with its name and its folder.
-- **FR-005**: The web SDK MUST NOT grow, nor install what Node needs.
+- **FR-005**: The web SDK MUST NOT contain, nor install, what Node needs.
 
 **Read**
 
