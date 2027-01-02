@@ -14,6 +14,8 @@ with the exact operations of :data:`_OPERATIONS` is accepted. For any other file
 """
 
 import mmap
+import os
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -190,6 +192,36 @@ class StaticModel:
             yield mean / max(float(np.linalg.norm(mean)), _SMALLEST_NORM)
 
 
+def _shared(path: str, flags: int) -> int:
+    """Open a file that others may rename or delete while it is mapped.
+
+    Linux and macOS always allow it. Windows refuses it for a file that Python
+    opened, as long as it is mapped: an uninstall would leave the model behind.
+    """
+    if sys.platform != "win32":
+        return os.open(path, flags)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    read, share_all, existing = 0x80000000, 1 | 2 | 4, 3
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.restype = wintypes.HANDLE
+    create.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    handle = create(str(path), read, share_all, None, existing, 0, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return msvcrt.open_osfhandle(handle, flags)
+
+
 def open_static_model(
     folder: Path, load_tokenizer: Callable[[], Any]
 ) -> StaticModel | None:
@@ -202,12 +234,12 @@ def open_static_model(
     if not path.is_file() or path.stat().st_size == 0:
         return None
     with (
-        path.open("rb") as file,
+        open(path, "rb", opener=_shared) as file,
         mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data,
     ):
         found = find_table(data)
-    if found is None:
-        return None
-    shape = (found.rows, found.dimensions)
-    table = np.memmap(path, "<f4", mode="r", offset=found.offset, shape=shape)
+        if found is None:
+            return None
+        shape = (found.rows, found.dimensions)
+        table = np.memmap(file, "<f4", mode="r", offset=found.offset, shape=shape)
     return StaticModel(table, found.ignored, load_tokenizer())

@@ -13,6 +13,7 @@ from duckdb_vectors.embedders.static_table import find_table, open_static_model
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "static-model"
 SPEC = "26-embedding-backends"
+ALL = ("model.onnx", "tokenizer.json", "tokenizer_config.json")
 TEXTS = [
     "backup keys",
     "night page backup night",
@@ -111,6 +112,17 @@ def test_the_table_stays_on_disk():
     assert isinstance(model.table.base, np.memmap)
 
 
+@pytest.mark.requirement(SPEC, "FR-010")
+def test_a_model_in_use_can_be_moved(tmp_path):
+    """As an installer does; on Windows, this needs a shared file."""
+    for name in ALL:
+        shutil.copy(FIXTURE / name, tmp_path / name)
+    model = open_static_model(tmp_path, _tokenizer)
+    before = np.array(list(model.embed(TEXTS)))
+    (tmp_path / "model.onnx").rename(tmp_path / "moved.onnx")
+    assert np.array_equal(np.array(list(model.embed(TEXTS))), before)
+
+
 @pytest.mark.requirement(SPEC, "FR-007")
 def test_one_tokenizer_embeds_and_counts_past_the_window(embedder, monkeypatch):
     from tokenizers import Tokenizer
@@ -166,9 +178,6 @@ def _cache(folder: Path, *names: str) -> Path:
     for name in names:
         shutil.copy(FIXTURE / name, snapshot / name)
     return folder
-
-
-ALL = ("model.onnx", "tokenizer.json", "tokenizer_config.json")
 
 
 @pytest.mark.parametrize("given", ["models_folder", "FASTEMBED_CACHE_PATH"])

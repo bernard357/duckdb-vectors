@@ -67,6 +67,7 @@
 - **FR-007**: The default model MUST leave its table on disk and read the rows that a text needs, with one tokenizer in memory (#195).
 - **FR-008**: When the files of the default model have another form than the one expected, the system MUST run them with fastembed (#195).
 - **FR-009**: The default model already in the cache of a former release MUST be used with no download, offline included (#195).
+- **FR-010**: The default model in use MUST NOT prevent an installer from moving or removing its file, on Windows too (#195).
 
 ### Key Entities
 
