@@ -20,7 +20,7 @@ from duckdb_vectors import memory as memory_module
 from duckdb_vectors.chunkers.sidematter import sidematter_path
 from duckdb_vectors.indexer import index_folder
 from duckdb_vectors.locks import file_lock
-from duckdb_vectors.manifest import load_manifest
+from duckdb_vectors.manifest import MANIFEST_NAME, load_manifest
 from duckdb_vectors.memory import Correction, Memory, MemoryRefusedError
 from duckdb_vectors.notes import NoteLinks
 from duckdb_vectors.store import VectorStore
@@ -65,6 +65,30 @@ def refused(code: str, match: str | None = None):
     return pytest.raises(
         MemoryRefusedError, match=match, check=lambda error: error.code == code
     )
+
+
+# Where the notes are, for a reader that has only the database
+
+
+@pytest.mark.requirement("203-typescript-notes", "FR-007")
+def test_indexing_records_where_the_notes_are(root):
+    manifest = load_manifest(root)
+    with VectorStore(manifest=manifest) as store:
+        index_folder(store, manifest.pages)
+        assert store.read_state("memory_prefix") == "file://memory/"
+    path = root / MANIFEST_NAME
+    path.write_text(path.read_text().split("memory:")[0])
+    manifest = load_manifest(root)
+    with VectorStore(manifest=manifest) as store:
+        index_folder(store, manifest.pages)
+        assert store.read_state("memory_prefix") is None
+
+
+@pytest.mark.requirement("203-typescript-notes", "FR-007")
+def test_a_note_records_where_the_notes_are(memory, root):
+    memory.write([new_note()])
+    with VectorStore(manifest=load_manifest(root)) as store:
+        assert store.read_state("memory_prefix") == "file://memory/"
 
 
 # Story 1: keep a note and find it again

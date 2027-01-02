@@ -4,7 +4,7 @@ const SCHEMES = new Set(["file", "memory"]);
 const SEPARATOR = "://";
 
 /** The canonical locator and its path, or nothing when the grammar refuses it. */
-function parse(value: string): { locator: string; path: string } | undefined {
+export function parse(value: string): { locator: string; path: string } | undefined {
   const text = value.trim();
   const at = text.indexOf(SEPARATOR);
   if (at < 0) return undefined;

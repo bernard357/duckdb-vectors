@@ -549,6 +549,7 @@ def index_folder(
         ):
             store._rebuild_fts()
         store.settle_embedding_model()
+        store._record_memory()
         store.refresh_graph(graph, namespace, names)
         _forget_document_clusters(store)
         rebuild_stats(store, scheme, stamp)
@@ -633,6 +634,7 @@ def index_files(
         stamp = datetime.datetime.now(datetime.UTC)
         _write_batch(store, chunks, _scheme(store), stamp, report)
     update_files(store, Path(folder), stamps)
+    store._record_memory()
     store.release()
     report.files = chunker._files_seen
     report.skipped = _walk_skips(chunker)

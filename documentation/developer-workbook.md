@@ -232,7 +232,7 @@ Run `make` with no target to list them all. The essentials:
 | Folder | Holds | Rule |
 | --- | --- | --- |
 | `src/duckdb_vectors/` | the package | the only code shipped in the wheel |
-| `typescript/` | the read-only TypeScript SDK, with its tests | shipped to npm, never in the wheel; [how to release it](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md#release-the-typescript-sdk) |
+| `typescript/` | the TypeScript SDK, with its tests | shipped to npm, never in the wheel; [how to release it](https://github.com/bernard357/duckdb-vectors/blob/main/CONTRIBUTING.md#release-the-typescript-sdk) |
 | `src/development/` | helpers shared by tests, benchmarks and scripts: paths, dataset loaders, test helpers | importable everywhere through the editable install, never imported by the package |
 | `src/<example>/` | runnable example agents, one folder each with its code, `requirements.txt` and `Dockerfile`: `docker-rag-agent`, `containerized-agent`, `lambda-rag-agent`, `agentcore-rag-agent`, `huggingface-embedder`, `pdf-index`, `skill-registry` | hyphenated names, so they never shadow an importable package; not shipped in the wheel |
 | `tests/` | the pytest suite and its own small fixtures | |

@@ -46,9 +46,9 @@ restate them here. The binding principles are in the
   is tested in `tests/test_duckdb_vectors_config.py`.
 - Tests use the `hashing` embedder: no network, no model download. The `model`
   marker is excluded from `make test`.
-- A change of what Python answers when it searches, filters or reads comes with
-  its case in `scripts/make_conformance_set.py`, and with the same change in
-  `typescript/`.
+- A change of what Python answers when it searches, filters or reads, or of the
+  notes that it writes, comes with its case in
+  `scripts/make_conformance_set.py`, and with the same change in `typescript/`.
 - In TypeScript, a test is `typescript/tests/<module>.test.ts`. It starts with
   `// Source: specs/<spec folder>/spec.md`, and a title ends with the
   requirements that it checks: `test("reads a slug [FR-014]", …)`.
@@ -94,7 +94,8 @@ restate them here. The binding principles are in the
 ## Where files go
 
 - `src/duckdb_vectors/` is the shipped Python package, and `typescript/` the
-  read-only SDK for npm. Nothing else is shipped. `src/development/` holds
+  SDK for npm: it reads in web pages, and writes notes in Node. What needs Node
+  stays in `typescript/src/node/`. Nothing else is shipped. `src/development/` holds
   helpers for tests and scripts. `src/<example>/` holds example agents.
 - `scripts/` holds every runnable command; run with `python -m scripts.<name>`.
 - `fixtures/` holds passive data only, never executable helpers; a sample

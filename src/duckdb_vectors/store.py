@@ -98,6 +98,9 @@ GRAPH_TABLES = {
 _STALE = "stale"
 _CURRENT = "current"
 _KEYWORD_FIELDS_KEY = "keyword_fields"
+# How the locators of the notes start: a reader that has only the file, such as a
+# web page, leaves out the replaced notes with it (#203).
+MEMORY_PREFIX_KEY = "memory_prefix"
 # What separates two tokens of the keyword index, besides spaces: the default of
 # ``create_fts_index`` without its digits, or "E404" would be the token "e". Every
 # other character belongs to a token, whatever its script. The quote is written
@@ -1049,6 +1052,18 @@ class VectorStore:
         )
         if provenance.read(self._con) != record:
             self._write_embedding_record(record)
+
+    def _record_memory(self) -> None:
+        """Record where the notes are, or forget it without a memory."""
+        prefix = self.settings.memory_prefix
+        if self.read_state(MEMORY_PREFIX_KEY) == prefix:
+            return
+        if prefix is None:
+            self._con.execute(
+                "DELETE FROM index_state WHERE key = ?", [MEMORY_PREFIX_KEY]
+            )
+        else:
+            self.write_state(MEMORY_PREFIX_KEY, prefix)
 
     def _record_projection(self) -> None:
         """Record the fields the stored rows were embedded with, for SQL.

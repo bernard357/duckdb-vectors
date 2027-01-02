@@ -121,7 +121,7 @@ A line for an awesome-list:
 | One-line pitch | Give your agent your documents, your code and a memory: local RAG, air-gapped knowledge bases and agent memory in one DuckDB file, with no database server to run. |
 | Keywords | duckdb, rag, mcp, agent-memory, air-gapped, knowledge-base, semantic-search, hybrid-search, code-search, embeddings, agents, typescript |
 | Install | `pip install duckdb-vectors` (add `[bedrock]` for the Amazon Titan embedder) |
-| TypeScript | `npm install duckdb-vectors`, a [read-only SDK](typescript-api-reference) for web pages and desktop applications |
+| TypeScript | `npm install duckdb-vectors`, an [SDK](typescript-api-reference) that searches in web pages and desktop applications, and keeps notes in Node |
 | MCP tool | `duckdb-vectors mcp`, an MCP server over stdio or local HTTP, with tools to search, organize and read the documents of the index, and to keep notes; the [MCP reference](mcp-reference) lists them all |
 | License | MIT |
 | PyPI | <https://pypi.org/project/duckdb-vectors/> |

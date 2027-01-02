@@ -442,7 +442,7 @@ export function moment(value: unknown): string | undefined {
 type Numbers = [number, number, number];
 
 /** The valid names, the closest first when there are many. */
-function valid(name: string, names: Iterable<string>): string {
+export function valid(name: string, names: Iterable<string>): string {
   const sorted = [...new Set(names)].sort();
   if (sorted.length <= MAX_NAMES) return sorted.join(", ");
   const shown = [...new Set([...closest(name, sorted, MAX_NAMES), ...sorted])];

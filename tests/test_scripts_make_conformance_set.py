@@ -120,18 +120,20 @@ def test_the_keyword_ranking_tells_codes_apart(built: Path) -> None:
 @pytest.mark.requirement("176-agentic-memory", "FR-026", "FR-027", "FR-029")
 def test_the_notes_are_found_by_their_attributes_and_filtered(built: Path) -> None:
     expected = _expected(built, conformance.MEMORY)
-    old, new = "20261226-refund-delay", "20261227-refund-delay"
+    new = "20261227-refund-delay"
     found = {
         case["query"]: case["text_ranking"]
         for case in expected["cases"]
         if case["filter"] is None
     }
-    assert found["zorglub"] == [f"memory/2026/{old}.md:0"]
+    # Only the replaced note has this word.
+    assert found["zorglub"] == []
     assert found["invoice-team"][0] == f"memory/2026/{new}.md:0"
     filtered = [case for case in expected["cases"] if case["filter"]]
     sizes = {json.dumps(c["filter"]): len(c["vector_ranking"]) for c in filtered}
-    # Four filters keep one or two of the three notes, and one the documents.
-    assert list(sizes.values()) == [2, 2, 2, 2, 1, 2, 2]
+    # The replaced note is only in the answer of the filter that asks for it.
+    assert list(sizes.values()) == [1, 2, 1, 2, 2, 1, 2, 2]
+    assert sizes[json.dumps({"memory.status": "superseded"})] == 1
     read = next(r for r in expected["reads"] if new in r["reference"])
     assert "## Since" in read["document"]["text"]
 
@@ -221,3 +223,36 @@ def test_the_attributes_are_those_that_the_mcp_tools_describe(built: Path) -> No
             (item["name"], item["types"][0], item["list"])
             for item in listed[len(fields) :]
         } == {(item["name"], item["type"], item["list"]) for item in described}
+
+
+@pytest.mark.requirement("203-typescript-notes", "FR-007")
+def test_a_replaced_note_is_hidden_unless_a_filter_asks_for_it(built: Path) -> None:
+    replaced = "memory/2026/20261226-refund-delay.md:0"
+    with duckdb.connect(str(built / "memory" / "kb.duckdb"), read_only=True) as con:
+        assert con.execute("SELECT 1 FROM chunks WHERE chunk_id = ?", [replaced])
+    found = {
+        json.dumps(case["filter"]): replaced in case["vector_ranking"]
+        for case in _expected(built, "memory")["cases"]
+    }
+    assert found["null"] is False
+    assert found[json.dumps({"memory.status": "superseded"})] is True
+
+
+@pytest.mark.requirement("203-typescript-notes", "FR-012")
+def test_the_calls_that_write_have_their_answers_and_what_they_leave(
+    built: Path,
+) -> None:
+    folder = built / "writes"
+    expected = _expected(built, "writes")
+    assert (folder / "start" / "vectors.duckdb").is_file()
+    assert not (folder / "base").exists()
+    written = [c for c in expected["calls"] if c.get("answer", {}).get("written")]
+    refused = [c for c in expected["calls"] if "refused" in c]
+    assert len(written) >= 3
+    assert len(refused) >= 9
+    left = expected["left"]
+    # A person's file keeps its comments and its values, whatever changes beside.
+    side = left["files"]["pages/memory/codes.md.sidematter.yaml"]
+    assert "# Kept by Ana." in side and "approved: yes" in side
+    assert "status: superseded" in side
+    assert left["state"]["memory_prefix"] == "file://memory/"

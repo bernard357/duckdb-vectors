@@ -225,7 +225,7 @@ With a section `memory`, such as `memory: {}`, the knowledge base holds [notes](
 - __Give a large memory its own knowledge base.__ The first keyword search after a write rebuilds the keyword index of the whole file, which is slow in a large one.
 - __Mind the window of the model.__ A note is one chunk of at most 300 words. Its attributes are embedded before its text, and [some models](embedders-reference) read 256 or 512 tokens only.
 - __Keep the attributes of the notes.__ On seven public conversations of the LoCoMo set, notes with keywords, tags and a context returned 70% of the evidence that the questions need, against 56% for their text alone. With the stronger model `local:google/embeddinggemma-300m`, it was 78% against 67%.
-- __Keep it on a local disk.__ Writers of notes and of [labels](mcp-reference#write-approved-labels), from MCP or Python, take turns with the file `memory.lock` of the `work` folder, and a network folder does not always honour such a lock.
+- __Keep it on a local disk.__ Writers of notes and of [labels](mcp-reference#write-approved-labels), from MCP, Python or [Node](typescript-api-reference#notes-from-node), take turns with the files `memory.lock` and `memory.lock.duckdb` of the `work` folder, and a network folder does not always honour such a lock.
 
 ## Database lock
 

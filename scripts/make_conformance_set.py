@@ -15,6 +15,10 @@ document longer than a reading returns by default. So are ``twins``, two documen
 with one name, ``codes``, texts that differ by a code with digits, and ``memory``,
 notes of agents beside a document (#176).
 
+The folder ``writes`` is for a reader that also writes notes (#203): a knowledge base
+to start from, calls of the MCP tools with what Python answers, and the files and the
+rows that these calls leave.
+
 Run from the repository root:
 
     $ python -m scripts.make_conformance_set
@@ -39,16 +43,22 @@ from pydantic import BaseModel
 
 from development.memory_testing import (
     CREATED,
+    call_tool,
     memory_base,
     new_note,
+    serve_memory,
     stored,
     write_note,
 )
 from development.paths import FIXTURES, REPO_ROOT
 from duckdb_vectors import VectorStore, catalog, index_folder, schema
 from duckdb_vectors.config import DEFAULT_GET_MAX_BYTES
+from duckdb_vectors.edits import LabelError, set_block
 from duckdb_vectors.embedders.base import embed_queries
 from duckdb_vectors.filters import FIELDS, FilterError, compile_filters
+from duckdb_vectors.manifest import load_manifest
+from duckdb_vectors.memory import names_status
+from duckdb_vectors.models import json_native
 from duckdb_vectors.notes import NoteLinks
 
 DEFAULT_OUTPUT = REPO_ROOT / "tmp" / "conformance"
@@ -58,6 +68,7 @@ LONG_PAGES = "long-pages"
 TWINS = "twins"
 TWINS_PAGES = "twins-pages"
 CODES = "codes"
+WRITES = "writes"
 CODES_PAGES = "codes-pages"
 MEMORY = "memory"
 MEMORY_PAGES = "memory-pages"
@@ -96,6 +107,7 @@ MEMORY_QUERIES = ("zorglub", "invoice-team", "how long does a refund take?")
 MEMORY_FILTERS: tuple[dict[str, Any], ...] = (
     {"memory.kind": "semantic"},
     {"memory.status": "active"},
+    {"memory.status": "superseded"},
     {"memory.tags": {"in": ["invoice-team", "travel"]}},
     {"memory.created": {"gte": "2026-12-27"}},
     {"memory.links.supersedes": "20261226-refund-delay"},
@@ -361,8 +373,16 @@ def _case(
     """One question, with every intermediate result a reader can compare."""
     embedding = embed_queries(store.embedder, [query])[0]
     depth = TOP_K * 4
+    # As the MCP tool: a replaced note comes back when the filter asks for it.
+    current = not names_status(filter)
+    hidden = store._replaced_notes() if current else ""
     hits = store.query(
-        query, top_k=TOP_K, filter=filter, fields=True, concepts=concepts
+        query,
+        top_k=TOP_K,
+        filter=filter,
+        fields=True,
+        concepts=concepts,
+        current_notes=current,
     )
     return {
         "query": query,
@@ -370,9 +390,11 @@ def _case(
         "tokens": _tokens(store, query),
         "embedding": embedding,
         "vector_ranking": store._vector_ranking(
-            embedding, depth, filter, None, True, concepts
+            embedding, depth, filter, None, True, concepts, None, hidden
         ),
-        "text_ranking": store._text_ranking(query, depth, filter, None, True, concepts),
+        "text_ranking": store._text_ranking(
+            query, depth, filter, None, True, concepts, None, hidden
+        ),
         "results": [
             {
                 "chunk_id": hit.chunk.chunk_id,
@@ -441,9 +463,9 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
         db_path=str(database), embeddings=embeddings, manifest=corpus.manifest
     ) as store:
         index_folder(store, corpus.pages)
-    # A store without the manifest does not know the pages: it reads documents
-    # from the chunks, as a reader that has only the file.
-    with VectorStore(db_path=str(database), embeddings=embeddings) as store:
+    with VectorStore(
+        db_path=str(database), embeddings=embeddings, manifest=corpus.manifest
+    ) as store:
         concepts = catalog.concept_iris(store._con)
         queries = corpus.asked()
         cases = [_case(store, query, None, concepts) for query in queries]
@@ -452,6 +474,9 @@ def build_corpus(corpus: Corpus, out: Path, embeddings: str) -> Path:
             for filter in corpus.filters
             for query in queries
         ]
+    # A store without the manifest does not know the pages: it reads documents
+    # from the chunks, as a reader that has only the file.
+    with VectorStore(db_path=str(database), embeddings=embeddings) as store:
         expected = {
             "corpus": corpus.name,
             "model": store.embedder.model_identifier,
@@ -549,6 +574,293 @@ def build_refused(database: Path, filtered: Path, out: Path) -> None:
     )
 
 
+# What a person can write, and YAML 1.1 reads in its own way.
+_BY_HAND = """\
+---
+title: Codes de l'équipe  # by hand
+memory:
+  id: team-codes
+  kind: procedural
+  created: 2026-11-03
+  # An offset, and no seconds.
+  observed: 2026-11-02T09:30:00+02:00
+count: 017
+big: 1_000
+ratio: 1.0
+---
+
+The codes of the team are in the safe.
+"""
+_BY_HAND_ATTRIBUTES = """\
+# Kept by Ana.
+owner: "Ana"
+approved: yes
+opens: 12:30
+memory:
+  keywords: [safe, code, team]
+  tags: [security]
+  context: 'Where the codes are.'
+  status: active
+  review: on
+  weight: 1e3
+  due: 2027-02-01
+after: ~  # the end
+"""
+_ANCHORED = """\
+memory: &shared
+  keywords: [anchor, chain, port]
+  tags: [boats]
+  context: An anchor in YAML.
+  status: active
+copy: *shared
+"""
+_QUESTION = {
+    "title": "Refund delay",
+    "text": "Refunds take 30 days for consumers.",
+    "kind": "semantic",
+    "keywords": ["refund", "delay", "consumer"],
+    "tags": ["billing"],
+    "context": "Delay of refunds, from the policy of 2026.",
+}
+
+
+def write_writable_base(folder: Path) -> None:
+    """Documents, and notes that a person wrote in several ways."""
+    extra = "bm25: true\nprefix:\n  fields: ['title: $.title']\n"
+    manifest = memory_base(folder, extra=extra)
+    memory = Path(manifest.pages) / "memory"
+    memory.mkdir()
+
+    def write(name: str, text: str, attributes: str | None = None) -> None:
+        (memory / f"{name}.md").write_bytes(text.encode())
+        if attributes is not None:
+            side = memory / f"{name}.md.sidematter.yaml"
+            side.write_bytes(attributes.encode())
+
+    write("codes", _BY_HAND, _BY_HAND_ATTRIBUTES)
+    short = "---\nmemory:\n  id: {}\n  kind: semantic\n  created: 2026-10-01\n{}---\n\n"
+    write("anchored", short.format("anchored", "") + "Boats wait.", _ANCHORED)
+    fixed = "  status: active\n"
+    write("fixed", short.format("fixed", fixed) + "A status in the note.\n")
+    write("twin-1", short.format("twin", fixed) + "One.\n")
+    write("twin-2", short.format("twin", fixed) + "Two.\n")
+    write("not-a-note", "# No attribute\n")
+
+
+def _writes() -> list[tuple[str, dict[str, Any]]]:
+    """The calls, in their order. ``{n}`` is the id of the n-th note written."""
+
+    def note(**changes: Any) -> dict[str, Any]:
+        return {**_QUESTION, **changes}
+
+    def one(**changes: Any) -> tuple[str, dict[str, Any]]:
+        return "remember", {"notes": [note(**changes)]}
+
+    long = " ".join(["word"] * 301)
+    return [
+        ("recall", {}),
+        ("remember", {"notes": [note()], "dry_run": True}),
+        one(origin=["file://policy.md", "file://policy.md#delay", "session 12"]),
+        one(),
+        one(text="  Refunds take 30 days for consumers.\r\n", title="Same text"),
+        (
+            "remember",
+            {
+                "notes": [
+                    note(
+                        title="Refund delay",
+                        text="Refunds take 14 days for consumers.\n\n- since January\n",
+                        tags=["Billings", "refund policy"],
+                        links={"supersedes": ["{0}"], "related": ["team-codes"]},
+                        observed="2026-12-26",
+                    ),
+                    note(
+                        title="Équipe: l'été à Zürich #1 🎉",
+                        text="L'équipe a visité Zürich.\n\n```yaml\na: 'b'\n```",
+                        kind="episodic",
+                        keywords=["Zürich", "zürich", "équipe", "yes", "2026", "a: b"],
+                        tags=["Travel", "c++"],
+                        context="A 'trip' of the \"team\": 100% fun — 旅行.",
+                        observed="2026-07-14T10:00:00+02:00",
+                        origin=["https://example.com/a?b=c#d"],
+                    ),
+                ]
+            },
+        ),
+        # Another note replaces one that a person wrote: the rest of its file stays.
+        one(
+            title="Codes",
+            text="The codes of the team are in the vault.",
+            keywords=["vault", "code", "team"],
+            tags=["security"],
+            context="Where the codes are.",
+            links={"supersedes": ["team-codes"]},
+        ),
+        # Refused, with nothing written.
+        one(title="", keywords=["one"], tags=[], context="a\nb"),
+        one(text=long),
+        one(text="Bad date.", observed="yesterday"),
+        one(text="No zone.", observed="2026-12-27T10:00:00"),
+        one(text="Lost.", links={"related": ["no-such-note"]}),
+        one(text="Two notes.", links={"related": ["twin"]}),
+        one(text="In the note.", links={"supersedes": ["fixed"]}),
+        one(text="Anchored.", links={"supersedes": ["anchored"]}),
+        ("remember", {"notes": []}),
+        # What an agent then finds.
+        ("recall", {}),
+        ("recall", {"query": "refund delay", "top_k": 1}),
+        (
+            "recall",
+            {"query": "where are the codes", "filters": {"memory.tags": "security"}},
+        ),
+        ("recall", {"filters": {"memory.status": "superseded"}}),
+        ("recall", {"filters": {"memory.kind": "procedural"}}),
+        ("recall", {"ids": ["{0}", "{1}", "team-codes", "lost", "{0}"]}),
+        ("recall", {"ids": ["{0}"], "query": "x"}),
+        ("recall", {"filters": {"nothing": "x"}}),
+        (
+            "search",
+            {"query": "refunds", "attributes": ["memory.tags", "document.path"]},
+        ),
+        (
+            "search",
+            {"query": "refunds", "filters": {"memory.status": {"exists": True}}},
+        ),
+        ("search", {"query": "codes of the team", "top_k": 2, "format": "context"}),
+        ("list_chunks", {}),
+        ("list_chunks", {"limit": 2, "attributes": ["memory.kind", "count", "ratio"]}),
+        (
+            "list_chunks",
+            {
+                "filters": {"text": {"contains": "THE", "caseInsensitive": True}},
+                "excerpts": True,
+            },
+        ),
+        ("list_chunks", {"attributes": ["text"]}),
+        ("read_document", {"reference": "file://memory/codes.md"}),
+        (
+            "read_document",
+            {"reference": "backup", "line_numbers": False, "max_lines": 1},
+        ),
+        ("read_document", {"reference": "policy#9"}),
+        ("describe_database", {}),
+    ]
+
+
+# Texts that YAML 1.1, which Python reads, and YAML 1.2 read differently, and others
+# where a small reader is often wrong.
+_YAML = (
+    "a: yes\nb: No\nc: on\nd: OFF\ne: y\nf: true\ng: TRUE\nh: tRue\n",
+    "a: 017\nb: 0o17\nc: 0x1F\nd: 0b101\ne: 1_000\nf: +7\ng: 08\nh: 190:20:30\n",
+    "a: 1.0\nb: 1e3\nc: 1.0e+3\nd: .5\ne: 12:30.5\nf: .inf\ng: 1.\nh: 685.230_15e+03\n",
+    "a: 2026-12-27\nb: 2026-12-27 10:00:00\nc: 2026-12-27T10:00:00.5+02:00\n",
+    "a: '2026-12-27'\nb: 2026-1-2\nc: 2026-01-02t03:04:05Z\nd: 26-01-02\n",
+    "a: ~\nb:\nc: null\nd: Null\ne: 'null'\nf: !!str 12\ng: !!int '12'\n",
+    "a: &x [1, 2]\nb: *x\nc: {d: e, f: [g]}\n",
+    "base: &b {a: 1, c: 2}\nd:\n  <<: *b\n  c: 3\n",
+    "a: |\n  one\n  two\nb: >-\n  three\n  four\n\n  five\nc: |+\n  six\n\n",
+    "a: 'it''s'\nb: \"tab\\t\\u00e9\\x41\"\nc: plain # comment\nd: a#b\n",
+    "2: a\ntrue: b\n2026-12-27: c\n1.5: d\n",
+    "a: =\n",
+    "é: 旅行\n'🎉': 🎉\n",
+)
+_BLOCKS = (
+    "",
+    "# Only a comment\n",
+    "owner: Ana\n",
+    "owner: Ana",
+    "memory: {status: active}\nowner: Ana\n",
+    "a: 1\n\nmemory:\n  status: active\n\n# About b\nb: 2\n",
+    "a: 1\r\nmemory:\r\n  status: active\r\nb: 2\r\n",
+    "---\nmemory:\n  status: active\n",
+    "memory:\n  status: active\n...\n",
+    "'memory': old\nb: yes\n",
+    "{memory: {a: 1}, b: 2}\n",
+    "memory: &m {a: 1}\nb: *m\n",
+    "- a\n- b\n",
+    "a: [1\n",
+)
+
+
+def _yaml_cases() -> dict[str, Any]:
+    """What Python reads in texts of YAML, writes, and changes in a file."""
+    value = {"status": "superseded", "tags": ["a", "yes", "1.0"], "context": "x: y"}
+    blocks = []
+    for text in _BLOCKS:
+        try:
+            blocks.append({"before": text, "after": set_block(text, "memory", value)})
+        except LabelError:
+            blocks.append({"before": text, "after": None})
+    read = []
+    for text in _YAML:
+        try:
+            held = yaml.safe_load(text)
+        except yaml.YAMLError:
+            read.append({"yaml": text, "json": None})
+            continue
+        dumped = yaml.safe_dump(held, sort_keys=False, allow_unicode=True)
+        as_json = json.dumps(json_native(held), sort_keys=True)
+        read.append({"yaml": text, "json": as_json, "dumped": dumped})
+    return {"read": read, "value": value, "blocks": blocks}
+
+
+def _left(root: Path) -> dict[str, Any]:
+    """The files of the memory, and what the database has."""
+    memory = root / "pages" / "memory"
+    files = {
+        path.relative_to(root).as_posix(): path.read_bytes().decode()
+        for path in sorted(memory.rglob("*"))
+        if path.is_file()
+    }
+    with duckdb.connect(str(root / "vectors.duckdb"), read_only=True) as con:
+        found = con.execute(
+            "SELECT * EXCLUDE (stamped_at, metadata), metadata::VARCHAR AS metadata "
+            "FROM chunks ORDER BY chunk_id"
+        )
+        names = [column[0] for column in found.description or []]
+        rows = [dict(zip(names, row, strict=True)) for row in found.fetchall()]
+        attributes = con.execute("FROM chunk_attributes ORDER BY ALL").fetchall()
+        state = dict(con.execute("FROM index_state").fetchall())
+    return {"files": files, "rows": rows, "attributes": attributes, "state": state}
+
+
+def build_writes(out: Path) -> None:
+    """A knowledge base, the calls to make on it, and what they leave.
+
+    ``start`` must be copied to ``base`` before the calls: the database records the
+    full path of its pages. The vectors are always those of ``hashing``.
+    """
+    folder = out / WRITES
+    base = folder / "base"
+    write_writable_base(base)
+    with VectorStore(manifest=load_manifest(base)) as store:
+        index_folder(store, base / "pages")
+    shutil.copytree(base, folder / "start")
+    server = serve_memory(base)
+    ids: list[str] = []
+    calls = []
+    for tool, arguments in _writes():
+        text = json.dumps(arguments)
+        for number, name in enumerate(ids):
+            text = text.replace(f"{{{number}}}", name)
+        arguments = json.loads(text)
+        now = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+        result = call_tool(server, tool, arguments)
+        notes = result.get("answer", {}).get("notes", []) if tool == "remember" else []
+        new = [note["id"] for note in notes if note["outcome"] == "written"]
+        ids += new
+        created = f"{now:%Y-%m-%dT%H:%M:%SZ}"
+        if new:
+            held = call_tool(server, "recall", {"ids": new})["answer"]["notes"]
+            created = held[0]["created"]
+        calls.append({"tool": tool, "arguments": arguments, "now": created, **result})
+    _write(
+        folder / "expected.json",
+        {"calls": calls, "left": _left(base), "yaml": _yaml_cases()},
+    )
+    shutil.rmtree(base)
+
+
 def _write(path: Path, content: dict[str, Any]) -> None:
     text = json.dumps(content, ensure_ascii=False, indent=1)
     path.write_text(text + "\n", encoding="utf-8")
@@ -584,6 +896,7 @@ def build(out: Path, embeddings: str = "local") -> None:
         for corpus in (*CORPORA, long, twins, codes, memory)
     }
     build_refused(databases[CORPORA[0].name], databases[FILTERED], out)
+    build_writes(out)
 
 
 def main() -> None:
@@ -593,7 +906,7 @@ def main() -> None:
     options = parser.parse_args()
     names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES]
     names += [TWINS, TWINS_PAGES, CODES, CODES_PAGES]
-    names += [MEMORY, MEMORY_PAGES, "refused"]
+    names += [MEMORY, MEMORY_PAGES, "refused", WRITES]
     for name in names:  # only the folders that this script writes
         shutil.rmtree(options.output / name, ignore_errors=True)
     build(options.output, options.embeddings)

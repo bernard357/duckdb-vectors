@@ -62,7 +62,7 @@ with VectorStore() as store:
         print(hit.score, hit.chunk.locator, hit.chunk.text)
 ```
 
-__TypeScript__, to search the same file in a web page or a desktop application, with no server and no Python. It only reads. Install it with `npm install duckdb-vectors`:
+__TypeScript__, to search the same file in a web page or a desktop application, with no server and no Python. In Node, it also [keeps notes](https://bernard357.github.io/duckdb-vectors/typescript-api-reference#notes-from-node). Install it with `npm install duckdb-vectors`:
 
 ```typescript
 import { openKnowledgeBase } from "duckdb-vectors";

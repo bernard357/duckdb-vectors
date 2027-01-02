@@ -13,7 +13,19 @@ export type ErrorCode =
   | "reference"
   // The site or the application is wrong.
   | "start"
-  | "closed";
+  | "closed"
+  // In Node: the manifest, the DuckDB extension or the files must be repaired.
+  | "manifest"
+  | "extension"
+  | "read-only"
+  // In Node: another program has the knowledge base. Try again.
+  | "busy"
+  // In Node: the memory refuses the call, and nothing is written.
+  | "no-memory"
+  | "outside"
+  | "invalid"
+  | "unknown-note"
+  | "ambiguous";
 
 /** The only error that the SDK throws. Its message says what to do. */
 export class KnowledgeBaseError extends Error {

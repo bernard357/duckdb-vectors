@@ -47,7 +47,7 @@ with VectorStore(db_path="knowledge.duckdb") as store:
 
 :::
 
-With MCP, the server indexes the folder when your agent starts it, and serves what is ready in the meantime. TypeScript has no tab: it only reads a file that the package built.
+With MCP, the server indexes the folder when your agent starts it, and serves what is ready in the meantime. TypeScript has no tab: it does not index documents.
 
 Run the same command after a change. Only the passages that changed are embedded again.
 

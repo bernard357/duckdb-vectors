@@ -70,10 +70,11 @@ def labelled(store):
 
 
 def files(folder: Path) -> dict[str, bytes]:
+    """Every file, except the databases: DuckDB gives each one its own header."""
     return {
         path.relative_to(folder).as_posix(): path.read_bytes()
         for path in folder.rglob("*")
-        if path.is_file() and not path.name.startswith("kb.duckdb")
+        if path.is_file() and ".duckdb" not in path.suffixes
     }
 
 

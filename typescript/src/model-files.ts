@@ -4,6 +4,7 @@
  * The table is the matrix with one row for each token. It comes from
  * `model.safetensors`, or from `model.onnx`, whose first matrix it is.
  */
+import { existsSync } from "node:fs";
 import { type FileHandle, mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -33,7 +34,7 @@ export interface ModelOptions {
 }
 
 /** Where the table is in its file: `rows` rows of `dimensions` floats. */
-interface Table {
+export interface Table {
   start: number;
   rows: number;
   dimensions: number;
@@ -114,8 +115,8 @@ const TABLES = [
 export async function findModel(models: string, model: string): Promise<string> {
   const revisions = await findRevisions(models, model);
   for (const revision of revisions) {
-    const files = await readdir(revision);
-    if (TABLES.some(([name]) => files.includes(name))) return revision;
+    // A cache that is cleaned leaves links that lead nowhere.
+    if (TABLES.some(([name]) => existsSync(path.join(revision, name)))) return revision;
   }
   if (revisions[0]) return revisions[0];
   throw new Error(
@@ -153,10 +154,10 @@ async function findRevisions(models: string, model: string): Promise<string[]> {
   return revisions;
 }
 
-async function findTable(source: string): Promise<{ name: string; table: Table }> {
-  const files = await readdir(source);
+/** The file of a model that holds its table, and where the table is in it. */
+export async function findTable(source: string): Promise<{ name: string; table: Table }> {
   for (const [name, locate] of TABLES) {
-    if (!files.includes(name)) continue;
+    if (!existsSync(path.join(source, name))) continue;
     const file = await open(path.join(source, name));
     try {
       const table = await locate(file);

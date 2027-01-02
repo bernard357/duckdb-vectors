@@ -14,8 +14,9 @@ export function splitLines(text: string): string[] {
 export function takeLines(
   lines: readonly string[],
   { maxLines, maxBytes = MAX_BYTES }: Pick<ReadOptions, "maxLines" | "maxBytes">,
+  hardMaxBytes = HARD_MAX_BYTES,
 ): { taken: string[]; reason: DocumentText["truncationReason"] } {
-  const limit = Math.min(maxBytes, HARD_MAX_BYTES);
+  const limit = Math.min(maxBytes, hardMaxBytes);
   const encoder = new TextEncoder();
   const taken: string[] = [];
   let used = 0;

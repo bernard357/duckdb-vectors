@@ -147,7 +147,19 @@ export type ErrorCode =
   | "reference"
   // The site or the application is wrong.
   | "start"
-  | "closed";
+  | "closed"
+  // In Node: the manifest, the DuckDB extension or the files must be repaired.
+  | "manifest"
+  | "extension"
+  | "read-only"
+  // In Node: another program has the knowledge base. Try again.
+  | "busy"
+  // In Node: the memory refuses the call, and nothing is written.
+  | "no-memory"
+  | "outside"
+  | "invalid"
+  | "unknown-note"
+  | "ambiguous";
 
 export declare class KnowledgeBaseError extends Error {
   readonly code: ErrorCode;

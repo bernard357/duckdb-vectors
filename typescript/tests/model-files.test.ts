@@ -1,17 +1,18 @@
 // Source: specs/175-typescript-sdk/spec.md
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 
-import { findLicence, findModel, writeModel } from "../src/model-files.ts";
+import { findLicence, findModel, findTable, writeModel } from "../src/model-files.ts";
 import { DIMENSIONS, onnx, safetensors, TABLE, WORDS, writeSource } from "./small-model.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "model-"));
 after(() => rm(root, { recursive: true, force: true }));
 const model = "fastembed:minishlab/small";
 const ROW = DIMENSIONS * 4;
+const windows = process.platform === "win32";
 
 async function table(folder: string): Promise<Buffer> {
   const parts = (await readdir(folder)).filter((name) => name.endsWith(".bin")).sort();
@@ -90,6 +91,18 @@ test("the revision that holds the table is used [FR-022]", async () => {
   assert.equal(await findLicence(models, model), "license: mit");
   await writeFile(path.join(snapshots, "bbb", "LICENSE"), "MIT License");
   assert.equal(await findLicence(models, model), "MIT License");
+});
+
+test("a link that leads nowhere is not a model [FR-022]", { skip: windows }, async () => {
+  // What is left of a cache when the system cleaned its largest files.
+  const models = path.join(root, "cleaned");
+  const gone = path.join(models, "models--minishlab--small-onnx", "snapshots", "aaa");
+  await mkdir(gone, { recursive: true });
+  await symlink(path.join(root, "gone", "weights"), path.join(gone, "model.onnx"));
+  const whole = path.join(models, "models--minishlab--small", "snapshots", "bbb");
+  await writeSource(whole, { "model.safetensors": safetensors() });
+  assert.equal(await findModel(models, model), whole);
+  await assert.rejects(findTable(gone), /holds no table of tokens/);
 });
 
 test("a model that is cut is refused before anything is written [FR-022]", async () => {

@@ -15,10 +15,13 @@ const compiler = path.join(
 );
 
 rmSync(path.join(root, "dist"), { recursive: true, force: true });
-execFileSync(process.execPath, [compiler, "--project", "tsconfig.build.json"], {
-  cwd: root,
-  stdio: "inherit",
-});
+// The modules of the web pages are checked without the types of Node.
+for (const project of ["tsconfig.build.json", "tsconfig.node.json"]) {
+  execFileSync(process.execPath, [compiler, "--project", project], {
+    cwd: root,
+    stdio: "inherit",
+  });
+}
 await buildWorker(path.join(root, "dist"));
 // The command runs in Node, with the packages that npm installs beside it.
 await build({

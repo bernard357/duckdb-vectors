@@ -47,36 +47,35 @@ export class KnowledgeBase {
   readonly #database: Database;
   readonly #embedder: Embedder;
   readonly #slugs: Map<string, string>;
+  /** How the locators of the notes start, when the file has a memory. */
+  readonly #memory: string | undefined;
   #vocabulary: Promise<Vocabulary> | undefined;
 
   private constructor(
     database: Database,
     embedder: Embedder,
     slugs: Map<string, string>,
+    memory: string | undefined,
   ) {
     this.#database = database;
     this.#embedder = embedder;
     this.#slugs = slugs;
+    this.#memory = memory;
   }
 
   /** Checks that the SDK can read the file, and that the model built it. */
   static async open(database: Database, embedder: Embedder): Promise<KnowledgeBase> {
-    let rows: Row[];
+    let slugs: Map<string, string>;
+    let origin: Origin;
     try {
-      match(await inspect(database), embedder);
-      rows = await database.query(
-        // By DuckDB: a browser only computes a hash on a page in https.
-        `SELECT locator, sha256(locator) AS hash
-         FROM (SELECT DISTINCT locator FROM chunks) ORDER BY locator`,
-      );
+      origin = await inspect(database);
+      match(origin, embedder);
+      slugs = await readSlugs(database);
     } catch (error) {
       // DuckDB attaches a file that was cut, and fails when it reads a table.
       throw error instanceof KnowledgeBaseError ? error : unreadable(error);
     }
-    const slugs = slugRegistry(
-      new Map(rows.map((row) => [String(row["locator"]), String(row["hash"])])),
-    );
-    return new KnowledgeBase(database, embedder, slugs);
+    return new KnowledgeBase(database, embedder, slugs, origin.memory);
   }
 
   /** The passages closest to a vector, by meaning. */
@@ -110,12 +109,27 @@ export class KnowledgeBase {
     );
   }
 
-  /** Every passage, without a filter. */
+  /** Without a filter, every passage except the notes that others replace. */
   async #where(filter: Filter | undefined): Promise<Clause> {
-    if (filter === undefined) return { text: "true", params: [] };
+    const shown = this.#current(filter);
+    if (filter === undefined) return shown;
     this.#vocabulary ??= readVocabulary(this.#database);
     this.#vocabulary.catch(() => (this.#vocabulary = undefined));
-    return compileFilter(filter, await this.#vocabulary);
+    const { text, params } = compileFilter(filter, await this.#vocabulary);
+    return { text: `${shown.text} AND (${text})`, params: [...shown.params, ...params] };
+  }
+
+  /** A note that is superseded or retired comes back when a filter asks for it. */
+  #current(filter: Filter | undefined): Clause {
+    const asked = Object.keys(filter ?? {}).some((name) => bare(name) === "memory.status");
+    if (this.#memory === undefined || asked) return { text: "true", params: [] };
+    // By the attributes: the JSON functions would be one more download in a page.
+    return {
+      text: `NOT (starts_with(locator, ?::VARCHAR) AND chunk_id IN (
+        SELECT chunk_id FROM chunk_attributes
+        WHERE path = '$.memory.status' AND value IN ('superseded', 'retired')))`,
+      params: [this.#memory],
+    };
   }
 
   async #ids(
@@ -265,8 +279,20 @@ export class KnowledgeBase {
   }
 }
 
+/** The slug of each document, in the order of the locators. */
+export async function readSlugs(database: Database): Promise<Map<string, string>> {
+  const rows = await database.query(
+    // By DuckDB: a browser only computes a hash on a page in https.
+    `SELECT locator, sha256(locator) AS hash
+     FROM (SELECT DISTINCT locator FROM chunks) ORDER BY locator`,
+  );
+  return slugRegistry(
+    new Map(rows.map((row) => [String(row["locator"]), String(row["hash"])])),
+  );
+}
+
 /** The attributes and the concepts of a file, to compile its filters. */
-async function readVocabulary(database: Database): Promise<Vocabulary> {
+export async function readVocabulary(database: Database): Promise<Vocabulary> {
   const paths = await database.query("SELECT DISTINCT path FROM chunk_attributes");
   const vocabulary = { paths: new Set(paths.map((row) => String(row["path"]))) };
   // An older release did not record the prefixes: `under` is then refused.
@@ -288,6 +314,8 @@ async function readVocabulary(database: Database): Promise<Vocabulary> {
 export interface Origin {
   model: string;
   dimensions: number;
+  /** How the locators of the notes start, such as `file://memory/`. */
+  memory: string | undefined;
 }
 
 function refuse(code: ErrorCode, reason: string): KnowledgeBaseError {
@@ -298,8 +326,14 @@ function refuse(code: ErrorCode, reason: string): KnowledgeBaseError {
   );
 }
 
-/** Refuses a file that would give wrong answers, or none, with what to do. */
-export async function inspect(database: Database): Promise<Origin> {
+/** What a file has: the type of each column, and the values of `index_state`. */
+export interface Contents {
+  columns: Map<string, string>;
+  state: Map<string, string>;
+}
+
+/** Refuses a file without our tables, or with those of another release. */
+export async function examine(database: Database): Promise<Contents> {
   // The engine lists the tables of every attached file: keep those of this one.
   const columns = new Map(
     (
@@ -332,23 +366,44 @@ export async function inspect(database: Database): Promise<Origin> {
   if (!columns.has("chunks.chunk_id")) {
     throw refuse("empty", "The database holds no index");
   }
-  const [row] = await database.query("SELECT count(*)::INTEGER AS n FROM chunks");
-  if (!row?.["n"]) throw refuse("empty", "The index of the database is empty");
   const missing = NEEDED.filter((name) => !columns.has(name));
   if (missing.length > 0) {
     throw refuse("schema", `An older release built the database (no ${missing[0]})`);
   }
+  return { columns, state };
+}
 
+/** Whether the words of the last changes are not in the keyword index yet. */
+export async function keywordsAreLate(
+  database: Database,
+  state: Contents["state"],
+): Promise<boolean> {
   const [index] = await database.query(
     `SELECT count(*)::INTEGER AS n FROM duckdb_tables()
      WHERE database_name = current_database()
        AND schema_name = 'fts_main_chunks' AND table_name = 'docs'`,
   );
-  if (state.get("keyword_index") === "stale" || !index?.["n"]) {
+  return state.get("keyword_index") === "stale" || !index?.["n"];
+}
+
+/** Refuses a file that would give wrong answers, or none, with what to do. */
+export async function inspect(database: Database): Promise<Origin> {
+  const contents = await examine(database);
+  const [row] = await database.query("SELECT count(*)::INTEGER AS n FROM chunks");
+  if (!row?.["n"]) throw refuse("empty", "The index of the database is empty");
+  if (await keywordsAreLate(database, contents.state)) {
     throw refuse("keyword-index", "The keyword index of the database is out of date");
   }
+  return originOf(contents);
+}
+
+export function originOf({ columns, state }: Contents): Origin {
   const width = /\[(\d+)\]/.exec(columns.get("chunks.embedding") ?? "")?.[1];
-  return { model: modelOf(state.get("embedding_model")), dimensions: Number(width) };
+  return {
+    model: modelOf(state.get("embedding_model")),
+    dimensions: Number(width),
+    memory: state.get("memory_prefix"),
+  };
 }
 
 /** Refuses another model than the one that built the file. */

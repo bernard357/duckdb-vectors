@@ -16,8 +16,9 @@ test("the reference explains every code of error, and no other [FR-017, FR-028]"
   const source = await read("typescript/src/errors.ts");
   const [declared = ""] = /type ErrorCode =[^;]*;/.exec(source) ?? [];
   const codes = [...declared.matchAll(/\| "([^"]+)"/g)].map(([, code]) => code);
-  const [, table = ""] = /\| Code \| What to do \|\n([^]*?)\n\n/.exec(reference) ?? [];
-  const cells = table.split("\n").map((row) => row.split("|")[1] ?? "");
+  // A table for every program, and one for Node.
+  const tables = reference.matchAll(/\| Code \| What to do \|\n([^]*?)\n\n/g);
+  const cells = [...tables].map(([, rows]) => rows).join("\n").split("\n").map((row) => row.split("|")[1] ?? "");
   const explained = cells.flatMap((cell) =>
     [...cell.matchAll(/`([^`]+)`/g)].map(([, code]) => code),
   );

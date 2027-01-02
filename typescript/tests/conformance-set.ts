@@ -11,6 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 export interface ConformanceSet {
   json(file: string): Promise<any>;
   bytes(file: string): Promise<Uint8Array>;
+  path(file: string): string;
 }
 
 let built: Promise<ConformanceSet> | undefined;
@@ -33,5 +34,6 @@ async function build(): Promise<ConformanceSet> {
     json: async (file) =>
       JSON.parse(await readFile(path.join(folder, file), "utf8")),
     bytes: async (file) => new Uint8Array(await readFile(path.join(folder, file))),
+    path: (file) => path.join(folder, file),
   };
 }

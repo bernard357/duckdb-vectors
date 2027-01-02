@@ -66,7 +66,7 @@
 - [MCP](https://bernard357.github.io/duckdb-vectors/mcp-reference): The MCP tools of duckdb-vectors: describe a knowledge base, count and list its documents, search and read them, group them and refresh the index.
 - [CLI](https://bernard357.github.io/duckdb-vectors/cli-reference): The duckdb-vectors command: its global options, its 35 commands in workflow order, their options and exit codes.
 - [Python API](https://bernard357.github.io/duckdb-vectors/python-api-reference): Every public method of VectorStore and every function of the package, with its signature, its arguments, their defaults and what it returns.
-- [TypeScript API](https://bernard357.github.io/duckdb-vectors/typescript-api-reference): Every export of the TypeScript SDK: how to open a knowledge base, search, filter and read, with the options, results, errors and limits.
+- [TypeScript API](https://bernard357.github.io/duckdb-vectors/typescript-api-reference): Every export of the TypeScript SDK: search, filter and read in a web page, and keep notes in Node, with the options, results, errors and limits.
 - [Settings](https://bernard357.github.io/duckdb-vectors/settings-reference): Every setting on one page: its key in .duckdb-vectors.yaml, environment variable, command line option, default and meaning.
 - [Filters](https://bernard357.github.io/duckdb-vectors/filters-reference): How to limit a search to some documents: the operators, the values they accept, and what differs between Python, MCP and the command line.
 - [SQL](https://bernard357.github.io/duckdb-vectors/sql-reference): The kb_* views of a knowledge base, the .sql folder of statements, the reference statements and the sql command that runs them.

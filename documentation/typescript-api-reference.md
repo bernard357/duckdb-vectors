@@ -1,10 +1,10 @@
 ---
 sidebar_label: TypeScript API
-description: "Every export of the TypeScript SDK: how to open a knowledge base, search, filter and read, with the options, results, errors and limits."
+description: "Every export of the TypeScript SDK: search, filter and read in a web page, and keep notes in Node, with the options, results, errors and limits."
 ---
 # TypeScript API
 
-The npm package `duckdb-vectors` opens a knowledge base built by the Python package, in a web page or a desktop application. It only reads: to index, annotate, cluster or keep notes, use [another surface](connect-guide). The [guide](typescript-sdk-guide) goes from your documents to a page that answers.
+The npm package `duckdb-vectors` opens a knowledge base built by the Python package, in a web page or a desktop application, where it only reads. In Node, [`duckdb-vectors/node`](#notes-from-node) also keeps notes. To index documents, annotate or cluster, use [another surface](connect-guide). The [guide](typescript-sdk-guide) goes from your documents to a page that answers.
 
 ## Example
 
@@ -100,6 +100,63 @@ The operators are those of the [filters reference](filters-reference): `eq`, `ne
 
 A `DocumentText` has the `locator` and the `slug` of the document, the `fragment`, the `text`, `totalLines`, `linesReturned`, `nextFromLine`, `truncated`, and `truncationReason`: `max_lines`, `max_bytes`, or an empty text. When `truncated` is true, go on with `fromLine: nextFromLine`.
 
+## Notes from Node
+
+An agent written in TypeScript, or a plugin of Pi or OpenClaw, can search the knowledge base and keep notes with no Python process. It works on the files that Python uses, and both can run at the same time. Node 22.18 or later is needed, with two more packages:
+
+```shell
+$ npm install duckdb-vectors @duckdb/node-api yaml
+```
+
+```typescript
+import { openMemoryBase } from "duckdb-vectors/node";
+
+const kb = await openMemoryBase({ manifest: "." });
+await kb.remember({
+  notes: [
+    {
+      text: "Ana prefers short answers.",
+      title: "Style of Ana",
+      kind: "semantic",
+      keywords: ["Ana", "style", "answers"],
+      tags: ["preferences"],
+      context: "How Ana wants to be answered.",
+    },
+  ],
+});
+const { notes } = await kb.recall({ query: "how do I answer Ana?" });
+```
+
+`manifest` is a `.duckdb-vectors.yaml` file or its folder. By default, it is `DUCKDB_VECTORS_MANIFEST`, then the nearest manifest from the current folder up. The manifest needs a [section `memory`](settings-reference#memory-of-notes), and `write: true` in it to keep notes.
+
+The functions have the names, the arguments and the answers of the MCP tools:
+
+| Function | Same as the MCP tool |
+| --- | --- |
+| `describe_database()` | [`describe_database`](mcp-reference#the-shape-of-a-describe-database-result) |
+| `search({ query, … })` | [`search`](mcp-reference#the-shape-of-a-search-result), in JSON only |
+| `list_chunks({ … })` | [`list_chunks`](mcp-reference#the-shape-of-a-list-chunks-result) |
+| `read_document({ … })` | [`read_document`](mcp-reference#the-shape-of-a-read-document-result) |
+| `recall({ … })` | [`recall`](mcp-reference#the-shape-of-a-recall-result) |
+| `remember({ notes, dry_run })` | [`remember`](mcp-reference#the-shape-of-a-remember-result) |
+| `index_notes()` | None. It puts in the index the notes that a person or `git` changed, and answers `files`, `removed` and `skipped` |
+
+`remember` writes all the files of a call, or none. When a note cannot be indexed, it stays in its files, `searchable` is false and `reason` says why: the next `index_notes`, or `duckdb-vectors index`, takes it.
+
+### What Node needs
+
+- __A static model__, in the folder that Python uses: `models_folder` of the manifest, or the cache of fastembed. Nothing is downloaded by itself. `await fetchModel({ to: "models" })` downloads the default one, of 500 MB, from Hugging Face.
+- __The DuckDB extension `fts`__. The first call installs it. With no network, put it in the folder that the error names.
+- __A Python package as recent as the SDK.__ Python releases up to v261230 do not know the lock of Node: upgrade them before both write in one memory.
+- __A local disk, or a Docker volume.__ A network folder does not always respect the locks.
+
+### What needs Python
+
+- Index the documents, label them and group them.
+- Correct, retire and review notes, with `correct_notes` and `review_memory`.
+- Index the notes of a knowledge base that has a [vocabulary](organize-concepts-with-skos-procedure) or a list of topics. Node writes them, and the next `index` makes them searchable.
+- Models that are not static, such as Bedrock or `local:google/embeddinggemma-300m`.
+
 ## Errors
 
 Every error of the SDK is a `KnowledgeBaseError`, with a message that says what to do and a `code` to test, of the type `ErrorCode`:
@@ -112,6 +169,20 @@ Every error of the SDK is a `KnowledgeBaseError`, with a message that says what 
 | `newer` | Upgrade the SDK: a newer release built the database |
 | `start` | Correct the site: an address, a type of file, or bytes that are not a database. You can call `openKnowledgeBase` again, with no reload |
 | `closed` | Open the knowledge base again |
+
+In Node, there are also:
+
+| Code | What to do |
+| --- | --- |
+| `manifest` | Correct the manifest: the message names the key |
+| `extension` | Install the DuckDB extension that the message names |
+| `read-only` | Allow the writing, in the manifest or in the rights of the folder |
+| `busy` | Try again: another program has the file, or writes in the memory |
+| `no-memory` | Add a section `memory` to the manifest |
+| `invalid` | Give the message to the agent: it names every value to correct |
+| `unknown-note` | Give the message to the agent: it names the closest ids |
+| `ambiguous` | Two files have the same id: give another one to the copy |
+| `outside` | Keep the notes in the folder of the memory, with no link to another place |
 
 ## The command duckdb-vectors-site
 
@@ -160,10 +231,11 @@ The guide has [what a page loads](typescript-sdk-guide#verify-what-the-page-load
 | `SearchOptions` | this page, under [search](#search) |
 | `openKnowledgeBase` | this page, under [open a knowledge base](#open-a-knowledge-base) |
 
-The package also ships `duckdb-vectors/worker.js`, the worker to serve with your page.
+The package also ships `duckdb-vectors/worker.js`, the worker to serve with your page, and [`duckdb-vectors/node`](#notes-from-node), with `openMemoryBase`, `fetchModel`, `KnowledgeBaseError` and the types of the arguments and answers.
 
 ## See also
 
 - [Web page or desktop application](typescript-sdk-guide): the steps, the host and the measures.
 - [Filters](filters-reference): the operators and the values.
 - [Python API](python-api-reference): the package that builds the database.
+- [Give a memory to an agent](setup-agent-memory-procedure): what to keep, and how to review it.

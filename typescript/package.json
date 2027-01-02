@@ -29,7 +29,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./worker.js": "./dist/worker.js"
+    "./worker.js": "./dist/worker.js",
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    }
   },
   "bin": {
     "duckdb-vectors-site": "dist/cli.js"
@@ -48,10 +52,24 @@
     "@duckdb/duckdb-wasm": "1.33.1-dev136.0",
     "@huggingface/tokenizers": "^0.3.0"
   },
+  "peerDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
+    "yaml": "^2.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@duckdb/node-api": {
+      "optional": true
+    },
+    "yaml": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "yaml": "^2.9.1"
   }
 }

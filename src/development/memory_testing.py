@@ -1,11 +1,18 @@
 """What the tests of the memory share: notes as files, and a knowledge base."""
 
+import asyncio
 import datetime
 from pathlib import Path
 from typing import Any
 
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import CallToolResult
+
 from duckdb_vectors.chunkers.sidematter import sidematter_path
+from duckdb_vectors.config import Settings
 from duckdb_vectors.manifest import MANIFEST_NAME, Manifest, load_manifest
+from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.notes import NewNote, Note, note_text, with_attributes
 
 CREATED = datetime.datetime(2026, 12, 27, 14, 12, tzinfo=datetime.UTC)
@@ -57,3 +64,20 @@ def memory_base(root: Path, write: bool = True, extra: str = "") -> Manifest:
         f"memory:\n  write: {str(write).lower()}\n{extra}"
     )
     return load_manifest(root)
+
+
+def serve_memory(root: Path) -> MCPServer:
+    """The MCP server of the knowledge base in ``root``."""
+    settings = Settings(manifest=load_manifest(root))
+    return build_server(settings, pages=str(settings.pages))
+
+
+def call_tool(server: MCPServer, name: str, arguments: dict[str, Any]) -> dict:
+    """What a tool answers: its ``answer``, or why it ``refused``."""
+    try:
+        result = asyncio.run(server.call_tool(name, arguments))
+    except ToolError as error:
+        prefix = f"Error executing tool {name}: "
+        return {"refused": str(error).removeprefix(prefix)}
+    assert isinstance(result, CallToolResult)
+    return {"answer": result.structured_content}

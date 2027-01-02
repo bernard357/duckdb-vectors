@@ -49,7 +49,7 @@ Both run models, and `duckdb-vectors` finds passages: they complete each other. 
 
 | Criterion | `duckdb-vectors` | QMD | LanceDB | Chroma | sqlite-vec | FAISS |
 | --- | --- | --- | --- | --- | --- | --- |
-| What it is | Python package, command and MCP server, and a read-only TypeScript SDK | Node command, library and MCP server | Embedded database, for Python, TypeScript and Rust | Database: in process, server or cloud | SQLite extension | C++ and Python library |
+| What it is | Python package, command and MCP server, and a TypeScript SDK that searches in a web page and keeps notes in Node | Node command, library and MCP server | Embedded database, for Python, TypeScript and Rust | Database: in process, server or cloud | SQLite extension | C++ and Python library |
 | Where the index lives | One DuckDB file | One SQLite file | A folder, or object storage | A folder, or a server | Your SQLite file | You decide |
 | Reads your documents | Markdown, PDF, HTML, office files, mail, code | Markdown by default, code; other files through processors that you add | No, you give records | No, you give texts | No, you give vectors | No, you give vectors |
 | Ranking by meaning and by keyword | Yes, fused with RRF | Yes, fused with RRF, after a model expands the question | Yes, fused with RRF | Chroma Cloud only; locally, text filters | Vectors only | Vectors only |
