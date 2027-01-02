@@ -42,6 +42,18 @@ The documentation of OpenClaw says that MCP tools under 8,192 bytes are sent in 
 | OpenClaw as root, Hermes with its own user | Hermes writes nothing: it may not write in the files of root |
 | A server that does not start | OpenClaw answers as usual, and says nothing |
 
+### The guide in the official images, 2027-01-02
+
+The images of the guide, with their own start script and their own user, and a package built from the commit `748842d`. Scripted calls again, with the default search of tools.
+
+| Check | Result |
+| --- | --- |
+| OpenClaw, user 1000, writes a note, recalls it and searches | Works |
+| Hermes with `HERMES_UID=1000`, on the same volume | Works. Its note is beside the one of OpenClaw, with the same owner, and `recall` gives both |
+| Hermes without it, user 10000 | `recall` and `search` work. `remember` fails with "Error executing tool remember", and only the log of the server says "Permission denied" |
+| Hermes started before the project is there | After 3 failures it sets the server aside. Once the project is there, `hermes mcp test` succeeds, but the agent has no tool until a restart |
+| Hermes started with `--user` | Its start script refuses it. The test of 1 January went around this script |
+
 ## Journeys with a real model, 5 runs each: not run
 
 The owner approves the model and the cost first. The configuration is the one of the guide: six tools, and the rule in `AGENTS.md`. At least 30 runs.
