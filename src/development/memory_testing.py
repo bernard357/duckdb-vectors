@@ -2,6 +2,7 @@
 
 import asyncio
 import datetime
+import os
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult
 
 from duckdb_vectors.chunkers.sidematter import sidematter_path
-from duckdb_vectors.config import Settings
+from duckdb_vectors.config import ENV_PREFIX, Settings
 from duckdb_vectors.manifest import MANIFEST_NAME, Manifest, load_manifest
 from duckdb_vectors.mcp_server import build_server
 from duckdb_vectors.notes import NewNote, Note, note_text, with_attributes
@@ -64,6 +65,17 @@ def memory_base(root: Path, write: bool = True, extra: str = "") -> Manifest:
         f"memory:\n  write: {str(write).lower()}\n{extra}"
     )
     return load_manifest(root)
+
+
+def forget_settings() -> None:
+    """Drop the ``DUCKDB_VECTORS_*`` variables of the shell, or of ``make``.
+
+    A variable outranks a manifest: the database that ``make`` exports would be
+    read and written instead of the one of the knowledge base.
+    """
+    for name in list(os.environ):
+        if name.startswith(ENV_PREFIX):
+            del os.environ[name]
 
 
 def serve_memory(root: Path) -> MCPServer:

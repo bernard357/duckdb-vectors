@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from development.memory_testing import call_tool, serve_memory
+from development.memory_testing import call_tool, forget_settings, serve_memory
 from duckdb_vectors import VectorStore, index_folder
 from duckdb_vectors.manifest import load_manifest
 
@@ -32,6 +32,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
     root = parser.parse_args().folder
+    forget_settings()
     server = serve_memory(root)
     for line in sys.stdin:
         call = json.loads(line)

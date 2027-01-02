@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import duckdb
@@ -27,6 +28,23 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def _expected(built: Path, corpus: str) -> dict:
     return json.loads((built / corpus / "expected.json").read_text("utf-8"))
+
+
+def test_the_script_ignores_the_settings_that_make_exports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Or its pages would go to the database of the person who runs ``make``."""
+    other = tmp_path / "other.duckdb"
+    out = tmp_path / "set"
+    monkeypatch.setenv("DUCKDB_VECTORS_DATABASE", str(other))
+    monkeypatch.setenv("DUCKDB_VECTORS_EMBEDDINGS", "hashing:8")
+    monkeypatch.setattr(sys, "argv", ["make_conformance_set", "--output", str(out)])
+    monkeypatch.setattr(
+        conformance, "build", lambda out, embeddings: conformance.build_writes(out)
+    )
+    conformance.main()
+    assert (out / conformance.WRITES / "start" / "vectors.duckdb").is_file()
+    assert not other.exists()
 
 
 def test_every_corpus_has_a_database_and_cases(built: Path) -> None:

@@ -44,6 +44,7 @@ from pydantic import BaseModel
 from development.memory_testing import (
     CREATED,
     call_tool,
+    forget_settings,
     memory_base,
     new_note,
     serve_memory,
@@ -918,6 +919,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--embeddings", default="local")
     options = parser.parse_args()
+    forget_settings()
     names = [*(corpus.name for corpus in CORPORA), LONG, LONG_PAGES]
     names += [TWINS, TWINS_PAGES, CODES, CODES_PAGES]
     names += [MEMORY, MEMORY_PAGES, "refused", WRITES]
