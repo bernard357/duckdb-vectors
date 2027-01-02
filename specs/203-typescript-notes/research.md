@@ -4,15 +4,17 @@ Trials of 2 January 2027, with `@duckdb/node-api` 2.0.1-r.2 and DuckDB 2.0.1 in 
 
 ## 1. A DuckDB file as the lock
 
-| Case | macOS arm64, Node 22.23 | Linux arm64, Node 24.24, two containers on one volume | Windows |
+| Case | macOS arm64, Node 22.23 | Linux arm64, Node 24.24, two containers on one volume | Windows x64, Node 22, tests of the CI |
 | --- | --- | --- | --- |
-| Node holds the file, Python asks | Refused | Refused | Not tried |
-| Python holds the file, Node asks | Refused | Refused | Not tried |
-| Node is killed, Python asks | Free at once | Free at once | Not tried |
-| Second instance in the same Node process | **Accepted** | **Accepted** | Not tried |
-| Open and close | 10 ms | 12 ms | Not tried |
+| Node holds the file, Python asks | Refused | Refused | No note lost with both writing, see below |
+| Python holds the file, Node asks | Refused | Refused | No note lost with both writing, see below |
+| Node is killed, Python asks | Free at once | Free at once | Free in less than 5 s, asked by Node |
+| Second instance in the same Node process | **Accepted** | **Accepted** | Not measured |
+| Open and close | 10 ms | 12 ms | Not measured |
 
-**Decision**: the DuckDB file `memory.lock.duckdb`, in the work folder. The CI runs the tests of the lock on Windows, so its first run there is the trial.
+**Decision**: the DuckDB file `memory.lock.duckdb`, in the work folder.
+
+**On Windows**, the trial is the [run of the CI](https://github.com/bernard357/duckdb-vectors/actions/runs/53327721401) on commit 562eb1a. Two Python and two Node processes, and four calls in one more Node process, wrote 20 notes in one memory: all are in the files and in the index. A Node writer was killed four times, and left no half note. Four tests with links or access rights are left out on Windows.
 
 **Inside one process**, the lock does not separate two writers. The maintainer decided against a queue. Two measures cost nothing, and remove most of the risk: one shared instance of the database for each file (`DuckDBInstanceCache`), since two instances could damage it, and a list of the files that the process holds: a second call waits and tries again, as another process does.
 
