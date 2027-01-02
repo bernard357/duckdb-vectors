@@ -145,7 +145,7 @@ The functions have the names, the arguments and the answers of the MCP tools:
 
 ### What Node needs
 
-- __A static model__, in the folder that Python uses: `models_folder` of the manifest, or the cache of fastembed. Nothing is downloaded by itself. `await fetchModel({ to: "models" })` downloads the default one, of 500 MB, from Hugging Face.
+- __A static model__, in the folder that Python uses: `models_folder` of the manifest, or the cache of fastembed. Nothing is downloaded by itself. `await fetchModel({ to: "models" })` downloads the default one, of 500 MB, from Hugging Face. Python can use this copy with fastembed 0.10 or later. An older fastembed needs the one of `duckdb-vectors fetch-models`, which Node reads too.
 - __The DuckDB extension `fts`__. The first call installs it. With no network, put it in the folder that the error names.
 - __A Python package as recent as the SDK.__ Python releases up to v261230 do not know the lock of Node: upgrade them before both write in one memory.
 - __A local disk, or a Docker volume.__ A network folder does not always respect the locks.

@@ -47,4 +47,6 @@ PyYAML reads YAML 1.1: `yes` is true, `010` is 8, `12:30` is 750, and `2026-12-2
 | Writers at the same time: two Python, two Node, and four calls in one Node process | 21 notes out of 21, all in the index |
 | A Node writer killed four times | No half note, and the lock is free at once |
 | Python `index` after both wrote | 0 embedded, 0 written, 0 pruned |
+| `fetchModel` against Hugging Face, default model | 512 MB in 105 s, with 120 MB of memory. The SHA-256 is the one of the hub, and a second call downloads nothing |
+| This copy in Python | Used by fastembed 0.10.1, which embeds nothing again after Node. Not found by fastembed 0.9.0, which takes the model from another repository |
 | Random YAML, 12,000 texts | Written as by PyYAML, all of them. 513 with the line breaks U+0085, U+2028 or U+2029 are refused |
