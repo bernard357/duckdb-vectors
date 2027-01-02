@@ -55,3 +55,13 @@ This repository, with the manifest `code.duckdb-vectors.yaml` of this folder, an
 | `agent-network-drive` | A limit, in the pages |
 | `agent-limit-of-labels` | A limit, in the code |
 | `agent-suggested-names` | How the TypeScript code works |
+
+## Server
+
+`scripts/serve_models_ec2.py` starts one temporary server with a GPU, runs a command with the models, then removes everything, after a failure too:
+
+```shell
+$ AWS_PROFILE=sandbox uv run python -m scripts.serve_models_ec2 --models mimo-v2.6:9b,flint-1.1 --hours 3 -- COMMAND
+```
+
+The command finds Ollama at the address in `OLLAMA_HOST`. The agent and the documents stay on this machine: only what the agent sends to the model goes through the tunnel. `--cache q8_0` gives the smaller cache. If this machine stops during a run, the server deletes itself after `--hours`, and `--cleanup all` removes the rest, which costs nothing.
